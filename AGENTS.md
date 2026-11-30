@@ -28,7 +28,8 @@ ports or paths; reflection; copies of third-party text or code without attributi
 6. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming.
 7. **Markdown** passes `markdownlint` with the repo config.
 8. **No secrets** in the repository, ever.
-9. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):
+9. **Implementations are Native AOT compatible** (see the design lock): the conformance matrix has an AOT column.
+10. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):
    no review bot, no Copilot review. A spec, vector or scenario change must update every
    language column or file the gap as an issue.
 
