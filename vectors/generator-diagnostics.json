@@ -1,0 +1,437 @@
+{
+  "$schema": "./generator-diagnostics.schema.json",
+  "spec": "opentransport-generator-diagnostics/1",
+  "file": "generator-diagnostics.json",
+  "cases": [
+    {
+      "id": "duplicate-order.same-level",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523"
+      ],
+      "diagnostic": "duplicate-order",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32",
+              "order": 1
+            },
+            {
+              "name": "b",
+              "type": "int32",
+              "order": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate-order.three-members",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523"
+      ],
+      "diagnostic": "duplicate-order",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32",
+              "order": 1
+            },
+            {
+              "name": "b",
+              "type": "int32",
+              "order": 2
+            },
+            {
+              "name": "c",
+              "type": "int32",
+              "order": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "negative-order.minus-one",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523"
+      ],
+      "diagnostic": "negative-order",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32",
+              "order": -1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate-member-name.same-level",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523"
+      ],
+      "diagnostic": "duplicate-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            },
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate-member-name.hiding-base-member",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523"
+      ],
+      "diagnostic": "duplicate-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "B",
+          "parent": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate-member-name.grandparent",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523"
+      ],
+      "diagnostic": "duplicate-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "B",
+          "parent": "A",
+          "members": [
+            {
+              "name": "b",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "C",
+          "parent": "B",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-member-name.uppercase-first-letter",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "Alpha",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-member-name.non-ascii",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "\u00E9lan",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-member-name.underscore",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a_b",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-member-name.leading-digit",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-member-name",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "1a",
+              "type": "int32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-position.catalog-positions-differ-from-ranks",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-524"
+      ],
+      "diagnostic": "invalid-position",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32",
+              "position": 1
+            },
+            {
+              "name": "b",
+              "type": "int32",
+              "position": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-position.positions-leave-a-gap",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-524"
+      ],
+      "diagnostic": "invalid-position",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32",
+              "position": 0
+            },
+            {
+              "name": "b",
+              "type": "int32",
+              "position": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "accept.skipped-and-partial-orders",
+      "expect": "accept",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-524"
+      ],
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "z",
+              "type": "int32"
+            },
+            {
+              "name": "c",
+              "type": "int32",
+              "order": 3
+            },
+            {
+              "name": "b",
+              "type": "int32"
+            },
+            {
+              "name": "a",
+              "type": "int32",
+              "order": 1
+            }
+          ]
+        }
+      ],
+      "positionsOf": "A",
+      "positions": [
+        "a",
+        "c",
+        "b",
+        "z"
+      ]
+    },
+    {
+      "id": "accept.same-order-at-different-levels",
+      "expect": "accept",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-524"
+      ],
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "x",
+              "type": "int32",
+              "order": 1
+            }
+          ]
+        },
+        {
+          "name": "B",
+          "parent": "A",
+          "members": [
+            {
+              "name": "y",
+              "type": "int32",
+              "order": 1
+            }
+          ]
+        }
+      ],
+      "positionsOf": "B",
+      "positions": [
+        "x",
+        "y"
+      ]
+    },
+    {
+      "id": "accept.order-is-a-sort-key-not-an-index",
+      "expect": "accept",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-524"
+      ],
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "only",
+              "type": "int32",
+              "order": 5
+            }
+          ]
+        }
+      ],
+      "positionsOf": "A",
+      "positions": [
+        "only"
+      ]
+    },
+    {
+      "id": "accept.names-by-bytes-not-by-case",
+      "expect": "accept",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-524"
+      ],
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "alpha",
+              "type": "int32"
+            },
+            {
+              "name": "aB",
+              "type": "int32"
+            },
+            {
+              "name": "ab",
+              "type": "int32"
+            },
+            {
+              "name": "b",
+              "type": "int32"
+            }
+          ]
+        }
+      ],
+      "positionsOf": "A",
+      "positions": [
+        "aB",
+        "ab",
+        "alpha",
+        "b"
+      ]
+    }
+  ]
+}

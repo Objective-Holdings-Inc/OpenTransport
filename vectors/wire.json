@@ -1,0 +1,2348 @@
+{
+  "$schema": "./vectors.schema.json",
+  "spec": "opentransport-vectors/1",
+  "file": "wire.json",
+  "status": "complete",
+  "cases": [
+    {
+      "id": "boolean.golden.true",
+      "kind": "boolean",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-001",
+        "OT-WIRE-400"
+      ],
+      "value": {
+        "bool": true
+      },
+      "msgpack": "c3",
+      "json": "true",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "boolean.golden.false",
+      "kind": "boolean",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-400"
+      ],
+      "value": {
+        "bool": false
+      },
+      "msgpack": "c2",
+      "json": "false",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "boolean.refuse.int-family",
+      "kind": "boolean",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-400"
+      ],
+      "wire": "msgpack",
+      "input": "01",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "boolean.refuse.quoted",
+      "kind": "boolean",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-400"
+      ],
+      "wire": "json",
+      "input": "\u0022true\u0022",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "boolean.refuse.never-used-marker-c1",
+      "kind": "boolean",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-010"
+      ],
+      "wire": "msgpack",
+      "input": "c1",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.golden.empty",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": ""
+      },
+      "msgpack": "a0",
+      "json": "\u0022\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.ascii",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "hello"
+      },
+      "msgpack": "a568656c6c6f",
+      "json": "\u0022hello\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.quote-and-backslash",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-022",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "a\u0022b\\c"
+      },
+      "msgpack": "a56122625c63",
+      "json": "\u0022a\\\u0022b\\\\c\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.named-control-escapes",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-022",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "\b\t\n\f\r"
+      },
+      "msgpack": "a508090a0c0d",
+      "json": "\u0022\\b\\t\\n\\f\\r\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.control-u001f",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-022",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "\u001F\u0000"
+      },
+      "msgpack": "a21f00",
+      "json": "\u0022\\u001f\\u0000\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.delete-and-solidus-raw",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-022",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "\u007F/"
+      },
+      "msgpack": "a27f2f",
+      "json": "\u0022\u007F/\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.latin-accent",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-014",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "h\u00E9llo"
+      },
+      "msgpack": "a668c3a96c6c6f",
+      "json": "\u0022h\u00E9llo\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.supplementary-plane",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-014",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "\uD83D\uDE00"
+      },
+      "msgpack": "a4f09f9880",
+      "json": "\u0022\uD83D\uDE00\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.line-separator-raw",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-014",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "\u2028"
+      },
+      "msgpack": "a3e280a8",
+      "json": "\u0022\u2028\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.fixstr-maximum-31-bytes",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "msgpack": "bf61616161616161616161616161616161616161616161616161616161616161",
+      "json": "\u0022aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.str8-32-bytes",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "msgpack": "d9206262626262626262626262626262626262626262626262626262626262626262",
+      "json": "\u0022bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.golden.str16-256-bytes",
+      "kind": "string",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-401"
+      ],
+      "value": {
+        "text": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "msgpack": "da010063636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363",
+      "json": "\u0022cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.refuse.non-shortest-str8-header",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "d90568656c6c6f",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.bin-family",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-401"
+      ],
+      "wire": "msgpack",
+      "input": "c40161",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.overlong-utf8",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-014"
+      ],
+      "wire": "msgpack",
+      "input": "a2c080",
+      "reason": "invalid-utf8",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.encoded-surrogate",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-014"
+      ],
+      "wire": "msgpack",
+      "input": "a3eda080",
+      "reason": "invalid-utf8",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.above-u10ffff",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-014"
+      ],
+      "wire": "msgpack",
+      "input": "a4f4908080",
+      "reason": "invalid-utf8",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.truncated-sequence",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-014"
+      ],
+      "wire": "msgpack",
+      "input": "a2e282",
+      "reason": "invalid-utf8",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.declared-longer-than-body",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "a5616263",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.trailing-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "a16100",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.escaped-solidus",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-022"
+      ],
+      "wire": "json",
+      "input": "\u0022a\\/b\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.refuse.needless-unicode-escape",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-022"
+      ],
+      "wire": "json",
+      "input": "\u0022\\u0041\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.refuse.uppercase-hex-escape",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-022"
+      ],
+      "wire": "json",
+      "input": "\u0022\\u001F\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.refuse.escaped-surrogate",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-022",
+        "OT-WIRE-024"
+      ],
+      "wire": "json",
+      "input": "\u0022\\ud800\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.refuse.raw-control-character",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-022"
+      ],
+      "wire": "json",
+      "input": "\u0022a\nb\u0022",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.byte-order-mark",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020"
+      ],
+      "wire": "json",
+      "input": "\uFEFF\u0022a\u0022",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.invalid-utf8-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-014",
+        "OT-WIRE-024"
+      ],
+      "wire": "json",
+      "inputHex": "22ff22",
+      "reason": "invalid-utf8",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "string.refuse.number",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-401"
+      ],
+      "wire": "json",
+      "input": "1",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.write-refuse.unpaired-surrogate",
+      "kind": "string",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-024"
+      ],
+      "value": {
+        "utf16": "fffd"
+      },
+      "reason": "unpaired-surrogate",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.golden.empty",
+      "kind": "bytes",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-402",
+        "OT-WIRE-403"
+      ],
+      "value": {
+        "bytes": ""
+      },
+      "msgpack": "c400",
+      "json": "\u0022\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.golden.one-byte",
+      "kind": "bytes",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-402",
+        "OT-WIRE-403"
+      ],
+      "value": {
+        "bytes": "41"
+      },
+      "msgpack": "c40141",
+      "json": "\u0022QQ==\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.golden.two-bytes",
+      "kind": "bytes",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-402",
+        "OT-WIRE-403"
+      ],
+      "value": {
+        "bytes": "4142"
+      },
+      "msgpack": "c4024142",
+      "json": "\u0022QUI=\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.golden.three-bytes",
+      "kind": "bytes",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-402",
+        "OT-WIRE-403"
+      ],
+      "value": {
+        "bytes": "414243"
+      },
+      "msgpack": "c403414243",
+      "json": "\u0022QUJD\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.golden.all-alphabet-characters",
+      "kind": "bytes",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-402",
+        "OT-WIRE-403"
+      ],
+      "value": {
+        "bytes": "fbffbf00ff"
+      },
+      "msgpack": "c405fbffbf00ff",
+      "json": "\u0022\u002B/\u002B/AP8=\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.golden.bin16-256-bytes",
+      "kind": "bytes",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-402",
+        "OT-WIRE-403"
+      ],
+      "value": {
+        "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+      },
+      "msgpack": "c50100000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "json": "\u0022AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0\u002BP0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn\u002BAgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq\u002BwsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5\u002Bjp6uvs7e7v8PHy8/T19vf4\u002Bfr7/P3\u002B/w==\u0022",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.refuse.str-family",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-402"
+      ],
+      "wire": "msgpack",
+      "input": "a141",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.array-of-integers-msgpack",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-402"
+      ],
+      "wire": "msgpack",
+      "input": "9141",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.non-shortest-bin16",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "c5000141",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.declared-longer-than-body",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "c40341",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.unpadded",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-403"
+      ],
+      "wire": "json",
+      "input": "\u0022QQ\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.refuse.url-safe-alphabet",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-403"
+      ],
+      "wire": "json",
+      "input": "\u0022-_8=\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.refuse.whitespace",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-403"
+      ],
+      "wire": "json",
+      "input": "\u0022QQ ==\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.refuse.nonzero-unused-bits",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-403"
+      ],
+      "wire": "json",
+      "input": "\u0022QR==\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet",
+        "node"
+      ]
+    },
+    {
+      "id": "bytes.refuse.array-of-integers-json",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-402"
+      ],
+      "wire": "json",
+      "input": "[65]",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.golden.nil",
+      "kind": "uuid",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-404",
+        "OT-WIRE-405"
+      ],
+      "value": {
+        "text": "00000000-0000-0000-0000-000000000000"
+      },
+      "msgpack": "d81100000000000000000000000000000000",
+      "json": "\u002200000000-0000-0000-0000-000000000000\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.golden.max",
+      "kind": "uuid",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-404",
+        "OT-WIRE-405"
+      ],
+      "value": {
+        "text": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "msgpack": "d811ffffffffffffffffffffffffffffffff",
+      "json": "\u0022ffffffff-ffff-ffff-ffff-ffffffffffff\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.golden.version-4",
+      "kind": "uuid",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-404",
+        "OT-WIRE-405"
+      ],
+      "value": {
+        "text": "123e4567-e89b-42d3-a456-426614174000"
+      },
+      "msgpack": "d811123e4567e89b42d3a456426614174000",
+      "json": "\u0022123e4567-e89b-42d3-a456-426614174000\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.golden.version-7",
+      "kind": "uuid",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-404",
+        "OT-WIRE-405"
+      ],
+      "value": {
+        "text": "01934f3c-8a2b-7c4d-9e1f-0a1b2c3d4e5f"
+      },
+      "msgpack": "d81101934f3c8a2b7c4d9e1f0a1b2c3d4e5f",
+      "json": "\u002201934f3c-8a2b-7c4d-9e1f-0a1b2c3d4e5f\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.golden.byte-order-check",
+      "kind": "uuid",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-404",
+        "OT-WIRE-405"
+      ],
+      "value": {
+        "text": "00010203-0405-0607-0809-0a0b0c0d0e0f"
+      },
+      "msgpack": "d811000102030405060708090a0b0c0d0e0f",
+      "json": "\u002200010203-0405-0607-0809-0a0b0c0d0e0f\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.string-form",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-404"
+      ],
+      "wire": "msgpack",
+      "input": "d92431323365343536372d653839622d343264332d613435362d343236363134313734303030",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.other-ext-code",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d81200000000000000000000000000000000",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.retired-ext-code",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-013"
+      ],
+      "wire": "msgpack",
+      "input": "d81000000000000000000000000000000000",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.fixext-8-width",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d7110000000000000000",
+      "reason": "length",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.under-read",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d811000000000000000000000000000000",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.uppercase",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-405"
+      ],
+      "wire": "json",
+      "input": "\u0022123E4567-E89B-42D3-A456-426614174000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.braces",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-405"
+      ],
+      "wire": "json",
+      "input": "\u0022{123e4567-e89b-42d3-a456-426614174000}\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.no-hyphens",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-405"
+      ],
+      "wire": "json",
+      "input": "\u0022123e4567e89b42d3a456426614174000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.urn-prefix",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-405"
+      ],
+      "wire": "json",
+      "input": "\u0022urn:uuid:123e4567-e89b-42d3-a456-426614174000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uuid.refuse.hyphens-misplaced",
+      "kind": "uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-405"
+      ],
+      "wire": "json",
+      "input": "\u0022123e45-67e89b-42d3-a456-426614174000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.utc",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "value": {
+        "text": "2026-11-15T14:30:00.000000Z"
+      },
+      "msgpack": "bb323032362d31312d31355431343a33303a30302e3030303030305a",
+      "json": "\u00222026-11-15T14:30:00.000000Z\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.offset-plus-05-30",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "value": {
+        "text": "2026-11-15T14:30:00.123456\u002B05:30"
+      },
+      "msgpack": "d920323032362d31312d31355431343a33303a30302e3132333435362b30353a3330",
+      "json": "\u00222026-11-15T14:30:00.123456\u002B05:30\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.offset-minus-05",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "value": {
+        "text": "2026-11-15T09:30:00.000000-05:00"
+      },
+      "msgpack": "d920323032362d31312d31355430393a33303a30302e3030303030302d30353a3030",
+      "json": "\u00222026-11-15T09:30:00.000000-05:00\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.offset-plus-14",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "value": {
+        "text": "2026-11-15T14:30:00.000000\u002B14:00"
+      },
+      "msgpack": "d920323032362d31312d31355431343a33303a30302e3030303030302b31343a3030",
+      "json": "\u00222026-11-15T14:30:00.000000\u002B14:00\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.offset-minus-14",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "value": {
+        "text": "2026-11-15T14:30:00.000000-14:00"
+      },
+      "msgpack": "d920323032362d31312d31355431343a33303a30302e3030303030302d31343a3030",
+      "json": "\u00222026-11-15T14:30:00.000000-14:00\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.year-1-minimum",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410",
+        "OT-WIRE-411"
+      ],
+      "value": {
+        "text": "0001-01-01T00:00:00.000000Z"
+      },
+      "msgpack": "bb303030312d30312d30315430303a30303a30302e3030303030305a",
+      "json": "\u00220001-01-01T00:00:00.000000Z\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.year-9999-maximum",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410",
+        "OT-WIRE-411"
+      ],
+      "value": {
+        "text": "9999-12-31T23:59:59.999999Z"
+      },
+      "msgpack": "bb393939392d31322d33315432333a35393a35392e3939393939395a",
+      "json": "\u00229999-12-31T23:59:59.999999Z\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.golden.leap-day",
+      "kind": "datetime",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "value": {
+        "text": "2024-02-29T12:00:00.000000Z"
+      },
+      "msgpack": "bb323032342d30322d32395431323a30303a30302e3030303030305a",
+      "json": "\u00222024-02-29T12:00:00.000000Z\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.missing-offset",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00.000000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.plus-zero-offset",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00.000000\u002B00:00\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.minus-zero-offset",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00.000000-00:00\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.offset-beyond-14",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00.000000\u002B14:01\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.no-fraction",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.seven-fraction-digits",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00.0000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.lowercase-t",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15t14:30:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.lowercase-z",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T14:30:00.000000z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.space-separator",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15 14:30:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.hour-24",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T24:00:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.second-60",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T23:59:60.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.basic-form",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u002220261115T143000.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.week-date",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-W46-7T14:30:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.ordinal-date",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-319T14:30:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.nonexistent-date",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-410"
+      ],
+      "wire": "json",
+      "input": "\u00222026-02-29T14:30:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.instant-before-year-1",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-411"
+      ],
+      "wire": "json",
+      "input": "\u00220001-01-01T00:00:00.000000\u002B01:00\u0022",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.integer-ticks",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-414"
+      ],
+      "wire": "msgpack",
+      "input": "cf0000000000000000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.refuse.timestamp-extension",
+      "kind": "datetime",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-414"
+      ],
+      "wire": "msgpack",
+      "input": "d6ff00000000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "datetime.write-refuse.sub-microsecond",
+      "kind": "datetime",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-415"
+      ],
+      "value": {
+        "text": "2026-11-15T14:30:00.0000005Z"
+      },
+      "reason": "sub-microsecond",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.golden.year-1-minimum",
+      "kind": "date",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "value": {
+        "text": "0001-01-01"
+      },
+      "msgpack": "aa303030312d30312d3031",
+      "json": "\u00220001-01-01\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.golden.year-9999-maximum",
+      "kind": "date",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "value": {
+        "text": "9999-12-31"
+      },
+      "msgpack": "aa393939392d31322d3331",
+      "json": "\u00229999-12-31\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.golden.leap-day",
+      "kind": "date",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "value": {
+        "text": "2024-02-29"
+      },
+      "msgpack": "aa323032342d30322d3239",
+      "json": "\u00222024-02-29\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.golden.ordinary",
+      "kind": "date",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "value": {
+        "text": "2026-11-15"
+      },
+      "msgpack": "aa323032362d31312d3135",
+      "json": "\u00222026-11-15\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.with-time",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15T00:00:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.with-offset",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-15Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.february-29-not-leap",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u00222026-02-29\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.month-13",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u00222026-13-01\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.november-31",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u00222026-11-31\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.year-zero",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u00220000-01-01\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.basic-form",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-412"
+      ],
+      "wire": "json",
+      "input": "\u002220261115\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "date.refuse.day-number-integer",
+      "kind": "date",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-414"
+      ],
+      "wire": "msgpack",
+      "input": "ce000b4a5e",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.golden.midnight",
+      "kind": "time",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "value": {
+        "text": "00:00:00.000000"
+      },
+      "msgpack": "af30303a30303a30302e303030303030",
+      "json": "\u002200:00:00.000000\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.golden.last-microsecond",
+      "kind": "time",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "value": {
+        "text": "23:59:59.999999"
+      },
+      "msgpack": "af32333a35393a35392e393939393939",
+      "json": "\u002223:59:59.999999\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.golden.half-past-nine",
+      "kind": "time",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "value": {
+        "text": "09:30:00.000000"
+      },
+      "msgpack": "af30393a33303a30302e303030303030",
+      "json": "\u002209:30:00.000000\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.golden.with-fraction",
+      "kind": "time",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "value": {
+        "text": "12:34:56.789012"
+      },
+      "msgpack": "af31323a33343a35362e373839303132",
+      "json": "\u002212:34:56.789012\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.offset",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "wire": "json",
+      "input": "\u002209:30:00.000000Z\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.no-fraction",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "wire": "json",
+      "input": "\u002209:30:00\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.seven-fraction-digits",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "wire": "json",
+      "input": "\u002209:30:00.0000000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.hour-24",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "wire": "json",
+      "input": "\u002224:00:00.000000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.second-60",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "wire": "json",
+      "input": "\u002223:59:60.000000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.minute-60",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-413"
+      ],
+      "wire": "json",
+      "input": "\u002209:60:00.000000\u0022",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.refuse.tick-count-integer",
+      "kind": "time",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-414"
+      ],
+      "wire": "msgpack",
+      "input": "cf0000000000000000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "time.write-refuse.sub-microsecond",
+      "kind": "time",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-415"
+      ],
+      "value": {
+        "text": "09:30:00.0000005"
+      },
+      "reason": "sub-microsecond",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.golden.empty",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-510"
+      ],
+      "value": {
+        "items": []
+      },
+      "msgpack": "90",
+      "json": "[]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.golden.strings-in-order",
+      "kind": "list",
+      "slot": "list\u003Cstring\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-510"
+      ],
+      "value": {
+        "items": [
+          {
+            "text": "b"
+          },
+          {
+            "text": "a"
+          },
+          {
+            "text": "b"
+          }
+        ]
+      },
+      "msgpack": "93a162a161a162",
+      "json": "[\u0022b\u0022,\u0022a\u0022,\u0022b\u0022]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.golden.array16-header-16-items",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-510"
+      ],
+      "value": {
+        "items": [
+          {
+            "int": "0"
+          },
+          {
+            "int": "1"
+          },
+          {
+            "int": "2"
+          },
+          {
+            "int": "3"
+          },
+          {
+            "int": "4"
+          },
+          {
+            "int": "5"
+          },
+          {
+            "int": "6"
+          },
+          {
+            "int": "7"
+          },
+          {
+            "int": "8"
+          },
+          {
+            "int": "9"
+          },
+          {
+            "int": "10"
+          },
+          {
+            "int": "11"
+          },
+          {
+            "int": "12"
+          },
+          {
+            "int": "13"
+          },
+          {
+            "int": "14"
+          },
+          {
+            "int": "15"
+          }
+        ]
+      },
+      "msgpack": "dc0010000102030405060708090a0b0c0d0e0f",
+      "json": "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.golden.depth-64",
+      "kind": "list",
+      "slot": "list\u003Cjson\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-510",
+        "OT-WIRE-600"
+      ],
+      "value": {
+        "nested": 64
+      },
+      "msgpack": "91919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919190",
+      "json": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.object-for-array",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-510"
+      ],
+      "wire": "json",
+      "input": "{}",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.non-shortest-array16-header",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "dc00020102",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.declared-more-items-than-bytes",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "9301",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.depth-65",
+      "kind": "list",
+      "slot": "list\u003Cjson\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-600"
+      ],
+      "wire": "msgpack",
+      "input": "9191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919190",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.array32-count-exceeds-body",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "ddffffffff01",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.golden.empty",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-511"
+      ],
+      "value": {
+        "members": []
+      },
+      "msgpack": "80",
+      "json": "{}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.golden.two-keys",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-511"
+      ],
+      "value": {
+        "members": [
+          {
+            "name": "a",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "b",
+            "value": {
+              "int": "2"
+            }
+          }
+        ]
+      },
+      "msgpack": "82a16101a16202",
+      "json": "{\u0022a\u0022:1,\u0022b\u0022:2}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.golden.keys-in-utf8-byte-order",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-511"
+      ],
+      "value": {
+        "members": [
+          {
+            "name": "B",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "a",
+            "value": {
+              "int": "2"
+            }
+          },
+          {
+            "name": "\uFF21",
+            "value": {
+              "int": "3"
+            }
+          },
+          {
+            "name": "\uD801\uDC00",
+            "value": {
+              "int": "4"
+            }
+          }
+        ]
+      },
+      "msgpack": "84a14201a16102a3efbca103a4f090908004",
+      "json": "{\u0022B\u0022:1,\u0022a\u0022:2,\u0022\uFF21\u0022:3,\u0022\uD801\uDC00\u0022:4}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.golden.map16-header-16-entries",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-511"
+      ],
+      "value": {
+        "members": [
+          {
+            "name": "k00",
+            "value": {
+              "int": "0"
+            }
+          },
+          {
+            "name": "k01",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "k02",
+            "value": {
+              "int": "2"
+            }
+          },
+          {
+            "name": "k03",
+            "value": {
+              "int": "3"
+            }
+          },
+          {
+            "name": "k04",
+            "value": {
+              "int": "4"
+            }
+          },
+          {
+            "name": "k05",
+            "value": {
+              "int": "5"
+            }
+          },
+          {
+            "name": "k06",
+            "value": {
+              "int": "6"
+            }
+          },
+          {
+            "name": "k07",
+            "value": {
+              "int": "7"
+            }
+          },
+          {
+            "name": "k08",
+            "value": {
+              "int": "8"
+            }
+          },
+          {
+            "name": "k09",
+            "value": {
+              "int": "9"
+            }
+          },
+          {
+            "name": "k10",
+            "value": {
+              "int": "10"
+            }
+          },
+          {
+            "name": "k11",
+            "value": {
+              "int": "11"
+            }
+          },
+          {
+            "name": "k12",
+            "value": {
+              "int": "12"
+            }
+          },
+          {
+            "name": "k13",
+            "value": {
+              "int": "13"
+            }
+          },
+          {
+            "name": "k14",
+            "value": {
+              "int": "14"
+            }
+          },
+          {
+            "name": "k15",
+            "value": {
+              "int": "15"
+            }
+          }
+        ]
+      },
+      "msgpack": "de0010a36b303000a36b303101a36b303202a36b303303a36b303404a36b303505a36b303606a36b303707a36b303808a36b303909a36b31300aa36b31310ba36b31320ca36b31330da36b31340ea36b31350f",
+      "json": "{\u0022k00\u0022:0,\u0022k01\u0022:1,\u0022k02\u0022:2,\u0022k03\u0022:3,\u0022k04\u0022:4,\u0022k05\u0022:5,\u0022k06\u0022:6,\u0022k07\u0022:7,\u0022k08\u0022:8,\u0022k09\u0022:9,\u0022k10\u0022:10,\u0022k11\u0022:11,\u0022k12\u0022:12,\u0022k13\u0022:13,\u0022k14\u0022:14,\u0022k15\u0022:15}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.duplicate-key-msgpack",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-021",
+        "OT-WIRE-511"
+      ],
+      "wire": "msgpack",
+      "input": "82a16101a16102",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.duplicate-key-json",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-021",
+        "OT-WIRE-511"
+      ],
+      "wire": "json",
+      "input": "{\u0022a\u0022:1,\u0022a\u0022:2}",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.keys-out-of-order",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-511"
+      ],
+      "wire": "msgpack",
+      "input": "82a16201a16102",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.utf16-order-not-utf8-order",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-511"
+      ],
+      "wire": "json",
+      "input": "{\u0022\uD801\uDC00\u0022:1,\u0022\uFF21\u0022:2}",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.integer-key",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-511"
+      ],
+      "wire": "msgpack",
+      "input": "810101",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.array-for-object",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-511"
+      ],
+      "wire": "json",
+      "input": "[]",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.golden.string-null",
+      "kind": "nullable",
+      "slot": "nullable\u003Cstring\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-550"
+      ],
+      "value": {
+        "null": true
+      },
+      "msgpack": "c0",
+      "json": "null",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.golden.string-present",
+      "kind": "nullable",
+      "slot": "nullable\u003Cstring\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-550"
+      ],
+      "value": {
+        "text": "x"
+      },
+      "msgpack": "a178",
+      "json": "\u0022x\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.refuse.int-for-string",
+      "kind": "nullable",
+      "slot": "nullable\u003Cstring\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-550"
+      ],
+      "wire": "msgpack",
+      "input": "01",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.refuse.number-for-boolean",
+      "kind": "nullable",
+      "slot": "nullable\u003Cboolean\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-550"
+      ],
+      "wire": "json",
+      "input": "0",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    }
+  ]
+}

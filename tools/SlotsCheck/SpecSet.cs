@@ -11,7 +11,9 @@ internal sealed record SpecSet(
     string ProtocolMarkdown,
     string ManifestJson,
     string VectorsSchema,
-    IReadOnlyDictionary<string, string> VectorFiles
+    IReadOnlyDictionary<string, string> VectorFiles,
+    string DiagnosticsJson,
+    string DiagnosticsSchema
 )
 {
     /// <summary>Reads the spec files from a repository root.</summary>
@@ -21,7 +23,14 @@ internal sealed record SpecSet(
         foreach (var path in Directory.GetFiles(Path.Combine(root, "vectors"), "*.json"))
         {
             var name = Path.GetFileName(path);
-            if (name is "manifest.json" or "vectors.schema.json")
+            if (
+                name
+                is "manifest.json"
+                    or "vectors.schema.json"
+                    or "fixture.opentransport.json"
+                    or "generator-diagnostics.json"
+                    or "generator-diagnostics.schema.json"
+            )
             {
                 continue;
             }
@@ -35,7 +44,9 @@ internal sealed record SpecSet(
             File.ReadAllText(Path.Combine(root, "spec", "protocol.md")),
             File.ReadAllText(Path.Combine(root, "vectors", "manifest.json")),
             File.ReadAllText(Path.Combine(root, "vectors", "vectors.schema.json")),
-            vectorFiles
+            vectorFiles,
+            File.ReadAllText(Path.Combine(root, "vectors", "generator-diagnostics.json")),
+            File.ReadAllText(Path.Combine(root, "vectors", "generator-diagnostics.schema.json"))
         );
     }
 

@@ -1,0 +1,455 @@
+{
+  "spec": "opentransport-fixture/1",
+  "types": [
+    {
+      "name": "Flat5",
+      "entry": "object",
+      "members": [
+        {
+          "name": "gamma",
+          "type": "string",
+          "position": 4
+        },
+        {
+          "name": "epsilon",
+          "type": "nullable\u003Cint32\u003E",
+          "position": 3
+        },
+        {
+          "name": "delta",
+          "type": "binary16",
+          "position": 2
+        },
+        {
+          "name": "beta",
+          "type": "nullable\u003Cstring\u003E",
+          "position": 1
+        },
+        {
+          "name": "alpha",
+          "type": "int32",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Ordered",
+      "entry": "object",
+      "members": [
+        {
+          "name": "zeta",
+          "type": "int32",
+          "order": 2,
+          "position": 1
+        },
+        {
+          "name": "beta",
+          "type": "string",
+          "order": 0,
+          "position": 0
+        },
+        {
+          "name": "alpha",
+          "type": "int32",
+          "position": 3
+        },
+        {
+          "name": "mid",
+          "type": "nullable\u003Cstring\u003E",
+          "position": 4
+        },
+        {
+          "name": "aB",
+          "type": "boolean",
+          "position": 2
+        }
+      ]
+    },
+    {
+      "name": "Root",
+      "entry": "object",
+      "members": [
+        {
+          "name": "kind",
+          "type": "string",
+          "position": 1
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "order": 1,
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Mid",
+      "entry": "object",
+      "parent": "Root",
+      "members": [
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "position": 2
+        }
+      ]
+    },
+    {
+      "name": "Leaf",
+      "entry": "object",
+      "parent": "Mid",
+      "members": [
+        {
+          "name": "title",
+          "type": "string",
+          "position": 5
+        },
+        {
+          "name": "zoom",
+          "type": "nullable\u003Cint32\u003E",
+          "order": 1,
+          "position": 3
+        },
+        {
+          "name": "note",
+          "type": "nullable\u003Cstring\u003E",
+          "position": 4
+        }
+      ]
+    },
+    {
+      "name": "Holder",
+      "entry": "object",
+      "members": [
+        {
+          "name": "rows",
+          "type": "list\u003CFlat5\u003E",
+          "position": 2
+        },
+        {
+          "name": "leaf",
+          "type": "nullable\u003CLeaf\u003E",
+          "position": 1
+        },
+        {
+          "name": "flat",
+          "type": "Flat5",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Page",
+      "entry": "object",
+      "parameters": [
+        "T"
+      ],
+      "members": [
+        {
+          "name": "total",
+          "type": "int32",
+          "position": 2
+        },
+        {
+          "name": "next",
+          "type": "nullable\u003Cstring\u003E",
+          "position": 1
+        },
+        {
+          "name": "items",
+          "type": "list\u003CT\u003E",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Pair2",
+      "entry": "object",
+      "members": [
+        {
+          "name": "second",
+          "type": "string",
+          "position": 1
+        },
+        {
+          "name": "first",
+          "type": "string",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Wide16",
+      "entry": "object",
+      "members": [
+        {
+          "name": "m15",
+          "type": "int8",
+          "position": 15
+        },
+        {
+          "name": "m14",
+          "type": "int8",
+          "position": 14
+        },
+        {
+          "name": "m13",
+          "type": "int8",
+          "position": 13
+        },
+        {
+          "name": "m12",
+          "type": "int8",
+          "position": 12
+        },
+        {
+          "name": "m11",
+          "type": "int8",
+          "position": 11
+        },
+        {
+          "name": "m10",
+          "type": "int8",
+          "position": 10
+        },
+        {
+          "name": "m09",
+          "type": "int8",
+          "position": 9
+        },
+        {
+          "name": "m08",
+          "type": "int8",
+          "position": 8
+        },
+        {
+          "name": "m07",
+          "type": "int8",
+          "position": 7
+        },
+        {
+          "name": "m06",
+          "type": "int8",
+          "position": 6
+        },
+        {
+          "name": "m05",
+          "type": "int8",
+          "position": 5
+        },
+        {
+          "name": "m04",
+          "type": "int8",
+          "position": 4
+        },
+        {
+          "name": "m03",
+          "type": "int8",
+          "position": 3
+        },
+        {
+          "name": "m02",
+          "type": "int8",
+          "position": 2
+        },
+        {
+          "name": "m01",
+          "type": "int8",
+          "position": 1
+        },
+        {
+          "name": "m00",
+          "type": "int8",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Wide15",
+      "entry": "object",
+      "members": [
+        {
+          "name": "m14",
+          "type": "int8",
+          "position": 14
+        },
+        {
+          "name": "m13",
+          "type": "int8",
+          "position": 13
+        },
+        {
+          "name": "m12",
+          "type": "int8",
+          "position": 12
+        },
+        {
+          "name": "m11",
+          "type": "int8",
+          "position": 11
+        },
+        {
+          "name": "m10",
+          "type": "int8",
+          "position": 10
+        },
+        {
+          "name": "m09",
+          "type": "int8",
+          "position": 9
+        },
+        {
+          "name": "m08",
+          "type": "int8",
+          "position": 8
+        },
+        {
+          "name": "m07",
+          "type": "int8",
+          "position": 7
+        },
+        {
+          "name": "m06",
+          "type": "int8",
+          "position": 6
+        },
+        {
+          "name": "m05",
+          "type": "int8",
+          "position": 5
+        },
+        {
+          "name": "m04",
+          "type": "int8",
+          "position": 4
+        },
+        {
+          "name": "m03",
+          "type": "int8",
+          "position": 3
+        },
+        {
+          "name": "m02",
+          "type": "int8",
+          "position": 2
+        },
+        {
+          "name": "m01",
+          "type": "int8",
+          "position": 1
+        },
+        {
+          "name": "m00",
+          "type": "int8",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Empty",
+      "entry": "object",
+      "members": []
+    },
+    {
+      "name": "Circle",
+      "entry": "object",
+      "members": [
+        {
+          "name": "radius",
+          "type": "int32",
+          "position": 1
+        },
+        {
+          "name": "label",
+          "type": "nullable\u003Cstring\u003E",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Square",
+      "entry": "object",
+      "members": [
+        {
+          "name": "side",
+          "type": "int32",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Shape",
+      "entry": "union",
+      "cases": [
+        {
+          "id": "circle",
+          "type": "Circle",
+          "tag": 0
+        },
+        {
+          "id": "square",
+          "type": "Square",
+          "tag": 1
+        }
+      ]
+    },
+    {
+      "name": "Color",
+      "entry": "enum",
+      "underlying": "int32",
+      "members": [
+        {
+          "name": "red",
+          "value": "1"
+        },
+        {
+          "name": "green",
+          "value": "2"
+        },
+        {
+          "name": "blue",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "name": "Level",
+      "entry": "enum",
+      "underlying": "int8",
+      "members": [
+        {
+          "name": "low",
+          "value": "-1"
+        },
+        {
+          "name": "normal",
+          "value": "0"
+        },
+        {
+          "name": "high",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "name": "Permission",
+      "entry": "enum",
+      "underlying": "uint8",
+      "flags": true,
+      "members": [
+        {
+          "name": "read",
+          "value": "1"
+        },
+        {
+          "name": "write",
+          "value": "2"
+        },
+        {
+          "name": "execute",
+          "value": "4"
+        }
+      ]
+    }
+  ]
+}

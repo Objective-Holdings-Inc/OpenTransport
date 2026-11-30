@@ -1,0 +1,3223 @@
+{
+  "$schema": "./vectors.schema.json",
+  "spec": "opentransport-vectors/1",
+  "file": "decimal-arith.json",
+  "status": "complete",
+  "cases": [
+    {
+      "id": "decimal128.golden.add-cohort-takes-smaller-exponent",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "300",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-zeros",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-negative",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "15",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "25",
+          "exponent": -2
+        }
+      ],
+      "result": {
+        "sign": 1,
+        "coefficient": "125",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-to-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        },
+        {
+          "sign": 1,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-exponent-gap",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 10
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "10000000001",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-thirty-four-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999998",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999999999999999999999999999999",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-exponent-keeps-two-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": 33
+        },
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": 33
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "10",
+        "exponent": 33
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-max-value-and-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 6111
+        },
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999999999999999999999999999999",
+        "exponent": 6111
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-money",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "123456789",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "11",
+          "exponent": -2
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "123456800",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-two-negatives",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": -1
+        },
+        {
+          "sign": 1,
+          "coefficient": "2",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 1,
+        "coefficient": "3",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-thirty-four-digit-fraction",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "3141592653589793238462643383279503",
+          "exponent": -33
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "4141592653589793238462643383279503",
+        "exponent": -33
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.add-min-subnormal",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -6176
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -6176
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "2",
+        "exponent": -6176
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-same-value-other-cohort",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-money",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "10",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "999",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-below-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "3",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 1,
+        "coefficient": "2",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-max-value-from-itself",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 6111
+        },
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 6111
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": 6111
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-exponent-gap",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 3
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "999",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-from-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 1,
+        "coefficient": "15",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-cents",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "10000",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "9999",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.subtract-thirty-four-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999999999999999999999999999998",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-keeps-sum-of-exponents",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "110",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "3",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "330",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-two-places-each",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "100",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "100",
+          "exponent": -2
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "10000",
+        "exponent": -4
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-negative",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "2",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "35",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 1,
+        "coefficient": "70",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-fractions",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-large-coefficient",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "12345678901234567",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "2",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "24691357802469134",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-by-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-tiny-exponents",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -3000
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -3000
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -6000
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-to-ten-pow-34",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "100000000000000000",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "100000000000000000",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "1000000000000000000000000000000000",
+        "exponent": 1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-decimal-places",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "225",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-two-negatives",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-large-exponents",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 3000
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 3000
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": 6000
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.multiply-thirty-two-nines",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "99999999999999999999999999999999",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "10",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "sign": 0,
+        "coefficient": "999999999999999999999999999999990",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-ten-by-four",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "10",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "4",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "250",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-one-third",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "3",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -4
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "3333",
+        "exponent": -4
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-two-thirds",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "2",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "3",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -4
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "6667",
+        "exponent": -4
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-tie-to-even",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "12",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-tie-away-from-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "AwayFromZero",
+      "result": {
+        "sign": 0,
+        "coefficient": "13",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-tie-toward-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToZero",
+      "result": {
+        "sign": 0,
+        "coefficient": "12",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-tie-toward-positive-infinity",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToPositiveInfinity",
+      "result": {
+        "sign": 0,
+        "coefficient": "13",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-negative-toward-negative-infinity",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToNegativeInfinity",
+      "result": {
+        "sign": 1,
+        "coefficient": "13",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-negative-tie-to-even",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 1,
+        "coefficient": "12",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-exact-three-places",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "8",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -3
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "125",
+        "exponent": -3
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-to-integer-even-down",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "2",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "2",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-to-integer-even-up",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "7",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "2",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "4",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-hundred-by-three",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "100",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "3",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "3333",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.divide-by-million",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1000000",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -6
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -6
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.round-half-even-two-to-up",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "round",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "25",
+          "exponent": -1
+        },
+        {
+          "int": "0"
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "2",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.round-half-away",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "round",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "25",
+          "exponent": -1
+        },
+        {
+          "int": "0"
+        }
+      ],
+      "mode": "AwayFromZero",
+      "result": {
+        "sign": 0,
+        "coefficient": "3",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.round-two-places",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "round",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "12345",
+          "exponent": -4
+        },
+        {
+          "int": "2"
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "123",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.round-never-extends",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "round",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        },
+        {
+          "int": "4"
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "15",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.quantize-two-places",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "12345",
+          "exponent": -4
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "123",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.quantize-extends-with-zeros",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -4
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "15000",
+        "exponent": -4
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.quantize-half-away",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": -3
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "AwayFromZero",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.quantize-to-positive-exponent",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "12345678",
+          "exponent": -4
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 2
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "12",
+        "exponent": 2
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.quantize-carries-to-hundred",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "995",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "mode": "ToEven",
+      "result": {
+        "sign": 0,
+        "coefficient": "100",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.quantize-ceiling",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "4",
+          "exponent": -1
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        }
+      ],
+      "mode": "ToPositiveInfinity",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.compare-cohort-members-equal",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "compare",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "result": {
+        "int": "0"
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.compare-less",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "compare",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "2",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "int": "-1"
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.compare-negative-greater",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "compare",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 1,
+          "coefficient": "2",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "int": "1"
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.compare-zero-cohort",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "compare",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": -2
+        },
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        }
+      ],
+      "result": {
+        "int": "0"
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.add-inexact-at-34-digits",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 33
+        },
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": -1
+        }
+      ],
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.add-inexact-35-digits",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": -1
+        }
+      ],
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.add-overflow",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "add",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 6111
+        },
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 6111
+        }
+      ],
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.subtract-inexact",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "subtract",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 34
+        },
+        {
+          "sign": 0,
+          "coefficient": "5",
+          "exponent": -1
+        }
+      ],
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.multiply-inexact",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "9",
+          "exponent": 0
+        }
+      ],
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.multiply-overflow",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999999999999999999999",
+          "exponent": 6111
+        },
+        {
+          "sign": 0,
+          "coefficient": "10",
+          "exponent": 0
+        }
+      ],
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.multiply-underflow",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "multiply",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -6176
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -1
+        }
+      ],
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.divide-by-zero",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.divide-zero-by-zero",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.divide-negative-by-zero",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "1",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -2
+        }
+      ],
+      "mode": "ToEven",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.divide-quotient-too-wide",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "divide",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 30
+        },
+        {
+          "sign": 0,
+          "coefficient": "3",
+          "exponent": 0
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -10
+        }
+      ],
+      "mode": "ToEven",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.quantize-coefficient-too-wide",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "quantize",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 30
+        },
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -10
+        }
+      ],
+      "mode": "ToEven",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal64-simple",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "result": {
+        "sign": 0,
+        "coefficient": "15",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal64-sixteen-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999999999999",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal64-max-exponent",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 369
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": 369
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal64-min-exponent",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -398
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -398
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal32-cohort-kept",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "result": {
+        "sign": 0,
+        "coefficient": "150",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal32-seven-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-decimal32-min-exponent",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -101
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -101
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-decimal64-simple",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "15",
+          "exponent": -1
+        }
+      ],
+      "from": "decimal64",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "15",
+        "exponent": -1
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-decimal64-max-value",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999999999999",
+          "exponent": 369
+        }
+      ],
+      "from": "decimal64",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999999999999",
+        "exponent": 369
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-decimal64-min-value",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -398
+        }
+      ],
+      "from": "decimal64",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -398
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-decimal32-cohort-kept",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        }
+      ],
+      "from": "decimal32",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "150",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-decimal32-max-value",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "9999999",
+          "exponent": 90
+        }
+      ],
+      "from": "decimal32",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999",
+        "exponent": 90
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-fixed96-cohort-kept",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "result": {
+        "sign": 0,
+        "coefficient": "150",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-fixed96-max-coefficient",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "79228162514264337593543950335",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "result": {
+        "sign": 0,
+        "coefficient": "79228162514264337593543950335",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-fixed96-scale-28",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -28
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -28
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.to-fixed96-negative",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "12345",
+          "exponent": -2
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "result": {
+        "sign": 1,
+        "coefficient": "12345",
+        "exponent": -2
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-fixed96-max-coefficient",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "79228162514264337593543950335",
+          "exponent": 0
+        }
+      ],
+      "from": "fixed96",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "79228162514264337593543950335",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-fixed96-scale-28",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -28
+        }
+      ],
+      "from": "fixed96",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "1",
+        "exponent": -28
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-fixed96-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "0",
+          "exponent": 0
+        }
+      ],
+      "from": "fixed96",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-int128-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "0"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-int128-thirty-four-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "9999999999999999999999999999999999"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "9999999999999999999999999999999999",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-int128-negative-thirty-four-digits",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "-9999999999999999999999999999999999"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "result": {
+        "sign": 1,
+        "coefficient": "9999999999999999999999999999999999",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-uint64-max",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "18446744073709551615"
+        }
+      ],
+      "from": "uint64",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "18446744073709551615",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-uint64-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "0"
+        }
+      ],
+      "from": "uint64",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "0",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal64-seventeen-digits",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "12345678901234567",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal64-exponent-too-high",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 370
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal64-exponent-too-low",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -399
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal64-thirty-four-digits",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1234567890123456789012345678901234",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal64",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal32-eight-digits",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "12345678",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal32-exponent-too-high",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 91
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal32-exponent-too-low",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -102
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-decimal32-ten-digits",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1234567890",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "decimal32",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-fixed96-positive-exponent",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": 3
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-fixed96-scale-29",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "1",
+          "exponent": -29
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-fixed96-coefficient-2-pow-96",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "79228162514264337593543950336",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-fixed96-coefficient-ten-pow-29",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "100000000000000000000000000000",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.to-fixed96-negative-coefficient-2-pow-96",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "79228162514264337593543950336",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.from-int128-ten-pow-34",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "10000000000000000000000000000000000"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.from-int128-maximum",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "170141183460469231731687303715884105727"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.from-int128-minimum",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "-170141183460469231731687303715884105728"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.from-int128-negative-ten-pow-34",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "-10000000000000000000000000000000000"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal128.write-refuse.from-int128-ten-pow-35",
+      "kind": "decimal128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "int": "100000000000000000000000000000000000"
+        }
+      ],
+      "from": "int128",
+      "to": "decimal128",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    }
+  ]
+}

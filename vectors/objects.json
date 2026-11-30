@@ -1,0 +1,2841 @@
+{
+  "$schema": "./vectors.schema.json",
+  "spec": "opentransport-vectors/1",
+  "file": "objects.json",
+  "status": "complete",
+  "cases": [
+    {
+      "id": "enum.golden.color-red",
+      "kind": "enum",
+      "slot": "Color",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-500"
+      ],
+      "value": {
+        "int": "1"
+      },
+      "msgpack": "01",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "enum.golden.color-blue",
+      "kind": "enum",
+      "slot": "Color",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-500"
+      ],
+      "value": {
+        "int": "5"
+      },
+      "msgpack": "05",
+      "json": "5",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "enum.golden.level-low-negative",
+      "kind": "enum",
+      "slot": "Level",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-500"
+      ],
+      "value": {
+        "int": "-1"
+      },
+      "msgpack": "ff",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "enum.refuse.undeclared-value-msgpack",
+      "kind": "enum",
+      "slot": "Color",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-500"
+      ],
+      "wire": "msgpack",
+      "input": "03",
+      "reason": "undeclared-enum",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "enum.refuse.undeclared-value-json",
+      "kind": "enum",
+      "slot": "Color",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-500"
+      ],
+      "wire": "json",
+      "input": "3",
+      "reason": "undeclared-enum",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "enum.refuse.member-name-as-text",
+      "kind": "enum",
+      "slot": "Color",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-500"
+      ],
+      "wire": "json",
+      "input": "\u0022red\u0022",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "enum.write-refuse.undeclared-value",
+      "kind": "enum",
+      "slot": "Color",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-500"
+      ],
+      "value": {
+        "int": "3"
+      },
+      "reason": "undeclared-enum",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "flags.golden.none",
+      "kind": "flags",
+      "slot": "Permission",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-501"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "flags.golden.read-execute",
+      "kind": "flags",
+      "slot": "Permission",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-501"
+      ],
+      "value": {
+        "int": "5"
+      },
+      "msgpack": "05",
+      "json": "5",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "flags.golden.all",
+      "kind": "flags",
+      "slot": "Permission",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-501"
+      ],
+      "value": {
+        "int": "7"
+      },
+      "msgpack": "07",
+      "json": "7",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "flags.refuse.bit-outside-mask-msgpack",
+      "kind": "flags",
+      "slot": "Permission",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-501"
+      ],
+      "wire": "msgpack",
+      "input": "08",
+      "reason": "flags-mask",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "flags.refuse.bit-outside-mask-json",
+      "kind": "flags",
+      "slot": "Permission",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-501"
+      ],
+      "wire": "json",
+      "input": "9",
+      "reason": "flags-mask",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "flags.refuse.member-name-as-text",
+      "kind": "flags",
+      "slot": "Permission",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-501"
+      ],
+      "wire": "json",
+      "input": "\u0022read\u0022",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.flat5-all-set",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "member-order",
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "alpha",
+            "value": {
+              "int": "7"
+            }
+          },
+          {
+            "name": "beta",
+            "value": {
+              "text": "x"
+            }
+          },
+          {
+            "name": "delta",
+            "value": {
+              "bits": "3c00"
+            }
+          },
+          {
+            "name": "epsilon",
+            "value": {
+              "int": "5"
+            }
+          },
+          {
+            "name": "gamma",
+            "value": {
+              "text": "g"
+            }
+          }
+        ]
+      },
+      "msgpack": "9507a178d5183c0005a167",
+      "json": "{\u0022alpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.flat5-nulls-and-empty-string",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551",
+        "OT-WIRE-552"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "alpha",
+            "value": {
+              "int": "0"
+            }
+          },
+          {
+            "name": "beta",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "delta",
+            "value": {
+              "bits": "0000"
+            }
+          },
+          {
+            "name": "epsilon",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "gamma",
+            "value": {
+              "text": ""
+            }
+          }
+        ]
+      },
+      "msgpack": "9500c0d5180000c0a0",
+      "json": "{\u0022alpha\u0022:0,\u0022beta\u0022:null,\u0022delta\u0022:0,\u0022epsilon\u0022:null,\u0022gamma\u0022:\u0022\u0022}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.ordered",
+      "kind": "ref",
+      "slot": "Ordered",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551"
+      ],
+      "groups": [
+        "member-order",
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "beta",
+            "value": {
+              "text": "b"
+            }
+          },
+          {
+            "name": "zeta",
+            "value": {
+              "int": "2"
+            }
+          },
+          {
+            "name": "aB",
+            "value": {
+              "bool": true
+            }
+          },
+          {
+            "name": "alpha",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "mid",
+            "value": {
+              "null": true
+            }
+          }
+        ]
+      },
+      "msgpack": "95a16202c301c0",
+      "json": "{\u0022beta\u0022:\u0022b\u0022,\u0022zeta\u0022:2,\u0022aB\u0022:true,\u0022alpha\u0022:1,\u0022mid\u0022:null}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.leaf-three-levels",
+      "kind": "ref",
+      "slot": "Leaf",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "member-order",
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "id",
+            "value": {
+              "text": "123e4567-e89b-42d3-a456-426614174000"
+            }
+          },
+          {
+            "name": "kind",
+            "value": {
+              "text": "doc"
+            }
+          },
+          {
+            "name": "createdAt",
+            "value": {
+              "text": "2026-11-15T14:30:00.000000Z"
+            }
+          },
+          {
+            "name": "zoom",
+            "value": {
+              "int": "3"
+            }
+          },
+          {
+            "name": "note",
+            "value": {
+              "text": "n"
+            }
+          },
+          {
+            "name": "title",
+            "value": {
+              "text": "t"
+            }
+          }
+        ]
+      },
+      "msgpack": "96d811123e4567e89b42d3a456426614174000a3646f63bb323032362d31312d31355431343a33303a30302e3030303030305a03a16ea174",
+      "json": "{\u0022id\u0022:\u0022123e4567-e89b-42d3-a456-426614174000\u0022,\u0022kind\u0022:\u0022doc\u0022,\u0022createdAt\u0022:\u00222026-11-15T14:30:00.000000Z\u0022,\u0022zoom\u0022:3,\u0022note\u0022:\u0022n\u0022,\u0022title\u0022:\u0022t\u0022}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.holder-two-rows",
+      "kind": "ref",
+      "slot": "Holder",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "flat",
+            "value": {
+              "members": [
+                {
+                  "name": "alpha",
+                  "value": {
+                    "int": "1"
+                  }
+                },
+                {
+                  "name": "beta",
+                  "value": {
+                    "text": "x"
+                  }
+                },
+                {
+                  "name": "delta",
+                  "value": {
+                    "bits": "3c00"
+                  }
+                },
+                {
+                  "name": "epsilon",
+                  "value": {
+                    "int": "5"
+                  }
+                },
+                {
+                  "name": "gamma",
+                  "value": {
+                    "text": "g"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "leaf",
+            "value": {
+              "members": [
+                {
+                  "name": "id",
+                  "value": {
+                    "text": "123e4567-e89b-42d3-a456-426614174000"
+                  }
+                },
+                {
+                  "name": "kind",
+                  "value": {
+                    "text": "doc"
+                  }
+                },
+                {
+                  "name": "createdAt",
+                  "value": {
+                    "text": "2026-11-15T14:30:00.000000Z"
+                  }
+                },
+                {
+                  "name": "zoom",
+                  "value": {
+                    "null": true
+                  }
+                },
+                {
+                  "name": "note",
+                  "value": {
+                    "null": true
+                  }
+                },
+                {
+                  "name": "title",
+                  "value": {
+                    "text": "t"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "rows",
+            "value": {
+              "items": [
+                {
+                  "members": [
+                    {
+                      "name": "alpha",
+                      "value": {
+                        "int": "2"
+                      }
+                    },
+                    {
+                      "name": "beta",
+                      "value": {
+                        "null": true
+                      }
+                    },
+                    {
+                      "name": "delta",
+                      "value": {
+                        "bits": "0000"
+                      }
+                    },
+                    {
+                      "name": "epsilon",
+                      "value": {
+                        "null": true
+                      }
+                    },
+                    {
+                      "name": "gamma",
+                      "value": {
+                        "text": "a"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "members": [
+                    {
+                      "name": "alpha",
+                      "value": {
+                        "int": "3"
+                      }
+                    },
+                    {
+                      "name": "beta",
+                      "value": {
+                        "text": "y"
+                      }
+                    },
+                    {
+                      "name": "delta",
+                      "value": {
+                        "bits": "bc00"
+                      }
+                    },
+                    {
+                      "name": "epsilon",
+                      "value": {
+                        "int": "6"
+                      }
+                    },
+                    {
+                      "name": "gamma",
+                      "value": {
+                        "text": "b"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "msgpack": "939501a178d5183c0005a16796d811123e4567e89b42d3a456426614174000a3646f63bb323032362d31312d31355431343a33303a30302e3030303030305ac0c0a174929502c0d5180000c0a1619503a179d518bc0006a162",
+      "json": "{\u0022flat\u0022:{\u0022alpha\u0022:1,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022},\u0022leaf\u0022:{\u0022id\u0022:\u0022123e4567-e89b-42d3-a456-426614174000\u0022,\u0022kind\u0022:\u0022doc\u0022,\u0022createdAt\u0022:\u00222026-11-15T14:30:00.000000Z\u0022,\u0022zoom\u0022:null,\u0022note\u0022:null,\u0022title\u0022:\u0022t\u0022},\u0022rows\u0022:[{\u0022alpha\u0022:2,\u0022beta\u0022:null,\u0022delta\u0022:0,\u0022epsilon\u0022:null,\u0022gamma\u0022:\u0022a\u0022},{\u0022alpha\u0022:3,\u0022beta\u0022:\u0022y\u0022,\u0022delta\u0022:-1,\u0022epsilon\u0022:6,\u0022gamma\u0022:\u0022b\u0022}]}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.pair2-adjacent-strings",
+      "kind": "ref",
+      "slot": "Pair2",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "member-order",
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "first",
+            "value": {
+              "text": "one"
+            }
+          },
+          {
+            "name": "second",
+            "value": {
+              "text": "two"
+            }
+          }
+        ]
+      },
+      "msgpack": "92a36f6e65a374776f",
+      "json": "{\u0022first\u0022:\u0022one\u0022,\u0022second\u0022:\u0022two\u0022}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.wide15",
+      "kind": "ref",
+      "slot": "Wide15",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "m00",
+            "value": {
+              "int": "0"
+            }
+          },
+          {
+            "name": "m01",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "m02",
+            "value": {
+              "int": "2"
+            }
+          },
+          {
+            "name": "m03",
+            "value": {
+              "int": "3"
+            }
+          },
+          {
+            "name": "m04",
+            "value": {
+              "int": "4"
+            }
+          },
+          {
+            "name": "m05",
+            "value": {
+              "int": "5"
+            }
+          },
+          {
+            "name": "m06",
+            "value": {
+              "int": "6"
+            }
+          },
+          {
+            "name": "m07",
+            "value": {
+              "int": "7"
+            }
+          },
+          {
+            "name": "m08",
+            "value": {
+              "int": "8"
+            }
+          },
+          {
+            "name": "m09",
+            "value": {
+              "int": "9"
+            }
+          },
+          {
+            "name": "m10",
+            "value": {
+              "int": "10"
+            }
+          },
+          {
+            "name": "m11",
+            "value": {
+              "int": "11"
+            }
+          },
+          {
+            "name": "m12",
+            "value": {
+              "int": "12"
+            }
+          },
+          {
+            "name": "m13",
+            "value": {
+              "int": "13"
+            }
+          },
+          {
+            "name": "m14",
+            "value": {
+              "int": "14"
+            }
+          }
+        ]
+      },
+      "msgpack": "9f000102030405060708090a0b0c0d0e",
+      "json": "{\u0022m00\u0022:0,\u0022m01\u0022:1,\u0022m02\u0022:2,\u0022m03\u0022:3,\u0022m04\u0022:4,\u0022m05\u0022:5,\u0022m06\u0022:6,\u0022m07\u0022:7,\u0022m08\u0022:8,\u0022m09\u0022:9,\u0022m10\u0022:10,\u0022m11\u0022:11,\u0022m12\u0022:12,\u0022m13\u0022:13,\u0022m14\u0022:14}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.wide16",
+      "kind": "ref",
+      "slot": "Wide16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "m00",
+            "value": {
+              "int": "0"
+            }
+          },
+          {
+            "name": "m01",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "m02",
+            "value": {
+              "int": "2"
+            }
+          },
+          {
+            "name": "m03",
+            "value": {
+              "int": "3"
+            }
+          },
+          {
+            "name": "m04",
+            "value": {
+              "int": "4"
+            }
+          },
+          {
+            "name": "m05",
+            "value": {
+              "int": "5"
+            }
+          },
+          {
+            "name": "m06",
+            "value": {
+              "int": "6"
+            }
+          },
+          {
+            "name": "m07",
+            "value": {
+              "int": "7"
+            }
+          },
+          {
+            "name": "m08",
+            "value": {
+              "int": "8"
+            }
+          },
+          {
+            "name": "m09",
+            "value": {
+              "int": "9"
+            }
+          },
+          {
+            "name": "m10",
+            "value": {
+              "int": "10"
+            }
+          },
+          {
+            "name": "m11",
+            "value": {
+              "int": "11"
+            }
+          },
+          {
+            "name": "m12",
+            "value": {
+              "int": "12"
+            }
+          },
+          {
+            "name": "m13",
+            "value": {
+              "int": "13"
+            }
+          },
+          {
+            "name": "m14",
+            "value": {
+              "int": "14"
+            }
+          },
+          {
+            "name": "m15",
+            "value": {
+              "int": "15"
+            }
+          }
+        ]
+      },
+      "msgpack": "dc0010000102030405060708090a0b0c0d0e0f",
+      "json": "{\u0022m00\u0022:0,\u0022m01\u0022:1,\u0022m02\u0022:2,\u0022m03\u0022:3,\u0022m04\u0022:4,\u0022m05\u0022:5,\u0022m06\u0022:6,\u0022m07\u0022:7,\u0022m08\u0022:8,\u0022m09\u0022:9,\u0022m10\u0022:10,\u0022m11\u0022:11,\u0022m12\u0022:12,\u0022m13\u0022:13,\u0022m14\u0022:14,\u0022m15\u0022:15}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.empty",
+      "kind": "ref",
+      "slot": "Empty",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551",
+        "OT-WIRE-552"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": []
+      },
+      "msgpack": "90",
+      "json": "{}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.leaf-nullables-null",
+      "kind": "ref",
+      "slot": "Leaf",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "id",
+            "value": {
+              "text": "123e4567-e89b-42d3-a456-426614174000"
+            }
+          },
+          {
+            "name": "kind",
+            "value": {
+              "text": "doc"
+            }
+          },
+          {
+            "name": "createdAt",
+            "value": {
+              "text": "2026-11-15T14:30:00.000000Z"
+            }
+          },
+          {
+            "name": "zoom",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "note",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "title",
+            "value": {
+              "text": "t"
+            }
+          }
+        ]
+      },
+      "msgpack": "96d811123e4567e89b42d3a456426614174000a3646f63bb323032362d31312d31355431343a33303a30302e3030303030305ac0c0a174",
+      "json": "{\u0022id\u0022:\u0022123e4567-e89b-42d3-a456-426614174000\u0022,\u0022kind\u0022:\u0022doc\u0022,\u0022createdAt\u0022:\u00222026-11-15T14:30:00.000000Z\u0022,\u0022zoom\u0022:null,\u0022note\u0022:null,\u0022title\u0022:\u0022t\u0022}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.holder-empty-rows-null-leaf",
+      "kind": "ref",
+      "slot": "Holder",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551",
+        "OT-WIRE-552"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "flat",
+            "value": {
+              "members": [
+                {
+                  "name": "alpha",
+                  "value": {
+                    "int": "1"
+                  }
+                },
+                {
+                  "name": "beta",
+                  "value": {
+                    "text": "x"
+                  }
+                },
+                {
+                  "name": "delta",
+                  "value": {
+                    "bits": "3c00"
+                  }
+                },
+                {
+                  "name": "epsilon",
+                  "value": {
+                    "int": "5"
+                  }
+                },
+                {
+                  "name": "gamma",
+                  "value": {
+                    "text": "g"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "leaf",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "rows",
+            "value": {
+              "items": []
+            }
+          }
+        ]
+      },
+      "msgpack": "939501a178d5183c0005a167c090",
+      "json": "{\u0022flat\u0022:{\u0022alpha\u0022:1,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022},\u0022leaf\u0022:null,\u0022rows\u0022:[]}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.holder-leaf-present",
+      "kind": "ref",
+      "slot": "Holder",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-523",
+        "OT-WIRE-524",
+        "OT-WIRE-525",
+        "OT-WIRE-551"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "flat",
+            "value": {
+              "members": [
+                {
+                  "name": "alpha",
+                  "value": {
+                    "int": "1"
+                  }
+                },
+                {
+                  "name": "beta",
+                  "value": {
+                    "null": true
+                  }
+                },
+                {
+                  "name": "delta",
+                  "value": {
+                    "bits": "0000"
+                  }
+                },
+                {
+                  "name": "epsilon",
+                  "value": {
+                    "null": true
+                  }
+                },
+                {
+                  "name": "gamma",
+                  "value": {
+                    "text": "g"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "leaf",
+            "value": {
+              "members": [
+                {
+                  "name": "id",
+                  "value": {
+                    "text": "123e4567-e89b-42d3-a456-426614174000"
+                  }
+                },
+                {
+                  "name": "kind",
+                  "value": {
+                    "text": "doc"
+                  }
+                },
+                {
+                  "name": "createdAt",
+                  "value": {
+                    "text": "2026-11-15T14:30:00.000000Z"
+                  }
+                },
+                {
+                  "name": "zoom",
+                  "value": {
+                    "int": "9"
+                  }
+                },
+                {
+                  "name": "note",
+                  "value": {
+                    "text": "n"
+                  }
+                },
+                {
+                  "name": "title",
+                  "value": {
+                    "text": "t"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "rows",
+            "value": {
+              "items": []
+            }
+          }
+        ]
+      },
+      "msgpack": "939501c0d5180000c0a16796d811123e4567e89b42d3a456426614174000a3646f63bb323032362d31312d31355431343a33303a30302e3030303030305a09a16ea17490",
+      "json": "{\u0022flat\u0022:{\u0022alpha\u0022:1,\u0022beta\u0022:null,\u0022delta\u0022:0,\u0022epsilon\u0022:null,\u0022gamma\u0022:\u0022g\u0022},\u0022leaf\u0022:{\u0022id\u0022:\u0022123e4567-e89b-42d3-a456-426614174000\u0022,\u0022kind\u0022:\u0022doc\u0022,\u0022createdAt\u0022:\u00222026-11-15T14:30:00.000000Z\u0022,\u0022zoom\u0022:9,\u0022note\u0022:\u0022n\u0022,\u0022title\u0022:\u0022t\u0022},\u0022rows\u0022:[]}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.map-form-with-names",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "85a5616c70686101a462657461c0a564656c7461d5183c00a7657073696c6f6ec0a567616d6d61a167",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.array-short-by-one",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9401c0d5183c00c0",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.empty-array",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "90",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.array-long-by-one",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9601c0d5183c00c0a16700",
+      "reason": "unknown-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.array16-header-for-five",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011",
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "dc000501c0d5183c00c0a167",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.nil-at-non-nullable",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "95c0c0d5183c00c0a167",
+      "reason": "null-not-allowed",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.str-at-int-position",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "95a131c0d5183c00c0a167",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.nested-object-short",
+      "kind": "ref",
+      "slot": "Holder",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "939401c0d5183c00c0c090",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.nested-object-as-map",
+      "kind": "ref",
+      "slot": "Holder",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9385a5616c70686101a462657461c0a564656c7461d5183c00a7657073696c6f6ec0a567616d6d61a167c090",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.hole-marker-ext",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9501c0d5190000c0a167",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.header-counts-more-than-remain",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-601"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9501c0d5183c00c0",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.array32-header-exceeds-body",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-601"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "ddffffffff010203",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.leaf-blocks-swapped",
+      "kind": "ref",
+      "slot": "Leaf",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-521"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "96a3646f63d811123e4567e89b42d3a456426614174000c0c0c0a174",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-array-of-values",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-526"
+      ],
+      "groups": [
+        "member-order"
+      ],
+      "wire": "json",
+      "input": "[7,\u0022x\u0022,1,5,\u0022g\u0022]",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-keys-in-declaration-order",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-526"
+      ],
+      "groups": [
+        "member-order"
+      ],
+      "wire": "json",
+      "input": "{\u0022gamma\u0022:\u0022g\u0022,\u0022epsilon\u0022:5,\u0022delta\u0022:1,\u0022beta\u0022:\u0022x\u0022,\u0022alpha\u0022:7}",
+      "reason": "member-order",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-base-keys-last",
+      "kind": "ref",
+      "slot": "Leaf",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-526"
+      ],
+      "groups": [
+        "member-order"
+      ],
+      "wire": "json",
+      "input": "{\u0022zoom\u0022:3,\u0022note\u0022:\u0022n\u0022,\u0022title\u0022:\u0022t\u0022,\u0022id\u0022:\u0022123e4567-e89b-42d3-a456-426614174000\u0022,\u0022kind\u0022:\u0022doc\u0022,\u0022createdAt\u0022:\u00222026-11-15T14:30:00.000000Z\u0022}",
+      "reason": "member-order",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-unknown-member",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022,\u0022zeta\u0022:0}",
+      "reason": "unknown-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-case-variant-name",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022Alpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "unknown-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-missing-last-member",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-526",
+        "OT-WIRE-551"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5}",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-duplicate-member",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-021",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:7,\u0022alpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-escaped-member-name",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022\\u0061lpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-null-at-non-nullable",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-526",
+        "OT-WIRE-550"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:null,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "null-not-allowed",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.write-refuse.null-in-non-nullable",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-551"
+      ],
+      "value": {
+        "members": [
+          {
+            "name": "alpha",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "beta",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "delta",
+            "value": {
+              "bits": "0000"
+            }
+          },
+          {
+            "name": "epsilon",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "gamma",
+            "value": {
+              "text": "g"
+            }
+          }
+        ]
+      },
+      "reason": "null-not-allowed",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.golden.page-int32",
+      "kind": "generic",
+      "slot": "Page\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-522",
+        "OT-WIRE-523",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "items",
+            "value": {
+              "items": [
+                {
+                  "int": "1"
+                },
+                {
+                  "int": "2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "next",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "total",
+            "value": {
+              "int": "2"
+            }
+          }
+        ]
+      },
+      "msgpack": "93920102c002",
+      "json": "{\u0022items\u0022:[1,2],\u0022next\u0022:null,\u0022total\u0022:2}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.golden.page-string",
+      "kind": "generic",
+      "slot": "Page\u003Cstring\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-522",
+        "OT-WIRE-523",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "items",
+            "value": {
+              "items": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          },
+          {
+            "name": "next",
+            "value": {
+              "text": "n"
+            }
+          },
+          {
+            "name": "total",
+            "value": {
+              "int": "1"
+            }
+          }
+        ]
+      },
+      "msgpack": "9391a161a16e01",
+      "json": "{\u0022items\u0022:[\u0022a\u0022],\u0022next\u0022:\u0022n\u0022,\u0022total\u0022:1}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.golden.page-of-flat5",
+      "kind": "generic",
+      "slot": "Page\u003CFlat5\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-522",
+        "OT-WIRE-523",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "items",
+            "value": {
+              "items": [
+                {
+                  "members": [
+                    {
+                      "name": "alpha",
+                      "value": {
+                        "int": "1"
+                      }
+                    },
+                    {
+                      "name": "beta",
+                      "value": {
+                        "null": true
+                      }
+                    },
+                    {
+                      "name": "delta",
+                      "value": {
+                        "bits": "0000"
+                      }
+                    },
+                    {
+                      "name": "epsilon",
+                      "value": {
+                        "null": true
+                      }
+                    },
+                    {
+                      "name": "gamma",
+                      "value": {
+                        "text": "g"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "next",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "total",
+            "value": {
+              "int": "1"
+            }
+          }
+        ]
+      },
+      "msgpack": "93919501c0d5180000c0a167c001",
+      "json": "{\u0022items\u0022:[{\u0022alpha\u0022:1,\u0022beta\u0022:null,\u0022delta\u0022:0,\u0022epsilon\u0022:null,\u0022gamma\u0022:\u0022g\u0022}],\u0022next\u0022:null,\u0022total\u0022:1}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.golden.page-empty-items",
+      "kind": "generic",
+      "slot": "Page\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-522",
+        "OT-WIRE-523",
+        "OT-WIRE-525"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "items",
+            "value": {
+              "items": []
+            }
+          },
+          {
+            "name": "next",
+            "value": {
+              "null": true
+            }
+          },
+          {
+            "name": "total",
+            "value": {
+              "int": "0"
+            }
+          }
+        ]
+      },
+      "msgpack": "9390c000",
+      "json": "{\u0022items\u0022:[],\u0022next\u0022:null,\u0022total\u0022:0}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.refuse.page-int32-bytes-as-page-string",
+      "kind": "generic",
+      "slot": "Page\u003Cstring\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-522"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "93920102c002",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.refuse.short-array",
+      "kind": "generic",
+      "slot": "Page\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521",
+        "OT-WIRE-522"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9290c0",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "generic.refuse.json-keys-in-declaration-order",
+      "kind": "generic",
+      "slot": "Page\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-526"
+      ],
+      "groups": [
+        "member-order"
+      ],
+      "wire": "json",
+      "input": "{\u0022total\u0022:2,\u0022next\u0022:null,\u0022items\u0022:[1,2]}",
+      "reason": "member-order",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.golden.circle",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-525",
+        "OT-WIRE-530"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "$type",
+            "value": {
+              "text": "circle"
+            }
+          },
+          {
+            "name": "label",
+            "value": {
+              "text": "c"
+            }
+          },
+          {
+            "name": "radius",
+            "value": {
+              "int": "5"
+            }
+          }
+        ]
+      },
+      "msgpack": "9300a16305",
+      "json": "{\u0022$type\u0022:\u0022circle\u0022,\u0022label\u0022:\u0022c\u0022,\u0022radius\u0022:5}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.golden.square",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-525",
+        "OT-WIRE-530"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "$type",
+            "value": {
+              "text": "square"
+            }
+          },
+          {
+            "name": "side",
+            "value": {
+              "int": "3"
+            }
+          }
+        ]
+      },
+      "msgpack": "920103",
+      "json": "{\u0022$type\u0022:\u0022square\u0022,\u0022side\u0022:3}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.golden.shapes-in-list",
+      "kind": "union",
+      "slot": "list\u003CShape\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-525",
+        "OT-WIRE-530"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "items": [
+          {
+            "members": [
+              {
+                "name": "$type",
+                "value": {
+                  "text": "circle"
+                }
+              },
+              {
+                "name": "label",
+                "value": {
+                  "null": true
+                }
+              },
+              {
+                "name": "radius",
+                "value": {
+                  "int": "1"
+                }
+              }
+            ]
+          },
+          {
+            "members": [
+              {
+                "name": "$type",
+                "value": {
+                  "text": "square"
+                }
+              },
+              {
+                "name": "side",
+                "value": {
+                  "int": "2"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "msgpack": "929300c001920102",
+      "json": "[{\u0022$type\u0022:\u0022circle\u0022,\u0022label\u0022:null,\u0022radius\u0022:1},{\u0022$type\u0022:\u0022square\u0022,\u0022side\u0022:2}]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.golden.nullable-shape-null",
+      "kind": "union",
+      "slot": "nullable\u003CShape\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-525",
+        "OT-WIRE-530"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "null": true
+      },
+      "msgpack": "c0",
+      "json": "null",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.golden.shape-in-map",
+      "kind": "union",
+      "slot": "map\u003CShape\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-523",
+        "OT-WIRE-525",
+        "OT-WIRE-530"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "members": [
+          {
+            "name": "a",
+            "value": {
+              "members": [
+                {
+                  "name": "$type",
+                  "value": {
+                    "text": "square"
+                  }
+                },
+                {
+                  "name": "side",
+                  "value": {
+                    "int": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "msgpack": "81a161920104",
+      "json": "{\u0022a\u0022:{\u0022$type\u0022:\u0022square\u0022,\u0022side\u0022:4}}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.empty-array",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "90",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.string-tag",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "92a6636972636c6501",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.undeclared-tag",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "920201",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.case-array-short",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521",
+        "OT-WIRE-531"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9200c0",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.case-array-long",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-521",
+        "OT-WIRE-531"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "9401030101",
+      "reason": "unknown-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.type-tag-map-form",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "82a52474797065a6737175617265a47369646501",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-not-first",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022side\u0022:3,\u0022$type\u0022:\u0022square\u0022}",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-absent",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022side\u0022:3}",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-undeclared-case",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:\u0022triangle\u0022,\u0022side\u0022:3}",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.null",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "value": {
+        "null": true
+      },
+      "msgpack": "c0",
+      "json": "null",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.boolean-true",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "value": {
+        "bool": true
+      },
+      "msgpack": "c3",
+      "json": "true",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.negative-integer",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-541"
+      ],
+      "value": {
+        "int": "-5"
+      },
+      "msgpack": "fb",
+      "json": "-5",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.non-integral-float",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-541"
+      ],
+      "value": {
+        "bits": "3fe0000000000000"
+      },
+      "msgpack": "cb3fe0000000000000",
+      "json": "0.5",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.string-with-escapes",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "value": {
+        "text": "a\u0022b\\c\n"
+      },
+      "msgpack": "a66122625c630a",
+      "json": "\u0022a\\\u0022b\\\\c\\n\u0022",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.mixed-array",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "value": {
+        "items": [
+          {
+            "int": "1"
+          },
+          {
+            "text": "a"
+          },
+          {
+            "null": true
+          },
+          {
+            "bool": true
+          },
+          {
+            "bits": "3fe0000000000000"
+          }
+        ]
+      },
+      "msgpack": "9501a161c0c3cb3fe0000000000000",
+      "json": "[1,\u0022a\u0022,null,true,0.5]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.object-integer-like-keys",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-511"
+      ],
+      "groups": [
+        "json-value-key-order"
+      ],
+      "status": "decided",
+      "openPoint": "P4",
+      "value": {
+        "members": [
+          {
+            "name": "10",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "9",
+            "value": {
+              "int": "2"
+            }
+          },
+          {
+            "name": "a",
+            "value": {
+              "items": [
+                {
+                  "bool": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "msgpack": "83a2313001a13902a16191c2",
+      "json": "{\u002210\u0022:1,\u00229\u0022:2,\u0022a\u0022:[false]}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.object-keys-by-utf8-bytes",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-511"
+      ],
+      "groups": [
+        "json-value-key-order"
+      ],
+      "status": "decided",
+      "openPoint": "P4",
+      "value": {
+        "members": [
+          {
+            "name": "B",
+            "value": {
+              "int": "1"
+            }
+          },
+          {
+            "name": "a",
+            "value": {
+              "members": [
+                {
+                  "name": "x",
+                  "value": {
+                    "null": true
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "\u00E9",
+            "value": {
+              "int": "3"
+            }
+          }
+        ]
+      },
+      "msgpack": "83a14201a16181a178c0a2c3a903",
+      "json": "{\u0022B\u0022:1,\u0022a\u0022:{\u0022x\u0022:null},\u0022\u00E9\u0022:3}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.integral-double",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541"
+      ],
+      "wire": "msgpack",
+      "input": "cb3ff0000000000000",
+      "reason": "integral-double",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.integer-above-int64",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541"
+      ],
+      "wire": "msgpack",
+      "input": "cf8000000000000000",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.nan",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-201"
+      ],
+      "wire": "msgpack",
+      "input": "cb7ff8000000000000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.bin",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541"
+      ],
+      "wire": "msgpack",
+      "input": "c40100",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.duplicate-key-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-021",
+        "OT-WIRE-540"
+      ],
+      "wire": "msgpack",
+      "input": "82a16101a16102",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.unsorted-key-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "groups": [
+        "json-value-key-order"
+      ],
+      "status": "decided",
+      "openPoint": "P4",
+      "wire": "msgpack",
+      "input": "82a16201a16102",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.depth-65",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-600"
+      ],
+      "wire": "msgpack",
+      "input": "9191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919190",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.non-canonical-float-text",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "wire": "json",
+      "input": "1.50",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.unsorted-key-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-540"
+      ],
+      "groups": [
+        "json-value-key-order"
+      ],
+      "status": "decided",
+      "openPoint": "P4",
+      "wire": "json",
+      "input": "{\u0022b\u0022:1,\u0022a\u0022:2}",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.duplicate-key-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-021",
+        "OT-WIRE-540"
+      ],
+      "wire": "json",
+      "input": "{\u0022a\u0022:1,\u0022a\u0022:2}",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-double",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-541"
+      ],
+      "value": {
+        "bits": "3ff0000000000000"
+      },
+      "reason": "integral-double",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.nan",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-540"
+      ],
+      "value": {
+        "bits": "7ff8000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.golden.int32-null",
+      "kind": "nullable",
+      "slot": "nullable\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-550"
+      ],
+      "value": {
+        "null": true
+      },
+      "msgpack": "c0",
+      "json": "null",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.golden.int32-present",
+      "kind": "nullable",
+      "slot": "nullable\u003Cint32\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-550"
+      ],
+      "value": {
+        "int": "5"
+      },
+      "msgpack": "05",
+      "json": "5",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.golden.empty-list-is-not-null",
+      "kind": "nullable",
+      "slot": "nullable\u003Clist\u003Cint32\u003E\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-550",
+        "OT-WIRE-552"
+      ],
+      "value": {
+        "items": []
+      },
+      "msgpack": "90",
+      "json": "[]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.golden.level-null",
+      "kind": "nullable",
+      "slot": "nullable\u003CLevel\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-550"
+      ],
+      "value": {
+        "null": true
+      },
+      "msgpack": "c0",
+      "json": "null",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.refuse.str-for-int32",
+      "kind": "nullable",
+      "slot": "nullable\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-550"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.refuse.quoted-int32",
+      "kind": "nullable",
+      "slot": "nullable\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-550"
+      ],
+      "wire": "json",
+      "input": "\u00221\u0022",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.refuse.absent-nullable-member",
+      "kind": "nullable",
+      "slot": "Ordered",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-551"
+      ],
+      "wire": "json",
+      "input": "{\u0022beta\u0022:\u0022b\u0022,\u0022zeta\u0022:2,\u0022aB\u0022:true,\u0022alpha\u0022:1}",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "nullable.refuse.absent-nullable-item",
+      "kind": "nullable",
+      "slot": "Ordered",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-551"
+      ],
+      "groups": [
+        "positional"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "94a16202c301",
+      "reason": "missing-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    }
+  ]
+}

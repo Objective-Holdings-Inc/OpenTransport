@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+
+namespace VectorGen;
+
+/// <summary>generator-diagnostics.json: what a generator or a catalog reader refuses when it builds a catalog (OT-WIRE-523, 524, 527).</summary>
+internal static class DiagnosticCases
+{
+    /// <summary>One case: a type list, the diagnostic expected (null when the catalog is accepted) and, for an accepted one, the positions.</summary>
+    internal sealed record Diagnostic(
+        string Id,
+        string[] Rules,
+        string? Expected,
+        IReadOnlyList<TypeDef> Types,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? DeclaredPositions = null,
+        string? PositionsOf = null
+    );
+
+    private static ObjectDef Obj(string name, string? parent, params Member[] members) =>
+        new(name, parent, [], members);
+
+    private static Member M(string name, int? order = null) => new(name, "int32", order);
+
+    private static readonly string[] Order = ["OT-WIRE-523"];
+    private static readonly string[] Names = ["OT-WIRE-527"];
+    private static readonly string[] Position = ["OT-WIRE-524"];
+    private static readonly string[] Both = ["OT-WIRE-523", "OT-WIRE-524"];
+
+    public static readonly IReadOnlyList<Diagnostic> All =
+    [
+        new(
+            "duplicate-order.same-level",
+            Order,
+            "duplicate-order",
+            [Obj("A", null, M("a", 1), M("b", 1))]
+        ),
+        new(
+            "duplicate-order.three-members",
+            Order,
+            "duplicate-order",
+            [Obj("A", null, M("a", 1), M("b", 2), M("c", 1))]
+        ),
+        new("negative-order.minus-one", Order, "negative-order", [Obj("A", null, M("a", -1))]),
+        new(
+            "duplicate-member-name.same-level",
+            Order,
+            "duplicate-member-name",
+            [Obj("A", null, M("a"), M("a"))]
+        ),
+        new(
+            "duplicate-member-name.hiding-base-member",
+            Order,
+            "duplicate-member-name",
+            [Obj("A", null, M("a")), Obj("B", "A", M("a"))]
+        ),
+        new(
+            "duplicate-member-name.grandparent",
+            Order,
+            "duplicate-member-name",
+            [Obj("A", null, M("a")), Obj("B", "A", M("b")), Obj("C", "B", M("a"))]
+        ),
+        new(
+            "invalid-member-name.uppercase-first-letter",
+            Names,
+            "invalid-member-name",
+            [Obj("A", null, M("Alpha"))]
+        ),
+        new(
+            "invalid-member-name.non-ascii",
+            Names,
+            "invalid-member-name",
+            [Obj("A", null, M("élan"))]
+        ),
+        new(
+            "invalid-member-name.underscore",
+            Names,
+            "invalid-member-name",
+            [Obj("A", null, M("a_b"))]
+        ),
+        new(
+            "invalid-member-name.leading-digit",
+            Names,
+            "invalid-member-name",
+            [Obj("A", null, M("1a"))]
+        ),
+        new(
+            "invalid-position.catalog-positions-differ-from-ranks",
+            Position,
+            "invalid-position",
+            [Obj("A", null, M("a"), M("b"))],
+            new Dictionary<string, IReadOnlyDictionary<string, int>>
+            {
+                ["A"] = new Dictionary<string, int> { ["a"] = 1, ["b"] = 0 },
+            }
+        ),
+        new(
+            "invalid-position.positions-leave-a-gap",
+            Position,
+            "invalid-position",
+            [Obj("A", null, M("a"), M("b"))],
+            new Dictionary<string, IReadOnlyDictionary<string, int>>
+            {
+                ["A"] = new Dictionary<string, int> { ["a"] = 0, ["b"] = 2 },
+            }
+        ),
+        new(
+            "accept.skipped-and-partial-orders",
+            Both,
+            null,
+            [Obj("A", null, M("z"), M("c", 3), M("b"), M("a", 1))],
+            null,
+            "A"
+        ),
+        new(
+            "accept.same-order-at-different-levels",
+            Both,
+            null,
+            [Obj("A", null, M("x", 1)), Obj("B", "A", M("y", 1))],
+            null,
+            "B"
+        ),
+        new(
+            "accept.order-is-a-sort-key-not-an-index",
+            Both,
+            null,
+            [Obj("A", null, M("only", 5))],
+            null,
+            "A"
+        ),
+        new(
+            "accept.names-by-bytes-not-by-case",
+            Both,
+            null,
+            [Obj("A", null, M("alpha"), M("aB"), M("ab"), M("b"))],
+            null,
+            "A"
+        ),
+    ];
+
+    /// <summary>Checks every case against the reference implementation of the rules; returns the problems.</summary>
+    public static List<string> Verify()
+    {
+        var problems = new List<string>();
+        foreach (var d in All)
+        {
+            var actual = Catalog.Diagnose(d.Types, d.DeclaredPositions);
+            if (actual != d.Expected)
+            {
+                problems.Add(
+                    $"{d.Id}: expected {d.Expected ?? "accept"}, the reference says {actual ?? "accept"}"
+                );
+            }
+        }
+
+        return problems;
+    }
+
+    public static string Render()
+    {
+        using var stream = new MemoryStream();
+        using (var w = CaseJson.Writer(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("$schema", "./generator-diagnostics.schema.json");
+            w.WriteString("spec", "opentransport-generator-diagnostics/1");
+            w.WriteString("file", "generator-diagnostics.json");
+            w.WriteStartArray("cases");
+            foreach (var d in All)
+            {
+                w.WriteStartObject();
+                w.WriteString("id", d.Id);
+                w.WriteString("expect", d.Expected is null ? "accept" : "refuse");
+                w.WriteStartArray("rules");
+                foreach (var rule in d.Rules)
+                {
+                    w.WriteStringValue(rule);
+                }
+
+                w.WriteEndArray();
+                if (d.Expected is not null)
+                {
+                    w.WriteString("diagnostic", d.Expected);
+                }
+
+                w.WriteStartArray("types");
+                foreach (var type in d.Types.OfType<ObjectDef>())
+                {
+                    WriteType(w, type, d.DeclaredPositions);
+                }
+
+                w.WriteEndArray();
+                if (d.PositionsOf is { } name)
+                {
+                    var catalog = new Catalog(d.Types);
+                    w.WriteString("positionsOf", name);
+                    w.WriteStartArray("positions");
+                    foreach (var member in catalog.MemberOrder((ObjectDef)catalog.Find(name), []))
+                    {
+                        w.WriteStringValue(member.Name);
+                    }
+
+                    w.WriteEndArray();
+                }
+
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    private static void WriteType(
+        Utf8JsonWriter w,
+        ObjectDef type,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? declared
+    )
+    {
+        w.WriteStartObject();
+        w.WriteString("name", type.Name);
+        if (type.Base is not null)
+        {
+            w.WriteString("parent", type.Base);
+        }
+
+        w.WriteStartArray("members");
+        foreach (var member in type.Members)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", member.Name);
+            w.WriteString("type", member.Type);
+            if (member.Order is { } order)
+            {
+                w.WriteNumber("order", order);
+            }
+
+            if (declared is not null && declared.TryGetValue(type.Name, out var positions))
+            {
+                w.WriteNumber("position", positions[member.Name]);
+            }
+
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+}

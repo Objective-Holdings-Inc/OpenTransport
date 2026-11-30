@@ -19,6 +19,7 @@ internal static partial class SlotChecks
     private const string SLOTS = "spec/slots.json";
     private const string PROTOCOL = "spec/protocol.md";
     private const string MANIFEST = "vectors/manifest.json";
+    private const string DIAGNOSTICS = "vectors/generator-diagnostics.json";
     private const int MAX_SCHEMA_MESSAGES = 8;
 
     private static readonly Dictionary<string, int> FixextPayloadBytes = new(StringComparer.Ordinal)
@@ -56,6 +57,8 @@ internal static partial class SlotChecks
             findings.AddRange(Validate(set.VectorsSchema, text, "vectors/" + name));
         }
 
+        findings.AddRange(Validate(set.DiagnosticsSchema, set.DiagnosticsJson, DIAGNOSTICS));
+
         if (findings.Count > 0)
         {
             // The consistency checks assume schema-valid documents.
@@ -66,9 +69,16 @@ internal static partial class SlotChecks
         var manifest = JsonNode.Parse(set.ManifestJson)!.AsObject();
         var protocol = ParseProtocol(set.ProtocolMarkdown, findings);
         var kinds = CheckSlots(slots, protocol, set.ProtocolMarkdown, findings);
-        var reasons = Strings(slots["reasons"]!.AsArray().Select(r => r!["code"]));
+        var reasons = Strings(slots["reasons"]!.AsArray().Select(r => r!["code"])).ToList();
+        var universal = Strings(slots["universalReadRefusals"]!.AsArray()).ToList();
+        foreach (var code in universal.Where(c => !reasons.Contains(c, StringComparer.Ordinal)))
+        {
+            findings.Add($"{SLOTS}: universalReadRefusals names unknown reason '{code}'");
+        }
+
         CheckManifest(manifest, protocol, kinds, set.VectorFiles.Keys, findings);
-        CheckVectors(set.VectorFiles, manifest, protocol, kinds, reasons, findings);
+        CheckDiagnostics(set.DiagnosticsJson, manifest, protocol, findings);
+        CheckVectors(set.VectorFiles, manifest, protocol, kinds, reasons, universal, findings);
         return findings;
     }
 
@@ -392,6 +402,21 @@ internal static partial class SlotChecks
             covered.Add((string)entry!["rule"]!);
         }
 
+        foreach (var diagnostics in manifest["diagnostics"]!.AsArray().Select(d => d!.AsObject()))
+        {
+            foreach (var rule in Strings(diagnostics["covers"]!.AsArray()))
+            {
+                if (!protocol.ContainsKey(rule))
+                {
+                    findings.Add(
+                        $"{MANIFEST}: diagnostics cover {rule}, which {PROTOCOL} does not define"
+                    );
+                }
+
+                covered.Add(rule);
+            }
+        }
+
         foreach (
             var rule in protocol.Keys.Where(r => !covered.Contains(r)).Order(StringComparer.Ordinal)
         )
@@ -419,6 +444,7 @@ internal static partial class SlotChecks
         Dictionary<string, bool> protocol,
         Dictionary<string, JsonObject> kinds,
         IEnumerable<string> reasonList,
+        IReadOnlyCollection<string> universal,
         List<string> findings
     )
     {
@@ -448,7 +474,18 @@ internal static partial class SlotChecks
 
             foreach (var item in file["cases"]!.AsArray().Select(c => c!.AsObject()))
             {
-                CheckCase(where, item, ids, covers, guards, protocol, kinds, reasons, findings);
+                CheckCase(
+                    where,
+                    item,
+                    ids,
+                    covers,
+                    guards,
+                    protocol,
+                    kinds,
+                    reasons,
+                    universal,
+                    findings
+                );
             }
         }
     }
@@ -462,6 +499,7 @@ internal static partial class SlotChecks
         Dictionary<string, bool> protocol,
         Dictionary<string, JsonObject> kinds,
         HashSet<string> reasons,
+        IReadOnlyCollection<string> universal,
         List<string> findings
     )
     {
@@ -521,10 +559,61 @@ internal static partial class SlotChecks
         {
             findings.Add($"{where}: case '{id}' has unknown reason '{reason}'");
         }
-        else if (!Strings(slot[field]!.AsArray()).Contains(reason, StringComparer.Ordinal))
+        else if (
+            !Strings(slot[field]!.AsArray()).Contains(reason, StringComparer.Ordinal)
+            && !(expect == "refuse" && universal.Contains(reason, StringComparer.Ordinal))
+        )
         {
             findings.Add(
                 $"{where}: case '{id}' reason '{reason}' is not in {kind} {field} in {SLOTS}"
+            );
+        }
+    }
+
+    /// <summary>The generator-diagnostics file: ids unique, rules defined and listed in the manifest, the case count as planned.</summary>
+    private static void CheckDiagnostics(
+        string text,
+        JsonObject manifest,
+        Dictionary<string, bool> protocol,
+        List<string> findings
+    )
+    {
+        var plan = manifest["diagnostics"]!.AsArray().Select(d => d!.AsObject()).SingleOrDefault();
+        var file = JsonNode.Parse(text)!.AsObject();
+        var cases = file["cases"]!.AsArray().Select(c => c!.AsObject()).ToList();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var covers = plan is null
+            ? []
+            : new HashSet<string>(Strings(plan["covers"]!.AsArray()), StringComparer.Ordinal);
+        foreach (var item in cases)
+        {
+            var id = (string)item["id"]!;
+            if (!ids.Add(id))
+            {
+                findings.Add($"{DIAGNOSTICS}: case id '{id}' is used twice");
+            }
+
+            foreach (var rule in Strings(item["rules"]!.AsArray()))
+            {
+                if (!protocol.ContainsKey(rule))
+                {
+                    findings.Add(
+                        $"{DIAGNOSTICS}: case '{id}' cites {rule}, which {PROTOCOL} does not define"
+                    );
+                }
+                else if (!covers.Contains(rule))
+                {
+                    findings.Add(
+                        $"{DIAGNOSTICS}: case '{id}' cites {rule}, which {MANIFEST} does not list for this file"
+                    );
+                }
+            }
+        }
+
+        if (plan is null || (int)plan["cases"]! != cases.Count)
+        {
+            findings.Add(
+                $"{DIAGNOSTICS}: holds {cases.Count.ToString(CultureInfo.InvariantCulture)} cases, {MANIFEST} plans {(plan is null ? "none" : ((int)plan["cases"]!).ToString(CultureInfo.InvariantCulture))}"
             );
         }
     }
