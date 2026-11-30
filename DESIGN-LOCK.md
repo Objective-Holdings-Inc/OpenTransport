@@ -1,5 +1,5 @@
 ---
-lockVersion: 2
+lockVersion: 3
 date: 2026-11-30
 owner: James Hancock
 built: false
@@ -95,6 +95,15 @@ that name.
 - Guard: `tests/AotSmoke::PublishAotAndRun`
 - Status: LOCKED
 
+### D10. Hard-coded serialization: no configuration points
+
+- Decision: the OpenTransport serializers (MessagePack, JSON and the Dart codecs) are generated at build time from the catalog and contract types and have no user-visible options, resolvers, converters, naming policies, contexts, switches or attributes that can alter a wire form. Client and server cannot disagree because nothing is configurable; mismatches are refused at negotiation. Types that cross the wire are OpenTransport contract types. One slot table in the catalog drives the C# serializers, the Dart codecs, REST bodies and OpenAPI 3.2 schemas, and one golden-plus-refusal conformance suite proves every language byte-identical. Readers refuse every other form (no leniency, no case-insensitivity, no aliases).
+- Owner words: "We want hard coded always consistent serialization and deserialization. No flexibility in how it's done on client or server. So we need these libraries to force it to our standard." (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `conformance/scenarios/serialization.json::no-configuration-points`; a local drift guard script `Scripts/DriftGuard.cs::NoSerializationOptions`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -107,4 +116,10 @@ that name.
 
 - Date: 2026-11-30
 - Owner instruction: "every Open* library must be FULLY NATIVE-AOT compatible ... and must be usable as a LIBRARY built into other projects, just like YARP" (relayed by the Orchestrator, 2026-11-30)
+- Evidence: none (pre-build)
+
+### C3. Hard-coded serialization
+
+- Date: 2026-11-30
+- Owner instruction: "We want hard coded always consistent serialization and deserialization. No flexibility in how it's done on client or server. So we need these libraries to force it to our standard." (relayed by the Orchestrator, 2026-11-30)
 - Evidence: none (pre-build)

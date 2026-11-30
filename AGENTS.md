@@ -15,21 +15,24 @@ ports or paths; reflection; copies of third-party text or code without attributi
 
 1. **Spec first.** A behaviour every language shares starts here: spec text, vectors and a
    conformance scenario in one change. Language repos pin a spec tag.
-2. **One strict wire form per type**, identical in and out on every wire. Readers refuse every
+2. **No serialization configuration (design lock D10).** The serializers are generated from the
+   catalog and have no options, resolvers, converters, naming policies, contexts or switches.
+   A change that adds a configuration point to a serialization package is refused.
+3. **One strict wire form per type**, identical in and out on every wire. Readers refuse every
    other form: no multi-form formatters, no "leftover" branches, no stringified numbers. Every
    rule maps to vectors in `vectors/`, including the refusal vectors.
-3. **Evidence first.** A claim about what a peer sends (for example a WebTransport draft) is
+4. **Evidence first.** A claim about what a peer sends (for example a WebTransport draft) is
    backed by a recorded capture in `conformance/captures/`; mark each table cell as captured,
    from-third-party-text, from-IETF-text or unknown. Where they disagree the capture wins.
-4. **Anti-slop and anti-complexity.** No filler layers, no speculative abstractions, the smallest
+5. **Anti-slop and anti-complexity.** No filler layers, no speculative abstractions, the smallest
    change that matches the existing pattern.
-5. **Language-neutral text.** No product, tenant or personal names, and no code of one language in
+6. **Language-neutral text.** No product, tenant or personal names, and no code of one language in
    normative text; examples are JSON or hex.
-6. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming.
-7. **Markdown** passes `markdownlint` with the repo config.
-8. **No secrets** in the repository, ever.
-9. **Implementations are Native AOT compatible** (see the design lock): the conformance matrix has an AOT column.
-10. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):
+7. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming.
+8. **Markdown** passes `markdownlint` with the repo config.
+9. **No secrets** in the repository, ever.
+10. **Implementations are Native AOT compatible** (see the design lock): the conformance matrix has an AOT column.
+11. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):
    no review bot, no Copilot review. A spec, vector or scenario change must update every
    language column or file the gap as an issue.
 
