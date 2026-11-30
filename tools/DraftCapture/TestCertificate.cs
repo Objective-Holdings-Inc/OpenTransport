@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -62,6 +63,45 @@ internal sealed class TestCertificate : IDisposable
             null
         );
         return new TestCertificate(certificate);
+    }
+
+    /// <summary>
+    /// Loads a certificate and private key written earlier by <see cref="WritePemFiles"/>, so one certificate
+    /// serves a whole capture window and a client only has to trust it once.
+    /// </summary>
+    public static TestCertificate Load(string certificatePemPath, string keyPemPath)
+    {
+        using var pem = X509Certificate2.CreateFromPemFile(certificatePemPath, keyPemPath);
+        var certificate = X509CertificateLoader.LoadPkcs12(
+            pem.Export(X509ContentType.Pkcs12),
+            null
+        );
+        return new TestCertificate(certificate);
+    }
+
+    /// <summary>
+    /// Writes <c>capture-cert.pem</c> (public) and <c>capture-cert.key</c> (private, owner read and write only)
+    /// into <paramref name="directory"/> and returns both paths. The key is never part of any capture or ready file.
+    /// </summary>
+    public (string CertificatePath, string KeyPath) WritePemFiles(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var certificatePath = Path.Combine(directory, "capture-cert.pem");
+        var keyPath = Path.Combine(directory, "capture-cert.key");
+        File.WriteAllText(certificatePath, ExportPem());
+        using var key =
+            Certificate.GetECDsaPrivateKey()
+            ?? throw new InvalidOperationException("The certificate has no ECDSA private key.");
+        // Create the file empty and restrict it before the private key is written into it.
+        File.WriteAllText(keyPath, string.Empty);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(keyPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        File.WriteAllText(keyPath, key.ExportPkcs8PrivateKeyPem());
+
+        return (certificatePath, keyPath);
     }
 
     public string ExportPem() => Certificate.ExportCertificatePem();

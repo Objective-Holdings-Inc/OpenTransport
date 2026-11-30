@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Net;
 
 namespace DraftCapture;
 
@@ -30,6 +31,10 @@ internal sealed class CaptureOptions
     public TimeSpan MaxRuntime { get; private set; } = TimeSpan.FromSeconds(60);
     public TimeSpan Linger { get; private set; } = TimeSpan.FromSeconds(3);
     public bool PrintProfiles { get; private set; }
+    public string? CertificatePath { get; private set; }
+    public string? KeyPath { get; private set; }
+    public string? WriteCertDirectory { get; private set; }
+    public IPAddress? QuicAddress { get; private set; }
 
     public static CaptureOptions Parse(string[] args)
     {
@@ -91,6 +96,18 @@ internal sealed class CaptureOptions
                 break;
             case "--http-port":
                 HttpPort = int.Parse(value, CultureInfo.InvariantCulture);
+                break;
+            case "--cert":
+                CertificatePath = value;
+                break;
+            case "--key":
+                KeyPath = value;
+                break;
+            case "--write-cert":
+                WriteCertDirectory = value;
+                break;
+            case "--quic-address":
+                QuicAddress = IPAddress.Parse(value);
                 break;
             case "--page-address":
                 PageAddress = value;

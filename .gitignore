@@ -18,3 +18,4 @@ build-native/
 
 # Scratch (local captures, downloaded texts, browser profiles)
 .scratch/
+.local/
