@@ -1,5 +1,5 @@
 ---
-lockVersion: 5
+lockVersion: 6
 date: 2026-11-30
 owner: James Hancock
 built: false
@@ -149,6 +149,24 @@ that name.
 - Guard: `vectors/ieee.json::dart-wasm-and-native-runner`
 - Status: LOCKED
 
+### D16. Perfect or refused: JSON whitespace and `json` key order
+
+- Decision: a JSON reader refuses whitespace outside strings (one text per value); users do not choose the JSON or MessagePack structure; a client that goes off the reservation is refused. Object keys inside a `json` value are sorted by their UTF-8 bytes, exactly like a `map`.
+- Owner words: "Yes. We're hard coding best of breed, users don't get to choose json or messagepack structure. It's perfect or refused. Our clients do perfect, so the only time they'd have issues is if they go off the reservation." (JSON whitespace) and "Yes." (key order of a `json` value) (relayed by the Orchestrator, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `vectors/json-numbers.json::refuse-whitespace`; `vectors/objects.json::json-value-key-order`
+- Status: LOCKED
+
+### D17. Member order of contract types on the wire
+
+- Decision: members of an object are written, and readers enforce them, in this one total order: (1) by inheritance level, base-class members before derived-class members (a stacked numbering, so no two members of a hierarchy overlap: the root's members are 1, 2, 3, 4 and a child's are 1-1, 1-2, 1-3; the sort key is the path of level, order, name); (2) within a level, members with an explicit `[DataMember(Order = n)]` come first, ascending by `n`; (3) then members without `Order`, ascending by member name as ordinal UTF-8 bytes. Two members with the same `Order` in one level are a generator error; `Order` on some members only is allowed; a member name may not repeat anywhere in a hierarchy. A change in a type's order is a breaking change caught by the catalog drift guard.
+- Owner words: "Unless DataMember has an index attribute, then use that, and any that don't have index, order byte. And with inheritence you'll have to create stacked numbering based on the inheritence so that there aren't any overlaps. I.e. root gets 1,2,3,4 and child would get something like 1-1, 1-2, 1-3 etc. or something that works." (relayed by the Orchestrator, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `vectors/objects.json::member-order`; `tools/SlotsCheck.Tests::MemberOrderRulesAreSpecified`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -179,4 +197,10 @@ that name.
 
 - Date: 2026-11-30
 - Owner instruction: the answers quoted under D14 and D15 (relayed by the Orchestrator, 2026-11-30).
+- Evidence: none (pre-build)
+
+### C6. Perfect or refused, member order
+
+- Date: 2026-12-01
+- Owner instruction: the answers quoted under D16 and D17 (relayed by the Orchestrator, 2026-12-01).
 - Evidence: none (pre-build)
