@@ -1,0 +1,95 @@
+---
+lockVersion: 1
+date: 2026-11-30
+owner: James Hancock
+built: false
+---
+
+# OpenTransport design lock
+
+Decisions here change only with the owner's say-so. A change needs `lockVersion + 1`, a new
+change record with the owner's quoted instruction, and the guard tests kept. `built: false`
+means no guard exists yet; each guard is the test the implementation must create with exactly
+that name.
+
+## Locked decisions
+
+### D1. WebTransport first, WebSocket fallback, REST projection
+
+- Decision: native WebTransport is used everywhere it is available, WebSockets are the fallback, and every non-duplex operation is also exposed as REST (a hub is a root path, its operations are sub paths, non-hub operations are literals).
+- Owner words: "Native WebTransport everywhere, fall back to WebSockets, REST exposure (hub = root path, operations = sub paths; non-hubs are literals)" (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `conformance/scenarios/transport-selection.json::fallback`
+- Status: LOCKED
+
+### D2. Server generation emits two documents
+
+- Decision: server generation emits the OpenTransportApi catalog and an OpenAPI 3.2 document with full generics, both at build time from one model.
+- Owner words: "server generation emits OpenTransportApi doc + OpenAPI 3.2 with full generics" (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `conformance/scenarios/openapi-generics.json::expanded-and-template`
+- Status: LOCKED
+
+### D3. Speak the peer's WebTransport draft
+
+- Decision: a server identifies the draft the peer speaks (SETTINGS codepoints, the draft header, the CONNECT protocol token) and speaks that draft, supporting several at once: at least draft-02 (Chrome, Firefox), the Safari line (07 and 13) and the current IETF revision (17 and later). A client sends every codepoint it supports. The capability table lives in `spec/draft-matrix.md` with a test per draft.
+- Owner words: "speak the revision the browser supports and what Dart and other clients support, so everything is cleaned up. If there is a way to identify the draft the peer is sending ... identify it and speak THAT draft" (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `conformance/scenarios/draft-negotiation.json::each-draft`
+- Status: LOCKED
+
+### D4. One strict wire form
+
+- Decision: every type has exactly one wire form on every wire; readers refuse every other form; numbers are numeric, enums are integers, decimals and GUIDs and dates use the forms in `spec/protocol.md` section 4.
+- Owner words: "every type has exactly one strict wire form, the same in and out, on every wire ... readers refuse every other form" (James Hancock, 2026-11-15)
+- Date: 2026-11-15
+- Ports: none
+- Guard: `vectors/wire.json::refusal-vectors`
+- Status: LOCKED
+
+### D5. Releases from beta and production, published automatically, gated on secrets
+
+- Decision: `main` never publishes; `beta` publishes beta versions; `production` is only promoted from a beta commit; publishing runs only when the registry secret exists.
+- Owner words: "release automation from branches Beta and Production (Beta always promoted to Production) and AUTOMATIC publishing to NuGet, pub.dev, etc." (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `.github/workflows/release-production.yml::requires-beta-tag`
+- Status: LOCKED
+
+### D6. CI yes, automated PR review no
+
+- Decision: GitHub Actions build, test, benchmark and release; pull-request review stays internal and agent-driven.
+- Owner words: "CI (GitHub Actions) YES for build, test, benchmarks, release but NOT for PR review" (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `.github/workflows/ci.yml::no-review-bot`
+- Status: LOCKED
+
+### D7. Record hubs are in scope
+
+- Decision: the abstract record with a Guid id and bidirectional streamed updates is part of the surface every language supports.
+- Owner words: "the abstract Guid-Id record with bidirectional streamed updates (ticket #249/#1187)" (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `conformance/scenarios/record-hub.json::open-update-delete`
+- Status: LOCKED
+
+### D8. MIT licence
+
+- Decision: every repository is MIT licensed.
+- Owner words: "MIT licence" (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `LICENSE::MIT`
+- Status: LOCKED
+
+## Change records
+
+### C1. Initial lock
+
+- Date: 2026-11-30
+- Owner instruction: the 2026-11-30 rulings relayed by the Orchestrator (see each decision's owner words).
+- Evidence: none (pre-build)
