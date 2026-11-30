@@ -1,5 +1,5 @@
 ---
-lockVersion: 3
+lockVersion: 4
 date: 2026-11-30
 owner: James Hancock
 built: false
@@ -104,6 +104,33 @@ that name.
 - Guard: `conformance/scenarios/serialization.json::no-configuration-points`; a local drift guard script `Scripts/DriftGuard.cs::NoSerializationOptions`
 - Status: LOCKED
 
+### D11. IEEE 754 decimals and the full IEEE type set
+
+- Decision: the money and decimal slot is IEEE 754-2008 decimal, with Decimal128 as the general decimal and Decimal32 and Decimal64 also fully supported as their own slot kinds, in every language. The slot table covers the full IEEE 754 set: binary16, binary32, binary64 and binary128 floats, decimal32, decimal64 and decimal128, signed and unsigned integers from 8 to 128 bits, plus bool, string, bytes, GUID, dates, times and duration. Every language provides a native type per slot, or a typed wrapper over the raw IEEE bits where it has none. Storage systems convert at their own boundary.
+- Owner words: "No. Use Decimal128, support all of the DecimalXX for ieee standards. You'll have to convert for RavenDb." and "make sure you have a good solid surface area for all major languages of data types fully supported on IEEE standards." (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `vectors/decimal.json::golden-and-refusal`; `vectors/ieee.json::golden-and-refusal`
+- Status: LOCKED
+
+### D12. JSON: only text and dates are text; every other kind is a real number
+
+- Decision: in JSON only strings and dates and times are text. Every other numeric kind is a real JSON number with one canonical text: integers of every width (including 64 and 128 bit), floats, enums as integers, and the IEEE decimals as exact decimal number literals. Readers in double-based environments must use a lossless number parser. GUIDs and base64 bytes have no numeric form and stay text.
+- Owner words: "No text things except for text and dates/times. Everything else goes as real numbers." (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `vectors/json-numbers.json::golden-and-refusal`
+- Status: LOCKED
+
+### D13. No wire profiles
+
+- Decision: there is no wire-profile extension point; each adopter migrates to the packages in one cut.
+- Owner words: "Q2 drop the profile: YES (single #815 cut)." (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `Scripts/DriftGuard.cs::NoSerializationOptions`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -122,4 +149,10 @@ that name.
 
 - Date: 2026-11-30
 - Owner instruction: "We want hard coded always consistent serialization and deserialization. No flexibility in how it's done on client or server. So we need these libraries to force it to our standard." (relayed by the Orchestrator, 2026-11-30)
+- Evidence: none (pre-build)
+
+### C4. IEEE decimals, JSON numbers, no profiles
+
+- Date: 2026-11-30
+- Owner instruction: the three quotations under D11, D12 and D13 (relayed by the Orchestrator, 2026-11-30).
 - Evidence: none (pre-build)
