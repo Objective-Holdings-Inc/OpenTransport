@@ -27,6 +27,7 @@ internal sealed class RunState(string label, string client, ProfileSpec profile)
     public string Client { get; } = client;
     public ProfileSpec Profile { get; } = profile;
     public RunStateKind State { get; set; }
+    public string? ClientResult { get; set; }
     public TaskCompletionSource Done { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
@@ -43,6 +44,7 @@ internal sealed class WindowOptions
     public int QuicPort { get; init; } = 4443;
     public int PagePort { get; init; } = 8443;
     public int ControlPort { get; init; } = 8442;
+    public bool ControlHttps { get; init; }
     public string LabelPrefix { get; init; } = "mac";
     public IReadOnlyList<string> Clients { get; init; } = ["rust", "dart"];
     public IReadOnlyList<ProfileSpec> Profiles { get; init; } = DefaultProfiles;
@@ -106,6 +108,7 @@ internal sealed class WindowOptions
             QuicPort = Int("--quic-port", 4443),
             PagePort = Int("--page-port", 8443),
             ControlPort = Int("--control-port", 8442),
+            ControlHttps = values.GetValueOrDefault("--control-https", "false") == "true",
             LabelPrefix = values.GetValueOrDefault("--label-prefix", "mac"),
             Clients = values.TryGetValue("--clients", out var clients)
                 ? clients.Split(
@@ -167,12 +170,9 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
             "--max-seconds",
             options.RunTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture),
         ];
-        if (run.Client == "safari")
+        if (run.Client != "safari")
         {
-            arguments.Add("--exit-after-report");
-        }
-        else
-        {
+            // A native client connects once per run. A browser page ends its run through the control API instead.
             arguments.AddRange(["--exit-after-connections", "1"]);
         }
 
@@ -208,7 +208,7 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
             await Task.WhenAny(run.Done.Task, exited).ConfigureAwait(false);
             SetState(
                 gate,
-                run.Done.Task.IsCompleted || child.HasExited
+                run.Done.Task.IsCompleted || (child.HasExited && run.Client != "safari")
                     ? RunStateKind.Done
                     : RunStateKind.TimedOut
             );
