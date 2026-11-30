@@ -1,5 +1,5 @@
 ---
-lockVersion: 4
+lockVersion: 5
 date: 2026-11-30
 owner: James Hancock
 built: false
@@ -131,6 +131,24 @@ that name.
 - Guard: `Scripts/DriftGuard.cs::NoSerializationOptions`
 - Status: LOCKED
 
+### D14. Numeric rules: no NaN or infinity, negative zero, duration, canonical texts, ext codes
+
+- Decision: no float or decimal slot carries NaN or infinity on any wire. Decimals fold negative zero to positive zero on write and refuse it on read; binary floats carry negative zero. The nine `double` money and rate fields in the first adopter move to Decimal128 in the same cut. `duration` is a kind: an int64 count of microseconds, a JSON number. The decimal JSON text is the to-scientific-string form. Decimals and the wider kinds use MessagePack ext codes 0x12 decimal128, 0x13 decimal64, 0x14 decimal32, 0x15 int128, 0x16 uint128, 0x17 binary128, 0x18 binary16 (GUID stays 0x11; 0x10 is retired and never reused). A storage system that cannot hold the full range refuses the value at its own boundary and names it. The hello carries only the catalog version, and minor versions may only add. GUIDs (lowercase canonical text) and bytes (padded base64) stay text in JSON.
+- Owner words: "Nan: Agreed. We don't support it." and "Agreed" (restricted storage range, refusal at save) and "Ok" (negative zero) and "Yes" (nine double money fields, duration kind, decimal JSON text, hello and catalog evolution) and "yes" (GUIDs and bytes stay text in JSON); the ext codes were proposed in the design and accepted in the owner's summary. (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `vectors/ieee.json::refuse-nan-infinity`; `vectors/decimal.json::negative-zero`; `vectors/json-numbers.json::decimal-text`
+- Status: LOCKED
+
+### D15. Dart targets native and dart2wasm
+
+- Decision: the Dart package targets native and dart2wasm. Release builds of the owner's apps compile to WebAssembly and get exact 64-bit and wider behaviour; debug builds do not, and a debug dart2js path, if any, is not a correctness target: it refuses the 64-bit and wider kinds at start-up with a clear error.
+- Owner words: "all apps compile to wasm, just debug not. Functionally not an issue, but for correctness production will get you the real deal." (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `vectors/ieee.json::dart-wasm-and-native-runner`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -155,4 +173,10 @@ that name.
 
 - Date: 2026-11-30
 - Owner instruction: the three quotations under D11, D12 and D13 (relayed by the Orchestrator, 2026-11-30).
+- Evidence: none (pre-build)
+
+### C5. Numeric rules and Dart targets
+
+- Date: 2026-11-30
+- Owner instruction: the answers quoted under D14 and D15 (relayed by the Orchestrator, 2026-11-30).
 - Evidence: none (pre-build)
