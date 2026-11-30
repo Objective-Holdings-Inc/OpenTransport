@@ -76,9 +76,8 @@ The wire carries values of 34 kinds, each a row of `spec/slots.json`:
 | enumerations | `enum`, `flags` |
 | structural | `list`, `map`, `ref` (an object), `generic`, `union`, `json`, `nullable` |
 
-`union` and `json` have the status `proposed` in `slots.json`: their forms are designed, and the
-owner has not yet confirmed the kinds. Their rules below are marked "(proposed)". Every other row is
-`stable`.
+All 34 kinds have the status `stable` in `slots.json`. The owner adopted `union` and `json`
+(`docs/design/s0-open-points.md`, point P2).
 
 The catalog names a kind; it never describes a form. The form of a kind is fixed by this section
 and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotiation) changes it.
@@ -141,7 +140,7 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
 ### 4.4 JSON
 
 - **OT-WIRE-020.** A JSON body MUST be one RFC 8259 JSON text in UTF-8, with no byte order mark
-  and no whitespace outside strings. A reader MUST refuse a byte order mark, whitespace outside
+  and no whitespace outside strings (design lock D16). A reader MUST refuse a byte order mark, whitespace outside
   strings, comments, trailing commas and any token RFC 8259 does not define, `NaN` and `Infinity`
   included (`syntax`).
 - **OT-WIRE-021.** A reader MUST refuse an object (of an object kind or a `map`) that holds the
@@ -329,30 +328,107 @@ with the same characters. The grammars are in `number-text.md` section 7.
 
 ### 4.12 Objects and generics
 
-- **OT-WIRE-520.** An object (a `ref` to an object type) MUST be a `map` on MessagePack and a JSON
-  object that holds every member of the type, keyed by the member name from the catalog, in
-  catalog order: the base type's members first, then the type's own members, each group in
-  declaration order. Member names compare by exact, case-sensitive code point equality.
+- **OT-WIRE-520.** An object (a `ref` to an object type) MUST be a JSON object that holds every
+  member of the type, keyed by the member name from the catalog, in the member order of
+  OT-WIRE-523. The MessagePack layout of an object is `layout-pending-owner`: this text and the
+  vectors do not yet say whether it is a `map` keyed by the same names or an array indexed by the
+  member order, and no MessagePack object vector exists until the owner decides. The member order
+  of OT-WIRE-523 holds for either layout. Member names compare by exact, case-sensitive code point
+  equality.
 - **OT-WIRE-521.** A reader MUST refuse a member name the type does not declare, one that differs
   only in case included (`unknown-member`), a declared member that is absent (`missing-member`), a
-  member out of catalog order (`member-order`) and a repeated member (`duplicate-key`).
+  member out of the member order (`member-order`) and a repeated member (`duplicate-key`). A reader
+  decides in this order, entry by entry: let e be the position, in the member order, of the member
+  the reader expects next (0 at the start). An entry whose name is not declared is
+  `unknown-member`. An entry whose name is declared at a position below e is `duplicate-key`; at a
+  position above e it is `member-order`; at e it is read and e grows by 1. When the object ends and
+  e is below the number of members, the reader refuses `missing-member`. (The first fault in the
+  text decides; the precedence is the vector slice's addition, open point P15.)
 - **OT-WIRE-522.** A closed `generic` MUST be written as the object it denotes, with every type
-  parameter replaced by its argument's kind and form. Nothing on the wire names the arguments.
+  parameter replaced by its argument's kind and form. Nothing on the wire names the arguments. Its
+  members are in the member order of the open type (OT-WIRE-523), whatever the arguments are.
+- **OT-WIRE-523.** The members of an object are written, and a reader requires them, in one total
+  order, the member order. Every declared member has a level (0 for the members declared by the
+  root type of its hierarchy, 1 for those of a direct subtype, and so on), an optional order (an
+  integer of at least 0, from the declaration's `Order`) and a name. The order is:
+  1. by level, ascending (a base type's members before a subtype's);
+  2. within a level, the members that have an order first, ascending by order;
+  3. then the members that have no order, ascending by name, compared as the byte strings of the
+     names in UTF-8 (unsigned byte-wise, which is code point order).
 
-### 4.13 Unions and JSON values (proposed)
+  ```text
+  memberOrder(T):
+      chain  = T and its base types, root first
+      result = empty list
+      for each type U in chain:
+          ordered   = the members declared by U with an order, sorted by order ascending
+          unordered = the members declared by U without an order, sorted by name bytes ascending
+          append ordered, then unordered, to result
+      return result
+  ```
 
-- **OT-WIRE-530 (proposed).** A `union` value MUST be a `map` on MessagePack and a JSON object
-  whose first key is `$type`, holding the case id as a `string`, followed by the case type's
-  members as in OT-WIRE-520.
-- **OT-WIRE-531 (proposed).** A reader MUST refuse a union value whose first key is not `$type`,
+  The stacked numbering is a way to read the rule: the root type's members are numbered 1, 2, 3, 4
+  in that order, the members of its subtype 1-1, 1-2, 1-3, and so on, and the order is the order
+  of those numbers, so no two members of a hierarchy overlap. A union case (OT-WIRE-530) lists the
+  case type's members after `$type` in this order. A change to the member order of a published type
+  (a member added, removed, renamed or moved, an order or a level changed) is a breaking change of
+  the catalog.
+
+  Worked example 1, a hierarchy of three levels (names are the catalog names; `n` is the order, `-`
+  means none):
+
+  | Type (level) | Declares (name, order) | Its part of the order |
+  | --- | --- | --- |
+  | `entity` (0) | `tag` -, `version` 3, `id` 1, `createdAt` - | `id`, `version`, `createdAt`, `tag` |
+  | `person` (1), base `entity` | `alias` -, `birthDate` 7, `name` 2 | `name`, `birthDate`, `alias` |
+  | `employee` (2), base `person` | `badge` -, `salary` 5 | `salary`, `badge` |
+
+  The order of `employee` is `id`, `version`, `createdAt`, `tag`, `name`, `birthDate`, `alias`,
+  `salary`, `badge`. Orders are skipped (1 and 3; 2 and 7), and `employee` has two members and one
+  order. A member written in a subtype's own position before a base member, such as `name` before
+  `tag`, is refused as `member-order`.
+
+  Worked example 2, names that tie in a case-insensitive or UTF-16 sort (one level, no orders):
+
+  | Name | UTF-8 bytes (hex) |
+  | --- | --- |
+  | `Ab` | `41 62` |
+  | `Zeta` | `5a 65 74 61` |
+  | `aB` | `61 42` |
+  | `ab` | `61 62` |
+  | `élan` | `c3 a9 6c 61 6e` |
+  | `Ａ` (U+FF21) | `ef bc a1` |
+  | `𐐀` (U+10400) | `f0 90 90 80` |
+
+  The order is the order of the rows: upper case before lower case, `élan` after every ASCII name,
+  and U+FF21 before U+10400 (a UTF-16 sort puts U+10400, whose first code unit is U+D801, first).
+
+  Worked example 3, orders and names together (one level): `zulu` 5, `alpha` -, `bravo` 0,
+  `yankee` 5 is an error (OT-WIRE-524); with `yankee` 6 the order is `bravo`, `zulu`, `yankee`,
+  `alpha`.
+- **OT-WIRE-524.** A generator MUST refuse to build a catalog from contract types in which two
+  members of one level have the same order (`duplicate-order`, never a tie-break), an order is
+  negative (`negative-order`), or a member name occurs twice in one hierarchy (the type and its
+  base types, at one level or at several, a hiding member included) (`duplicate-member-name`).
+  Orders may be skipped, may be given to some members of a level only, and two levels may use the
+  same numbers. These refusals are diagnostics of the generator, not wire refusals; their vectors
+  are in `vectors/generator-diagnostics.json`.
+
+### 4.13 Unions and JSON values
+
+- **OT-WIRE-530.** A `union` value MUST be a JSON object whose first key is `$type`, holding the
+  case id as a `string`, followed by the case type's members as in OT-WIRE-520 and OT-WIRE-523.
+  Its MessagePack layout is `layout-pending-owner`, as for an object (OT-WIRE-520).
+- **OT-WIRE-531.** A reader MUST refuse a union value whose first key is not `$type`,
   whose `$type` is absent, or whose case id the union does not declare (`union-tag`).
-- **OT-WIRE-540 (proposed).** A `json` value is a tree of null, boolean, integer, binary64 number,
+- **OT-WIRE-540.** A `json` value is a tree of null, boolean, integer, binary64 number,
   string, array and string-keyed object. It MUST be written with `nil`, `c2` / `c3`, the int family
   (OT-WIRE-101, `int64` range), `cb`, `str`, `array` and `map` on MessagePack, and the matching
   JSON tokens, with integers in the canonical integer text and numbers in the binary64 text
-  (OT-WIRE-203). Object keys are unique (OT-WIRE-021) and keep the order the value holds
-  (`docs/design/s0-open-points.md`, point P4).
-- **OT-WIRE-541 (proposed).** A number whose value is an integer within `int64` MUST be written as
+  (OT-WIRE-203). Object keys are unique (OT-WIRE-021) and sorted by their UTF-8 bytes, as for a
+  `map` (OT-WIRE-511, design lock D16). A reader MUST refuse a repeated key (`duplicate-key`) and
+  keys out of order (`unsorted-key`).
+- **OT-WIRE-541.** A number whose value is an integer within `int64` MUST be written as
   an integer, never as a float. A reader MUST refuse a float that holds such a value
   (`integral-double`): `cb 3ff0000000000000` is refused, and JSON `1` is the integer 1. A reader
   MUST refuse `bin` and every ext (`wrong-type`), and an integer outside `int64` (`range`).

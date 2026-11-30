@@ -42,16 +42,17 @@
     { "code": "unsorted-key", "description": "map keys not in ascending UTF-8 byte order" },
     { "code": "unknown-member", "description": "an object member the type does not declare" },
     { "code": "missing-member", "description": "a declared object member that is absent" },
-    { "code": "member-order", "description": "an object member out of catalog order" },
+    { "code": "member-order", "description": "an object member out of the member order (OT-WIRE-523)" },
     { "code": "escaped-name", "description": "a JSON member name that contains an escape" },
     { "code": "undeclared-enum", "description": "an enum value the type does not declare" },
     { "code": "flags-mask", "description": "a flags bit outside the declared members" },
     { "code": "null-not-allowed", "description": "null in a slot that is not nullable" },
     { "code": "depth", "description": "nesting deeper than 64" },
     { "code": "sub-microsecond", "description": "a writer-side time or duration value finer than one microsecond" },
-    { "code": "union-tag", "description": "a union value whose first key is not $type, or whose case id is absent or undeclared (proposed)" },
-    { "code": "integral-double", "description": "a json-kind float whose value is an integer within int64 (proposed)" }
+    { "code": "union-tag", "description": "a union value whose first key is not $type, or whose case id is absent or undeclared" },
+    { "code": "integral-double", "description": "a json-kind float whose value is an integer within int64" }
   ],
+  "universalReadRefusals": ["syntax", "trailing-bytes", "null-not-allowed"],
   "kinds": [
     {
       "id": "int8",
@@ -370,7 +371,7 @@
       "json": { "token": "number", "text": "dec-text", "maxLength": 15 },
       "valueSet": { "digits": 7, "exponentMin": -101, "exponentMax": 90, "bias": 101, "cohorts": "preserved", "negativeZero": "folded-on-write-refused-on-read", "nonFinite": "refused" },
       "readRefusals": ["wrong-type", "under-read", "ext-mismatch", "length", "non-finite", "non-canonical", "negative-zero", "range", "non-canonical-text", "too-long"],
-      "writeRefusals": ["non-finite"],
+      "writeRefusals": ["non-finite", "range"],
       "writeFolds": ["negative-zero"],
       "rules": ["OT-WIRE-012", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302", "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307", "OT-WIRE-308"],
       "languages": {
@@ -392,7 +393,7 @@
       "json": { "token": "number", "text": "dec-text", "maxLength": 24 },
       "valueSet": { "digits": 16, "exponentMin": -398, "exponentMax": 369, "bias": 398, "cohorts": "preserved", "negativeZero": "folded-on-write-refused-on-read", "nonFinite": "refused" },
       "readRefusals": ["wrong-type", "under-read", "ext-mismatch", "length", "non-finite", "non-canonical", "negative-zero", "range", "non-canonical-text", "too-long"],
-      "writeRefusals": ["non-finite"],
+      "writeRefusals": ["non-finite", "range"],
       "writeFolds": ["negative-zero"],
       "rules": ["OT-WIRE-012", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302", "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307", "OT-WIRE-308"],
       "languages": {
@@ -414,7 +415,7 @@
       "json": { "token": "number", "text": "dec-text", "maxLength": 42 },
       "valueSet": { "digits": 34, "exponentMin": -6176, "exponentMax": 6111, "bias": 6176, "cohorts": "preserved", "negativeZero": "folded-on-write-refused-on-read", "nonFinite": "refused" },
       "readRefusals": ["wrong-type", "under-read", "ext-mismatch", "length", "non-finite", "non-canonical", "negative-zero", "range", "non-canonical-text", "too-long"],
-      "writeRefusals": ["non-finite"],
+      "writeRefusals": ["non-finite", "range"],
       "writeFolds": ["negative-zero"],
       "rules": ["OT-WIRE-012", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302", "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307", "OT-WIRE-308"],
       "languages": {
@@ -698,11 +699,11 @@
       "catalog": { "typeExpr": "ref", "typeEntry": "object" },
       "msgpack": { "family": "map", "encoding": "every-member-catalog-order" },
       "json": { "token": "object", "text": "json-object-catalog-order" },
-      "valueSet": { "members": "every declared member, catalog order, exact case-sensitive names" },
+      "valueSet": { "members": "every declared member, in the OT-WIRE-523 order, exact case-sensitive names" },
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "unknown-member", "missing-member", "member-order", "duplicate-key", "escaped-name", "depth"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-023", "OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-551", "OT-WIRE-552", "OT-WIRE-600"],
+      "rules": ["OT-WIRE-023", "OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-523", "OT-WIRE-551", "OT-WIRE-552", "OT-WIRE-600"],
       "languages": {
         "csharp": { "type": "sealed [DataContract] record or class", "native": true },
         "dart": { "type": "generated class", "native": true },
@@ -724,7 +725,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "unknown-member", "missing-member", "member-order", "duplicate-key", "escaped-name", "depth"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-522"],
+      "rules": ["OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523"],
       "languages": {
         "csharp": { "type": "closed generic [DataContract] type", "native": true },
         "dart": { "type": "generic class", "native": true },
@@ -738,7 +739,7 @@
     {
       "id": "union",
       "category": "structural",
-      "status": "proposed",
+      "status": "stable",
       "catalog": { "typeExpr": "ref", "typeEntry": "union" },
       "msgpack": { "family": "map", "encoding": "type-tag-first-then-case-members" },
       "json": { "token": "object", "text": "json-object-type-tag-first" },
@@ -746,7 +747,7 @@
       "readRefusals": ["wrong-type", "under-read", "union-tag", "unknown-member", "missing-member", "member-order", "duplicate-key", "escaped-name", "depth"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-530", "OT-WIRE-531"],
+      "rules": ["OT-WIRE-523", "OT-WIRE-530", "OT-WIRE-531"],
       "languages": {
         "csharp": { "type": "abstract [DataContract] base with [KnownType] cases", "native": true },
         "dart": { "type": "sealed class + subclasses", "native": true },
@@ -760,12 +761,12 @@
     {
       "id": "json",
       "category": "structural",
-      "status": "proposed",
+      "status": "stable",
       "catalog": { "typeExpr": "json" },
       "msgpack": { "family": "value-tree", "encoding": "nil-bool-int64-float64-str-array-map" },
       "json": { "token": "any", "text": "json-value-tree" },
-      "valueSet": { "numbers": "int64 integers and finite binary64 non-integral values", "keys": "unique strings, value order" },
-      "readRefusals": ["wrong-type", "under-read", "non-shortest", "duplicate-key", "integral-double", "non-finite", "range", "non-canonical-text", "depth"],
+      "valueSet": { "numbers": "int64 integers and finite binary64 non-integral values", "keys": "unique strings, ascending UTF-8 byte order" },
+      "readRefusals": ["wrong-type", "under-read", "non-shortest", "duplicate-key", "unsorted-key", "integral-double", "non-finite", "range", "non-canonical-text", "depth"],
       "writeRefusals": ["integral-double", "non-finite"],
       "writeFolds": [],
       "rules": ["OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-600"],
@@ -787,7 +788,7 @@
       "msgpack": { "family": "nil-or-inner", "encoding": "c0-or-inner-form" },
       "json": { "token": "null-or-inner", "text": "null-or-inner-text" },
       "valueSet": { "inner": "any kind except nullable" },
-      "readRefusals": ["null-not-allowed", "missing-member"],
+      "readRefusals": ["wrong-type", "under-read", "null-not-allowed", "missing-member"],
       "writeRefusals": [],
       "writeFolds": [],
       "rules": ["OT-WIRE-550", "OT-WIRE-551", "OT-WIRE-552"],

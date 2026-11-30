@@ -4,7 +4,7 @@
   "title": "OpenTransport slot table",
   "type": "object",
   "additionalProperties": false,
-  "required": ["spec", "status", "normativeText", "numberText", "extCodes", "reasons", "kinds"],
+  "required": ["spec", "status", "normativeText", "numberText", "extCodes", "reasons", "universalReadRefusals", "kinds"],
   "properties": {
     "$schema": { "type": "string" },
     "spec": { "const": "opentransport-slots/1" },
@@ -39,6 +39,12 @@
           "description": { "type": "string", "minLength": 1 }
         }
       }
+    },
+    "universalReadRefusals": {
+      "description": "reason codes any reader of any kind can give; a kind lists only the other codes it can give",
+      "type": "array",
+      "items": { "$ref": "#/$defs/token" },
+      "uniqueItems": true
     },
     "kinds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/kind" } }
   },
