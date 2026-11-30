@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/spec/slots.schema.json",
+  "title": "OpenTransport slot table",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "status", "normativeText", "numberText", "extCodes", "reasons", "kinds"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-slots/1" },
+    "status": { "enum": ["draft", "released"] },
+    "normativeText": { "type": "string" },
+    "numberText": { "type": "string" },
+    "extCodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "status", "kind"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^0x[0-9a-f]{2}$" },
+          "status": { "enum": ["assigned", "retired", "reserved"] },
+          "kind": { "type": ["string", "null"] },
+          "note": { "type": "string" }
+        },
+        "if": { "properties": { "status": { "const": "assigned" } } },
+        "then": { "properties": { "kind": { "type": "string" } } },
+        "else": { "properties": { "kind": { "type": "null" } } }
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "description"],
+        "properties": {
+          "code": { "$ref": "#/$defs/token" },
+          "description": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "kinds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/kind" } }
+  },
+  "$defs": {
+    "token": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "ruleId": { "type": "string", "pattern": "^OT-WIRE-[0-9]{3}$" },
+    "language": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "native"],
+      "properties": {
+        "type": { "type": "string", "minLength": 1 },
+        "native": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    },
+    "kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "status", "catalog", "msgpack", "json", "valueSet", "readRefusals", "writeRefusals", "writeFolds", "rules", "languages", "openapi", "vectors"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*$" },
+        "category": { "enum": ["signed-integer", "unsigned-integer", "binary-float", "decimal", "scalar", "time", "enumeration", "structural"] },
+        "status": { "enum": ["stable", "proposed"] },
+        "catalog": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["typeExpr"],
+          "properties": {
+            "typeExpr": { "type": ["string", "null"] },
+            "typeEntry": { "enum": ["object", "enum", "union"] },
+            "flags": { "const": true },
+            "flag": { "const": "nullable" }
+          }
+        },
+        "msgpack": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["family"],
+          "properties": {
+            "family": { "enum": ["int", "float32", "float64", "fixext", "bool", "str", "bin", "array", "map", "value-tree", "nil-or-inner"] },
+            "encoding": { "$ref": "#/$defs/token" },
+            "marker": { "type": "string", "pattern": "^[0-9a-f]{2}$" },
+            "extCode": { "type": "string", "pattern": "^0x[0-9a-f]{2}$" },
+            "payloadBytes": { "enum": [2, 4, 8, 16] },
+            "payload": { "enum": ["twos-complement", "unsigned", "ieee754-binary", "ieee754-decimal-bid", "rfc9562-bytes"] },
+            "byteOrder": { "const": "big-endian" }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "family": { "const": "fixext" } } },
+              "then": { "required": ["marker", "extCode", "payloadBytes", "payload", "byteOrder"] }
+            },
+            {
+              "if": { "properties": { "family": { "enum": ["float32", "float64"] } } },
+              "then": { "required": ["marker", "payloadBytes", "payload", "byteOrder"] }
+            }
+          ]
+        },
+        "json": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["token", "text"],
+          "properties": {
+            "token": { "enum": ["number", "string", "boolean", "array", "object", "any", "null-or-inner"] },
+            "text": { "$ref": "#/$defs/token" },
+            "maxLength": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "valueSet": { "type": "object" },
+        "readRefusals": { "type": "array", "items": { "$ref": "#/$defs/token" }, "uniqueItems": true },
+        "writeRefusals": { "type": "array", "items": { "$ref": "#/$defs/token" }, "uniqueItems": true },
+        "writeFolds": { "type": "array", "items": { "$ref": "#/$defs/token" }, "uniqueItems": true },
+        "rules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ruleId" }, "uniqueItems": true },
+        "languages": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["csharp", "dart", "java", "rust", "typescript"],
+          "properties": {
+            "csharp": { "$ref": "#/$defs/language" },
+            "dart": { "$ref": "#/$defs/language" },
+            "java": { "$ref": "#/$defs/language" },
+            "rust": { "$ref": "#/$defs/language" },
+            "typescript": { "$ref": "#/$defs/language" }
+          }
+        },
+        "openapi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schema"],
+          "properties": {
+            "schema": { "type": "object" },
+            "notes": { "type": "string" }
+          }
+        },
+        "vectors": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["wire.json", "objects.json", "decimal.json", "ieee.json", "json-numbers.json", "decimal-arith.json"] }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "json": { "properties": { "token": { "const": "number" } } } } },
+          "then": { "properties": { "openapi": { "properties": { "schema": { "required": ["x-opentransport-exact"] } } } } }
+        }
+      ]
+    }
+  }
+}
