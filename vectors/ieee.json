@@ -2,7 +2,7 @@
   "$schema": "./vectors.schema.json",
   "spec": "opentransport-vectors/1",
   "file": "ieee.json",
-  "status": "seed",
+  "status": "complete",
   "cases": [
     {
       "id": "int8.golden.min",
@@ -19,7 +19,1442 @@
       "msgpack": "d080",
       "json": "-128",
       "checkedAgainst": [
-        "dotnet"
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.minus-100",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-100"
+      },
+      "msgpack": "d09c",
+      "json": "-100",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.minus-33",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-33"
+      },
+      "msgpack": "d0df",
+      "json": "-33",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.minus-32",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-32"
+      },
+      "msgpack": "e0",
+      "json": "-32",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.minus-1",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-1"
+      },
+      "msgpack": "ff",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.zero",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.one",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "1"
+      },
+      "msgpack": "01",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.plus-100",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "100"
+      },
+      "msgpack": "64",
+      "json": "100",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.fixint-max",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "127"
+      },
+      "msgpack": "7f",
+      "json": "127",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.golden.minus-127",
+      "kind": "int8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-127"
+      },
+      "msgpack": "d081",
+      "json": "-127",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.min",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-001",
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-32768"
+      },
+      "msgpack": "d18000",
+      "json": "-32768",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.minus-129",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-129"
+      },
+      "msgpack": "d1ff7f",
+      "json": "-129",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.minus-128",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-128"
+      },
+      "msgpack": "d080",
+      "json": "-128",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.minus-33",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-33"
+      },
+      "msgpack": "d0df",
+      "json": "-33",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.minus-1",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-1"
+      },
+      "msgpack": "ff",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.zero",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.plus-127",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "127"
+      },
+      "msgpack": "7f",
+      "json": "127",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.plus-128",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "128"
+      },
+      "msgpack": "cc80",
+      "json": "128",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.plus-256",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "256"
+      },
+      "msgpack": "cd0100",
+      "json": "256",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int16.golden.max",
+      "kind": "int16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "32767"
+      },
+      "msgpack": "cd7fff",
+      "json": "32767",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.min",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-2147483648"
+      },
+      "msgpack": "d280000000",
+      "json": "-2147483648",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.minus-32769",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-32769"
+      },
+      "msgpack": "d2ffff7fff",
+      "json": "-32769",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.minus-32768",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-32768"
+      },
+      "msgpack": "d18000",
+      "json": "-32768",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.minus-129",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-129"
+      },
+      "msgpack": "d1ff7f",
+      "json": "-129",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.minus-1",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-1"
+      },
+      "msgpack": "ff",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.zero",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.plus-255",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "255"
+      },
+      "msgpack": "ccff",
+      "json": "255",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.plus-65535",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "65535"
+      },
+      "msgpack": "cdffff",
+      "json": "65535",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.plus-65536",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "65536"
+      },
+      "msgpack": "ce00010000",
+      "json": "65536",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int32.golden.max",
+      "kind": "int32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "2147483647"
+      },
+      "msgpack": "ce7fffffff",
+      "json": "2147483647",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.min",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "-9223372036854775808"
+      },
+      "msgpack": "d38000000000000000",
+      "json": "-9223372036854775808",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.below-int32-min",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-2147483649"
+      },
+      "msgpack": "d3ffffffff7fffffff",
+      "json": "-2147483649",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.int32-min",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-2147483648"
+      },
+      "msgpack": "d280000000",
+      "json": "-2147483648",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.minus-1",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "-1"
+      },
+      "msgpack": "ff",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.zero",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.uint32-max",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "4294967295"
+      },
+      "msgpack": "ceffffffff",
+      "json": "4294967295",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.above-uint32-max",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "4294967296"
+      },
+      "msgpack": "cf0000000100000000",
+      "json": "4294967296",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.above-2e53",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9007199254740993"
+      },
+      "msgpack": "cf0020000000000001",
+      "json": "9007199254740993",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.below-max",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9223372036854775806"
+      },
+      "msgpack": "cf7ffffffffffffffe",
+      "json": "9223372036854775806",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int64.golden.max",
+      "kind": "int64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9223372036854775807"
+      },
+      "msgpack": "cf7fffffffffffffff",
+      "json": "9223372036854775807",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.zero",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.one",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "1"
+      },
+      "msgpack": "01",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.fixint-max",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "127"
+      },
+      "msgpack": "7f",
+      "json": "127",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.plus-128",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "128"
+      },
+      "msgpack": "cc80",
+      "json": "128",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.plus-129",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "129"
+      },
+      "msgpack": "cc81",
+      "json": "129",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.plus-200",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "200"
+      },
+      "msgpack": "ccc8",
+      "json": "200",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.plus-254",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "254"
+      },
+      "msgpack": "ccfe",
+      "json": "254",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint8.golden.max",
+      "kind": "uint8",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "255"
+      },
+      "msgpack": "ccff",
+      "json": "255",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.zero",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.plus-255",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "255"
+      },
+      "msgpack": "ccff",
+      "json": "255",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.plus-256",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "256"
+      },
+      "msgpack": "cd0100",
+      "json": "256",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.plus-257",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "257"
+      },
+      "msgpack": "cd0101",
+      "json": "257",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.plus-1000",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "1000"
+      },
+      "msgpack": "cd03e8",
+      "json": "1000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.plus-32768",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "32768"
+      },
+      "msgpack": "cd8000",
+      "json": "32768",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.below-max",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "65534"
+      },
+      "msgpack": "cdfffe",
+      "json": "65534",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint16.golden.max",
+      "kind": "uint16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "65535"
+      },
+      "msgpack": "cdffff",
+      "json": "65535",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.zero",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.plus-65535",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "65535"
+      },
+      "msgpack": "cdffff",
+      "json": "65535",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.plus-65536",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "65536"
+      },
+      "msgpack": "ce00010000",
+      "json": "65536",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.plus-1000000",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "1000000"
+      },
+      "msgpack": "ce000f4240",
+      "json": "1000000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.int32-max",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "2147483647"
+      },
+      "msgpack": "ce7fffffff",
+      "json": "2147483647",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.above-int32-max",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "2147483648"
+      },
+      "msgpack": "ce80000000",
+      "json": "2147483648",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.below-max",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "4294967294"
+      },
+      "msgpack": "cefffffffe",
+      "json": "4294967294",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint32.golden.max",
+      "kind": "uint32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "4294967295"
+      },
+      "msgpack": "ceffffffff",
+      "json": "4294967295",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.zero",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.uint32-max",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "4294967295"
+      },
+      "msgpack": "ceffffffff",
+      "json": "4294967295",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.above-uint32-max",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102"
+      ],
+      "value": {
+        "int": "4294967296"
+      },
+      "msgpack": "cf0000000100000000",
+      "json": "4294967296",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.2e53",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9007199254740992"
+      },
+      "msgpack": "cf0020000000000000",
+      "json": "9007199254740992",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.above-2e53",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9007199254740993"
+      },
+      "msgpack": "cf0020000000000001",
+      "json": "9007199254740993",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.2e63",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9223372036854775808"
+      },
+      "msgpack": "cf8000000000000000",
+      "json": "9223372036854775808",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint64.golden.below-max",
+      "kind": "uint64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-101",
+        "OT-WIRE-102",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "18446744073709551614"
+      },
+      "msgpack": "cffffffffffffffffe",
+      "json": "18446744073709551614",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
       ]
     },
     {
@@ -37,7 +1472,633 @@
       "msgpack": "cfffffffffffffffff",
       "json": "18446744073709551615",
       "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int8.refuse.non-shortest",
+      "kind": "int8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "d005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
         "dotnet"
+      ]
+    },
+    {
+      "id": "int8.refuse.range-above-max",
+      "kind": "int8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "cc80",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int8.refuse.wrong-type-str",
+      "kind": "int8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int8.refuse.under-read",
+      "kind": "int8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d0",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int8.refuse.trailing-bytes",
+      "kind": "int8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "0500",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int16.refuse.non-shortest-wider-format",
+      "kind": "int16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "cd0005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int16.refuse.range-above-max",
+      "kind": "int16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "cd8000",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int16.refuse.wrong-type-str",
+      "kind": "int16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int16.refuse.under-read",
+      "kind": "int16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d1ff",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int16.refuse.trailing-bytes",
+      "kind": "int16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "0500",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.non-shortest-wider-format",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "ce00000005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.range-above-max",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "ce80000000",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.wrong-type-str",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.under-read",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d2ffff",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.trailing-bytes",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "ff00",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int64.refuse.non-shortest-wider-format",
+      "kind": "int64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "cf0000000000000005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int64.refuse.range-above-max",
+      "kind": "int64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "cf8000000000000000",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int64.refuse.wrong-type-str",
+      "kind": "int64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int64.refuse.under-read",
+      "kind": "int64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d3ffffffff",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int64.refuse.trailing-bytes",
+      "kind": "int64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "7f00",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint8.refuse.non-shortest-wider-format",
+      "kind": "uint8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "cd0005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint8.refuse.range-negative",
+      "kind": "uint8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "ff",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint8.refuse.wrong-type-str",
+      "kind": "uint8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint8.refuse.under-read",
+      "kind": "uint8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "cc",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint8.refuse.trailing-bytes",
+      "kind": "uint8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "0500",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint16.refuse.non-shortest-wider-format",
+      "kind": "uint16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "ce00000005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint16.refuse.range-negative",
+      "kind": "uint16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "ff",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint16.refuse.wrong-type-str",
+      "kind": "uint16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint16.refuse.under-read",
+      "kind": "uint16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "cd01",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint16.refuse.trailing-bytes",
+      "kind": "uint16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "0500",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint32.refuse.int32-format",
+      "kind": "uint32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "d27fffffff",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint32.refuse.range-negative",
+      "kind": "uint32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "ff",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint32.refuse.wrong-type-str",
+      "kind": "uint32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint32.refuse.under-read",
+      "kind": "uint32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "ce000100",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint32.refuse.trailing-bytes",
+      "kind": "uint32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "0500",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint64.refuse.non-shortest-wider-format",
+      "kind": "uint64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101"
+      ],
+      "wire": "msgpack",
+      "input": "d3ffffffffffffffff",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint64.refuse.range-negative",
+      "kind": "uint64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "ff",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint64.refuse.wrong-type-str",
+      "kind": "uint64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-100"
+      ],
+      "wire": "msgpack",
+      "input": "a131",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint64.refuse.under-read",
+      "kind": "uint64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "cf00000000",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint64.refuse.trailing-bytes",
+      "kind": "uint64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-004",
+        "OT-WIRE-005"
+      ],
+      "wire": "msgpack",
+      "input": "0500",
+      "reason": "trailing-bytes",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int128.golden.zero",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "d81500000000000000000000000000000000",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.one",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "1"
+      },
+      "msgpack": "d81500000000000000000000000000000001",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
       ]
     },
     {
@@ -54,7 +2115,393 @@
       "msgpack": "d815ffffffffffffffffffffffffffffffff",
       "json": "-1",
       "checkedAgainst": [
-        "dotnet"
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.small-still-ext",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "5"
+      },
+      "msgpack": "d81500000000000000000000000000000005",
+      "json": "5",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.above-2e53",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9007199254740993"
+      },
+      "msgpack": "d81500000000000000000020000000000001",
+      "json": "9007199254740993",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.2e63",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9223372036854775808"
+      },
+      "msgpack": "d81500000000000000008000000000000000",
+      "json": "9223372036854775808",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.2e64",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "18446744073709551616"
+      },
+      "msgpack": "d81500000000000000010000000000000000",
+      "json": "18446744073709551616",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.below-int64-min",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "-9223372036854775809"
+      },
+      "msgpack": "d815ffffffffffffffff7fffffffffffffff",
+      "json": "-9223372036854775809",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.max",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "170141183460469231731687303715884105727"
+      },
+      "msgpack": "d8157fffffffffffffffffffffffffffffff",
+      "json": "170141183460469231731687303715884105727",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.golden.min",
+      "kind": "int128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "-170141183460469231731687303715884105728"
+      },
+      "msgpack": "d81580000000000000000000000000000000",
+      "json": "-170141183460469231731687303715884105728",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.zero",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "d81600000000000000000000000000000000",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.one",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "1"
+      },
+      "msgpack": "d81600000000000000000000000000000001",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.small-still-ext",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "5"
+      },
+      "msgpack": "d81600000000000000000000000000000005",
+      "json": "5",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.above-2e53",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9007199254740993"
+      },
+      "msgpack": "d81600000000000000000020000000000001",
+      "json": "9007199254740993",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.2e63",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9223372036854775808"
+      },
+      "msgpack": "d81600000000000000008000000000000000",
+      "json": "9223372036854775808",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.uint64-max",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "18446744073709551615"
+      },
+      "msgpack": "d8160000000000000000ffffffffffffffff",
+      "json": "18446744073709551615",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.2e64",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "18446744073709551616"
+      },
+      "msgpack": "d81600000000000000010000000000000000",
+      "json": "18446744073709551616",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.2e127",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "170141183460469231731687303715884105728"
+      },
+      "msgpack": "d81680000000000000000000000000000000",
+      "json": "170141183460469231731687303715884105728",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "uint128.golden.below-max",
+      "kind": "uint128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-104",
+        "OT-WIRE-105",
+        "OT-WIRE-700",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "340282366920938463463374607431768211454"
+      },
+      "msgpack": "d816fffffffffffffffffffffffffffffffe",
+      "json": "340282366920938463463374607431768211454",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
       ]
     },
     {
@@ -71,7 +2518,734 @@
       "msgpack": "d816ffffffffffffffffffffffffffffffff",
       "json": "340282366920938463463374607431768211455",
       "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "int128.refuse.int-family",
+      "kind": "int128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-104"
+      ],
+      "wire": "msgpack",
+      "input": "05",
+      "reason": "wrong-type",
+      "checkedAgainst": [
         "dotnet"
+      ]
+    },
+    {
+      "id": "int128.refuse.other-assigned-code",
+      "kind": "int128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d81600000000000000000000000000000005",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int128.refuse.retired-code-0x10",
+      "kind": "int128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-013"
+      ],
+      "wire": "msgpack",
+      "input": "d81000000000000000000000000000000005",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int128.refuse.fixext-8",
+      "kind": "int128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d7150000000000000005",
+      "reason": "length",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int128.refuse.under-read",
+      "kind": "int128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d8150000000000000000000000000000",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint128.refuse.int-family",
+      "kind": "uint128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-104"
+      ],
+      "wire": "msgpack",
+      "input": "05",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint128.refuse.other-assigned-code",
+      "kind": "uint128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d81500000000000000000000000000000005",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint128.refuse.reserved-code-0x19",
+      "kind": "uint128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-013"
+      ],
+      "wire": "msgpack",
+      "input": "d81900000000000000000000000000000005",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint128.refuse.fixext-8",
+      "kind": "uint128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d7160000000000000005",
+      "reason": "length",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "uint128.refuse.under-read",
+      "kind": "uint128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "d8160000000000000000000000000000",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.golden.one-point-five",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3e00"
+      },
+      "msgpack": "d5183e00",
+      "json": "1.5",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.zero",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "0000"
+      },
+      "msgpack": "d5180000",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.minus-one",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "bc00"
+      },
+      "msgpack": "d518bc00",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.one",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3c00"
+      },
+      "msgpack": "d5183c00",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.one-tenth",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "2e66"
+      },
+      "msgpack": "d5182e66",
+      "json": "0.1",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.one-half",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3800"
+      },
+      "msgpack": "d5183800",
+      "json": "0.5",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.two",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4000"
+      },
+      "msgpack": "d5184000",
+      "json": "2",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.one-third",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3555"
+      },
+      "msgpack": "d5183555",
+      "json": "0.3333",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.hundred",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "5640"
+      },
+      "msgpack": "d5185640",
+      "json": "100",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.max-finite",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "7bff"
+      },
+      "msgpack": "d5187bff",
+      "json": "65500",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.min-normal",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "0400"
+      },
+      "msgpack": "d5180400",
+      "json": "0.00006104",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.max-subnormal",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "03ff"
+      },
+      "msgpack": "d51803ff",
+      "json": "0.000061",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.min-subnormal",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "0001"
+      },
+      "msgpack": "d5180001",
+      "json": "6e-8",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary16.golden.negative-zero",
+      "kind": "binary16",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-202"
+      ],
+      "groups": [
+        "negative-zero"
+      ],
+      "value": {
+        "bits": "8000"
+      },
+      "msgpack": "d5188000",
+      "json": "-0",
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "binary32.golden.one-tenth",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3dcccccd"
+      },
+      "msgpack": "ca3dcccccd",
+      "json": "0.1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.zero",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "00000000"
+      },
+      "msgpack": "ca00000000",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.one",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3f800000"
+      },
+      "msgpack": "ca3f800000",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.minus-one",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "bf800000"
+      },
+      "msgpack": "cabf800000",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.one-point-five",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fc00000"
+      },
+      "msgpack": "ca3fc00000",
+      "json": "1.5",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.one-half",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3f000000"
+      },
+      "msgpack": "ca3f000000",
+      "json": "0.5",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.two",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "40000000"
+      },
+      "msgpack": "ca40000000",
+      "json": "2",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.max-finite",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "7f7fffff"
+      },
+      "msgpack": "ca7f7fffff",
+      "json": "3.4028235e\u002B38",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.min-normal",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "00800000"
+      },
+      "msgpack": "ca00800000",
+      "json": "1.1754944e-38",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.max-subnormal",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "007fffff"
+      },
+      "msgpack": "ca007fffff",
+      "json": "1.1754942e-38",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.min-subnormal",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "00000001"
+      },
+      "msgpack": "ca00000001",
+      "json": "1e-45",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.2e24",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4b800000"
+      },
+      "msgpack": "ca4b800000",
+      "json": "16777216",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.2e24-plus-2",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4b800001"
+      },
+      "msgpack": "ca4b800001",
+      "json": "16777218",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.one-hundred-million",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4cbebc20"
+      },
+      "msgpack": "ca4cbebc20",
+      "json": "100000000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.negative-zero",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-202"
+      ],
+      "groups": [
+        "negative-zero"
+      ],
+      "value": {
+        "bits": "80000000"
+      },
+      "msgpack": "ca80000000",
+      "json": "-0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary32.golden.1e21-threshold",
+      "kind": "binary32",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "6258d727"
+      },
+      "msgpack": "ca6258d727",
+      "json": "1e\u002B21",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
       ]
     },
     {
@@ -89,6 +3263,7 @@
       "json": "1.5",
       "checkedAgainst": [
         "dotnet",
+        "java",
         "node"
       ]
     },
@@ -111,6 +3286,7 @@
       "json": "-0",
       "checkedAgainst": [
         "dotnet",
+        "java",
         "node"
       ]
     },
@@ -129,67 +3305,940 @@
       "json": "1e\u002B21",
       "checkedAgainst": [
         "dotnet",
+        "java",
         "node"
       ]
     },
     {
-      "id": "binary32.golden.one-tenth",
-      "kind": "binary32",
+      "id": "binary64.golden.zero",
+      "kind": "binary64",
       "expect": "golden",
       "rules": [
         "OT-WIRE-200",
         "OT-WIRE-203"
       ],
       "value": {
-        "bits": "3dcccccd"
+        "bits": "0000000000000000"
       },
-      "msgpack": "ca3dcccccd",
+      "msgpack": "cb0000000000000000",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.one",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3ff0000000000000"
+      },
+      "msgpack": "cb3ff0000000000000",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.minus-one",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "bff0000000000000"
+      },
+      "msgpack": "cbbff0000000000000",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.one-tenth",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fb999999999999a"
+      },
+      "msgpack": "cb3fb999999999999a",
       "json": "0.1",
       "checkedAgainst": [
-        "dotnet"
+        "dotnet",
+        "java",
+        "node"
       ]
     },
     {
-      "id": "binary16.golden.one-point-five",
-      "kind": "binary16",
+      "id": "binary64.golden.min-subnormal",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "0000000000000001"
+      },
+      "msgpack": "cb0000000000000001",
+      "json": "5e-324",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.max-finite",
+      "kind": "binary64",
       "expect": "golden",
       "rules": [
         "OT-WIRE-200",
         "OT-WIRE-203"
       ],
       "value": {
-        "bits": "3e00"
+        "bits": "7fefffffffffffff"
       },
-      "msgpack": "d5183e00",
+      "msgpack": "cb7fefffffffffffff",
+      "json": "1.7976931348623157e\u002B308",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.min-normal",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "0010000000000000"
+      },
+      "msgpack": "cb0010000000000000",
+      "json": "2.2250738585072014e-308",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.max-subnormal",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "000fffffffffffff"
+      },
+      "msgpack": "cb000fffffffffffff",
+      "json": "2.225073858507201e-308",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.last-plain-integer",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4415af1d78b58c40"
+      },
+      "msgpack": "cb4415af1d78b58c40",
+      "json": "100000000000000000000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.n21-k17",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "441ac53a7e04bcda"
+      },
+      "msgpack": "cb441ac53a7e04bcda",
+      "json": "123456789012345680000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.last-plain-fraction",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3eb0c6f7a0b5ed8d"
+      },
+      "msgpack": "cb3eb0c6f7a0b5ed8d",
+      "json": "0.000001",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.first-exponent-small",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3e7ad7f29abcaf48"
+      },
+      "msgpack": "cb3e7ad7f29abcaf48",
+      "json": "1e-7",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.2e53",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4340000000000000"
+      },
+      "msgpack": "cb4340000000000000",
+      "json": "9007199254740992",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.four-point-five",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4012000000000000"
+      },
+      "msgpack": "cb4012000000000000",
+      "json": "4.5",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.two-thousandth",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3f60624dd2f1a9fc"
+      },
+      "msgpack": "cb3f60624dd2f1a9fc",
+      "json": "0.002",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.rfc8785-sample",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "41b3de4355555555"
+      },
+      "msgpack": "cb41b3de4355555555",
+      "json": "333333333.3333333",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.1e30",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "46293e5939a08cea"
+      },
+      "msgpack": "cb46293e5939a08cea",
+      "json": "1e\u002B30",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.2e63",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "43e0000000000000"
+      },
+      "msgpack": "cb43e0000000000000",
+      "json": "9223372036854776000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.three-tenths",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fd3333333333333"
+      },
+      "msgpack": "cb3fd3333333333333",
+      "json": "0.3",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.point-one-plus-point-two",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fd3333333333334"
+      },
+      "msgpack": "cb3fd3333333333334",
+      "json": "0.30000000000000004",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary64.golden.one-third",
+      "kind": "binary64",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fd5555555555555"
+      },
+      "msgpack": "cb3fd5555555555555",
+      "json": "0.3333333333333333",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "binary128.golden.zero",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "00000000000000000000000000000000"
+      },
+      "msgpack": "d81700000000000000000000000000000000",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.one",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fff0000000000000000000000000000"
+      },
+      "msgpack": "d8173fff0000000000000000000000000000",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.minus-one",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "bfff0000000000000000000000000000"
+      },
+      "msgpack": "d817bfff0000000000000000000000000000",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.one-point-five",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fff8000000000000000000000000000"
+      },
+      "msgpack": "d8173fff8000000000000000000000000000",
       "json": "1.5",
       "checkedAgainst": [
-        "dotnet"
+        "dotnet",
+        "c"
       ]
     },
     {
-      "id": "int8.refuse.non-shortest",
-      "kind": "int8",
+      "id": "binary128.golden.one-tenth",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3ffb999999999999999999999999999a"
+      },
+      "msgpack": "d8173ffb999999999999999999999999999a",
+      "json": "0.1",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.min-subnormal",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "00000000000000000000000000000001"
+      },
+      "msgpack": "d81700000000000000000000000000000001",
+      "json": "6e-4966",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.max-finite",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "7ffeffffffffffffffffffffffffffff"
+      },
+      "msgpack": "d8177ffeffffffffffffffffffffffffffff",
+      "json": "1.189731495357231765085759326628007e\u002B4932",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.min-normal",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "00010000000000000000000000000000"
+      },
+      "msgpack": "d81700010000000000000000000000000000",
+      "json": "3.3621031431120935062626778173217526e-4932",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.1e20",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "40415af1d78b58c40000000000000000"
+      },
+      "msgpack": "d81740415af1d78b58c40000000000000000",
+      "json": "100000000000000000000",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.1e21-threshold",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "4044b1ae4d6e2ef50000000000000000"
+      },
+      "msgpack": "d8174044b1ae4d6e2ef50000000000000000",
+      "json": "1e\u002B21",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.last-plain-fraction",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3feb0c6f7a0b5ed8d36b4c7f34938583"
+      },
+      "msgpack": "d8173feb0c6f7a0b5ed8d36b4c7f34938583",
+      "json": "0.000001",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.first-exponent-small",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "3fe7ad7f29abcaf485787a6520ec08d2"
+      },
+      "msgpack": "d8173fe7ad7f29abcaf485787a6520ec08d2",
+      "json": "1e-7",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.above-2e53",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "40340000000000000800000000000000"
+      },
+      "msgpack": "d81740340000000000000800000000000000",
+      "json": "9007199254740993",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.2e113",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203"
+      ],
+      "value": {
+        "bits": "40700000000000000000000000000000"
+      },
+      "msgpack": "d81740700000000000000000000000000000",
+      "json": "1.0384593717069655257060992658440192e\u002B34",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.negative-zero",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-202"
+      ],
+      "groups": [
+        "negative-zero"
+      ],
+      "value": {
+        "bits": "80000000000000000000000000000000"
+      },
+      "msgpack": "d81780000000000000000000000000000000",
+      "json": "-0",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary128.golden.max-subnormal",
+      "kind": "binary128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-012",
+        "OT-WIRE-200",
+        "OT-WIRE-203",
+        "OT-WIRE-205"
+      ],
+      "value": {
+        "bits": "0000ffffffffffffffffffffffffffff"
+      },
+      "msgpack": "d8170000ffffffffffffffffffffffffffff",
+      "json": "3.362103143112093506262677817321752e-4932",
+      "checkedAgainst": [
+        "dotnet",
+        "c"
+      ]
+    },
+    {
+      "id": "binary16.refuse.quiet-nan",
+      "kind": "binary16",
       "expect": "refuse",
       "rules": [
-        "OT-WIRE-101"
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
       ],
       "wire": "msgpack",
-      "input": "d005",
-      "reason": "non-shortest",
+      "input": "d5187e00",
+      "reason": "non-finite",
       "checkedAgainst": [
         "dotnet"
       ]
     },
     {
-      "id": "uint32.refuse.int32-format",
-      "kind": "uint32",
+      "id": "binary16.refuse.signalling-nan-payload",
+      "kind": "binary16",
       "expect": "refuse",
       "rules": [
-        "OT-WIRE-101"
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
       ],
       "wire": "msgpack",
-      "input": "d27fffffff",
-      "reason": "non-shortest",
+      "input": "d5187d01",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.refuse.positive-infinity",
+      "kind": "binary16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "d5187c00",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.refuse.negative-infinity",
+      "kind": "binary16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "d518fc00",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.refuse.binary32-marker",
+      "kind": "binary16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-200"
+      ],
+      "wire": "msgpack",
+      "input": "ca3f800000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.refuse.other-ext-code",
+      "kind": "binary16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d5173c00",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.refuse.other-fixext-width",
+      "kind": "binary16",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d6183c000000",
+      "reason": "length",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.quiet-nan",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "ca7fc00000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.signalling-nan-payload",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "ca7fa00001",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.positive-infinity",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "ca7f800000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.negative-infinity",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "caff800000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.binary64-marker",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-200"
+      ],
+      "wire": "msgpack",
+      "input": "cb3ff8000000000000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.int-family",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-200"
+      ],
+      "wire": "msgpack",
+      "input": "01",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.refuse.under-read",
+      "kind": "binary32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003"
+      ],
+      "wire": "msgpack",
+      "input": "ca3f80",
+      "reason": "under-read",
       "checkedAgainst": [
         "dotnet"
       ]
@@ -212,8 +4261,174 @@
       ]
     },
     {
-      "id": "binary32.refuse.binary64-marker",
-      "kind": "binary32",
+      "id": "binary64.refuse.signalling-nan-payload",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "cb7ff0000000000001",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.refuse.nan-with-payload",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "cb7ff8000000000123",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.refuse.positive-infinity",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "cb7ff0000000000000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.refuse.negative-infinity",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "cbfff0000000000000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.refuse.binary32-marker",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-200"
+      ],
+      "wire": "msgpack",
+      "input": "ca3f800000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.refuse.int-family",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-200"
+      ],
+      "wire": "msgpack",
+      "input": "01",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.quiet-nan",
+      "kind": "binary128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "d8177fff8000000000000000000000000000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.signalling-nan-payload",
+      "kind": "binary128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "d8177fff0000000000000000000000000001",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.positive-infinity",
+      "kind": "binary128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "d8177fff0000000000000000000000000000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.negative-infinity",
+      "kind": "binary128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "wire": "msgpack",
+      "input": "d817ffff0000000000000000000000000000",
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.binary64-marker",
+      "kind": "binary128",
       "expect": "refuse",
       "rules": [
         "OT-WIRE-002",
@@ -222,6 +4437,497 @@
       "wire": "msgpack",
       "input": "cb3ff8000000000000",
       "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.other-ext-code",
+      "kind": "binary128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d81600000000000000000000000000000000",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.refuse.other-fixext-width",
+      "kind": "binary128",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-012"
+      ],
+      "wire": "msgpack",
+      "input": "d7170000000000000000",
+      "reason": "length",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.write-refuse.nan",
+      "kind": "binary16",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7e00"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.write-refuse.positive-infinity",
+      "kind": "binary16",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7c00"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary16.write-refuse.negative-infinity",
+      "kind": "binary16",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "fc00"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.write-refuse.nan",
+      "kind": "binary32",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7fc00000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.write-refuse.positive-infinity",
+      "kind": "binary32",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7f800000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary32.write-refuse.negative-infinity",
+      "kind": "binary32",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "ff800000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.write-refuse.nan",
+      "kind": "binary64",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7ff8000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.write-refuse.positive-infinity",
+      "kind": "binary64",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7ff0000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.write-refuse.negative-infinity",
+      "kind": "binary64",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "fff0000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.write-refuse.nan",
+      "kind": "binary128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7fff8000000000000000000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.write-refuse.positive-infinity",
+      "kind": "binary128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "7fff0000000000000000000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary128.write-refuse.negative-infinity",
+      "kind": "binary128",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-201"
+      ],
+      "groups": [
+        "refuse-nan-infinity"
+      ],
+      "value": {
+        "bits": "ffff0000000000000000000000000000"
+      },
+      "reason": "non-finite",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "duration.golden.zero",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "value": {
+        "int": "0"
+      },
+      "msgpack": "00",
+      "json": "0",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.one-microsecond",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "value": {
+        "int": "1"
+      },
+      "msgpack": "01",
+      "json": "1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.minus-one-microsecond",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "value": {
+        "int": "-1"
+      },
+      "msgpack": "ff",
+      "json": "-1",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.one-second",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "value": {
+        "int": "1000000"
+      },
+      "msgpack": "ce000f4240",
+      "json": "1000000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.one-day",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "value": {
+        "int": "86400000000"
+      },
+      "msgpack": "cf000000141dd76000",
+      "json": "86400000000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.minus-one-day",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "value": {
+        "int": "-86400000000"
+      },
+      "msgpack": "d3ffffffebe228a000",
+      "json": "-86400000000",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.max",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "9223372036854775807"
+      },
+      "msgpack": "cf7fffffffffffffff",
+      "json": "9223372036854775807",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.golden.min",
+      "kind": "duration",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416",
+        "OT-WIRE-701"
+      ],
+      "groups": [
+        "dart-wasm-and-native-runner"
+      ],
+      "value": {
+        "int": "-9223372036854775808"
+      },
+      "msgpack": "d38000000000000000",
+      "json": "-9223372036854775808",
+      "checkedAgainst": [
+        "dotnet",
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "duration.refuse.wrong-type-iso-text",
+      "kind": "duration",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-416"
+      ],
+      "wire": "msgpack",
+      "input": "a450543153",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "duration.refuse.range-above-int64",
+      "kind": "duration",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-100",
+        "OT-WIRE-416"
+      ],
+      "wire": "msgpack",
+      "input": "cf8000000000000000",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "duration.refuse.non-shortest",
+      "kind": "duration",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-101",
+        "OT-WIRE-416"
+      ],
+      "wire": "msgpack",
+      "input": "d10005",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "duration.write-refuse.sub-microsecond-ticks",
+      "kind": "duration",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-415"
+      ],
+      "value": {
+        "nanoseconds": "1500"
+      },
+      "reason": "sub-microsecond",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "duration.write-refuse.sub-microsecond-negative",
+      "kind": "duration",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-415"
+      ],
+      "value": {
+        "nanoseconds": "-999"
+      },
+      "reason": "sub-microsecond",
       "checkedAgainst": [
         "dotnet"
       ]

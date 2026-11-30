@@ -14,6 +14,7 @@
   },
   "$defs": {
     "hex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+    "hexOrEmpty": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
     "ruleId": { "type": "string", "pattern": "^OT-WIRE-[0-9]{3}$" },
     "token": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
     "intValue": {
@@ -44,19 +45,90 @@
       "required": ["text"],
       "properties": { "text": { "type": "string" } }
     },
+    "utf16Value": {
+      "description": "a string that holds an unpaired surrogate, as the hex of its big-endian UTF-16 code units (a JSON file cannot hold one as text)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["utf16"],
+      "properties": { "utf16": { "$ref": "#/$defs/hex" } }
+    },
+    "bytesValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes"],
+      "properties": { "bytes": { "$ref": "#/$defs/hexOrEmpty" } }
+    },
+    "boolValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bool"],
+      "properties": { "bool": { "type": "boolean" } }
+    },
+    "nullValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["null"],
+      "properties": { "null": { "const": true } }
+    },
+    "nanosecondsValue": {
+      "description": "a duration finer than a microsecond, in whole nanoseconds (write refusals only)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nanoseconds"],
+      "properties": { "nanoseconds": { "type": "string", "pattern": "^(0|-?[1-9][0-9]*)$" } }
+    },
+    "itemsValue": {
+      "description": "a list, items in order",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/value" } } }
+    },
+    "nestedValue": {
+      "description": "a list nested to the given depth, each level holding one item, the innermost empty: 1 is [], 2 is [[]] (a depth-limit vector cannot nest values that deep in a file)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nested"],
+      "properties": { "nested": { "type": "integer", "minimum": 9 } }
+    },
+    "membersValue": {
+      "description": "a map, an object, a union or a json object: members in wire order (an object by position, a union with $type first, a map and a json object by key bytes)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["members"],
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "value"],
+            "properties": { "name": { "type": "string" }, "value": { "$ref": "#/$defs/value" } }
+          }
+        }
+      }
+    },
     "value": {
       "oneOf": [
         { "$ref": "#/$defs/intValue" },
         { "$ref": "#/$defs/bitsValue" },
         { "$ref": "#/$defs/decimalValue" },
-        { "$ref": "#/$defs/textValue" }
+        { "$ref": "#/$defs/textValue" },
+        { "$ref": "#/$defs/utf16Value" },
+        { "$ref": "#/$defs/bytesValue" },
+        { "$ref": "#/$defs/boolValue" },
+        { "$ref": "#/$defs/nullValue" },
+        { "$ref": "#/$defs/nanosecondsValue" },
+        { "$ref": "#/$defs/itemsValue" },
+        { "$ref": "#/$defs/nestedValue" },
+        { "$ref": "#/$defs/membersValue" }
       ]
     },
     "checkedAgainst": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["dotnet", "java", "node", "dart-native", "dart-wasm", "rust"] },
+      "items": { "enum": ["dotnet", "java", "node", "c", "dart-native", "dart-wasm", "rust"] },
       "contains": { "const": "dotnet" }
     },
     "case": {
@@ -67,6 +139,9 @@
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*\\.(golden|refuse|write-refuse|write-fold)\\.[A-Za-z0-9][A-Za-z0-9.+-]*$" },
         "kind": { "type": "string", "pattern": "^[a-z][a-z0-9]*$" },
         "expect": { "enum": ["golden", "refuse", "write-refuse", "write-fold"] },
+        "slot": { "description": "the type expression of the slot when it is not the plain kind: list<int32>, nullable<string>, a fixture type, a closed generic", "type": "string", "minLength": 1 },
+        "status": { "description": "decided: an owner ruling recorded in the design lock; pending-owner: the owner has not answered yet and the vector may change", "enum": ["decided", "pending-owner"] },
+        "openPoint": { "type": "string", "pattern": "^P[0-9]+$" },
         "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/ruleId" } },
         "groups": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/token" } },
         "value": { "$ref": "#/$defs/value" },
@@ -75,30 +150,41 @@
         "json": { "type": "string", "minLength": 1 },
         "wire": { "enum": ["msgpack", "json"] },
         "input": { "type": "string" },
+        "inputHex": { "description": "for a JSON refusal whose input is not text (invalid UTF-8): the input bytes", "$ref": "#/$defs/hex" },
         "reason": { "$ref": "#/$defs/token" },
+        "op": { "enum": ["add", "subtract", "multiply", "divide", "round", "quantize", "compare", "convert"] },
+        "operands": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/value" } },
+        "mode": { "enum": ["ToEven", "AwayFromZero", "ToZero", "ToPositiveInfinity", "ToNegativeInfinity"] },
+        "from": { "$ref": "#/$defs/token" },
+        "to": { "$ref": "#/$defs/token" },
+        "result": { "$ref": "#/$defs/value" },
         "checkedAgainst": { "$ref": "#/$defs/checkedAgainst" }
       },
       "allOf": [
         {
           "if": { "properties": { "expect": { "const": "golden" } } },
           "then": {
-            "required": ["value"],
-            "anyOf": [{ "required": ["msgpack"] }, { "required": ["json"] }],
-            "not": { "anyOf": [{ "required": ["wire"] }, { "required": ["input"] }, { "required": ["reason"] }, { "required": ["foldedValue"] }] }
+            "anyOf": [
+              { "required": ["value"], "anyOf": [{ "required": ["msgpack"] }, { "required": ["json"] }] },
+              { "required": ["op", "operands", "result"] }
+            ],
+            "not": { "anyOf": [{ "required": ["wire"] }, { "required": ["input"] }, { "required": ["inputHex"] }, { "required": ["reason"] }, { "required": ["foldedValue"] }] }
           }
         },
         {
           "if": { "properties": { "expect": { "const": "refuse" } } },
           "then": {
-            "required": ["wire", "input", "reason"],
-            "not": { "anyOf": [{ "required": ["value"] }, { "required": ["msgpack"] }, { "required": ["json"] }] }
+            "required": ["wire", "reason"],
+            "anyOf": [{ "required": ["input"] }, { "required": ["inputHex"] }],
+            "not": { "anyOf": [{ "required": ["value"] }, { "required": ["msgpack"] }, { "required": ["json"] }, { "required": ["op"] }] }
           }
         },
         {
           "if": { "properties": { "expect": { "const": "write-refuse" } } },
           "then": {
-            "required": ["value", "reason"],
-            "not": { "anyOf": [{ "required": ["msgpack"] }, { "required": ["json"] }, { "required": ["input"] }] }
+            "required": ["reason"],
+            "anyOf": [{ "required": ["value"] }, { "required": ["op", "operands"] }],
+            "not": { "anyOf": [{ "required": ["msgpack"] }, { "required": ["json"] }, { "required": ["input"] }, { "required": ["inputHex"] }, { "required": ["result"] }] }
           }
         },
         {

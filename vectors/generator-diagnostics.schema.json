@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/vectors/generator-diagnostics.schema.json",
+  "title": "OpenTransport generator diagnostics",
+  "description": "What a generator (or a reader of a catalog) refuses when it builds a catalog from contract types: not wire refusals, so they have their own file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "file", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-generator-diagnostics/1" },
+    "file": { "const": "generator-diagnostics.json" },
+    "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "token": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "order": { "type": "integer" },
+        "position": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "members"],
+      "properties": {
+        "name": { "type": "string" },
+        "parent": { "type": "string" },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/member" } }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "expect", "rules", "types"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[A-Za-z0-9][A-Za-z0-9.+-]*$" },
+        "expect": { "enum": ["accept", "refuse"] },
+        "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^OT-WIRE-[0-9]{3}$" } },
+        "diagnostic": { "enum": ["duplicate-order", "negative-order", "duplicate-member-name", "invalid-member-name", "invalid-position"] },
+        "types": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/type" } },
+        "positionsOf": { "type": "string" },
+        "positions": { "description": "the member names of positionsOf in position order", "type": "array", "items": { "type": "string" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "expect": { "const": "refuse" } } },
+          "then": { "required": ["diagnostic"], "not": { "anyOf": [{ "required": ["positionsOf"] }, { "required": ["positions"] }] } }
+        },
+        {
+          "if": { "properties": { "expect": { "const": "accept" } } },
+          "then": { "required": ["positionsOf", "positions"], "not": { "required": ["diagnostic"] } }
+        }
+      ]
+    }
+  }
+}

@@ -1,18 +1,17 @@
 {
   "spec": "opentransport-vector-manifest/1",
-  "status": "planned",
-  "numericTarget": 733,
+  "status": "complete",
+  "numericTarget": 739,
   "files": [
     {
       "file": "ieee.json",
-      "status": "seed",
+      "status": "complete",
       "families": "integers 8 to 128 bits, binary16/32/64/128, duration: MessagePack goldens (each with its JSON text) and MessagePack refusals",
       "guards": ["golden-and-refusal", "refuse-nan-infinity", "negative-zero", "dart-wasm-and-native-runner"],
       "covers": [
         "OT-WIRE-001", "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-004", "OT-WIRE-005", "OT-WIRE-006",
-        "OT-WIRE-010", "OT-WIRE-012", "OT-WIRE-013",
-        "OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102", "OT-WIRE-104", "OT-WIRE-105",
-        "OT-WIRE-200", "OT-WIRE-201", "OT-WIRE-202", "OT-WIRE-203", "OT-WIRE-205",
+        "OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102", "OT-WIRE-104",
+        "OT-WIRE-105", "OT-WIRE-200", "OT-WIRE-201", "OT-WIRE-202", "OT-WIRE-203", "OT-WIRE-205",
         "OT-WIRE-415", "OT-WIRE-416", "OT-WIRE-700", "OT-WIRE-701"
       ],
       "planned": [
@@ -35,12 +34,13 @@
     },
     {
       "file": "decimal.json",
-      "status": "seed",
+      "status": "complete",
       "families": "decimal32, decimal64, decimal128: MessagePack goldens (each with its JSON text), MessagePack refusals, write refusals and the negative-zero fold",
       "guards": ["golden-and-refusal", "negative-zero", "refuse-nan-infinity", "cohort"],
       "covers": [
-        "OT-WIRE-001", "OT-WIRE-003", "OT-WIRE-006", "OT-WIRE-012", "OT-WIRE-013",
-        "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302", "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307"
+        "OT-WIRE-001", "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-004", "OT-WIRE-005", "OT-WIRE-006",
+        "OT-WIRE-010", "OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302",
+        "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307"
       ],
       "planned": [
         { "kind": "decimal32", "golden": 26, "refuse": 18, "write": 5 },
@@ -50,40 +50,38 @@
     },
     {
       "file": "json-numbers.json",
-      "status": "seed",
+      "status": "complete",
       "families": "JSON number text refusals for every numeric kind, and text-only goldens at the layout thresholds",
-      "guards": ["golden-and-refusal", "decimal-text", "negative-zero"],
+      "guards": ["golden-and-refusal", "decimal-text", "negative-zero", "refuse-whitespace"],
       "covers": [
-        "OT-WIRE-020", "OT-WIRE-025",
-        "OT-WIRE-102", "OT-WIRE-103", "OT-WIRE-105",
-        "OT-WIRE-202", "OT-WIRE-203", "OT-WIRE-204", "OT-WIRE-206",
-        "OT-WIRE-304", "OT-WIRE-306", "OT-WIRE-307", "OT-WIRE-308",
-        "OT-WIRE-416"
+        "OT-WIRE-002", "OT-WIRE-020", "OT-WIRE-025", "OT-WIRE-100", "OT-WIRE-102", "OT-WIRE-103",
+        "OT-WIRE-105", "OT-WIRE-203", "OT-WIRE-204", "OT-WIRE-206", "OT-WIRE-304", "OT-WIRE-306",
+        "OT-WIRE-307", "OT-WIRE-308", "OT-WIRE-416"
       ],
       "planned": [
         { "kind": "int8", "golden": 0, "refuse": 7, "write": 0 },
         { "kind": "int16", "golden": 0, "refuse": 7, "write": 0 },
-        { "kind": "int32", "golden": 0, "refuse": 7, "write": 0 },
+        { "kind": "int32", "golden": 0, "refuse": 9, "write": 0 },
         { "kind": "int64", "golden": 0, "refuse": 7, "write": 0 },
         { "kind": "uint8", "golden": 0, "refuse": 7, "write": 0 },
         { "kind": "uint16", "golden": 0, "refuse": 7, "write": 0 },
         { "kind": "uint32", "golden": 0, "refuse": 7, "write": 0 },
-        { "kind": "uint64", "golden": 0, "refuse": 7, "write": 0 },
+        { "kind": "uint64", "golden": 0, "refuse": 8, "write": 0 },
         { "kind": "int128", "golden": 0, "refuse": 7, "write": 0 },
         { "kind": "uint128", "golden": 0, "refuse": 7, "write": 0 },
         { "kind": "binary16", "golden": 0, "refuse": 5, "write": 0 },
         { "kind": "binary32", "golden": 0, "refuse": 5, "write": 0 },
-        { "kind": "binary64", "golden": 0, "refuse": 7, "write": 0 },
+        { "kind": "binary64", "golden": 0, "refuse": 8, "write": 0 },
         { "kind": "binary128", "golden": 0, "refuse": 5, "write": 0 },
         { "kind": "decimal32", "golden": 0, "refuse": 18, "write": 0 },
         { "kind": "decimal64", "golden": 0, "refuse": 20, "write": 0 },
-        { "kind": "decimal128", "golden": 0, "refuse": 26, "write": 0 },
-        { "kind": "duration", "golden": 0, "refuse": 5, "write": 0 }
+        { "kind": "decimal128", "golden": 0, "refuse": 27, "write": 0 },
+        { "kind": "duration", "golden": 0, "refuse": 6, "write": 0 }
       ]
     },
     {
       "file": "decimal-arith.json",
-      "status": "planned",
+      "status": "complete",
       "families": "decimal conversions (exact or throw) and arithmetic (add, subtract, multiply, divide with quantum and mode, round, quantize), byte-identical results in every language",
       "guards": ["golden-and-refusal"],
       "covers": ["OT-WIRE-700"],
@@ -93,38 +91,38 @@
     },
     {
       "file": "objects.json",
-      "status": "planned",
+      "status": "complete",
       "families": "DTO-level goldens and refusals against the fixture catalog vectors/fixture.opentransport.json: member order, presence, unknown and duplicate members, nullable, inheritance, closed generics, enums and flags, unions and json trees",
-      "guards": ["golden-and-refusal"],
+      "guards": ["golden-and-refusal", "json-value-key-order", "member-order", "positional"],
       "covers": [
-        "OT-WIRE-021", "OT-WIRE-023",
-        "OT-WIRE-500", "OT-WIRE-501",
-        "OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-522",
-        "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-540", "OT-WIRE-541",
-        "OT-WIRE-550", "OT-WIRE-551", "OT-WIRE-552", "OT-WIRE-600"
+        "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-006", "OT-WIRE-011", "OT-WIRE-012", "OT-WIRE-021",
+        "OT-WIRE-023", "OT-WIRE-201", "OT-WIRE-500", "OT-WIRE-501", "OT-WIRE-511", "OT-WIRE-520",
+        "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526",
+        "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-550", "OT-WIRE-551",
+        "OT-WIRE-552", "OT-WIRE-600", "OT-WIRE-601"
       ],
       "planned": [
         { "kind": "enum", "golden": 3, "refuse": 3, "write": 1 },
         { "kind": "flags", "golden": 3, "refuse": 3, "write": 0 },
-        { "kind": "ref", "golden": 10, "refuse": 16, "write": 0 },
-        { "kind": "generic", "golden": 4, "refuse": 2, "write": 0 },
-        { "kind": "union", "golden": 5, "refuse": 6, "write": 0 },
+        { "kind": "ref", "golden": 12, "refuse": 22, "write": 1 },
+        { "kind": "generic", "golden": 4, "refuse": 3, "write": 0 },
+        { "kind": "union", "golden": 5, "refuse": 9, "write": 0 },
         { "kind": "json", "golden": 8, "refuse": 10, "write": 2 },
         { "kind": "nullable", "golden": 4, "refuse": 4, "write": 0 }
       ]
     },
     {
       "file": "wire.json",
-      "status": "planned",
+      "status": "complete",
       "families": "the non-numeric scalars, dates and times, collections, the MessagePack and JSON envelope rules and the limits",
       "guards": ["refusal-vectors"],
       "covers": [
-        "OT-WIRE-001", "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-004", "OT-WIRE-005",
-        "OT-WIRE-010", "OT-WIRE-011", "OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-014",
-        "OT-WIRE-020", "OT-WIRE-021", "OT-WIRE-022", "OT-WIRE-023", "OT-WIRE-024",
-        "OT-WIRE-400", "OT-WIRE-401", "OT-WIRE-402", "OT-WIRE-403", "OT-WIRE-404", "OT-WIRE-405",
-        "OT-WIRE-410", "OT-WIRE-411", "OT-WIRE-412", "OT-WIRE-413", "OT-WIRE-414", "OT-WIRE-415",
-        "OT-WIRE-510", "OT-WIRE-511", "OT-WIRE-550", "OT-WIRE-600", "OT-WIRE-601"
+        "OT-WIRE-001", "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-004", "OT-WIRE-005", "OT-WIRE-006",
+        "OT-WIRE-010", "OT-WIRE-011", "OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-014", "OT-WIRE-020",
+        "OT-WIRE-021", "OT-WIRE-022", "OT-WIRE-024", "OT-WIRE-400", "OT-WIRE-401", "OT-WIRE-402",
+        "OT-WIRE-403", "OT-WIRE-404", "OT-WIRE-405", "OT-WIRE-410", "OT-WIRE-411", "OT-WIRE-412",
+        "OT-WIRE-413", "OT-WIRE-414", "OT-WIRE-415", "OT-WIRE-510", "OT-WIRE-511", "OT-WIRE-550",
+        "OT-WIRE-600", "OT-WIRE-601"
       ],
       "planned": [
         { "kind": "boolean", "golden": 2, "refuse": 3, "write": 0 },
@@ -141,6 +139,14 @@
     }
   ],
   "coveredElsewhere": [
-    { "rule": "OT-WIRE-602", "where": "conformance/scenarios (planned limits scenario)", "why": "the 16 MiB body ceiling is a frame-level limit; a vector file cannot hold a body that size" }
+    { "rule": "OT-WIRE-602", "where": "conformance/scenarios (planned limits scenario)", "why": "the 16 MiB body ceiling is a frame-level limit; a vector file cannot hold a body that size" },
+    { "rule": "OT-WIRE-528", "where": "catalog drift guard (planned slice S3, CatalogBreakingDiff)", "why": "stability within a catalog major is a property of two catalogs, not of a value on the wire" }
+  ],
+  "diagnostics": [
+    {
+      "file": "generator-diagnostics.json",
+      "covers": ["OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-527"],
+      "cases": 16
+    }
   ]
 }
