@@ -63,7 +63,8 @@ captures show is the 02 line.
 | `wtransport` Rust crate | 0.7.2 on `quinn-proto` 0.11.19 | `rust-wtransport-*.json` |
 | `wtransport` Rust crate (from a Mac) | 0.7.2, macOS 27.2.1 | `conformance/captures/mac/mac-rust-*.json` (9 profiles) |
 | `open_transport` Dart client (Rust `quinn` 0.11.12 core, from a Mac) | 0.1.0, Dart 3.14.0, Flutter 3.50.1 | `conformance/captures/mac/mac-dart-all-1.json`, `mac-dart-draft02-1.json` (the other 7 profiles were refused by the client, so there is no capture) |
-| Safari and other Apple clients | | not captured: runbook in `tools/DraftCapture/README.md` |
+| Safari (macOS) | 27.2 | `conformance/captures/safari/apple-safari-*-1.json` (7 failing profiles; the 2 passing profiles have no capture file, see its README) |
+| Other Apple clients (iOS Safari, Network.framework) | | not captured |
 
 | Client | SETTINGS the client sends (id = value) | CONNECT request fields |
 | --- | --- | --- |
@@ -72,6 +73,7 @@ captures show is the 02 line.
 | `wtransport` 0.7.2 | `0x2b603742`=1, `0x33`=1, `0x1`=0, `0xc671706a`=1, `0x8`=1, `0x7`=0; order changes between runs (`rust-wtransport-all-1.json`) | `:authority`, `:method CONNECT`, `:path`, `:protocol webtransport`, `:scheme`; no draft header, no `origin` |
 | `open_transport` 0.1.0 (Dart, Mac) | `0x1`=0, `0x7`=0, `0x8`=1, `0x33`=1, `0xffd277`=1, `0x2b603742`=1 (`mac-dart-all-1.json`) | `:protocol webtransport`, `sec-webtransport-http3-draft02: 1`; it speaks the draft-02 line like Chrome. Against the seven profiles that did not advertise the draft-02 enable codepoint it refused before sending a CONNECT: `WebTransportException: the server's HTTP/3 SETTINGS do not enable WebTransport` (which codepoint it needs is inferred from which runs connected, not read from its source) |
 | `wtransport` 0.7.2 (Mac) | the same six settings as on Linux (`0x1`=0, `0x7`=0, `0x8`=1, `0x33`=1, `0x2b603742`=1, `0xc671706a`=1) in all 9 profiles; it connected to every one | as on Linux |
+| Safari 27.2 (macOS) | `0x1`=16383, `0x7`=100, `0x33`=1, GREASE, `0x14e9cd29`=1, `0xc671706a`=1, `0x2b61`=8388608, `0x2b64`=100, `0x2b65`=100 (`apple-safari-all-1.json`); no `0x2b603742`, no `0xffd277` | none: Safari rejected the server's SETTINGS in 7 of 9 profiles before any CONNECT; it connected in `draft07` (`0x33`, `0xc671706a`) and in `0xc671706a`-only; it refused `all`, `draft02`, `draft13`, `draft15`, `draft17`, `none` and `0x14e9cd29`-only with `WebTransportError source=session` |
 
 More captured behaviour:
 
@@ -189,7 +191,7 @@ To verify (from-third-party-README, not reproduced; Safari was not available):
 
 ## 8. Not yet known
 
-- Everything about Safari (macOS and iOS) and Apple-native clients: not captured. The Dart client was captured from a Mac (section 3); its exact accept rule for the server's SETTINGS is inferred, not read from source.
+- Safari on iOS and Apple-native clients: not captured. For macOS Safari 27.2 the only profiles that connected are those that advertise `0xc671706a` WITHOUT the newer draft-13 codepoint `0x14e9cd29`; which extra codepoint or missing setting makes `all` fail is not isolated (bisect profiles are open: `0x33`+`0xc671706a`+`0x14e9cd29`, `+0x2b603742`, `+0xffd277`, `+ the 0x2b6x flow-control settings`). The CONNECT of a passing run (headers, `:protocol`) is not captured yet. The Dart client was captured from a Mac (section 3); its exact accept rule for the server's SETTINGS is inferred, not read from source.
 - What Chrome and Firefox do against a server that requires the max-sessions setting of drafts 04 to 06,
   and whether they differ between drafts 02 and 05 on anything a handshake shows.
 - Whether any client speaks drafts 15 to 17 today; neither browser did in these captures.

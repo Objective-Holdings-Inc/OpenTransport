@@ -64,6 +64,24 @@ internal sealed class WindowOptions
         new("0x14e9cd29", "--settings", "0x14e9cd29=1"),
     ];
 
+    // "name=0xA=1,0xB=1;name2=0xC=1": each entry is one run with exactly that SETTINGS list.
+    private static List<ProfileSpec> ParseProfiles(string text)
+    {
+        var list = new List<ProfileSpec>();
+        foreach (
+            var entry in text.Split(
+                ';',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+        )
+        {
+            var split = entry.IndexOf('=', StringComparison.Ordinal);
+            list.Add(new ProfileSpec(entry[..split], "--settings", entry[(split + 1)..]));
+        }
+
+        return list;
+    }
+
     public static WindowOptions Parse(string[] args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -110,6 +128,9 @@ internal sealed class WindowOptions
             ControlPort = Int("--control-port", 8442),
             ControlHttps = values.GetValueOrDefault("--control-https", "false") == "true",
             LabelPrefix = values.GetValueOrDefault("--label-prefix", "mac"),
+            Profiles = values.TryGetValue("--profiles-only", out var only)
+                ? ParseProfiles(only)
+                : DefaultProfiles,
             Clients = values.TryGetValue("--clients", out var clients)
                 ? clients.Split(
                     ',',
@@ -215,7 +236,13 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
             if (!child.HasExited)
             {
                 // The server ends itself after one connection; give it time to write the capture, then stop it.
-                await Task.WhenAny(exited, Task.Delay(TimeSpan.FromSeconds(10), runLimit.Token))
+                await Task.WhenAny(
+                        exited,
+                        Task.Delay(
+                            TimeSpan.FromSeconds(run.Client == "safari" ? 28 : 10),
+                            runLimit.Token
+                        )
+                    )
                     .ConfigureAwait(false);
             }
         }

@@ -41,12 +41,21 @@ internal static class SafariPage
           row.children[1].className = css;
         }
         const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const results = new Map();
+        function describe(e) {
+          if (!e) return 'unknown error';
+          const parts = [e.name || 'Error'];
+          if (e.message) parts.push(e.message);
+          if (e.source !== undefined && e.source !== null) parts.push('source=' + e.source);
+          if (e.streamErrorCode !== undefined && e.streamErrorCode !== null) parts.push('streamErrorCode=' + e.streamErrorCode);
+          return parts.join(' | ');
+        }
         async function runOne(current) {
           show(current.label, 'connecting...', 'wait');
           let result;
           try {
             const transport = new WebTransport(current.url);
-            const closed = transport.closed.then(() => 'closed', e => 'closed with error: ' + (e && e.message || e));
+            const closed = transport.closed.then(info => 'closed ' + JSON.stringify(info), e => 'closed with error: ' + describe(e));
             const timeout = sleep(20000).then(() => { throw new Error('no session after 20 s'); });
             await Promise.race([transport.ready, timeout]);
             const stream = await transport.createBidirectionalStream();
@@ -57,8 +66,9 @@ internal static class SafariPage
             await Promise.race([closed, sleep(5000)]);
             result = 'PASS: session established';
           } catch (e) {
-            result = 'FAIL: ' + (e && e.message || e);
+            result = 'FAIL: ' + describe(e);
           }
+          results.set(current.label, result);
           show(current.label, result, result.startsWith('PASS') ? 'pass' : 'fail');
           await fetch('/done/' + encodeURIComponent(current.label), { method: 'POST', body: result });
         }
@@ -72,14 +82,23 @@ internal static class SafariPage
           for (;;) {
             const window_ = await (await fetch('/window')).json();
             const mine = window_.runs.filter(r => r.client === wanted);
-            const finished = mine.length > 0 && mine.every(r => ['DONE', 'TIMEDOUT', 'FAILED'].includes(r.state));
+            const unfinished = mine.filter(r => !results.has(r.label));
+            const serverFailed = unfinished.filter(r => ['FAILED', 'TIMEDOUT'].includes(r.state));
             for (const r of mine) {
               if (!shown.has(r.label)) show(r.label, 'waiting', 'wait');
             }
-            if (finished) {
-              const bad = [...shown.values()].filter(row => row.children[1].className === 'fail').length;
+            for (const r of serverFailed) {
+              show(r.label, 'SERVER ERROR: the Linux server could not run this profile (state ' + r.state + ')', 'fail');
+            }
+            if (mine.length > 0 && unfinished.length === 0) {
+              const bad = [...results.values()].filter(v => !v.startsWith('PASS')).length;
               status.textContent = 'DONE: ' + (mine.length - bad) + ' passed, ' + bad + ' failed. You can close this page.';
               status.className = bad ? 'fail' : 'pass';
+              return;
+            }
+            if (serverFailed.length > 0 && unfinished.every(r => ['FAILED', 'TIMEDOUT'].includes(r.state))) {
+              status.textContent = 'STOPPED: the Linux server could not run ' + serverFailed.length + ' profile(s). Tell the Orchestrator; do not trust the counts.';
+              status.className = 'fail';
               return;
             }
             const current = await (await fetch('/current')).json();
