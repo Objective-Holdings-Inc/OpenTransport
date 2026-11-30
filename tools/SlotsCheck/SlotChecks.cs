@@ -1,0 +1,543 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Json.Schema;
+
+namespace SlotsCheck;
+
+/// <summary>
+/// Schema validation and consistency checks over the slot table, protocol.md section 4, the vector
+/// files and the vector manifest. Every check returns findings as "file: message" lines; an empty
+/// list means the set is consistent.
+/// </summary>
+internal static partial class SlotChecks
+{
+    private const string SLOTS = "spec/slots.json";
+    private const string PROTOCOL = "spec/protocol.md";
+    private const string MANIFEST = "vectors/manifest.json";
+    private const int MAX_SCHEMA_MESSAGES = 8;
+
+    private static readonly Dictionary<string, int> FixextPayloadBytes = new(StringComparer.Ordinal)
+    {
+        ["d5"] = 2,
+        ["d6"] = 4,
+        ["d7"] = 8,
+        ["d8"] = 16,
+    };
+
+    private static readonly HashSet<string> NumericCategories = new(StringComparer.Ordinal)
+    {
+        "signed-integer",
+        "unsigned-integer",
+        "binary-float",
+        "decimal",
+    };
+
+    private static readonly HashSet<string> NumericExtraKinds = new(StringComparer.Ordinal)
+    {
+        "duration",
+        "enum",
+        "flags",
+    };
+
+    /// <summary>Runs every check.</summary>
+    public static IReadOnlyList<string> Run(SpecSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        var findings = new List<string>();
+
+        findings.AddRange(Validate(set.SlotsSchema, set.SlotsJson, SLOTS));
+        foreach (var (name, text) in set.VectorFiles)
+        {
+            findings.AddRange(Validate(set.VectorsSchema, text, "vectors/" + name));
+        }
+
+        if (findings.Count > 0)
+        {
+            // The consistency checks assume schema-valid documents.
+            return findings;
+        }
+
+        var slots = JsonNode.Parse(set.SlotsJson)!.AsObject();
+        var manifest = JsonNode.Parse(set.ManifestJson)!.AsObject();
+        var protocol = ParseProtocol(set.ProtocolMarkdown, findings);
+        var kinds = CheckSlots(slots, protocol, set.ProtocolMarkdown, findings);
+        var reasons = Strings(slots["reasons"]!.AsArray().Select(r => r!["code"]));
+        CheckManifest(manifest, protocol, kinds, set.VectorFiles.Keys, findings);
+        CheckVectors(set.VectorFiles, manifest, protocol, kinds, reasons, findings);
+        return findings;
+    }
+
+    private static List<string> Validate(string schemaText, string documentText, string name)
+    {
+        var findings = new List<string>();
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(documentText);
+        }
+        catch (JsonException e)
+        {
+            findings.Add($"{name}: not JSON ({e.Message})");
+            return findings;
+        }
+
+        using (document)
+        {
+            var schema = JsonSchema.FromText(
+                schemaText,
+                new BuildOptions { SchemaRegistry = new SchemaRegistry() }
+            );
+            var results = schema.Evaluate(
+                document.RootElement,
+                new EvaluationOptions { OutputFormat = OutputFormat.List }
+            );
+            if (results.IsValid)
+            {
+                return findings;
+            }
+
+            // The list output also holds the failed alternatives of if/oneOf branches; show the
+            // first few distinct messages after the verdict.
+            findings.Add($"{name}: does not match its schema");
+            findings.AddRange(
+                (results.Details ?? [])
+                    .SelectMany(d =>
+                        (d.Errors ?? []).Select(e =>
+                            $"{name}:   {e.Key} at '{d.InstanceLocation}': {e.Value}"
+                        )
+                    )
+                    .Distinct(StringComparer.Ordinal)
+                    .Take(MAX_SCHEMA_MESSAGES)
+            );
+            return findings;
+        }
+    }
+
+    /// <summary>The OT-WIRE ids protocol.md defines, with whether each is marked "(proposed)".</summary>
+    private static Dictionary<string, bool> ParseProtocol(string markdown, List<string> findings)
+    {
+        var defined = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (Match match in DefinitionRegex().Matches(markdown))
+        {
+            var id = match.Groups["id"].Value;
+            if (!defined.TryAdd(id, match.Groups["proposed"].Success))
+            {
+                findings.Add($"{PROTOCOL}: {id} is defined twice");
+            }
+        }
+
+        foreach (Match match in ReferenceRegex().Matches(markdown))
+        {
+            if (!defined.ContainsKey(match.Value))
+            {
+                findings.Add($"{PROTOCOL}: {match.Value} is referenced but not defined");
+            }
+        }
+
+        if (defined.Count == 0)
+        {
+            findings.Add($"{PROTOCOL}: defines no OT-WIRE id");
+        }
+
+        return defined;
+    }
+
+    private static Dictionary<string, JsonObject> CheckSlots(
+        JsonObject slots,
+        Dictionary<string, bool> protocol,
+        string protocolMarkdown,
+        List<string> findings
+    )
+    {
+        var kinds = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var kind in slots["kinds"]!.AsArray().Select(k => k!.AsObject()))
+        {
+            var id = (string)kind["id"]!;
+            if (!kinds.TryAdd(id, kind))
+            {
+                findings.Add($"{SLOTS}: kind '{id}' appears twice");
+            }
+        }
+
+        var reasons = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var code in Strings(slots["reasons"]!.AsArray().Select(r => r!["code"])))
+        {
+            if (!reasons.Add(code))
+            {
+                findings.Add($"{SLOTS}: reason '{code}' appears twice");
+            }
+        }
+
+        var assigned = CheckExtCodes(slots, kinds, findings);
+
+        foreach (var (id, kind) in kinds)
+        {
+            if (!protocolMarkdown.Contains($"`{id}`", StringComparison.Ordinal))
+            {
+                findings.Add($"{SLOTS}: kind '{id}' is not named in {PROTOCOL}");
+            }
+
+            CheckMessagePack(id, kind["msgpack"]!.AsObject(), assigned, findings);
+
+            foreach (var field in new[] { "readRefusals", "writeRefusals", "writeFolds" })
+            {
+                foreach (var reason in Strings(kind[field]!.AsArray()))
+                {
+                    if (!reasons.Contains(reason))
+                    {
+                        findings.Add(
+                            $"{SLOTS}: kind '{id}' {field} names unknown reason '{reason}'"
+                        );
+                    }
+                }
+            }
+
+            var proposedKind = (string)kind["status"]! == "proposed";
+            foreach (var rule in Strings(kind["rules"]!.AsArray()))
+            {
+                if (!protocol.TryGetValue(rule, out var proposedRule))
+                {
+                    findings.Add(
+                        $"{SLOTS}: kind '{id}' cites {rule}, which {PROTOCOL} does not define"
+                    );
+                }
+                else if (proposedRule && !proposedKind)
+                {
+                    findings.Add($"{SLOTS}: stable kind '{id}' cites proposed rule {rule}");
+                }
+            }
+
+            CheckOpenApi(id, kind, findings);
+        }
+
+        return kinds;
+    }
+
+    private static Dictionary<string, string> CheckExtCodes(
+        JsonObject slots,
+        Dictionary<string, JsonObject> kinds,
+        List<string> findings
+    )
+    {
+        var assigned = new Dictionary<string, string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var retiredTen = false;
+        foreach (var entry in slots["extCodes"]!.AsArray().Select(e => e!.AsObject()))
+        {
+            var code = (string)entry["code"]!;
+            var status = (string)entry["status"]!;
+            if (!seen.Add(code))
+            {
+                findings.Add($"{SLOTS}: ext code {code} appears twice");
+            }
+
+            if (code == "0x10")
+            {
+                retiredTen = status == "retired";
+                if (!retiredTen)
+                {
+                    findings.Add($"{SLOTS}: ext code 0x10 is retired and must never be reused");
+                }
+            }
+
+            if (status != "assigned")
+            {
+                continue;
+            }
+
+            var kind = (string)entry["kind"]!;
+            if (!kinds.ContainsKey(kind))
+            {
+                findings.Add($"{SLOTS}: ext code {code} is assigned to unknown kind '{kind}'");
+            }
+            else if (assigned.ContainsValue(kind))
+            {
+                findings.Add($"{SLOTS}: kind '{kind}' has more than one ext code");
+            }
+
+            assigned[code] = kind;
+        }
+
+        if (!retiredTen)
+        {
+            findings.Add($"{SLOTS}: ext code 0x10 must be listed as retired");
+        }
+
+        return assigned;
+    }
+
+    private static void CheckMessagePack(
+        string id,
+        JsonObject msgpack,
+        Dictionary<string, string> assigned,
+        List<string> findings
+    )
+    {
+        var extCode = (string?)msgpack["extCode"];
+        if ((string)msgpack["family"]! != "fixext")
+        {
+            if (extCode != null)
+            {
+                findings.Add($"{SLOTS}: kind '{id}' has an ext code but is not a fixext form");
+            }
+
+            if (assigned.ContainsValue(id))
+            {
+                findings.Add($"{SLOTS}: kind '{id}' holds an ext code but is not a fixext form");
+            }
+
+            return;
+        }
+
+        if (extCode == null || !assigned.TryGetValue(extCode, out var owner) || owner != id)
+        {
+            findings.Add(
+                $"{SLOTS}: kind '{id}' uses ext code {extCode}, which extCodes does not assign to it"
+            );
+        }
+
+        var marker = (string)msgpack["marker"]!;
+        var bytes = (int)msgpack["payloadBytes"]!;
+        if (!FixextPayloadBytes.TryGetValue(marker, out var expected) || expected != bytes)
+        {
+            findings.Add(
+                $"{SLOTS}: kind '{id}' marker {marker} does not carry {bytes} payload bytes"
+            );
+        }
+    }
+
+    private static void CheckOpenApi(string id, JsonObject kind, List<string> findings)
+    {
+        var schema = kind["openapi"]!["schema"]!.AsObject();
+        var declaredKind = (string?)schema["x-opentransport-kind"];
+        if (declaredKind != null && declaredKind != id)
+        {
+            findings.Add($"{SLOTS}: kind '{id}' OpenAPI x-opentransport-kind is '{declaredKind}'");
+        }
+
+        var token = (string)kind["json"]!["token"]!;
+        var type = (string?)schema["type"];
+        var expected = token switch
+        {
+            "number" => (string)kind["category"]! is "binary-float" or "decimal"
+                ? "number"
+                : "integer",
+            "string" => "string",
+            "boolean" => "boolean",
+            "array" => "array",
+            _ => null,
+        };
+        if (expected != null && type != expected)
+        {
+            findings.Add(
+                $"{SLOTS}: kind '{id}' JSON token '{token}' needs OpenAPI type '{expected}', not '{type}'"
+            );
+        }
+    }
+
+    private static void CheckManifest(
+        JsonObject manifest,
+        Dictionary<string, bool> protocol,
+        Dictionary<string, JsonObject> kinds,
+        IEnumerable<string> vectorFiles,
+        List<string> findings
+    )
+    {
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+        var files = new HashSet<string>(StringComparer.Ordinal);
+        var numeric = 0;
+        foreach (var file in manifest["files"]!.AsArray().Select(f => f!.AsObject()))
+        {
+            var name = (string)file["file"]!;
+            if (!files.Add(name))
+            {
+                findings.Add($"{MANIFEST}: file '{name}' is listed twice");
+            }
+
+            foreach (var rule in Strings(file["covers"]!.AsArray()))
+            {
+                if (!protocol.ContainsKey(rule))
+                {
+                    findings.Add(
+                        $"{MANIFEST}: '{name}' covers {rule}, which {PROTOCOL} does not define"
+                    );
+                }
+
+                covered.Add(rule);
+            }
+
+            foreach (var plan in file["planned"]!.AsArray().Select(p => p!.AsObject()))
+            {
+                var kind = (string)plan["kind"]!;
+                if (!kinds.TryGetValue(kind, out var slot))
+                {
+                    findings.Add($"{MANIFEST}: '{name}' plans cases for unknown kind '{kind}'");
+                    continue;
+                }
+
+                if (IsNumeric(kind, slot))
+                {
+                    numeric += (int)plan["golden"]! + (int)plan["refuse"]! + (int)plan["write"]!;
+                }
+            }
+        }
+
+        foreach (var entry in manifest["coveredElsewhere"]!.AsArray())
+        {
+            covered.Add((string)entry!["rule"]!);
+        }
+
+        foreach (
+            var rule in protocol.Keys.Where(r => !covered.Contains(r)).Order(StringComparer.Ordinal)
+        )
+        {
+            findings.Add($"{MANIFEST}: no vector file covers {rule}");
+        }
+
+        var target = (int)manifest["numericTarget"]!;
+        if (numeric != target)
+        {
+            findings.Add(
+                $"{MANIFEST}: planned numeric cases sum to {numeric.ToString(CultureInfo.InvariantCulture)}, numericTarget is {target.ToString(CultureInfo.InvariantCulture)}"
+            );
+        }
+
+        foreach (var name in vectorFiles.Where(n => !files.Contains(n)))
+        {
+            findings.Add($"vectors/{name}: not listed in {MANIFEST}");
+        }
+    }
+
+    private static void CheckVectors(
+        IReadOnlyDictionary<string, string> vectorFiles,
+        JsonObject manifest,
+        Dictionary<string, bool> protocol,
+        Dictionary<string, JsonObject> kinds,
+        IEnumerable<string> reasonList,
+        List<string> findings
+    )
+    {
+        var reasons = new HashSet<string>(reasonList, StringComparer.Ordinal);
+        var plans = manifest["files"]!
+            .AsArray()
+            .Select(f => f!.AsObject())
+            .ToDictionary(f => (string)f["file"]!, StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (name, text) in vectorFiles)
+        {
+            var where = "vectors/" + name;
+            var file = JsonNode.Parse(text)!.AsObject();
+            if ((string)file["file"]! != name)
+            {
+                findings.Add($"{where}: 'file' says '{(string)file["file"]!}'");
+            }
+
+            plans.TryGetValue(name, out var plan);
+            var covers = plan is null
+                ? []
+                : new HashSet<string>(Strings(plan["covers"]!.AsArray()), StringComparer.Ordinal);
+            var guards = plan is null
+                ? []
+                : new HashSet<string>(Strings(plan["guards"]!.AsArray()), StringComparer.Ordinal);
+
+            foreach (var item in file["cases"]!.AsArray().Select(c => c!.AsObject()))
+            {
+                CheckCase(where, item, ids, covers, guards, protocol, kinds, reasons, findings);
+            }
+        }
+    }
+
+    private static void CheckCase(
+        string where,
+        JsonObject item,
+        HashSet<string> ids,
+        HashSet<string> covers,
+        HashSet<string> guards,
+        Dictionary<string, bool> protocol,
+        Dictionary<string, JsonObject> kinds,
+        HashSet<string> reasons,
+        List<string> findings
+    )
+    {
+        var id = (string)item["id"]!;
+        var kind = (string)item["kind"]!;
+        var expect = (string)item["expect"]!;
+        if (!ids.Add(id))
+        {
+            findings.Add($"{where}: case id '{id}' is used twice");
+        }
+
+        if (!id.StartsWith(kind + "." + expect + ".", StringComparison.Ordinal))
+        {
+            findings.Add($"{where}: case id '{id}' does not start with '{kind}.{expect}.'");
+        }
+
+        if (!kinds.TryGetValue(kind, out var slot))
+        {
+            findings.Add($"{where}: case '{id}' names unknown kind '{kind}'");
+            return;
+        }
+
+        foreach (var rule in Strings(item["rules"]!.AsArray()))
+        {
+            if (!protocol.ContainsKey(rule))
+            {
+                findings.Add(
+                    $"{where}: case '{id}' cites {rule}, which {PROTOCOL} does not define"
+                );
+            }
+            else if (!covers.Contains(rule))
+            {
+                findings.Add(
+                    $"{where}: case '{id}' cites {rule}, which {MANIFEST} does not list for this file"
+                );
+            }
+        }
+
+        foreach (var group in Strings(item["groups"]?.AsArray() ?? []))
+        {
+            if (!guards.Contains(group))
+            {
+                findings.Add(
+                    $"{where}: case '{id}' is in group '{group}', which {MANIFEST} does not list for this file"
+                );
+            }
+        }
+
+        var reason = (string?)item["reason"];
+        if (reason is null)
+        {
+            return;
+        }
+
+        var field = expect == "refuse" ? "readRefusals" : "writeRefusals";
+        if (!reasons.Contains(reason))
+        {
+            findings.Add($"{where}: case '{id}' has unknown reason '{reason}'");
+        }
+        else if (!Strings(slot[field]!.AsArray()).Contains(reason, StringComparer.Ordinal))
+        {
+            findings.Add(
+                $"{where}: case '{id}' reason '{reason}' is not in {kind} {field} in {SLOTS}"
+            );
+        }
+    }
+
+    private static bool IsNumeric(string kind, JsonObject slot) =>
+        NumericCategories.Contains((string)slot["category"]!) || NumericExtraKinds.Contains(kind);
+
+    private static IEnumerable<string> Strings(IEnumerable<JsonNode?> nodes) =>
+        nodes.Select(n => (string)n!);
+
+    [GeneratedRegex(@"\*\*(?<id>OT-WIRE-[0-9]{3})(?<proposed> \(proposed\))?\.\*\*")]
+    private static partial Regex DefinitionRegex();
+
+    [GeneratedRegex(@"OT-WIRE-[0-9]{3}")]
+    private static partial Regex ReferenceRegex();
+}

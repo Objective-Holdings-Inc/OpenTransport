@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/vectors/vectors.schema.json",
+  "title": "OpenTransport vector file",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "file", "status", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-vectors/1" },
+    "file": { "enum": ["wire.json", "objects.json", "decimal.json", "ieee.json", "json-numbers.json", "decimal-arith.json"] },
+    "status": { "enum": ["seed", "complete"] },
+    "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+    "ruleId": { "type": "string", "pattern": "^OT-WIRE-[0-9]{3}$" },
+    "token": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "intValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["int"],
+      "properties": { "int": { "type": "string", "pattern": "^(0|-?[1-9][0-9]*)$" } }
+    },
+    "bitsValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bits"],
+      "properties": { "bits": { "$ref": "#/$defs/hex" } }
+    },
+    "decimalValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sign", "coefficient", "exponent"],
+      "properties": {
+        "sign": { "enum": [0, 1] },
+        "coefficient": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+        "exponent": { "type": "integer", "minimum": -6176, "maximum": 6111 }
+      }
+    },
+    "textValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": { "text": { "type": "string" } }
+    },
+    "value": {
+      "oneOf": [
+        { "$ref": "#/$defs/intValue" },
+        { "$ref": "#/$defs/bitsValue" },
+        { "$ref": "#/$defs/decimalValue" },
+        { "$ref": "#/$defs/textValue" }
+      ]
+    },
+    "checkedAgainst": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["dotnet", "java", "node", "dart-native", "dart-wasm", "rust"] },
+      "contains": { "const": "dotnet" }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "expect", "rules", "checkedAgainst"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*\\.(golden|refuse|write-refuse|write-fold)\\.[A-Za-z0-9][A-Za-z0-9.+-]*$" },
+        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9]*$" },
+        "expect": { "enum": ["golden", "refuse", "write-refuse", "write-fold"] },
+        "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/ruleId" } },
+        "groups": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/token" } },
+        "value": { "$ref": "#/$defs/value" },
+        "foldedValue": { "$ref": "#/$defs/value" },
+        "msgpack": { "$ref": "#/$defs/hex" },
+        "json": { "type": "string", "minLength": 1 },
+        "wire": { "enum": ["msgpack", "json"] },
+        "input": { "type": "string" },
+        "reason": { "$ref": "#/$defs/token" },
+        "checkedAgainst": { "$ref": "#/$defs/checkedAgainst" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "expect": { "const": "golden" } } },
+          "then": {
+            "required": ["value"],
+            "anyOf": [{ "required": ["msgpack"] }, { "required": ["json"] }],
+            "not": { "anyOf": [{ "required": ["wire"] }, { "required": ["input"] }, { "required": ["reason"] }, { "required": ["foldedValue"] }] }
+          }
+        },
+        {
+          "if": { "properties": { "expect": { "const": "refuse" } } },
+          "then": {
+            "required": ["wire", "input", "reason"],
+            "not": { "anyOf": [{ "required": ["value"] }, { "required": ["msgpack"] }, { "required": ["json"] }] }
+          }
+        },
+        {
+          "if": { "properties": { "expect": { "const": "write-refuse" } } },
+          "then": {
+            "required": ["value", "reason"],
+            "not": { "anyOf": [{ "required": ["msgpack"] }, { "required": ["json"] }, { "required": ["input"] }] }
+          }
+        },
+        {
+          "if": { "properties": { "expect": { "const": "write-fold" } } },
+          "then": { "required": ["value", "foldedValue", "msgpack", "json"] }
+        },
+        {
+          "if": { "properties": { "wire": { "const": "msgpack" } }, "required": ["wire"] },
+          "then": { "properties": { "input": { "$ref": "#/$defs/hex" } } }
+        }
+      ]
+    }
+  }
+}

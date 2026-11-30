@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using TUnit.Assertions;
+using TUnit.Assertions.Extensions;
+using TUnit.Core;
+
+namespace SlotsCheck.Tests;
+
+internal sealed class SlotChecksTests
+{
+    private static readonly SpecSet Repository = SpecSet.Load(
+        SpecSet.FindRoot(AppContext.BaseDirectory)
+            ?? throw new InvalidOperationException("no spec/slots.json above the test binary")
+    );
+
+    [Test]
+    public async Task TheCheckedInSpecIsConsistent()
+    {
+        var findings = SlotChecks.Run(Repository);
+
+        await Assert.That(Joined(findings)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task TheSlotTableHasEveryKindOfTheDesign()
+    {
+        var kinds = Kinds(JsonNode.Parse(Repository.SlotsJson)!.AsObject());
+        var byCategory = kinds
+            .GroupBy(k => (string)k["category"]!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
+        await Assert.That(kinds.Count).IsEqualTo(34);
+        await Assert.That(byCategory["signed-integer"]).IsEqualTo(5);
+        await Assert.That(byCategory["unsigned-integer"]).IsEqualTo(5);
+        await Assert.That(byCategory["binary-float"]).IsEqualTo(4);
+        await Assert.That(byCategory["decimal"]).IsEqualTo(3);
+        await Assert.That(byCategory["scalar"]).IsEqualTo(4);
+        await Assert.That(byCategory["time"]).IsEqualTo(4);
+        await Assert.That(byCategory["enumeration"]).IsEqualTo(2);
+        await Assert.That(byCategory["structural"]).IsEqualTo(7);
+    }
+
+    [Test]
+    public async Task ADuplicateKindIdIsReported()
+    {
+        var findings = RunWithSlots(slots => Kind(slots, "int16")["id"] = "int8");
+
+        await Assert.That(Joined(findings)).Contains("kind 'int8' appears twice");
+    }
+
+    [Test]
+    public async Task ReusingTheRetiredExtCodeIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+        {
+            var entry = slots["extCodes"]!.AsArray().Single(e => (string)e!["code"]! == "0x10")!;
+            entry["status"] = "assigned";
+            entry["kind"] = "decimal128";
+        });
+
+        await Assert
+            .That(Joined(findings))
+            .Contains("ext code 0x10 is retired and must never be reused");
+    }
+
+    [Test]
+    public async Task AKindUsingAnotherKindsExtCodeIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "decimal64")["msgpack"]!["extCode"] = "0x12"
+        );
+
+        await Assert.That(Joined(findings)).Contains("kind 'decimal64' uses ext code 0x12");
+    }
+
+    [Test]
+    public async Task AFixextMarkerOfTheWrongWidthIsReported()
+    {
+        var findings = RunWithSlots(slots => Kind(slots, "decimal32")["msgpack"]!["marker"] = "d8");
+
+        await Assert
+            .That(Joined(findings))
+            .Contains("kind 'decimal32' marker d8 does not carry 4 payload bytes");
+    }
+
+    [Test]
+    public async Task AMissingLanguageColumnIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "binary128")["languages"]!.AsObject().Remove("rust")
+        );
+
+        await Assert.That(Joined(findings)).Contains("spec/slots.json: does not match its schema");
+    }
+
+    [Test]
+    public async Task ARuleTheProtocolDoesNotDefineIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "uuid")["rules"]!.AsArray().Add("OT-WIRE-999")
+        );
+
+        await Assert.That(Joined(findings)).Contains("kind 'uuid' cites OT-WIRE-999");
+    }
+
+    [Test]
+    public async Task AStableKindCitingAProposedRuleIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "string")["rules"]!.AsArray().Add("OT-WIRE-530")
+        );
+
+        await Assert
+            .That(Joined(findings))
+            .Contains("stable kind 'string' cites proposed rule OT-WIRE-530");
+    }
+
+    [Test]
+    public async Task AProtocolRuleWithNoVectorFileIsReported()
+    {
+        var set = Repository with
+        {
+            ProtocolMarkdown = Repository.ProtocolMarkdown + "\n- **OT-WIRE-998.** A new rule.\n",
+        };
+
+        await Assert
+            .That(Joined(SlotChecks.Run(set)))
+            .Contains("no vector file covers OT-WIRE-998");
+    }
+
+    [Test]
+    public async Task APlannedCountThatMissesTheNumericTargetIsReported()
+    {
+        var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
+        manifest["numericTarget"] = 1;
+        var set = Repository with { ManifestJson = manifest.ToJsonString() };
+
+        await Assert.That(Joined(SlotChecks.Run(set))).Contains("numericTarget is 1");
+    }
+
+    [Test]
+    public async Task AVectorReasonTheKindCannotRaiseIsReported()
+    {
+        var decimals = JsonNode.Parse(Repository.VectorFiles["decimal.json"])!.AsObject();
+        var refusal = decimals["cases"]!.AsArray().First(c => (string)c!["expect"]! == "refuse")!;
+        refusal["reason"] = "depth";
+        var files = new Dictionary<string, string>(Repository.VectorFiles, StringComparer.Ordinal)
+        {
+            ["decimal.json"] = decimals.ToJsonString(),
+        };
+        var set = Repository with { VectorFiles = files };
+
+        await Assert
+            .That(Joined(SlotChecks.Run(set)))
+            .Contains("reason 'depth' is not in decimal128 readRefusals");
+    }
+
+    private static IReadOnlyList<string> RunWithSlots(Action<JsonObject> change)
+    {
+        var slots = JsonNode.Parse(Repository.SlotsJson)!.AsObject();
+        change(slots);
+        return SlotChecks.Run(Repository with { SlotsJson = slots.ToJsonString() });
+    }
+
+    private static List<JsonObject> Kinds(JsonObject slots) =>
+        slots["kinds"]!.AsArray().Select(k => k!.AsObject()).ToList();
+
+    private static JsonObject Kind(JsonObject slots, string id) =>
+        Kinds(slots).Single(k => (string)k["id"]! == id);
+
+    private static string Joined(IReadOnlyList<string> findings) => string.Join('\n', findings);
+}
