@@ -1,0 +1,26 @@
+Firefox 161.0 (Linux, headless) against a server on a different QUIC stack that advertises QUIC datagrams
+(the positive-control server of tools/DraftCapture/clients/rust-wtransport, built on wtransport 0.7.2).
+This is the CONNECT request that server received; stdout of the server, unmodified.
+
+request-header :authority: 127.0.0.1:49371
+request-header :method: CONNECT
+request-header :path: /capture
+request-header :protocol: webtransport
+request-header :scheme: https
+request-header accept: */*
+request-header accept-encoding: gzip, deflate, br, zstd
+request-header accept-language: en-US,en;q=0.9
+request-header cache-control: no-cache
+request-header origin: http://127.0.0.1:42301
+request-header pragma: no-cache
+request-header priority: u=4
+request-header sec-fetch-dest: webtransport
+request-header sec-fetch-mode: no-cors
+request-header sec-fetch-site: same-site
+request-header sec-webtransport-http3-draft02: 1
+request-header user-agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0
+request-path /capture
+session accepted
+bidi stream first bytes: bidi-hello
+max datagram size: Some(1418)
+session closed: ApplicationClosed(ApplicationClose { code: 256, reason: [] })

@@ -15,3 +15,6 @@ build-native/
 *.dylib
 *.dll
 !tools/**/*.dll
+
+# Scratch (local captures, downloaded texts, browser profiles)
+.scratch/
