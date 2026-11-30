@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,7 +45,27 @@ foreach (var client in options.Clients)
 
 var builder = WebApplication.CreateSlimBuilder();
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(options.Address, options.ControlPort));
+builder.WebHost.ConfigureKestrel(kestrel =>
+    kestrel.Listen(
+        options.Address,
+        options.ControlPort,
+        listen =>
+        {
+            if (options.ControlHttps)
+            {
+                // A browser page needs a secure context to use WebTransport, so the control API and the page
+                // are served over HTTPS with the same fixed certificate the capture server uses.
+                using var pem = X509Certificate2.CreateFromPemFile(
+                    options.CertificatePath,
+                    options.KeyPath
+                );
+                listen.UseHttps(
+                    X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null)
+                );
+            }
+        }
+    )
+);
 var app = builder.Build();
 var gate = new Lock();
 
@@ -68,6 +89,7 @@ app.MapGet(
                         r.Client,
                         profile = r.Profile.Name,
                         state = r.State.ToString().ToUpperInvariant(),
+                        result = r.ClientResult,
                     }),
                 }
             );
@@ -101,11 +123,14 @@ app.MapGet(
         }
     }
 );
+app.MapGet("/safari", () => Results.Content(SafariPage.Html, "text/html"));
 app.MapGet("/cert.pem", () => Results.Text(certificatePem, "application/x-pem-file"));
 app.MapPost(
     "/done/{label}",
-    (string label) =>
+    async (string label, HttpRequest request) =>
     {
+        using var reader = new StreamReader(request.Body);
+        var text = await reader.ReadToEndAsync().ConfigureAwait(false);
         lock (gate)
         {
             var run = runs.FirstOrDefault(r => r.Label == label);
@@ -114,6 +139,7 @@ app.MapPost(
                 return Results.NotFound();
             }
 
+            run.ClientResult = text.Length > 200 ? text[..200] : text;
             run.Done.TrySetResult();
             return Results.NoContent();
         }
@@ -163,6 +189,8 @@ try
     }
 
     Console.WriteLine("all runs finished");
+    // Keep the control API up a little longer so a page that is still polling can show its final result.
+    await Task.Delay(TimeSpan.FromSeconds(60), windowLimit.Token).ConfigureAwait(false);
 }
 catch (OperationCanceledException)
 {
