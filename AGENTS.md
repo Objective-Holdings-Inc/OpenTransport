@@ -32,6 +32,13 @@ ports or paths; reflection; copies of third-party text or code without attributi
    no review bot, no Copilot review. A spec, vector or scenario change must update every
    language column or file the gap as an issue.
 
+## Git identity (before the first commit in any new clone)
+
+Run `git config user.email noreply@objective.holdings` in every clone and worktree you use
+before your first commit. Keep the configured name. Every commit's author and committer email
+must be that address; CI fails otherwise, and no personal email address belongs in any file.
+Commits with this address are not attributed to a GitHub profile; that is intended.
+
 ## Commands
 
 ```text
