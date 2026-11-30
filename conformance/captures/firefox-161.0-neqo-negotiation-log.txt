@@ -1,0 +1,20 @@
+Firefox 161.0 (Linux, headless), nsHttp log excerpt. Same page, same server settings (profile "all"),
+the only difference is whether the server advertised the QUIC max_datagram_frame_size transport
+parameter. Produced with MOZ_LOG="nsHttp:5,WebTransport:5,neqo_transport:5"; lines trimmed to the
+negotiation events, thread and pointer prefixes removed.
+
+== run without QUIC datagrams on the server (DraftCapture --no-quic-datagrams)
+E/nsHttp   Sec-Webtransport-Http3-Draft02: 1
+I/nsHttp Http3Session::Init origin=127.0.0.1, alpn=h3, ... webtransport=1
+D/nsHttp Http3WebTransportSession ctor
+D/nsHttp Http3Session::ProcessEvents - WebTransport 0
+D/nsHttp Http3Session::TryActivating returns error=0x8000ffff
+I/nsHttp Http3Session::CloseWebTransportConn
+(result: the page sees "WebTransportError: WebTransport connection rejected"; no CONNECT reaches the server)
+
+== run with QUIC datagrams on the server (DraftCapture default)
+E/nsHttp   Sec-Webtransport-Http3-Draft02: 1
+I/nsHttp Http3Session::Init origin=127.0.0.1, alpn=h3, ... webtransport=1
+D/nsHttp Http3WebTransportSession ctor
+D/nsHttp Http3Session::ProcessEvents - WebTransport 1
+(result: CONNECT is sent and the session becomes ready)

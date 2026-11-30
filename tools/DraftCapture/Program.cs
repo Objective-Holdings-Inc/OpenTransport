@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Runtime.Versioning;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using DraftCapture;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+[assembly: SupportedOSPlatform("linux")]
+[assembly: SupportedOSPlatform("macos")]
+[assembly: SupportedOSPlatform("windows")]
+
+var options = CaptureOptions.Parse(args);
+var profiles = DraftProfiles.Build(
+    options.MaxSessions,
+    options.InitialMaxStreams,
+    options.InitialMaxData
+);
+if (options.PrintProfiles)
+{
+    foreach (var profile in profiles)
+    {
+        Console.WriteLine($"{profile.Name}: {profile.Description}");
+        foreach (var setting in profile.Settings)
+        {
+            Console.WriteLine(
+                $"    0x{setting.Id:x} = {setting.Value}  {Http3.GetSettingName(setting.Id)}"
+            );
+        }
+    }
+
+    return 0;
+}
+
+var selected = options.CustomSettings is not null
+    ? new DraftProfile("custom", "settings given on the command line", options.CustomSettings)
+    : profiles.FirstOrDefault(p => p.Name == options.Profile)
+        ?? throw new ArgumentException(
+            $"Unknown profile '{options.Profile}'. Use --list-profiles."
+        );
+IReadOnlyList<Setting> serverSettings =
+[
+    .. options.NoBase ? [] : DraftProfiles.Base,
+    .. selected.Settings,
+];
+
+if (!(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() || OperatingSystem.IsWindows()))
+{
+    throw new PlatformNotSupportedException(
+        "System.Net.Quic runs on Linux, macOS and Windows only."
+    );
+}
+
+if (options.QuicDatagrams)
+{
+    if (!OperatingSystem.IsLinux())
+    {
+        throw new PlatformNotSupportedException(
+            "Advertising QUIC datagrams goes through libmsquic.so.2 and is implemented for Linux only; pass --no-quic-datagrams."
+        );
+    }
+
+    MsQuicDatagrams.EnableReceiveByDefault();
+}
+
+using var certificate = TestCertificate.Create(
+    TimeProvider.System,
+    options.SubjectAlternativeNames
+);
+Directory.CreateDirectory(options.OutDirectory);
+
+var captureServer = new CaptureServer(
+    options,
+    certificate,
+    serverSettings,
+    selected.Name,
+    TimeProvider.System
+);
+await using var captureServerScope = captureServer.ConfigureAwait(false);
+await captureServer.StartAsync().ConfigureAwait(false);
+
+var builder = WebApplication.CreateSlimBuilder();
+builder.Logging.SetMinimumLevel(LogLevel.Warning);
+builder.WebHost.ConfigureKestrel(kestrel =>
+    kestrel.Listen(
+        IPAddress.Parse(options.PageAddress),
+        options.HttpPort,
+        listen =>
+        {
+            listen.Protocols = HttpProtocols.Http1;
+            if (options.PageHttps)
+            {
+                listen.UseHttps(certificate.Certificate);
+            }
+        }
+    )
+);
+var app = builder.Build();
+app.MapGet("/", () => Results.Content(CapturePage.Html, "text/html"));
+app.MapPost(
+    "/report",
+    async (HttpRequest request) =>
+    {
+        using var document = await JsonDocument
+            .ParseAsync(request.Body, cancellationToken: request.HttpContext.RequestAborted)
+            .ConfigureAwait(false);
+        captureServer.AttachReport(document.RootElement);
+        return Results.NoContent();
+    }
+);
+await app.StartAsync().ConfigureAwait(false);
+var httpPort = new Uri(
+    app.Services.GetRequiredService<IServer>()
+        .Features.Get<IServerAddressesFeature>()!
+        .Addresses.Single()
+).Port;
+
+var certPemPath = Path.Combine(options.OutDirectory, $"{options.Label}-server-cert.pem");
+await File.WriteAllTextAsync(certPemPath, certificate.ExportPem()).ConfigureAwait(false);
+var ready = new ReadyInfo
+{
+    QuicPort = captureServer.Port,
+    HttpPort = httpPort,
+    PageScheme = options.PageHttps ? "https" : "http",
+    CertSha256Hex = Convert.ToHexString(certificate.GetSha256()).ToLowerInvariant(),
+    CertSha256Base64 = Convert.ToBase64String(certificate.GetSha256()),
+    SpkiSha256Base64 = Convert.ToBase64String(certificate.GetSpkiSha256()),
+    CertPemPath = certPemPath,
+};
+await File.WriteAllTextAsync(
+        options.ReadyFile,
+        JsonSerializer.Serialize(ready, CaptureJsonContext.Create().ReadyInfo)
+    )
+    .ConfigureAwait(false);
+Console.WriteLine(
+    string.Create(
+        CultureInfo.InvariantCulture,
+        $"profile={selected.Name} quic-udp={ready.QuicPort} page-tcp={ready.HttpPort} label={options.Label}"
+    )
+);
+
+using var shutdown = new CancellationTokenSource();
+using var runtimeLimit = new CancellationTokenSource(options.MaxRuntime);
+using var limitRegistration = runtimeLimit.Token.Register(() =>
+{
+    Console.WriteLine("max runtime reached");
+    captureServer.RequestExit();
+});
+var acceptLoop = captureServer.AcceptLoopAsync(shutdown.Token);
+await captureServer.ExitRequested.ConfigureAwait(false);
+await Task.Delay(options.Linger).ConfigureAwait(false);
+await shutdown.CancelAsync().ConfigureAwait(false);
+await acceptLoop.ConfigureAwait(false);
+captureServer.Flush();
+await app.StopAsync().ConfigureAwait(false);
+Console.WriteLine("done");
+return 0;

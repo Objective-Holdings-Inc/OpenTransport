@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "clientLabel": "chrome-datagram-codepoints-only",
+  "clientVersion": "158.0.8127.88",
+  "capturedAt": "2026-11-30T19:54:58.171757Z",
+  "alpn": "h3",
+  "quicDatagramsAdvertised": true,
+  "remoteEndPoint": "127.0.0.1:38647",
+  "serverProfile": "custom",
+  "serverSettingsSent": [
+    {
+      "id": 1,
+      "hex": "0x1",
+      "value": 0,
+      "knownName": "SETTINGS_QPACK_MAX_TABLE_CAPACITY"
+    },
+    {
+      "id": 7,
+      "hex": "0x7",
+      "value": 0,
+      "knownName": "SETTINGS_QPACK_BLOCKED_STREAMS"
+    },
+    {
+      "id": 8,
+      "hex": "0x8",
+      "value": 1,
+      "knownName": "SETTINGS_ENABLE_CONNECT_PROTOCOL"
+    },
+    {
+      "id": 51,
+      "hex": "0x33",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (RFC 9297)"
+    },
+    {
+      "id": 16765559,
+      "hex": "0xffd277",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (draft codepoint)"
+    }
+  ],
+  "peerSettings": [
+    {
+      "id": 1,
+      "hex": "0x1",
+      "value": 65536,
+      "knownName": "SETTINGS_QPACK_MAX_TABLE_CAPACITY"
+    },
+    {
+      "id": 6,
+      "hex": "0x6",
+      "value": 16384,
+      "knownName": "SETTINGS_MAX_FIELD_SECTION_SIZE"
+    },
+    {
+      "id": 7,
+      "hex": "0x7",
+      "value": 100,
+      "knownName": "SETTINGS_QPACK_BLOCKED_STREAMS"
+    },
+    {
+      "id": 51,
+      "hex": "0x33",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (RFC 9297)"
+    },
+    {
+      "id": 16765559,
+      "hex": "0xffd277",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (draft codepoint)"
+    },
+    {
+      "id": 727725890,
+      "hex": "0x2b603742",
+      "value": 1,
+      "knownName": "SETTINGS_ENABLE_WEBTRANSPORT (draft-02..06)"
+    },
+    {
+      "id": 20578088829,
+      "hex": "0x4ca8cb77d",
+      "value": 3677838578,
+      "knownName": "GREASE (0x1f * N + 0x21)"
+    }
+  ],
+  "peerSettingsPayloadHex": "01800100000680004000074064330180ffd27701ab60374201c0000004ca8cb77dc0000000db375cf2",
+  "requestHeaders": [],
+  "streamsSeen": [
+    {
+      "direction": "uni",
+      "kind": "control",
+      "typeOrSignalHex": "0x0",
+      "frameTypes": [
+        "0x4",
+        "0x1949c5155e"
+      ],
+      "capsuleTypes": [],
+      "error": "server shutdown"
+    }
+  ],
+  "datagramsSeen": 0,
+  "connectionEnd": "server shutdown",
+  "clientReport": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "steps": [
+      "constructing: https://127.0.0.1:56854/capture",
+      "closed with error: WebTransportError: Opening handshake failed.",
+      "failed: WebTransportError: Opening handshake failed."
+    ],
+    "closedError": "WebTransportError: Opening handshake failed.",
+    "error": "WebTransportError: Opening handshake failed."
+  },
+  "notes": [
+    "quicVersion is null: System.Net.Quic does not expose the negotiated QUIC version.",
+    "datagramsSeen stays 0 by construction: max_datagram_frame_size is advertised through msquic, but System.Net.Quic has no datagram surface, so received datagrams cannot be counted.",
+    "server opened control, QPACK encoder and QPACK decoder streams"
+  ]
+}

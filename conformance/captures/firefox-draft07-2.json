@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "clientLabel": "firefox-draft07",
+  "clientVersion": "161.0",
+  "capturedAt": "2026-11-30T19:56:56.451663Z",
+  "alpn": "h3",
+  "quicDatagramsAdvertised": true,
+  "remoteEndPoint": "127.0.0.1:52787",
+  "serverProfile": "draft07",
+  "serverSettingsSent": [
+    {
+      "id": 1,
+      "hex": "0x1",
+      "value": 0,
+      "knownName": "SETTINGS_QPACK_MAX_TABLE_CAPACITY"
+    },
+    {
+      "id": 7,
+      "hex": "0x7",
+      "value": 0,
+      "knownName": "SETTINGS_QPACK_BLOCKED_STREAMS"
+    },
+    {
+      "id": 8,
+      "hex": "0x8",
+      "value": 1,
+      "knownName": "SETTINGS_ENABLE_CONNECT_PROTOCOL"
+    },
+    {
+      "id": 51,
+      "hex": "0x33",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (RFC 9297)"
+    },
+    {
+      "id": 3329323114,
+      "hex": "0xc671706a",
+      "value": 1,
+      "knownName": "SETTINGS_WEBTRANSPORT_MAX_SESSIONS (draft-07..12)"
+    }
+  ],
+  "peerSettings": [
+    {
+      "id": 1,
+      "hex": "0x1",
+      "value": 65536,
+      "knownName": "SETTINGS_QPACK_MAX_TABLE_CAPACITY"
+    },
+    {
+      "id": 7,
+      "hex": "0x7",
+      "value": 20,
+      "knownName": "SETTINGS_QPACK_BLOCKED_STREAMS"
+    },
+    {
+      "id": 727725890,
+      "hex": "0x2b603742",
+      "value": 1,
+      "knownName": "SETTINGS_ENABLE_WEBTRANSPORT (draft-02..06)"
+    },
+    {
+      "id": 16765559,
+      "hex": "0xffd277",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (draft codepoint)"
+    },
+    {
+      "id": 51,
+      "hex": "0x33",
+      "value": 1,
+      "knownName": "SETTINGS_H3_DATAGRAM (RFC 9297)"
+    },
+    {
+      "id": 8,
+      "hex": "0x8",
+      "value": 1,
+      "knownName": "SETTINGS_ENABLE_CONNECT_PROTOCOL"
+    }
+  ],
+  "peerSettingsPayloadHex": "01800100000714ab6037420180ffd2770133010801",
+  "requestHeaders": [],
+  "streamsSeen": [
+    {
+      "direction": "uni",
+      "kind": "control",
+      "typeOrSignalHex": "0x0",
+      "frameTypes": [
+        "0x4",
+        "0x22384594f281fec4"
+      ],
+      "capsuleTypes": [],
+      "error": "Connection aborted by peer (256)."
+    },
+    {
+      "direction": "uni",
+      "kind": "unidentified",
+      "frameTypes": [],
+      "capsuleTypes": [],
+      "error": "Connection aborted by peer (256)."
+    },
+    {
+      "direction": "uni",
+      "kind": "unidentified",
+      "frameTypes": [],
+      "capsuleTypes": [],
+      "error": "Connection aborted by peer (256)."
+    }
+  ],
+  "datagramsSeen": 0,
+  "connectionEnd": "ConnectionAborted; application error code 0x100; Connection aborted by peer (256).",
+  "clientReport": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+    "steps": [
+      "constructing: https://127.0.0.1:58189/capture",
+      "closed with error: WebTransportError: WebTransport connection rejected",
+      "failed: WebTransportError: WebTransport connection rejected"
+    ],
+    "closedError": "WebTransportError: WebTransport connection rejected",
+    "error": "WebTransportError: WebTransport connection rejected"
+  },
+  "notes": [
+    "quicVersion is null: System.Net.Quic does not expose the negotiated QUIC version.",
+    "datagramsSeen stays 0 by construction: max_datagram_frame_size is advertised through msquic, but System.Net.Quic has no datagram surface, so received datagrams cannot be counted.",
+    "server opened control, QPACK encoder and QPACK decoder streams"
+  ]
+}
