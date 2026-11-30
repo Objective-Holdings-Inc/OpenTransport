@@ -1,0 +1,9 @@
+{
+  "quicPort": 4443,
+  "httpPort": 8443,
+  "pageScheme": "https",
+  "certSha256Hex": "9bde47d84eb2eb62f9ed39cf3ea2f1c2370f9e8728a6d31f35fee20edc4ec4fa",
+  "certSha256Base64": "m95H2E6y62L57TnPPqLxwjcPnocoptMfNf7iDtxOxPo=",
+  "spkiSha256Base64": "gM/B478IVxjGYWdnc54n9DqlHjdoquMCG0knie5Ckg8=",
+  "certPemPath": "/repos/OpenTransport/.local/captures-mac/mac-rust-draft07-server-cert.pem"
+}
