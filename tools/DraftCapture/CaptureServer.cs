@@ -74,7 +74,10 @@ internal sealed class CaptureServer : IAsyncDisposable
             .ListenAsync(
                 new QuicListenerOptions
                 {
-                    ListenEndPoint = new IPEndPoint(IPAddress.IPv6Any, _options.QuicPort),
+                    ListenEndPoint = new IPEndPoint(
+                        _options.QuicAddress ?? IPAddress.IPv6Any,
+                        _options.QuicPort
+                    ),
                     ApplicationProtocols = [SslApplicationProtocol.Http3],
                     ConnectionOptionsCallback = (_, _, _) =>
                         ValueTask.FromResult(

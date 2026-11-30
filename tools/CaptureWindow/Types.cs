@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading;
+using System.Threading.Tasks;
+
+internal enum RunStateKind
+{
+    Pending,
+    Starting,
+    Ready,
+    Done,
+    TimedOut,
+    Failed,
+}
+
+internal sealed record ProfileSpec(string Name, string Argument, string Value);
+
+internal sealed class RunState(string label, string client, ProfileSpec profile)
+{
+    public string Label { get; } = label;
+    public string Client { get; } = client;
+    public ProfileSpec Profile { get; } = profile;
+    public RunStateKind State { get; set; }
+    public TaskCompletionSource Done { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
+internal readonly record struct CertificateHash(string Hex, string Base64);
+
+internal sealed class WindowOptions
+{
+    public required IPAddress Address { get; init; }
+    public required string CaptureDll { get; init; }
+    public required string CertificatePath { get; init; }
+    public required string KeyPath { get; init; }
+    public required string OutDirectory { get; init; }
+    public int QuicPort { get; init; } = 4443;
+    public int PagePort { get; init; } = 8443;
+    public int ControlPort { get; init; } = 8442;
+    public string LabelPrefix { get; init; } = "mac";
+    public IReadOnlyList<string> Clients { get; init; } = ["rust", "dart"];
+    public IReadOnlyList<ProfileSpec> Profiles { get; init; } = DefaultProfiles;
+    public TimeSpan RunTimeout { get; init; } = TimeSpan.FromSeconds(120);
+    public TimeSpan WindowTimeout { get; init; } = TimeSpan.FromMinutes(60);
+
+    public static IReadOnlyList<ProfileSpec> DefaultProfiles { get; } =
+    [
+        new("all", "--profile", "all"),
+        new("draft02", "--profile", "draft02"),
+        new("draft07", "--profile", "draft07"),
+        new("draft13", "--profile", "draft13"),
+        new("draft15", "--profile", "draft15"),
+        new("draft17", "--profile", "draft17"),
+        new("none", "--profile", "none"),
+        new("0xc671706a", "--settings", "0xc671706a=1"),
+        new("0x14e9cd29", "--settings", "0x14e9cd29=1"),
+    ];
+
+    public static WindowOptions Parse(string[] args)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < args.Length; i += 2)
+        {
+            if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length)
+            {
+                throw new ArgumentException($"Option {args[i]} needs a value.");
+            }
+
+            values[args[i]] = args[i + 1];
+        }
+
+        string Required(string name) =>
+            values.TryGetValue(name, out var value)
+                ? value
+                : throw new ArgumentException($"{name} is required.");
+        int Int(string name, int fallback) =>
+            values.TryGetValue(name, out var value)
+                ? int.Parse(value, CultureInfo.InvariantCulture)
+                : fallback;
+
+        var address = IPAddress.Parse(Required("--address"));
+        if (
+            IPAddress.IsLoopback(address)
+            || address.Equals(IPAddress.Any)
+            || address.Equals(IPAddress.IPv6Any)
+        )
+        {
+            throw new ArgumentException(
+                "--address must be one concrete LAN address, not loopback or a wildcard."
+            );
+        }
+
+        return new WindowOptions
+        {
+            Address = address,
+            CaptureDll = Required("--capture-dll"),
+            CertificatePath = Required("--cert"),
+            KeyPath = Required("--key"),
+            OutDirectory = Required("--out"),
+            QuicPort = Int("--quic-port", 4443),
+            PagePort = Int("--page-port", 8443),
+            ControlPort = Int("--control-port", 8442),
+            LabelPrefix = values.GetValueOrDefault("--label-prefix", "mac"),
+            Clients = values.TryGetValue("--clients", out var clients)
+                ? clients.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+                : ["rust", "dart"],
+            RunTimeout = TimeSpan.FromSeconds(Int("--run-timeout-seconds", 120)),
+            WindowTimeout = TimeSpan.FromMinutes(Int("--window-timeout-minutes", 60)),
+        };
+    }
+}
+
+/// <summary>Starts one DraftCapture server for one run and waits for the client's done signal.</summary>
+internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
+{
+    public static CertificateHash HashOf(string certificatePem)
+    {
+        using var certificate = X509Certificate2.CreateFromPem(certificatePem);
+        var bytes = certificate.GetCertHash(HashAlgorithmName.SHA256);
+        return new CertificateHash(Convert.ToHexStringLower(bytes), Convert.ToBase64String(bytes));
+    }
+
+    public async Task ExecuteAsync(Lock gate, CancellationToken windowToken)
+    {
+        var readyFile = Path.Combine(options.OutDirectory, $"{run.Label}-ready.json");
+        File.Delete(readyFile);
+        var info = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        List<string> arguments =
+        [
+            options.CaptureDll,
+            "--label",
+            run.Label,
+            "--client-version",
+            "see-client-capture",
+            run.Profile.Argument,
+            run.Profile.Value,
+            "--cert",
+            options.CertificatePath,
+            "--key",
+            options.KeyPath,
+            "--quic-address",
+            options.Address.ToString(),
+            "--quic-port",
+            options.QuicPort.ToString(CultureInfo.InvariantCulture),
+            "--http-port",
+            options.PagePort.ToString(CultureInfo.InvariantCulture),
+            "--page-address",
+            options.Address.ToString(),
+            "--page-https",
+            "--out",
+            options.OutDirectory,
+            "--ready-file",
+            readyFile,
+            "--max-seconds",
+            options.RunTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture),
+        ];
+        if (run.Client == "safari")
+        {
+            arguments.Add("--exit-after-report");
+        }
+        else
+        {
+            arguments.AddRange(["--exit-after-connections", "1"]);
+        }
+
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        SetState(gate, RunStateKind.Starting);
+        using var child =
+            Process.Start(info)
+            ?? throw new InvalidOperationException("DraftCapture did not start.");
+        _ = child.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        _ = child.StandardError.ReadToEndAsync(CancellationToken.None);
+        try
+        {
+            using var runLimit = CancellationTokenSource.CreateLinkedTokenSource(windowToken);
+            runLimit.CancelAfter(options.RunTimeout + TimeSpan.FromSeconds(30));
+            while (!File.Exists(readyFile) && !child.HasExited)
+            {
+                await Task.Delay(100, runLimit.Token).ConfigureAwait(false);
+            }
+
+            if (!File.Exists(readyFile))
+            {
+                SetState(gate, RunStateKind.Failed);
+                return;
+            }
+
+            SetState(gate, RunStateKind.Ready);
+            Console.WriteLine($"ready {run.Label}");
+            var exited = child.WaitForExitAsync(runLimit.Token);
+            await Task.WhenAny(run.Done.Task, exited).ConfigureAwait(false);
+            SetState(
+                gate,
+                run.Done.Task.IsCompleted || child.HasExited
+                    ? RunStateKind.Done
+                    : RunStateKind.TimedOut
+            );
+            if (!child.HasExited)
+            {
+                // The server ends itself after one connection; give it time to write the capture, then stop it.
+                await Task.WhenAny(exited, Task.Delay(TimeSpan.FromSeconds(10), runLimit.Token))
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            SetState(gate, RunStateKind.TimedOut);
+            if (windowToken.IsCancellationRequested)
+            {
+                throw;
+            }
+        }
+        finally
+        {
+            if (!child.HasExited)
+            {
+                child.Kill(entireProcessTree: true);
+                await child.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+
+            Console.WriteLine($"finished {run.Label}: {run.State}");
+        }
+    }
+
+    private void SetState(Lock gate, RunStateKind state)
+    {
+        lock (gate)
+        {
+            run.State = state;
+        }
+    }
+}

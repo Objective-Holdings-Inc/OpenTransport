@@ -77,10 +77,29 @@ if (options.QuicDatagrams)
     MsQuicDatagrams.EnableReceiveByDefault();
 }
 
-using var certificate = TestCertificate.Create(
-    TimeProvider.System,
-    options.SubjectAlternativeNames
-);
+if (options.WriteCertDirectory is not null)
+{
+    using var created = TestCertificate.Create(
+        TimeProvider.System,
+        options.SubjectAlternativeNames
+    );
+    var (certificatePath, keyPath) = created.WritePemFiles(options.WriteCertDirectory);
+    Console.WriteLine($"certificate={certificatePath}");
+    Console.WriteLine($"key={keyPath}");
+    Console.WriteLine(
+        $"sha256={Convert.ToHexString(created.GetSha256()).ToLowerInvariant()} (copy only the certificate, never the key)"
+    );
+    return 0;
+}
+
+if ((options.CertificatePath is null) != (options.KeyPath is null))
+{
+    throw new ArgumentException("--cert and --key must be given together.");
+}
+
+using var certificate = options.CertificatePath is not null
+    ? TestCertificate.Load(options.CertificatePath, options.KeyPath!)
+    : TestCertificate.Create(TimeProvider.System, options.SubjectAlternativeNames);
 Directory.CreateDirectory(options.OutDirectory);
 
 var captureServer = new CaptureServer(
