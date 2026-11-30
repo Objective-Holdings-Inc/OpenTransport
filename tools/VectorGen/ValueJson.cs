@@ -29,7 +29,9 @@ internal static class ValueJson
             case VText t when HasLoneSurrogate(t.Text):
                 w.WriteString(
                     "utf16",
-                    Hex.Encode(System.Text.Encoding.BigEndianUnicode.GetBytes(t.Text))
+                    Hex.Encode([
+                        .. t.Text.SelectMany(c => new[] { (byte)(c >> 8), (byte)(c & 0xff) }),
+                    ])
                 );
                 break;
             case VText t:
@@ -108,8 +110,13 @@ internal static class ValueJson
 
         if (o.ContainsKey("utf16"))
         {
+            var units = Hex.Decode((string)o["utf16"]!);
             return new VText(
-                System.Text.Encoding.BigEndianUnicode.GetString(Hex.Decode((string)o["utf16"]!))
+                new string([
+                    .. Enumerable
+                        .Range(0, units.Length / 2)
+                        .Select(i => (char)((units[2 * i] << 8) | units[2 * i + 1])),
+                ])
             );
         }
 

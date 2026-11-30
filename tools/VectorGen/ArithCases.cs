@@ -59,7 +59,6 @@ internal static class ArithCases
                 To = to,
                 Result = result,
             },
-            CheckedAgainst = { },
         };
     }
 

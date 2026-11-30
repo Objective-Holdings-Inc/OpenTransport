@@ -18,7 +18,7 @@ internal static class DotnetOracle
         judged = false;
         if (c.Arith is { } arith)
         {
-            judged = arith.Op != "convert";
+            judged = true;
             return CheckArithmetic(c, arith);
         }
 
@@ -29,7 +29,7 @@ internal static class DotnetOracle
         }
 
         string? result = null;
-        if (Kinds.IsInteger(kind) && kind != "duration" || kind == "duration")
+        if (Kinds.IsInteger(kind))
         {
             result = Ints(c, out judged);
         }
@@ -583,11 +583,97 @@ internal static class DotnetOracle
     private static Decimal128 D(VDec d) =>
         Decimal128.Parse(DecimalFormat.Text(d), NumberStyles.Float, Ci);
 
+    /// <summary>A conversion is exact when converting back gives the same value and the same quantum; the built-in conversions round silently.</summary>
+    private static string? CheckConversion(Case c, Arithmetic a)
+    {
+        var golden = c.Expect == "golden";
+        bool exact;
+        switch (a.From, a.To)
+        {
+            case ("decimal128", "decimal64"):
+                var x64 = D((VDec)a.Operands[0]);
+                var back64 = (Decimal128)(Decimal64)x64;
+                exact = back64 == x64 && Decimal128.HaveSameQuantum(back64, x64);
+                break;
+            case ("decimal128", "decimal32"):
+                var x32 = D((VDec)a.Operands[0]);
+                var back32 = (Decimal128)(Decimal32)x32;
+                exact = back32 == x32 && Decimal128.HaveSameQuantum(back32, x32);
+                break;
+            case ("decimal128", "fixed96"):
+                var x = D((VDec)a.Operands[0]);
+                try
+                {
+                    var back = (Decimal128)(decimal)x;
+                    exact = back == x && Decimal128.HaveSameQuantum(back, x);
+                }
+                catch (OverflowException)
+                {
+                    exact = false;
+                }
+
+                break;
+            case ("decimal64", "decimal128"):
+                exact =
+                    Decimal128.EncodeBinary(
+                        (Decimal128)
+                            Decimal64.Parse(
+                                DecimalFormat.Text((VDec)a.Operands[0]),
+                                NumberStyles.Float,
+                                Ci
+                            )
+                    ) == BidBits((VDec)a.Result!);
+                break;
+            case ("decimal32", "decimal128"):
+                exact =
+                    Decimal128.EncodeBinary(
+                        (Decimal128)
+                            Decimal32.Parse(
+                                DecimalFormat.Text((VDec)a.Operands[0]),
+                                NumberStyles.Float,
+                                Ci
+                            )
+                    ) == BidBits((VDec)a.Result!);
+                break;
+            case ("fixed96", "decimal128"):
+                var d = (VDec)a.Operands[0];
+                var words = Big.ToBytes(d.Coefficient, 12);
+                var scaled = new decimal(
+                    BinaryPrimitives.ReadInt32BigEndian(words.AsSpan(8)),
+                    BinaryPrimitives.ReadInt32BigEndian(words.AsSpan(4)),
+                    BinaryPrimitives.ReadInt32BigEndian(words),
+                    d.Sign == 1,
+                    (byte)-d.Exponent
+                );
+                exact = Decimal128.EncodeBinary((Decimal128)scaled) == BidBits((VDec)a.Result!);
+                break;
+            case ("int128", "decimal128"):
+                var big = ((VInt)a.Operands[0]).Value;
+                var converted = Decimal128.CreateTruncating((Int128)big);
+                exact =
+                    BigInteger.TryParse(
+                        converted.ToString("F0", Ci),
+                        NumberStyles.AllowLeadingSign,
+                        Ci,
+                        out var text
+                    )
+                    && text == big
+                    && Big.Digits(BigInteger.Abs(big)) <= 34;
+                break;
+            default:
+                return null;
+        }
+
+        return golden == exact
+            ? null
+            : $".NET says the conversion is {(exact ? "exact" : "lossy")}";
+    }
+
     private static string? CheckArithmetic(Case c, Arithmetic a)
     {
         if (a.Op == "convert")
         {
-            return null;
+            return CheckConversion(c, a);
         }
 
         var o = a.Operands;

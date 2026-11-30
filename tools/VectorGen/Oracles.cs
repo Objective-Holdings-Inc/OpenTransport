@@ -73,7 +73,6 @@ internal static class Oracles
     {
         if (c.Arith is { } a)
         {
-            if (a.Op != "convert")
             {
                 var expected =
                     c.Expect == "golden"
@@ -97,7 +96,7 @@ internal static class Oracles
                             c.Kind,
                             "arith",
                             H(a.Op),
-                            H(a.Mode ?? string.Empty),
+                            H(a.Op == "convert" ? a.From + ">" + a.To : a.Mode ?? string.Empty),
                             H(operands)
                         ),
                         expected

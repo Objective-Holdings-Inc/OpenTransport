@@ -1,27 +1,50 @@
 # Conformance vectors
 
 Every wire-form rule in `spec/protocol.md` section 4 (`OT-WIRE-nnn`) maps to vectors here. Every
-language's runner reads these files; no language regenerates them. The generator (`tools/VectorGen`,
-slice S0) writes them, and its output is checked in.
+language's runner reads these files; no language regenerates them. `tools/VectorGen` writes them from a
+reference codec written from the spec and proves each case against independent implementations; its output
+is checked in.
 
 ## Files
 
-`manifest.json` lists every planned file, the kinds and case counts each will hold, the rules each
-covers, and the design-lock guard groups each carries. `tools/SlotsCheck` fails when a rule in
-`protocol.md` is covered by no file, when a case cites a rule its file does not list, or when the
-planned numeric counts do not add up to `numericTarget`.
+`manifest.json` lists every file, the kinds and case counts each holds, the rules each covers, and the
+design-lock guard groups each carries. `tools/SlotsCheck` fails when a rule in `protocol.md` is covered by no
+file, when a case cites a rule its file does not list, or when the planned numeric counts do not add up to
+`numericTarget`.
 
-| File | Holds | Status |
-| --- | --- | --- |
-| `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text) and MessagePack refusals | seed |
-| `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | seed |
-| `json-numbers.json` | JSON number-text refusals for every numeric kind | seed |
-| `decimal-arith.json` | decimal conversions and arithmetic, byte-identical in every language | planned |
-| `objects.json` | DTO-level cases against a fixture catalog (`fixture.opentransport.json`): member order and presence, nullable, inheritance, generics, enums, flags, unions, `json` trees | planned |
-| `wire.json` | the non-numeric scalars, dates and times, collections, envelope rules and limits | planned |
+| File | Holds | Cases |
+| --- | --- | ---: |
+| `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals and write refusals | 265 |
+| `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
+| `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 167 |
+| `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 114 |
+| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 97 |
+| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 138 |
+| `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
+| `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527) | 16 |
 
-`vectors.schema.json` (JSON Schema 2020-12) defines the file format. `status` is `seed` while a file
-holds only the first verified cases, and `complete` when it holds every case `manifest.json` plans.
+`vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
+the diagnostics file. `status` is `seed` while a file holds only the first verified cases, and `complete` when
+it holds every case `manifest.json` plans (all of them now).
+
+The fixture catalog is a stand-in with only what the vectors need: object types (`parent`, `parameters`, members
+with `type`, optional `order` and `position`), enums (`underlying`, `flags`, members with `value`) and unions
+(`cases` with `id`, `type` and `tag`). The OpenTransportApi 1.0 catalog format replaces it when section 13 of the
+protocol is written. `position` is the rank of OT-WIRE-523 (OT-WIRE-524); a runner reads it and does not compute it.
+
+## Regenerate and check
+
+```text
+dotnet run --project tools/VectorGen -- generate    # writes every file above
+dotnet run --project tools/VectorGen -- check       # the same in memory; exit 1 on a difference or a cross-check finding
+dotnet Scripts/CheckVectors.cs                      # the local gate: check, then SlotsCheck
+dotnet test --project tools/VectorGen.Tests         # drift guard, re-reads every vector, counts, rules, banned terms
+```
+
+Generation is deterministic (stable order, LF, no timestamps). It needs `javac` and `java` (21), `node` (24) and
+`gcc` with `libquadmath` on the path; their programs live in `tools/VectorGen/crosscheck/` as source and are
+compiled into the git-ignored `artifacts/` at run time. A mismatch between an oracle and a case is a finding: the
+tool writes nothing and exits 1.
 
 ## Case format
 
@@ -43,15 +66,19 @@ holds only the first verified cases, and `complete` when it holds every case `ma
 | --- | --- |
 | `id` | `<kind>.<expect>.<name>`, unique across all files |
 | `kind` | a kind id from `spec/slots.json` |
+| `slot` | the type expression of the slot when it is not the plain kind: `list<int32>`, `nullable<string>`, a fixture type, a closed generic such as `Page<int32>` |
 | `expect` | `golden`, `refuse`, `write-refuse` or `write-fold` (below) |
 | `rules` | the `OT-WIRE` ids the case proves |
-| `groups` | the design-lock guard groups the case belongs to (`decimal.json::negative-zero` is the group `negative-zero` of `decimal.json`) |
+| `groups` | the design-lock guard groups the case belongs to (`decimal.json::negative-zero` is the group `negative-zero` of `decimal.json`); `golden-and-refusal` and `refusal-vectors` are file-level (the file holds both) and have no per-case tag |
+| `status`, `openPoint` | `decided` (an owner ruling in the design lock, for example `P3`, `P4`) or `pending-owner` (the owner has not answered: the MessagePack object and union layout, point `P15`); absent when the case needs no marker |
 | `value` | the typed value, language-neutral and exact (below) |
 | `foldedValue` | for `write-fold`, the value a reader returns |
 | `msgpack` | the MessagePack bytes, lowercase hex |
 | `json` | the JSON text, exactly |
 | `wire`, `input` | for `refuse`, the wire and the input (hex for `msgpack`, text for `json`) |
+| `inputHex` | for a `json` refusal whose input is not text (invalid UTF-8): the input bytes in hex |
 | `reason` | for `refuse` and `write-refuse`, the reason code (`spec/slots.json` `reasons`) |
+| `op`, `operands`, `mode`, `from`, `to`, `result` | for `decimal-arith.json`: the operation, its operands (values), the rounding mode, the kinds converted from and to, and the result (below) |
 | `checkedAgainst` | the independent implementations that agree with the case (below) |
 
 ### Value encodings
@@ -60,10 +87,16 @@ The vector file is test data, not a wire, so big numbers are strings here.
 
 | Kinds | `value` |
 | --- | --- |
-| integers, `duration`, `enum`, `flags` | `{ "int": "-128" }`, decimal digits |
+| integers, `duration`, `enum`, `flags` | `{ "int": "-128" }`, decimal digits (an enum or flags value is its integer) |
 | binary floats | `{ "bits": "3ff8000000000000" }`, the IEEE bits in hex, most significant first |
 | decimals | `{ "sign": 0, "coefficient": "150", "exponent": -2 }`; a value that is not a datum (NaN, for `write-refuse`) is given as `{ "bits": "…" }` |
-| text kinds | `{ "text": "…" }` |
+| `string`, `datetime`, `date`, `time`, `uuid` | `{ "text": "…" }`; a `datetime` or `time` for a sub-microsecond `write-refuse` has more than 6 fraction digits |
+| `string` with an unpaired surrogate | `{ "utf16": "d800" }`, the UTF-16 code units in hex |
+| `bytes` | `{ "bytes": "4142" }` |
+| `boolean`, null | `{ "bool": true }`, `{ "null": true }` |
+| `duration` finer than a microsecond | `{ "nanoseconds": "1500" }` (`write-refuse` only) |
+| `list` | `{ "items": [ … ] }`; a list nested to a depth with one item per level and an empty innermost list is `{ "nested": 64 }` |
+| `map`, objects, unions, `json` objects | `{ "members": [ { "name": "a", "value": … } ] }`, in wire order: an object by position (OT-WIRE-523), a union with `$type` first, a map or `json` object by key bytes |
 
 ### What a runner asserts
 
@@ -74,24 +107,43 @@ The vector file is test data, not a wire, so big numbers are strings here.
 - **`write-refuse`:** `write(value)` fails with exactly `reason`.
 - **`write-fold`:** `write(value)` equals `msgpack` and `json`, and reading them returns
   `foldedValue`.
+- **arithmetic:** the result of `op` on `operands` equals `result` (a decimal128 datum, exponent included, or
+  for `compare` the integer -1, 0 or 1), or the operation fails with `reason`. `divide` rounds the exact quotient
+  once to the exponent of its third operand with `mode`; `quantize` gives the exponent of its second operand
+  (extending with zeros if needed); `round` keeps at most `digits` fraction digits and never extends; `add`,
+  `subtract` and `multiply` keep the IEEE preferred exponent and fail with `range` when the exact result needs
+  more than 34 digits at any exponent, and with `non-finite` when it is above the largest value. A `convert`
+  keeps the datum (sign, coefficient and exponent) and fails with `range` when the target cannot hold exactly that
+  datum; `fixed96` is a 96-bit coefficient with a scale of 0 to 28 (the shape of `System.Decimal`).
+
+A case whose subject is a member of an object (a hole marker in a `binary16` position) names the kind of the
+whole slot; its reason is one a member kind can give.
 
 ## How cases are checked (`checkedAgainst`)
 
-A case lists every independent implementation that produced or confirmed it. `dotnet` is always
-present. The seed cases were generated by a scratch C# program on .NET SDK 11.0.100
-(`System.Private.CoreLib` 11.0.0) and proved as follows:
+A case lists every independent implementation that produced or confirmed it. `dotnet` is always present: the
+reference strict codec of `tools/VectorGen` (written from the spec with big integers) agreed, and where a .NET
+type exists the type agreed too. Allowed entries: `dotnet`, `java`, `node`, `c`, `dart-native`, `dart-wasm`,
+`rust`.
 
 | Check | Applied to |
 | --- | --- |
-| BID bits equal `Decimal128/64/32.EncodeBinary` of `Parse(text)`; the reference decoder returns the datum; the strict text reader returns the datum | every decimal golden |
-| Java 21 `new BigDecimal(c, -q).toString()` equals `json`, and `new BigDecimal(json)` returns the same unscaled value and scale | every decimal golden (`java`) |
-| `double.Parse` / `float.Parse` / `Half.Parse` of `json` gives the same bits; the reference decoder returns the bits | every binary float golden |
-| Node.js 24.21.0 `String(x)` equals `json` (with `-0` for negative zero) and `JSON.parse(json)` is the same value | binary64 goldens (`node`) |
-| the reference strict reader returns exactly `reason` | every refusal |
+| `dotnet`: BID bits equal `Decimal32/64/128.EncodeBinary(Parse(text))`; the NaN, infinity and negative-zero patterns decode as such | decimal goldens, MessagePack refusals of NaN, infinity and negative zero |
+| `dotnet`: the MessagePack bytes equal an encoder over `BinaryPrimitives` (shortest int formats, `Int128`, `UInt128`); `ToString` of the typed value is the JSON text; `TryParse` of the type refuses the out-of-range tokens | integers and `duration` |
+| `dotnet`: `Half`, `float` and `double` give the bits and the shortest text (`"R"` re-laid out by the ECMAScript layout); parsing a refused text gives infinity or another text | binary16, binary32, binary64 |
+| `dotnet`: `Guid` bytes (big-endian), `Convert.ToBase64String`, `DateTimeOffset`, `DateOnly` and `TimeOnly` parse the canonical text | uuid, bytes, datetime, date, time goldens |
+| `dotnet`: `Decimal128` operators, `Round` and `Quantize` give the result and overflow gives infinity; the casts to `Decimal64`, `Decimal32` and `decimal` and back are exact only when value and quantum survive | decimal-arith (not the rounding modes at a positive quantum, which `Round` cannot express) |
+| `java`: `BigInteger` gives the value, range and canonical text of an integer token | integers and `duration`, JSON |
+| `java`: `BigDecimal` gives the datum, the range, the negative zero and `toString()` equals the text | decimal32/64/128, JSON |
+| `java`: `Double` and `Float` parse and the shortest digits (found by rounding the exact value to the least precision that parses back, because `Double.toString` prints two digits at least) laid out by the ECMAScript layout | binary32 and binary64, JSON; binary16 value and range only (Java has no half-precision text) |
+| `java`: `BigDecimal` add, subtract, multiply with `MathContext.DECIMAL128`, `divide` and `setScale` with the rounding mode; digits, exponent range and bit width for the conversions | decimal-arith |
+| `node`: `BigInt` for integers; `Number`, `String(x)` and `Math.fround` for binary64 and binary32 | integers, binary64 text, binary32 value and range |
+| `node`: `JSON.stringify` equals the canonical string text, `TextDecoder` with `fatal` refuses invalid UTF-8, `Buffer` base64 round trip | strings and bytes, JSON |
+| `c`: GCC `__float128` with `libquadmath` (`strtoflt128`, `quadmath_snprintf`) gives the bits, the range and the shortest digits | binary128, JSON |
 
-Cases not yet checked against Java, Node.js or Dart list only `dotnet`; the VectorGen slice adds the
-other checks and extends `checkedAgainst`. Allowed entries: `dotnet`, `java`, `node`,
-`dart-native`, `dart-wasm`, `rust`.
+Where an oracle cannot judge a case (a syntax-level refusal, a layout nothing else implements) it is not listed.
+`objects.json` and most of `wire.json` list only `dotnet`: no other implementation of the object and collection
+layouts exists yet; the Dart and Rust runners add `dart-native`, `dart-wasm` and `rust`.
 
 The reference algorithms behind the seeds were also run in bulk (scratch program, not checked in):
 

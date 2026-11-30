@@ -208,6 +208,29 @@ public final class Check {
         return datum(rounded);
     }
 
+    /** An exact conversion keeps the datum (sign, coefficient, exponent) or fails: the digits, exponent range and bit width decide. */
+    static String convert(String fromTo, String operand) {
+        String[] ft = fromTo.split(">");
+        if (operand.startsWith("int:")) {
+            BigInteger n = new BigInteger(operand.substring(4));
+            if (n.abs().toString().length() > 34) return "reason:range";
+            return "dec:" + (n.signum() < 0 ? 1 : 0) + "," + n.abs() + ",0";
+        }
+        BigDecimal v = ofDatum(operand);
+        int digits = v.unscaledValue().signum() == 0 ? 0 : v.unscaledValue().abs().toString().length();
+        int q = -v.scale();
+        switch (ft[1]) {
+            case "decimal64":
+                return digits > 16 || q < -398 || q > 369 ? "reason:range" : operand;
+            case "decimal32":
+                return digits > 7 || q < -101 || q > 90 ? "reason:range" : operand;
+            case "fixed96":
+                return v.unscaledValue().abs().bitLength() > 96 || q > 0 || q < -28 ? "reason:range" : operand;
+            default:
+                return operand;
+        }
+    }
+
     static RoundingMode mode(String m) {
         switch (m) {
             case "ToEven": return RoundingMode.HALF_EVEN;
@@ -227,6 +250,7 @@ public final class Check {
                 case "subtract": { BigDecimal a = ofDatum(ops[0]), b = ofDatum(ops[1]); return finish(a.subtract(b), a.subtract(b, mc)); }
                 case "multiply": { BigDecimal a = ofDatum(ops[0]), b = ofDatum(ops[1]); return finish(a.multiply(b), a.multiply(b, mc)); }
                 case "compare": return "int:" + ofDatum(ops[0]).compareTo(ofDatum(ops[1]));
+                case "convert": return convert(mode, ops[0]);
                 case "divide": {
                     BigDecimal a = ofDatum(ops[0]), b = ofDatum(ops[1]), qn = ofDatum(ops[2]);
                     if (b.signum() == 0) return "reason:non-finite";

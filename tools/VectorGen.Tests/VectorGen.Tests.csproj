@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>VectorGen.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.76.45" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VectorGen\VectorGen.csproj" />
+    <ProjectReference Include="..\SlotsCheck\SlotsCheck.csproj" />
+  </ItemGroup>
+</Project>

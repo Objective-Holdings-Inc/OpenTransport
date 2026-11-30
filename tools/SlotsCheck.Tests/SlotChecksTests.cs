@@ -109,13 +109,88 @@ internal sealed class SlotChecksTests
     [Test]
     public async Task AStableKindCitingAProposedRuleIsReported()
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "string")["rules"]!.AsArray().Add("OT-WIRE-530")
-        );
+        var slots = JsonNode.Parse(Repository.SlotsJson)!.AsObject();
+        Kind(slots, "string")["rules"]!.AsArray().Add("OT-WIRE-997");
+        var set = Repository with
+        {
+            ProtocolMarkdown =
+                Repository.ProtocolMarkdown + "\n- **OT-WIRE-997 (proposed).** A proposed rule.\n",
+            SlotsJson = slots.ToJsonString(),
+        };
 
         await Assert
-            .That(Joined(findings))
-            .Contains("stable kind 'string' cites proposed rule OT-WIRE-530");
+            .That(Joined(SlotChecks.Run(set)))
+            .Contains("stable kind 'string' cites proposed rule OT-WIRE-997");
+    }
+
+    [Test]
+    public async Task MemberOrderRulesAreSpecified()
+    {
+        var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
+        var covered = manifest["files"]!
+            .AsArray()
+            .SelectMany(f => f!["covers"]!.AsArray().Select(r => (string)r!))
+            .Concat(
+                manifest["diagnostics"]!
+                    .AsArray()
+                    .SelectMany(d => d!["covers"]!.AsArray().Select(r => (string)r!))
+            )
+            .Concat(manifest["coveredElsewhere"]!.AsArray().Select(e => (string)e!["rule"]!))
+            .ToHashSet(StringComparer.Ordinal);
+        var objectsCases = JsonNode.Parse(Repository.VectorFiles["objects.json"])![
+            "cases"
+        ]!.AsArray();
+        var cited = objectsCases
+            .SelectMany(c => c!["rules"]!.AsArray().Select(r => (string)r!))
+            .Concat(
+                JsonNode.Parse(Repository.DiagnosticsJson)!["cases"]!
+                    .AsArray()
+                    .SelectMany(c => c!["rules"]!.AsArray().Select(r => (string)r!))
+            )
+            .ToHashSet(StringComparer.Ordinal);
+        var problems = new List<string>();
+        foreach (
+            var rule in new[]
+            {
+                "OT-WIRE-520",
+                "OT-WIRE-521",
+                "OT-WIRE-522",
+                "OT-WIRE-523",
+                "OT-WIRE-524",
+                "OT-WIRE-525",
+                "OT-WIRE-526",
+                "OT-WIRE-527",
+                "OT-WIRE-528",
+            }
+        )
+        {
+            if (!Repository.ProtocolMarkdown.Contains($"**{rule}.**", StringComparison.Ordinal))
+            {
+                problems.Add($"protocol.md does not define {rule}");
+            }
+
+            if (!covered.Contains(rule))
+            {
+                problems.Add($"the manifest covers {rule} nowhere");
+            }
+
+            if (rule != "OT-WIRE-528" && !cited.Contains(rule) && rule != "OT-WIRE-522")
+            {
+                problems.Add($"no objects or diagnostics case cites {rule}");
+            }
+        }
+
+        foreach (
+            var example in new[] { "Worked example 1", "Worked example 2", "Worked example 3" }
+        )
+        {
+            if (!Repository.ProtocolMarkdown.Contains(example, StringComparison.Ordinal))
+            {
+                problems.Add($"protocol.md has no \"{example}\" of the member order");
+            }
+        }
+
+        await Assert.That(Joined(problems)).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -145,7 +220,9 @@ internal sealed class SlotChecksTests
     public async Task AVectorReasonTheKindCannotRaiseIsReported()
     {
         var decimals = JsonNode.Parse(Repository.VectorFiles["decimal.json"])!.AsObject();
-        var refusal = decimals["cases"]!.AsArray().First(c => (string)c!["expect"]! == "refuse")!;
+        var refusal = decimals["cases"]!
+            .AsArray()
+            .First(c => (string)c!["expect"]! == "refuse" && (string)c["kind"]! == "decimal128")!;
         refusal["reason"] = "depth";
         var files = new Dictionary<string, string>(Repository.VectorFiles, StringComparer.Ordinal)
         {

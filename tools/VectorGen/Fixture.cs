@@ -85,6 +85,71 @@ internal static class Fixture
         ),
     ]);
 
+    /// <summary>Reads a fixture catalog file back (what a language runner does with it).</summary>
+    public static Catalog Parse(string json)
+    {
+        var types = new List<TypeDef>();
+        foreach (var node in System.Text.Json.Nodes.JsonNode.Parse(json)!["types"]!.AsArray())
+        {
+            var name = (string)node!["name"]!;
+            switch ((string)node["entry"]!)
+            {
+                case "object":
+                    types.Add(
+                        new ObjectDef(
+                            name,
+                            (string?)node["parent"],
+                            [.. (node["parameters"]?.AsArray() ?? []).Select(p => (string)p!)],
+                            [
+                                .. node["members"]!
+                                    .AsArray()
+                                    .Select(m => new Member(
+                                        (string)m!["name"]!,
+                                        (string)m["type"]!,
+                                        (int?)m["order"]
+                                    )),
+                            ]
+                        )
+                    );
+                    break;
+                case "enum":
+                    types.Add(
+                        new EnumDef(
+                            name,
+                            (string)node["underlying"]!,
+                            node["flags"] is not null,
+                            [
+                                .. node["members"]!
+                                    .AsArray()
+                                    .Select(m => new EnumMember(
+                                        (string)m!["name"]!,
+                                        Big.Parse((string)m["value"]!)
+                                    )),
+                            ]
+                        )
+                    );
+                    break;
+                default:
+                    types.Add(
+                        new UnionDef(
+                            name,
+                            [
+                                .. node["cases"]!
+                                    .AsArray()
+                                    .Select(c => new UnionCase(
+                                        (string)c!["id"]!,
+                                        (string)c["type"]!
+                                    )),
+                            ]
+                        )
+                    );
+                    break;
+            }
+        }
+
+        return new Catalog(types);
+    }
+
     private static Member[] Wide(int count) =>
         [
             .. Enumerable

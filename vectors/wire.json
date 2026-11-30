@@ -539,7 +539,7 @@
         "OT-WIRE-024"
       ],
       "value": {
-        "utf16": "fffd"
+        "utf16": "d800"
       },
       "reason": "unpaired-surrogate",
       "checkedAgainst": [

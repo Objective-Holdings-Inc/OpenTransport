@@ -11,5 +11,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SlotsCheck.Tests" />
+    <InternalsVisibleTo Include="VectorGen.Tests" />
   </ItemGroup>
 </Project>
