@@ -63,7 +63,7 @@ captures show is the 02 line.
 | `wtransport` Rust crate | 0.7.2 on `quinn-proto` 0.11.19 | `rust-wtransport-*.json` |
 | `wtransport` Rust crate (from a Mac) | 0.7.2, macOS 27.2.1 | `conformance/captures/mac/mac-rust-*.json` (9 profiles) |
 | `open_transport` Dart client (Rust `quinn` 0.11.12 core, from a Mac) | 0.1.0, Dart 3.14.0, Flutter 3.50.1 | `conformance/captures/mac/mac-dart-all-1.json`, `mac-dart-draft02-1.json` (the other 7 profiles were refused by the client, so there is no capture) |
-| Safari (macOS) | 27.2 | `conformance/captures/safari/apple-safari-*-1.json` (7 failing profiles; the 2 passing profiles have no capture file, see its README) |
+| Safari (macOS) | 27.2 | `conformance/captures/safari/apple-safari-*-1.json` (round one, 7 failing profiles) and `apple2-safari-*-1.json` (round two, 7 of 8 profiles incl. the passing CONNECT requests) |
 | Other Apple clients (iOS Safari, Network.framework) | | not captured |
 
 | Client | SETTINGS the client sends (id = value) | CONNECT request fields |
@@ -199,3 +199,33 @@ To verify (from-third-party-README, not reproduced; Safari was not available):
 - Per-codepoint requirements of Firefox's datagram check beyond "either `0x33` or `0xffd277`".
 - The values clients accept for the max-sessions settings of the 07 and 13 lines (only the Safari line
   sends them; `wtransport` sends `0xc671706a`=1 and ignores ours).
+
+## 9. Recommended static server SETTINGS (from captures, 2026-11-30)
+
+Evidence: Chrome 158 and Firefox 161 (accept `all`), Safari 27.2 (round two), `open_transport` Dart client and
+`wtransport` 0.7.2 (accept `all`/`draft02`). One static set serves the three browsers and our Dart client:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| `0x1` QPACK_MAX_TABLE_CAPACITY | 0 | base (all clients accepted it) |
+| `0x7` QPACK_BLOCKED_STREAMS | 0 | base |
+| `0x8` ENABLE_CONNECT_PROTOCOL | 1 | required by Firefox and by drafts 07 and later |
+| `0x33` H3_DATAGRAM (RFC 9297) | 1 | Chrome, Firefox and Safari |
+| `0xffd277` H3_DATAGRAM (draft) | 1 | Chrome, Firefox (draft-02 era) |
+| `0x2b603742` ENABLE_WEBTRANSPORT | 1 | Chrome, Firefox, the Dart client (draft-02 line) |
+| `0xc671706a` WEBTRANSPORT_MAX_SESSIONS | 1 | Safari (draft-07 line): REQUIRED for Safari |
+| `0x14e9cd29` WT_MAX_SESSIONS | 1 | optional: tolerated by Safari next to `0xc671706a` (round two `d02+07+13`) |
+
+Plus the QUIC transport parameter `max_datagram_frame_size` (Firefox sends no CONNECT without it). The exact
+set of the first six rows plus `0x14e9cd29` is the `d02+07+13` profile, which Safari accepted; Chrome and Firefox
+accept its superset `all` (captured), so their acceptance of this exact set is inferred and should be re-run
+with the same tool when the server layer exists. `0x2c7cf000` (draft 15 and 16) is tolerated next to
+`0xc671706a` (`d07+15`) but no client speaks it today, so it is not needed.
+
+**Never advertise `0x2b61`, `0x2b64`, `0x2b65` (the draft-17 style flow-control settings) in the static set**:
+Safari 27.2 refuses the session when it sees them (`d07+17`, `d13+flow`, `all`), although it sends them itself.
+Whether `0x20b8933b` (draft-17 WT_ENABLED) alone breaks Safari is untested.
+
+Per-peer SETTINGS (read the client's SETTINGS first, then answer) is therefore NOT needed for the three browsers
+and the Dart client. It becomes necessary only when a draft-15 to draft-17 client appears: the flow-control
+settings and `0x20b8933b` must then be sent only to a peer that itself sent `0x20b8933b` (Safari does not).

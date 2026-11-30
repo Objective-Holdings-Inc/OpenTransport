@@ -41,3 +41,31 @@ codepoint `0x2b603742`, the draft-02 datagram codepoint `0xffd277`, `0x2c7cf000`
 No CONNECT arrived in any failing run: Safari opened its control stream, opened one bidirectional stream and
 aborted it (stream error 268, connection error 256), so it rejected the server's SETTINGS before sending a
 request. The QUIC version and datagram frames are not observable on this server stack.
+
+## Second round (bisect, 2026-11-30 later the same day)
+
+Eight profiles chosen to find which codepoints Safari tolerates next to `0xc671706a`. Results recorded by the
+control API, final (labels `apple2-safari-<profile>`); every row has a real PASS or FAIL.
+
+| Profile | Server SETTINGS advertised (besides the base `0x1`=0, `0x7`=0, `0x8`=1) | Safari result |
+| --- | --- | --- |
+| `d02+07` | `0xffd277`, `0x33`, `0x2b603742`, `0xc671706a` | **PASS** |
+| `d07+13` | `0x33`, `0xc671706a`, `0x14e9cd29` | **PASS** |
+| `d07+15` | `0x33`, `0xc671706a`, `0x2c7cf000` | **PASS** |
+| `d07+17` | `0x33`, `0xc671706a`, `0x20b8933b`, `0x2b61`=1048576, `0x2b64`=100, `0x2b65`=100 | FAIL (`WebTransportError`, source=session) |
+| `d13+flow` | `0x33`, `0x14e9cd29`, `0x2b61`, `0x2b64`, `0x2b65` | FAIL (same) |
+| `d02+07+13` | `0xffd277`, `0x33`, `0x2b603742`, `0xc671706a`, `0x14e9cd29` | **PASS** |
+| `d07` | `0x33`, `0xc671706a` | **PASS** (repeat of round one) |
+| `d07only` | `0xc671706a` | **PASS** (repeat of round one; no capture file was written) |
+
+Capture files: `apple2-safari-<profile>-1.json` for the first seven (the eighth, `d07only`, has none). The
+passing captures hold Safari's CONNECT request: `:method CONNECT`, `:scheme https`, `:authority <host:port>`,
+`:path /capture`, `:protocol webtransport`, `origin <page origin>`, and `wt-available-protocols` with an empty
+value; no `sec-webtransport-http3-draft02` header. After the session each QUIC connection stayed open until the
+idle timeout (control stream error "connection timed out from inactivity"). A WebTransport bidirectional stream
+(signal `0x41`) was seen on the connection.
+
+What breaks Safari: the only element common to both failing profiles and absent from every passing profile is
+the set of flow-control settings `0x2b61`, `0x2b64`, `0x2b65` (`d07+17` has them with `0x20b8933b`; `d13+flow`
+has them without it). So advertising those three is sufficient to make Safari refuse. Whether `0x20b8933b`
+alone is accepted is not tested. `0x14e9cd29` and `0x2c7cf000` are tolerated next to `0xc671706a`.
