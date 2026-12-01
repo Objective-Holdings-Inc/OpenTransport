@@ -92,13 +92,40 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   (`wrong-type`): a `str` where an `int64` is expected, or a JSON string that holds a number.
 - **OT-WIRE-003.** A reader MUST refuse input that ends before a value is complete (`under-read`),
   including an ext or `bin` payload shorter than its header declares.
-- **OT-WIRE-004.** A reader MUST refuse bytes after the end of a body's top-level value
-  (`trailing-bytes`).
+- **OT-WIRE-004.** A reader MUST refuse bytes after the end of a body's top-level MessagePack value
+  (`trailing-bytes`). On JSON the bytes after the top-level value are `syntax` (OT-WIRE-026).
 - **OT-WIRE-005.** A reader MUST NOT map a refused form to null, a default, the nearest value or
   any other value. A refusal is an error that names one reason code, and the read yields no value.
 - **OT-WIRE-006.** A writer MUST refuse a value outside the kind's value set, and MUST NOT round,
   truncate or replace it. The one exception is the decimal negative-zero fold (OT-WIRE-305), which
   replaces a value by an equal one.
+- **OT-WIRE-007.** When one token or header has more than one fault, a reader MUST report the first
+  of them in the order below, and the vectors check the reason. The order covers the faults of one
+  token. Which fault a reader reports when a body has faults in different tokens (a `wrong-type`
+  value before a `syntax` error later in the text) is not specified (open point P20); no vector
+  combines them.
+
+  MessagePack, for one slot:
+
+  1. No byte left (`under-read`). The byte `c1` (`syntax`), in every slot.
+  2. `c0` in a slot that is not nullable and not `json` (`null-not-allowed`), a map key included.
+  3. A token of another format than the slot's (`wrong-type`), except in an ext slot, where
+     `fixext 1`, `ext 8`, `ext 16` and `ext 32` are `ext-mismatch`, and a `fixext 2`, `4`, `8` or
+     `16` is judged by its code (`ext-mismatch`), then its width (`length`), then its payload
+     (`under-read`), so that the timestamp `d6 ff` in a `decimal128` slot is `ext-mismatch` and the
+     right code in the wrong width with a short payload is `length`. In a slot that is not an ext
+     slot every ext token is `wrong-type` (OT-WIRE-015).
+  4. An integer: a header cut short (`under-read`), then the shortest form (`non-shortest`), then
+     the kind's range (`range`). `d3 ffffffffffffffff` in a `uint64` slot is `non-shortest`, and
+     its shortest form `ff` is `range`.
+  5. A `str`, `bin`, `array` or `map`: a header cut short (`under-read`), then the shortest header
+     (`non-shortest`), then a declared length or count that needs more bytes than remain
+     (`under-read`, OT-WIRE-601), then for an `array` or `map` the depth (`depth`, OT-WIRE-603),
+     then the contents (a `str` that is not UTF-8 is `invalid-utf8`).
+
+  JSON, for one number token: the RFC 8259 grammar first (`syntax`; a token that ends early such as
+  `-`, `1.` or `1E+` is `syntax`), then the length bound (`too-long`), then the rules of the kind
+  (`number-text.md` section 0). `+11111` in an `int8` slot is `syntax`, not `too-long`.
 
 ### 4.3 MessagePack
 
@@ -107,7 +134,8 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   `int 64` (`d0`–`d3`), `float 32` (`ca`), `float 64` (`cb`), the `str`, `bin`, `array` and `map`
   families, and `fixext 2`, `fixext 4`, `fixext 8` and `fixext 16` with the codes of OT-WIRE-013.
   A reader MUST refuse every other format: `c1` (`syntax`); `fixext 1`, `ext 8`, `ext 16`,
-  `ext 32` and the timestamp extension (type −1) (`ext-mismatch`).
+  `ext 32` and the timestamp extension (type −1) (`ext-mismatch` in an ext slot, `wrong-type` in
+  any other slot, OT-WIRE-015).
 - **OT-WIRE-011.** Every `str`, `bin`, `array` and `map` header MUST use the shortest format that
   holds its length: fixstr up to 31 bytes, then `str 8`, `str 16`, `str 32`; `bin 8`, `bin 16`,
   `bin 32`; fixarray up to 15 items, then `array 16`, `array 32`; fixmap up to 15 entries, then
@@ -136,6 +164,11 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   encoded surrogate (U+D800–U+DFFF), nothing above U+10FFFF and no truncated sequence. A reader
   MUST refuse any other payload (`invalid-utf8`). This applies to every `str`, map keys and member
   names included.
+- **OT-WIRE-015.** The reasons `ext-mismatch` and `length` belong to the ext slots only: `uuid`,
+  `int128`, `uint128`, `binary16`, `binary128` and the decimals. In every other slot (the integers
+  up to 64 bits, `binary32`, `binary64`, `boolean`, `string`, `bytes`, the date and time kinds and
+  the structural kinds) a reader MUST refuse every ext token, the timestamp extension included, as
+  a token of another format (`wrong-type`).
 
 ### 4.4 JSON
 
@@ -144,13 +177,17 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   strings, comments, trailing commas and any token RFC 8259 does not define, `NaN` and `Infinity`
   included (`syntax`).
 - **OT-WIRE-021.** A reader MUST refuse an object (of an object kind or a `map`) that holds the
-  same key twice (`duplicate-key`).
+  same key twice. The reason is `duplicate-key` for an object kind (OT-WIRE-526); for a `map` or a
+  `json` object it is `duplicate-key` when the second key follows the first and `unsorted-key`
+  otherwise (OT-WIRE-512).
 - **OT-WIRE-022.** A writer MUST write a string as `"`, then every code point raw in UTF-8 except
   these, then `"`: `"` as `\"`; `\` as `\\`; U+0008, U+0009, U+000A, U+000C and U+000D as `\b`,
   `\t`, `\n`, `\f` and `\r`; every other code point from U+0000 to U+001F as `\u00` and two
-  lowercase hex digits. A reader MUST refuse every other escape, `\/`, `\u` escapes of any other
-  code point and uppercase hex digits included (`non-canonical-text`), and a raw U+0000–U+001F
-  (`syntax`).
+  lowercase hex digits. A reader MUST refuse every other escape that RFC 8259 defines, `\/`, `\u`
+  escapes of any other code point (`\u0041`, `\u00e9`, `\u0008`, `\u0022`, `\u007f`), uppercase hex
+  digits and every escaped surrogate (`\ud800`, `\udc00`, a pair such as `\ud83d\ude00`)
+  included (`non-canonical-text`), and a raw U+0000–U+001F (`syntax`). A text that is not an escape
+  RFC 8259 defines is OT-WIRE-027.
 - **OT-WIRE-023.** An object member name MUST be written without escapes. A reader MUST refuse a
   member name that holds an escape, even one that decodes to the expected name (`escaped-name`).
   Map keys are ordinary strings and follow OT-WIRE-022.
@@ -161,6 +198,22 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   MUST NOT convert the token to a binary floating-point or fixed-width integer value first and
   decide from that value. (A reader that parses through a double loses `9007199254740993`, the
   cohort of `1.50` and the sign of `-0`.)
+- **OT-WIRE-026.** A JSON text that ends before its value is complete MUST be refused `under-read`:
+  empty input, a text that ends inside a string, an escape or a literal (`tru`, `"ab\`), and a text
+  with an array or object still open (`[1,2`, `{"a":1`). A text that no continuation can complete
+  (`trux`, `[1;`, a byte that no JSON token starts with) is `syntax`. Bytes after the end of the
+  top-level value, whitespace included (design lock D16), MUST be refused `syntax`, never
+  `trailing-bytes`, which is the MessagePack reason of OT-WIRE-004. A number token is judged on its
+  own bytes, so a token that ends early (`-`, `1.`, `1E+`) is `syntax`, as OT-WIRE-007 says.
+- **OT-WIRE-027.** In a JSON string a backslash MUST be followed by one of `"`, `\`, `/`, `b`, `f`,
+  `n`, `r`, `t` or by `u` and four hex digits (either case). A reader MUST refuse every other
+  escape as `syntax` (`\x`, `\U0041`, `\'`, `\u12`, `\u12G4`), and a text that ends inside an escape
+  as `under-read` (OT-WIRE-026). An escape that this grammar admits but OT-WIRE-022 never writes is
+  `non-canonical-text`, not `syntax`.
+- **OT-WIRE-028.** A JSON string that carries the text of `bytes`, `uuid`, `datetime`, `date` or
+  `time` MUST hold no escape at all. A reader MUST refuse one that does (`non-canonical-text`),
+  whatever the escape decodes to (`"QQ\u003d\u003d"`, a date followed by `\n`), before it applies
+  the kind's grammar. A raw U+0000–U+001F in it is `syntax` first (OT-WIRE-022).
 
 ### 4.5 Integers
 
@@ -270,7 +323,15 @@ members of one cohort, and they are distinct data.
   (alphabet `A`–`Z`, `a`–`z`, `0`–`9`, `+`, `/`), padded with `=` to a multiple of 4 characters,
   with nothing else in it, and with the unused bits of the last character zero. A reader MUST
   refuse unpadded text, the URL-safe alphabet, whitespace, line breaks and non-zero unused bits
-  (`QR==` for the one byte `41`, whose text is `QQ==`) (`non-canonical-text`).
+  (`QR==` for the one byte `41`, whose text is `QQ==`) (`non-canonical-text`). The empty string is
+  the empty byte string. OT-WIRE-406 states the whole refusal set.
+- **OT-WIRE-406.** A reader MUST accept a base64 text only when it is the text the writer of
+  OT-WIRE-403 writes for the bytes it decodes to, so that every text has one reading and every
+  byte string one text. It MUST refuse every other text (`non-canonical-text`), among them: a
+  length that is not a multiple of 4 (`QQ=`, `QUI`, `QQ===`); `=` anywhere but the last one or two
+  characters (`QQ==QUJD`, `QQ=Q`); a group that is only padding or has one data character
+  (`====`, `Q===`); a character outside the alphabet (`QQ!=`, a space, a line break);
+  the URL-safe `-` and `_` (`_w==`); and non-zero unused bits (`QUJ=`, `/x==`).
 - **OT-WIRE-404.** `uuid` MUST be written on MessagePack as `fixext 16` code `0x11` with the 16
   bytes in RFC 9562 order (the order of the hex digits in the canonical text).
 - **OT-WIRE-405.** On JSON, and in URL paths, `uuid` MUST be the RFC 9562 text in lowercase: 8, 4,
@@ -324,7 +385,17 @@ with the same characters. The grammars are in `number-text.md` section 7.
 - **OT-WIRE-511.** A `map` has `string` keys. It MUST be a `map` with `str` keys on MessagePack
   and a JSON object, with its entries in ascending order of the keys' UTF-8 bytes (byte-wise
   unsigned comparison, which is Unicode code point order). A reader MUST refuse a key of another
-  kind (`wrong-type`), a repeated key (`duplicate-key`) and keys out of order (`unsorted-key`).
+  kind (`wrong-type`), a repeated key (`duplicate-key`) and keys out of order (`unsorted-key`), as
+  OT-WIRE-512 judges them.
+- **OT-WIRE-512.** The keys of a `map` or of a `json` object MUST be strictly ascending in the
+  order of OT-WIRE-511. A reader judges each key against the key before it only: equal is
+  `duplicate-key`, lower is `unsorted-key`. A key that repeats an earlier key which is not its
+  predecessor (`a`, `b`, `a`) is therefore `unsorted-key`, because it is not greater than its
+  predecessor; a body that passes the order check holds no repeated key. The reader needs no set of
+  the keys it has read. On JSON a key MUST be a string: any other token where a key begins (`{1:2}`,
+  `{null:1}`, `{a:1}`) is `syntax`, because the text is not JSON. On MessagePack a key that is not
+  a `str` is `wrong-type`, and a `c0` key is `null-not-allowed` (OT-WIRE-007). The empty string is a
+  key like any other.
 
 ### 4.12 Objects and generics
 
@@ -465,12 +536,20 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
 
 - **OT-WIRE-600.** The nesting depth of a value MUST NOT exceed 64, where every array, map,
   object, union and `json` container adds one level (64 nested arrays are legal, 65 are not). A
-  reader MUST refuse a deeper value before it reads the 65th level's contents (`depth`).
+  reader MUST refuse a deeper value before it reads the 65th level's contents (`depth`). A value
+  that is not a container adds no level, so the 64th array may hold a number.
 - **OT-WIRE-601.** A reader MUST refuse a `str`, `bin`, `array` or `map` header whose declared
   length or count needs more bytes than remain in the body (`under-read`), before it allocates
   storage for it. An array of n items needs at least n bytes, and a map of n entries at least 2n.
 - **OT-WIRE-602.** The body length limits of section 2 (the 16 MiB protocol ceiling and the
   per-operation limit) apply to every value. This section sets no other size limit.
+- **OT-WIRE-603.** A reader judges the depth of a container where the container opens. On
+  MessagePack that is after the header checks of OT-WIRE-007 (a header that is cut, not shortest or
+  longer than the bytes left is refused for that reason, not as `depth`) and before the contents; on
+  JSON it is at the opening `[` or `{`, before anything after it is read. A container that is empty
+  is refused at the 65th level exactly like one that holds a value (`90` at level 65 is `depth`, and
+  so is `[]`). The limit counts the levels of the slot as well as of a `json` tree: a `list<json>`
+  holding 63 nested arrays is 64 levels.
 
 ### 4.16 Language bindings
 
