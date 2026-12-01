@@ -130,7 +130,7 @@ internal sealed partial class Codec
         return result;
     }
 
-    /// <summary>OT-WIRE-603: a container header that passed its own checks opens level depth + 1.</summary>
+    /// <summary>OT-WIRE-603 (readers) and OT-WIRE-604 (writers): a container that opens at nesting depth <paramref name="depth"/> is level depth + 1, and level 65 is refused.</summary>
     private static void CheckDepth(int depth)
     {
         if (depth + 1 > MAX_DEPTH)

@@ -24,6 +24,213 @@ internal static class ReaderRuleCases
         KindText(b, cases);
         Lists(b, cases);
         Maps(b, cases);
+        MapKeys(b, cases);
+        TextOrder(b, cases);
+    }
+
+    /// <summary>
+    /// OT-WIRE-007, point P20: when the faults sit in different tokens of one body, the first faulty token in text
+    /// order wins, whatever kind of fault the later ones are. Each pair puts an early token fault before a later
+    /// structural fault and the reverse.
+    /// </summary>
+    private static void TextOrder(Builder b, List<Case> cases)
+    {
+        const string slot = "map<int32>";
+        var rules = R("OT-WIRE-007");
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "text-order-wrong-type-before-syntax-msgpack",
+                "82a161a178a162c1",
+                "wrong-type",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "text-order-syntax-before-wrong-type-msgpack",
+                "82a161c1a162a178",
+                "syntax",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "text-order-wrong-type-before-cut-json",
+                "{\"a\":\"x\",\"b\":tru",
+                "wrong-type",
+                R("OT-WIRE-007", "OT-WIRE-026"),
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "text-order-syntax-before-wrong-type-json",
+                "{\"a\":x,\"b\":\"y\"}",
+                "syntax",
+                R("OT-WIRE-007", "OT-WIRE-026"),
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "text-order-unsorted-key-before-cut-json",
+                "{\"b\":1,\"a\":2,",
+                "unsorted-key",
+                R("OT-WIRE-007", "OT-WIRE-512"),
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "string",
+                "text-order-non-canonical-escape-before-syntax",
+                "\"\\ud800\\x\"",
+                "non-canonical-text",
+                R("OT-WIRE-007", "OT-WIRE-022", "OT-WIRE-027")
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "string",
+                "text-order-syntax-before-non-canonical-escape",
+                "\"\\x\\ud800\"",
+                "syntax",
+                R("OT-WIRE-007", "OT-WIRE-022", "OT-WIRE-027")
+            )
+        );
+    }
+
+    /// <summary>OT-WIRE-512 and 022: the empty string and keys that need escapes are ordinary map keys.</summary>
+    private static void MapKeys(Builder b, List<Case> cases)
+    {
+        const string slot = "map<int32>";
+        var rules = R("OT-WIRE-022", "OT-WIRE-511", "OT-WIRE-512");
+        cases.Add(b.Golden("map", "empty-key", Members(("", Int(1))), rules, slot: slot));
+        cases.Add(
+            b.Golden(
+                "map",
+                "empty-key-sorts-first",
+                Members(("", Int(1)), ("a", Int(2))),
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "keys-needing-escapes",
+                Members(("a\"b", Int(1)), ("c\nd", Int(2)), ("e\\f", Int(3))),
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "duplicate-empty-key-msgpack",
+                "82a001a002",
+                "duplicate-key",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "duplicate-empty-key-json",
+                "{\"\":1,\"\":2}",
+                "duplicate-key",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "empty-key-after-nonempty-msgpack",
+                "82a16101a002",
+                "unsorted-key",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "empty-key-after-nonempty-json",
+                "{\"a\":1,\"\":2}",
+                "unsorted-key",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "json-key-needless-escape",
+                "{\"\\u0061\":1}",
+                "non-canonical-text",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "json-key-escaped-solidus",
+                "{\"a\\/b\":1}",
+                "non-canonical-text",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "json-key-escaped-surrogate",
+                "{\"\\ud800\":1}",
+                "non-canonical-text",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "json-key-malformed-escape",
+                "{\"\\x\":1}",
+                "syntax",
+                R("OT-WIRE-027", "OT-WIRE-512"),
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "json-key-raw-control-character",
+                "{\"a\nb\":1}",
+                "syntax",
+                rules,
+                slot: slot
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "msgpack-key-invalid-utf8",
+                "81a2c08001",
+                "invalid-utf8",
+                R("OT-WIRE-014", "OT-WIRE-512"),
+                slot: slot
+            )
+        );
     }
 
     /// <summary>json-numbers.json: a number token is syntax before it is too long.</summary>
@@ -295,6 +502,37 @@ internal static class ReaderRuleCases
                 slot: "list<int32>"
             )
         );
+        cases.Add(
+            b.RefuseJs(
+                "list",
+                "json-cut-after-comma",
+                "[1,2,",
+                "under-read",
+                R("OT-WIRE-026"),
+                slot: "list<int32>"
+            )
+        );
+
+        // a number token that ends early inside a container is syntax (OT-WIRE-007), never under-read
+        (string Name, string Text)[] cutNumbers =
+        [
+            ("json-cut-number-minus", "[1,-"),
+            ("json-cut-number-fraction", "[1,2."),
+            ("json-cut-number-exponent", "[1,2E+"),
+        ];
+        foreach (var (name, text) in cutNumbers)
+        {
+            cases.Add(
+                b.RefuseJs(
+                    "list",
+                    name,
+                    text,
+                    "syntax",
+                    R("OT-WIRE-007", "OT-WIRE-026"),
+                    slot: "list<int32>"
+                )
+            );
+        }
     }
 
     private static void Maps(Builder b, List<Case> cases)
@@ -367,11 +605,66 @@ internal static class ReaderRuleCases
                 slot: slot
             )
         );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "json-cut-number-minus",
+                "{\"a\":-",
+                "syntax",
+                R("OT-WIRE-007", "OT-WIRE-026"),
+                slot: slot
+            )
+        );
     }
 
-    /// <summary>objects.json: the same key rule on a json tree.</summary>
+    /// <summary>objects.json: the same key rule on a json tree, and the first-fault-in-text-order rule on an object.</summary>
     public static void AddJson(Builder b, List<Case> cases)
     {
+        const string flat = "Flat5";
+        cases.Add(
+            b.RefuseMp(
+                "ref",
+                "text-order-wrong-type-before-syntax-msgpack",
+                "95a178c1c1c1",
+                "wrong-type",
+                R("OT-WIRE-007", "OT-WIRE-521"),
+                slot: flat,
+                status: "pending-owner",
+                openPoint: "P15"
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "ref",
+                "text-order-syntax-before-wrong-type-msgpack",
+                "95c1a1780000",
+                "syntax",
+                R("OT-WIRE-007", "OT-WIRE-521"),
+                slot: flat,
+                status: "pending-owner",
+                openPoint: "P15"
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "ref",
+                "text-order-wrong-type-before-cut-json",
+                "{\"alpha\":\"x\",\"beta\"",
+                "wrong-type",
+                R("OT-WIRE-007", "OT-WIRE-526"),
+                slot: flat
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "ref",
+                "text-order-syntax-before-wrong-type-json",
+                "{\"alpha\":x,\"beta\":\"y\"}",
+                "syntax",
+                R("OT-WIRE-007", "OT-WIRE-526"),
+                slot: flat
+            )
+        );
         var rules = R("OT-WIRE-021", "OT-WIRE-512");
         cases.Add(
             b.RefuseMp(

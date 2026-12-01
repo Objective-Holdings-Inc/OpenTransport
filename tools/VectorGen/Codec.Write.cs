@@ -19,24 +19,24 @@ internal sealed partial class Codec
     public byte[] WriteMsgPack(TypeRef type, V value)
     {
         var writer = new MpWriter();
-        WriteMp(writer, type, value);
+        WriteMp(writer, type, value, 0);
         return writer.ToArray();
     }
 
     public string WriteJson(TypeRef type, V value)
     {
         var builder = new StringBuilder();
-        WriteJs(builder, type, value);
+        WriteJs(builder, type, value, 0);
         return builder.ToString();
     }
 
-    private void WriteMp(MpWriter w, TypeRef type, V value)
+    private void WriteMp(MpWriter w, TypeRef type, V value, int depth)
     {
         CheckNull(type, value);
         switch (type)
         {
             case KindRef kind:
-                WriteMpKind(w, kind.Kind, value);
+                WriteMpKind(w, kind.Kind, value, depth);
                 break;
             case NullableRef nullable:
                 if (value is VNull)
@@ -45,31 +45,33 @@ internal sealed partial class Codec
                 }
                 else
                 {
-                    WriteMp(w, nullable.Inner, value);
+                    WriteMp(w, nullable.Inner, value, depth);
                 }
 
                 break;
             case ListRef list:
+                CheckDepth(depth);
                 var items = ((VItems)value).Items;
                 w.ArrayHeader(items.Count);
                 foreach (var item in items)
                 {
-                    WriteMp(w, list.Item, item);
+                    WriteMp(w, list.Item, item, depth + 1);
                 }
 
                 break;
             case MapRef map:
+                CheckDepth(depth);
                 var entries = SortedMembers(((VMembers)value).Members);
                 w.MapHeader(entries.Count);
                 foreach (var (key, v) in entries)
                 {
                     w.Str(key);
-                    WriteMp(w, map.Value, v);
+                    WriteMp(w, map.Value, v, depth + 1);
                 }
 
                 break;
             case NamedRef named:
-                WriteMpNamed(w, named, value);
+                WriteMpNamed(w, named, value, depth);
                 break;
             default:
                 throw new NotSupportedException(type.Text);
@@ -84,19 +86,26 @@ internal sealed partial class Codec
         }
     }
 
-    private void WriteMpNamed(MpWriter w, NamedRef named, V value)
+    private void WriteMpNamed(MpWriter w, NamedRef named, V value, int depth)
     {
         switch (_catalog.Find(named.Name))
         {
             case EnumDef def:
-                WriteMpKind(w, def.Underlying, new VInt(CheckEnum(def, ((VInt)value).Value)));
+                WriteMpKind(
+                    w,
+                    def.Underlying,
+                    new VInt(CheckEnum(def, ((VInt)value).Value)),
+                    depth
+                );
                 break;
             case ObjectDef def:
+                CheckDepth(depth);
                 var order = _catalog.MemberOrder(def, named.Arguments);
                 w.ArrayHeader(order.Count);
-                WriteMpMembers(w, order, ((VMembers)value).Members, 0);
+                WriteMpMembers(w, order, ((VMembers)value).Members, 0, depth + 1);
                 break;
             case UnionDef def:
+                CheckDepth(depth);
                 var members = ((VMembers)value).Members;
                 var id = ((VText)members[0].Value).Text;
                 var caseType =
@@ -104,7 +113,7 @@ internal sealed partial class Codec
                 var caseOrder = _catalog.MemberOrder((ObjectDef)_catalog.Find(caseType.Type), []);
                 w.ArrayHeader(1 + caseOrder.Count);
                 w.Int(Catalog.CaseTag(def, id));
-                WriteMpMembers(w, caseOrder, members, 1);
+                WriteMpMembers(w, caseOrder, members, 1, depth + 1);
                 break;
             default:
                 throw new NotSupportedException(named.Name);
@@ -115,7 +124,8 @@ internal sealed partial class Codec
         MpWriter w,
         IReadOnlyList<OrderedMember> order,
         IReadOnlyList<KeyValuePair<string, V>> members,
-        int skip
+        int skip,
+        int depth
     )
     {
         foreach (var member in order)
@@ -126,11 +136,11 @@ internal sealed partial class Codec
                 throw new Refusal("missing-member");
             }
 
-            WriteMp(w, member.Type, entry.Value);
+            WriteMp(w, member.Type, entry.Value, depth);
         }
     }
 
-    private static void WriteMpKind(MpWriter w, string kind, V value)
+    private static void WriteMpKind(MpWriter w, string kind, V value, int depth)
     {
         switch (kind)
         {
@@ -153,7 +163,7 @@ internal sealed partial class Codec
                 w.Int(DurationMicroseconds(value));
                 break;
             case "json":
-                WriteMpJson(w, value);
+                WriteMpJson(w, value, depth);
                 break;
             default:
                 if (Kinds.IsInteger(kind))
@@ -197,7 +207,7 @@ internal sealed partial class Codec
         }
     }
 
-    private static void WriteMpJson(MpWriter w, V value)
+    private static void WriteMpJson(MpWriter w, V value, int depth)
     {
         switch (value)
         {
@@ -217,20 +227,22 @@ internal sealed partial class Codec
                 w.Str(t.Text);
                 break;
             case VItems list:
+                CheckDepth(depth);
                 w.ArrayHeader(list.Items.Count);
                 foreach (var item in list.Items)
                 {
-                    WriteMpJson(w, item);
+                    WriteMpJson(w, item, depth + 1);
                 }
 
                 break;
             case VMembers members:
+                CheckDepth(depth);
                 var entries = SortedMembers(members.Members);
                 w.MapHeader(entries.Count);
                 foreach (var (key, v) in entries)
                 {
                     w.Str(key);
-                    WriteMpJson(w, v);
+                    WriteMpJson(w, v, depth + 1);
                 }
 
                 break;
@@ -239,13 +251,13 @@ internal sealed partial class Codec
         }
     }
 
-    private void WriteJs(StringBuilder b, TypeRef type, V value)
+    private void WriteJs(StringBuilder b, TypeRef type, V value, int depth)
     {
         CheckNull(type, value);
         switch (type)
         {
             case KindRef kind:
-                WriteJsKind(b, kind.Kind, value);
+                WriteJsKind(b, kind.Kind, value, depth);
                 break;
             case NullableRef nullable:
                 if (value is VNull)
@@ -254,22 +266,24 @@ internal sealed partial class Codec
                 }
                 else
                 {
-                    WriteJs(b, nullable.Inner, value);
+                    WriteJs(b, nullable.Inner, value, depth);
                 }
 
                 break;
             case ListRef list:
+                CheckDepth(depth);
                 b.Append('[');
                 var items = ((VItems)value).Items;
                 for (var i = 0; i < items.Count; i++)
                 {
                     b.Append(i > 0 ? "," : string.Empty);
-                    WriteJs(b, list.Item, items[i]);
+                    WriteJs(b, list.Item, items[i], depth + 1);
                 }
 
                 b.Append(']');
                 break;
             case MapRef map:
+                CheckDepth(depth);
                 b.Append('{');
                 var entries = SortedMembers(((VMembers)value).Members);
                 for (var i = 0; i < entries.Count; i++)
@@ -277,42 +291,50 @@ internal sealed partial class Codec
                     b.Append(i > 0 ? "," : string.Empty)
                         .Append(JsonStrings.Write(entries[i].Key))
                         .Append(':');
-                    WriteJs(b, map.Value, entries[i].Value);
+                    WriteJs(b, map.Value, entries[i].Value, depth + 1);
                 }
 
                 b.Append('}');
                 break;
             case NamedRef named:
-                WriteJsNamed(b, named, value);
+                WriteJsNamed(b, named, value, depth);
                 break;
             default:
                 throw new NotSupportedException(type.Text);
         }
     }
 
-    private void WriteJsNamed(StringBuilder b, NamedRef named, V value)
+    private void WriteJsNamed(StringBuilder b, NamedRef named, V value, int depth)
     {
         switch (_catalog.Find(named.Name))
         {
             case EnumDef def:
-                WriteJsKind(b, def.Underlying, new VInt(CheckEnum(def, ((VInt)value).Value)));
+                WriteJsKind(
+                    b,
+                    def.Underlying,
+                    new VInt(CheckEnum(def, ((VInt)value).Value)),
+                    depth
+                );
                 break;
             case ObjectDef def:
+                CheckDepth(depth);
                 WriteJsMembers(
                     b,
                     _catalog.MemberOrder(def, named.Arguments),
                     ((VMembers)value).Members,
-                    0
+                    0,
+                    depth + 1
                 );
                 break;
             case UnionDef def:
+                CheckDepth(depth);
                 var members = ((VMembers)value).Members;
                 var id = ((VText)members[0].Value).Text;
                 var caseType =
                     def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
                 var order = _catalog.MemberOrder((ObjectDef)_catalog.Find(caseType.Type), []);
                 b.Append("{\"$type\":").Append(JsonStrings.Write(id));
-                WriteJsMembers(b, order, members, 1, true);
+                WriteJsMembers(b, order, members, 1, depth + 1, true);
                 break;
             default:
                 throw new NotSupportedException(named.Name);
@@ -324,6 +346,7 @@ internal sealed partial class Codec
         IReadOnlyList<OrderedMember> order,
         IReadOnlyList<KeyValuePair<string, V>> members,
         int skip,
+        int depth,
         bool continuation = false
     )
     {
@@ -343,13 +366,13 @@ internal sealed partial class Codec
 
             b.Append(first ? string.Empty : ",").Append(JsonStrings.Write(member.Name)).Append(':');
             first = false;
-            WriteJs(b, member.Type, entry.Value);
+            WriteJs(b, member.Type, entry.Value, depth);
         }
 
         b.Append('}');
     }
 
-    private static void WriteJsKind(StringBuilder b, string kind, V value)
+    private static void WriteJsKind(StringBuilder b, string kind, V value, int depth)
     {
         switch (kind)
         {
@@ -373,7 +396,7 @@ internal sealed partial class Codec
                 b.Append(Big.Str(DurationMicroseconds(value)));
                 break;
             case "json":
-                WriteJsJson(b, value);
+                WriteJsJson(b, value, depth);
                 break;
             default:
                 if (Kinds.IsInteger(kind))
@@ -401,7 +424,7 @@ internal sealed partial class Codec
         }
     }
 
-    private static void WriteJsJson(StringBuilder b, V value)
+    private static void WriteJsJson(StringBuilder b, V value, int depth)
     {
         switch (value)
         {
@@ -421,16 +444,18 @@ internal sealed partial class Codec
                 b.Append(JsonStrings.Write(t.Text));
                 break;
             case VItems list:
+                CheckDepth(depth);
                 b.Append('[');
                 for (var i = 0; i < list.Items.Count; i++)
                 {
                     b.Append(i > 0 ? "," : string.Empty);
-                    WriteJsJson(b, list.Items[i]);
+                    WriteJsJson(b, list.Items[i], depth + 1);
                 }
 
                 b.Append(']');
                 break;
             case VMembers members:
+                CheckDepth(depth);
                 b.Append('{');
                 var entries = SortedMembers(members.Members);
                 for (var i = 0; i < entries.Count; i++)
@@ -438,7 +463,7 @@ internal sealed partial class Codec
                     b.Append(i > 0 ? "," : string.Empty)
                         .Append(JsonStrings.Write(entries[i].Key))
                         .Append(':');
-                    WriteJsJson(b, entries[i].Value);
+                    WriteJsJson(b, entries[i].Value, depth + 1);
                 }
 
                 b.Append('}');

@@ -194,7 +194,7 @@ internal static class Oracles
                 try
                 {
                     content = JsonStrings.Read(
-                        (JString)JsonParser.Parse(Utf8.Strict.GetBytes(c.Input!))
+                        (JString)JsonParser.Parse(Utf8.Strict.GetBytes(c.Input!)).Root
                     );
                 }
                 catch (Refusal)

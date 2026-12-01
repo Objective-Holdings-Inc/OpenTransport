@@ -2872,6 +2872,23 @@
       ]
     },
     {
+      "id": "json.write-refuse.depth-65-arrays-empty-innermost",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "json.golden.depth-64-arrays-holding-a-value",
       "kind": "json",
       "expect": "golden",
@@ -2925,6 +2942,26 @@
       ]
     },
     {
+      "id": "json.write-refuse.depth-65-arrays-holding-a-value",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "leaf": {
+          "int": "0"
+        }
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "json.golden.depth-64-objects-empty-innermost",
       "kind": "json",
       "expect": "golden",
@@ -2970,6 +3007,24 @@
       ],
       "wire": "json",
       "input": "{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{\u0022a\u0022:{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.depth-65-objects-empty-innermost",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "shape": "map"
+      },
       "reason": "depth",
       "checkedAgainst": [
         "dotnet"
@@ -3030,6 +3085,27 @@
       ]
     },
     {
+      "id": "json.write-refuse.depth-65-objects-holding-a-value",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "shape": "map",
+        "leaf": {
+          "int": "0"
+        }
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "json.golden.depth-64-arrays-first-mixed-empty-innermost",
       "kind": "json",
       "expect": "golden",
@@ -3075,6 +3151,24 @@
       ],
       "wire": "json",
       "input": "[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.depth-65-arrays-first-mixed-empty-innermost",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "shape": "list-map"
+      },
       "reason": "depth",
       "checkedAgainst": [
         "dotnet"
@@ -3135,6 +3229,27 @@
       ]
     },
     {
+      "id": "json.write-refuse.depth-65-arrays-first-mixed-holding-a-value",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "shape": "list-map",
+        "leaf": {
+          "int": "0"
+        }
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "json.golden.depth-64-objects-first-mixed-empty-innermost",
       "kind": "json",
       "expect": "golden",
@@ -3180,6 +3295,24 @@
       ],
       "wire": "json",
       "input": "{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.depth-65-objects-first-mixed-empty-innermost",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "shape": "map-list"
+      },
       "reason": "depth",
       "checkedAgainst": [
         "dotnet"
@@ -3235,6 +3368,275 @@
       "wire": "json",
       "input": "{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:[{\u0022a\u0022:0}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}",
       "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.depth-65-objects-first-mixed-holding-a-value",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 65,
+        "shape": "map-list",
+        "leaf": {
+          "int": "0"
+        }
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.golden.depth-64-object-in-63-lists",
+      "kind": "ref",
+      "slot": "list\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003CFlat5\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-520",
+        "OT-WIRE-525",
+        "OT-WIRE-600"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "value": {
+        "nested": 63,
+        "leaf": {
+          "members": [
+            {
+              "name": "alpha",
+              "value": {
+                "int": "7"
+              }
+            },
+            {
+              "name": "beta",
+              "value": {
+                "null": true
+              }
+            },
+            {
+              "name": "delta",
+              "value": {
+                "bits": "3c00"
+              }
+            },
+            {
+              "name": "epsilon",
+              "value": {
+                "null": true
+              }
+            },
+            {
+              "name": "gamma",
+              "value": {
+                "text": "g"
+              }
+            }
+          ]
+        }
+      },
+      "msgpack": "9191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919507c0d5183c00c0a167",
+      "json": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[{\u0022alpha\u0022:7,\u0022beta\u0022:null,\u0022delta\u0022:1,\u0022epsilon\u0022:null,\u0022gamma\u0022:\u0022g\u0022}]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.depth-65-object-in-64-lists-msgpack",
+      "kind": "ref",
+      "slot": "list\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003CFlat5\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-600",
+        "OT-WIRE-603"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "91919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191950000000000",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.depth-65-object-in-64-lists-json",
+      "kind": "ref",
+      "slot": "list\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003CFlat5\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-600",
+        "OT-WIRE-603"
+      ],
+      "wire": "json",
+      "input": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[{",
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.write-refuse.depth-65-object-in-64-lists",
+      "kind": "ref",
+      "slot": "list\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003CFlat5\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 64,
+        "leaf": {
+          "members": [
+            {
+              "name": "alpha",
+              "value": {
+                "int": "7"
+              }
+            },
+            {
+              "name": "beta",
+              "value": {
+                "null": true
+              }
+            },
+            {
+              "name": "delta",
+              "value": {
+                "bits": "3c00"
+              }
+            },
+            {
+              "name": "epsilon",
+              "value": {
+                "null": true
+              }
+            },
+            {
+              "name": "gamma",
+              "value": {
+                "text": "g"
+              }
+            }
+          ]
+        }
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.write-refuse.depth-65-in-64-lists",
+      "kind": "union",
+      "slot": "list\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003Clist\u003CShape\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E\u003E",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-530",
+        "OT-WIRE-600",
+        "OT-WIRE-604"
+      ],
+      "value": {
+        "nested": 64,
+        "leaf": {
+          "members": [
+            {
+              "name": "$type",
+              "value": {
+                "text": "circle"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "null": true
+              }
+            },
+            {
+              "name": "radius",
+              "value": {
+                "int": "1"
+              }
+            }
+          ]
+        }
+      },
+      "reason": "depth",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.text-order-wrong-type-before-syntax-msgpack",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-521"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "95a178c1c1c1",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.text-order-syntax-before-wrong-type-msgpack",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-521"
+      ],
+      "status": "pending-owner",
+      "openPoint": "P15",
+      "wire": "msgpack",
+      "input": "95c1a1780000",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.text-order-wrong-type-before-cut-json",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:\u0022x\u0022,\u0022beta\u0022",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.text-order-syntax-before-wrong-type-json",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:x,\u0022beta\u0022:\u0022y\u0022}",
+      "reason": "syntax",
       "checkedAgainst": [
         "dotnet"
       ]

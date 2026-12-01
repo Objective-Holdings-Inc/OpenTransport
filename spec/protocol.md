@@ -101,9 +101,27 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   replaces a value by an equal one.
 - **OT-WIRE-007.** When one token or header has more than one fault, a reader MUST report the first
   of them in the order below, and the vectors check the reason. The order covers the faults of one
-  token. Which fault a reader reports when a body has faults in different tokens (a `wrong-type`
-  value before a `syntax` error later in the text) is not specified (open point P20); no vector
-  combines them.
+  token.
+
+  When a body has faults in different tokens, the first faulty token in text order decides,
+  whatever kind of fault the later ones are: a reader reports it and reads nothing after it. A
+  `wrong-type` value before a `syntax` error later in the text is `wrong-type`, and a `syntax`
+  error before a `wrong-type` value is `syntax`. A fault belongs to the byte where a reader can name
+  it:
+
+  - A token that starts a kind of token the slot does not take is `wrong-type` at its first byte
+    (`null-not-allowed` for `null` and `c0`), whatever else is wrong inside the token. A byte that no
+    token starts with is `syntax` in every slot.
+  - A fault of the token's own bytes (a malformed escape, invalid UTF-8, a number or a literal that
+    ends early, a text that is cut) belongs to the byte that shows it.
+  - A fault that needs the whole token (a canonical text, a range, the grammar of the text of a
+    kind) belongs to the end of the token, after any fault inside it.
+  - A key that is out of order or repeated belongs to that key, and a member that is missing to the
+    end of its object.
+  - Bytes after the top-level value come last (`trailing-bytes`, or `syntax` on JSON, OT-WIRE-026).
+
+  Within one JSON string the first fault in the bytes wins: `"\ud800\x"` is `non-canonical-text`
+  and `"\x\ud800"` is `syntax`. (Point P20.)
 
   MessagePack, for one slot:
 
@@ -550,6 +568,11 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
   is refused at the 65th level exactly like one that holds a value (`90` at level 65 is `depth`, and
   so is `[]`). The limit counts the levels of the slot as well as of a `json` tree: a `list<json>`
   holding 63 nested arrays is 64 levels.
+- **OT-WIRE-604.** A writer MUST refuse a value nested deeper than 64 levels (`depth`), counting
+  levels as OT-WIRE-600 does, and MUST NOT truncate, flatten or replace it. It judges the depth where
+  a container opens, as OT-WIRE-603 does for a reader, before it writes anything of that container:
+  an empty container at level 65 is refused like one that holds a value. A writer therefore never
+  writes a body that OT-WIRE-600 makes a reader refuse. (Point P22.)
 
 ### 4.16 Language bindings
 

@@ -235,9 +235,9 @@ make the position the contract, which is why a change of the member order is a b
 
 ## P19. Design lock D18: "DateOnly and TimeOnly as integers" (found by the .NET implementer, S1b-F1)
 
-Status: **pending-owner**.
+Status: **resolved** (design lock v8 clarified D18: the exception covers today's server form, not the strict 1.0 form; the spec and the vectors stand, which is option (a)).
 
-- **State.** D18 (design lock v7) says the Dart regeneration takes `DateOnly` and `TimeOnly` "as integers" and
+- **State.** D18 (design lock v7) said the Dart regeneration takes `DateOnly` and `TimeOnly` "as integers" and
   that "the readers take the integer only". `date` and `time` are text on both wires (OT-WIRE-412, 413) and a
   reader refuses an integer (OT-WIRE-414, the vectors `date.refuse.day-number-integer` and
   `time.refuse.tick-count-integer`). The two cannot both hold.
@@ -252,26 +252,30 @@ Status: **pending-owner**.
 
 ## P20. Which fault wins across the tokens of one body
 
-Status: **pending-owner**. No vector combines faults of different tokens, so any answer leaves the vectors as
-they are.
+Status: **assumed** (the owner thread adopted option (a) as a reversible default): OT-WIRE-007 now says the first
+faulty token in text order wins, the reference codec reads JSON in that order, and each wire has combining vectors
+(`*.refuse.text-order-*`: an early token fault before a later structural fault, and the reverse).
 
-- **State.** OT-WIRE-007 orders the faults of one token. Two readers of this repository differ on a body whose
-  faults sit in different tokens. The .NET reader goes in text order: the first fault in the bytes decides. The
-  reference codec of `tools/VectorGen` parses the whole JSON text first, so a syntax fault anywhere beats a type
-  fault earlier in the text. Examples, with the slot `map<int32>`: `{"a":"x","b":tru` is `wrong-type`
-  (text order) or `under-read` (syntax first); in a `string` slot `"\ud800\x"` is `non-canonical-text` (text
-  order) or `syntax` (syntax first). MessagePack has no such difference: `c1` is the only syntax fault, and
-  `trailing-bytes` is judged last by both.
+- **State (before the change).** OT-WIRE-007 ordered the faults of one token only. The .NET reader went in text
+  order: the first fault in the bytes decided. The reference codec of `tools/VectorGen` parsed the whole JSON text
+  first, so a syntax fault anywhere beat a type fault earlier in the text. Examples, with the slot `map<int32>`:
+  `{"a":"x","b":tru` is `wrong-type` (text order) or `under-read` (syntax first); in a `string` slot
+  `"\ud800\x"` is `non-canonical-text` (text order) or `syntax` (syntax first). MessagePack has no such
+  difference: `c1` is the only syntax fault, and `trailing-bytes` is judged last by both.
 - **Options.** (a) Text order: the first fault in the bytes decides. (b) Syntax first: a JSON body is judged as
   JSON before any type or canonical-text fault, so a reader needs the whole body before it can report a type fault.
 - **Recommendation.** (a). A streaming reader cannot do (b) without buffering the body, (a) allocates nothing,
   and every fault stays one that a reader can name at the byte where it stops. Under (a) the reference codec
   would parse the JSON text lazily (a change inside `tools/VectorGen`, no vector affected), and one rule
   replaces the last paragraph of OT-WIRE-007.
+- **What was done.** The parser of `tools/VectorGen` no longer throws: it stops at the first fault and the typed
+  reader meets that fault in text order. One rule had to be written for a token whose own bytes are faulty and
+  whose kind is wrong (`tru` in an `int32` slot): it is `wrong-type` at its first byte. It is in OT-WIRE-007.
+  Every earlier vector kept its reason; only the new combining vectors depend on the choice.
 
 ## P21. `duration` and `System.TimeSpan` (found by the .NET implementer, S1a-8)
 
-Status: **pending-owner**.
+Status: **assumed** (the owner thread adopted option (a) as a reversible default; no change to the text).
 
 - **State.** `duration` is an `int64` count of microseconds and `slots.json` names `System.TimeSpan` for C#. A
   `TimeSpan` holds about 29,000 years either way, so the vector `duration.golden.max` (`9223372036854775807`
@@ -284,10 +288,15 @@ Status: **pending-owner**.
 
 ## P22. Writers and the depth limit
 
-Status: **pending-owner** (low priority).
+Status: **assumed** (the owner thread adopted option (a) as a reversible default): OT-WIRE-604 says a writer
+refuses a value deeper than 64 (`depth`) where the container opens, `depth` is a write refusal of `list`, `map`,
+`ref`, `union` and `json` in `slots.json`, and 16 `write-refuse` vectors cover arrays, objects, both
+mixed orders, typed lists and maps, json trees under a typed container, an object and a
+union under 64 lists (typed boundary goldens at 64 levels are in `wire.json` and `objects.json`).
 
-- **State.** OT-WIRE-600 names the reader. The .NET writers already refuse to write a 65th level (`depth`), and
-  `depth` is not among the `writeRefusals` of any kind in `slots.json`, so no write-refuse vector exists.
+- **State (before the change).** OT-WIRE-600 named the reader. The .NET writers already refused to write a 65th
+  level (`depth`), and `depth` was not among the `writeRefusals` of any kind in `slots.json`, so no write-refuse
+  vector existed.
 - **Options.** (a) A writer MUST refuse a value deeper than 64 (`depth`), `depth` joins the `writeRefusals` of
   `list`, `map`, `ref`, `union` and `json`, and `write-refuse` vectors follow. (b) Only readers refuse.
 - **Recommendation.** (a): a writer that can emit a body no reader accepts breaks `write(read(bytes)) == bytes`
@@ -308,3 +317,29 @@ named rule and the named vectors only.
 | A malformed JSON escape (`\x`, `\u12`) is `syntax`; an escape JSON allows but OT-WIRE-022 never writes (`\/`, `\u00e9`, any `\ud800`) is `non-canonical-text` | OT-WIRE-022, 027 | `non-canonical-text` for every escape that is not written | `string.refuse.json-escape-*` |
 | An escape in the text of `bytes`, `uuid`, `datetime`, `date` or `time` is `non-canonical-text` | OT-WIRE-028 | the kind's own grammar decides | `*.refuse.escape-in-text` |
 | Depth is judged after the header checks on MessagePack and at the bracket on JSON; an empty container at level 65 is refused | OT-WIRE-603 | depth first on MessagePack | `list.refuse.depth-65-header-cut`, `depth-65-non-shortest-header` |
+
+## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
+
+One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
+and P4 are decided (design lock D16) and are not listed. Nothing here blocks a runner: each default is built into
+the rules and vectors, and a different answer is a known edit.
+
+- **P5, uint formats for non-negative integers.** Should a non-negative integer use the `uint` MessagePack formats (`ce 7fffffff`)? Default: yes, confirm. If the owner flips it: OT-WIRE-101 changes and every golden and `non-shortest` refusal that holds a non-negative value in a `d0` to `d3` form changes bytes in `ieee.json`, `wire.json` and `objects.json`.
+- **P7, year range of the UTC instant of a `datetime`.** Must the instant, not only the text, fall in years 0001 to 9999? Default: yes (OT-WIRE-411). If flipped: OT-WIRE-411 goes, the five `datetime.refuse.instant-*` vectors become goldens, and .NET needs a wider type than `DateTimeOffset`.
+- **P8, base64 with non-zero unused bits.** Is `QR==` refused? Default: yes, with every whitespace (OT-WIRE-403 and 406). If flipped: two texts name one byte string, OT-WIRE-001 needs an exception, and the `bytes.refuse.nonzero-unused-bits*` vectors become goldens.
+- **P10, OpenAPI form of a nullable slot.** Is it always `anyOf: [inner, {"type": "null"}]`? Default: yes. If flipped: only the `openapi` column of `slots.json` and the generator change; no vector changes.
+- **P11, Java type for `flags`.** A generated wrapper over the integer (as Dart), or `EnumSet`? Default: the wrapper. If flipped: only the Java column of `slots.json` changes; no vector changes.
+- **P15, MessagePack layout of objects and unions** (design document `messagepack-layout.md`, questions O1 to O5 below). Default: a positional array, no names, an integer case tag. If flipped: OT-WIRE-520, 521 and 530 change, and the 47 vectors of `objects.json` marked `pending-owner` are regenerated; every JSON vector stays.
+- **P16, precedence of object member faults on JSON.** Does the first fault in the text decide (undeclared, then repeated, then out of order, then missing)? Default: yes (OT-WIRE-526). If flipped: the text of OT-WIRE-526 changes; no vector has two faults of that kind.
+- **P17, ambiguities the first vectors worked around.** Resolved by the vector-gaps slice and written as rules (P23 lists the ones still reversible); nothing waits on the owner.
+- **P18, `DataContractSerializer` and MessagePack-CSharp against D17.** Information only: neither library gives the D17 order, so the generator owns it. Default: no action. If the owner wants a library adapter, that is a new slice; no rule or vector changes.
+- **P19, wording of D18 (`DateOnly` and `TimeOnly` as integers).** Fixed in design lock v8: D18's exception covers today's server form, not the strict 1.0 form, so `date` and `time` stay text. Nothing waits.
+- **P20, which fault wins across the tokens of one body.** First faulty token in text order, or JSON judged as JSON first? Default: text order (OT-WIRE-007). If flipped: the last paragraph of OT-WIRE-007 reverses, the reference reader parses first again, and four vectors change their reason (`map.refuse.text-order-wrong-type-before-cut-json`, `map.refuse.text-order-unsorted-key-before-cut-json`, `string.refuse.text-order-non-canonical-escape-before-syntax`, `ref.refuse.text-order-wrong-type-before-cut-json`).
+- **P21, `duration` outside `System.TimeSpan`.** A `TimeSpan` member refuses (`range`) a count it cannot hold, and the wire stays an `int64`. Default: yes. If flipped: the C# column of `slots.json` names `long` and a `TimeSpan` view; no vector changes.
+- **P22, writers and the depth limit.** Does a writer refuse a value deeper than 64 (`depth`)? Default: yes (OT-WIRE-604). If flipped: OT-WIRE-604 and the `depth` write refusals of five kinds in `slots.json` go, and 16 `write-refuse` vectors go (`wire.json` 6, `objects.json` 10).
+- **P23, choices the vector-gaps slice made.** Default: they stand (the table above lists the rule and the vectors each one touches); no new question.
+- **O1, what a minor version may change.** A minor catalog version adds types, operations and hubs only (OT-WIRE-528). If flipped to allow new members: positions are no longer a stable contract and the positional array of P15 cannot hold.
+- **O2, the union tag on MessagePack.** An integer: the rank of the case id by UTF-8 bytes (OT-WIRE-530). If flipped to the case id string: OT-WIRE-530 and 531 change, and the union vectors marked `pending-owner` change their tag byte.
+- **O3, what `Order` means.** A sort key, not an index (OT-WIRE-524): `[Order = 5]` on the only member is position 0. If flipped to an index: holes appear in the array, and OT-WIRE-520, 521, 523 and 524 and the order vectors change.
+- **O4, partial record-hub updates.** They become their own patch type, not a partly filled record (the record-hub section of the protocol is still an outline). If flipped: the patch type is not written and a partial update would need an absent-member rule, which OT-WIRE-551 forbids.
+- **O5, REST JSON key order.** The change of JSON key order for REST bodies belongs to the single cut that moves every wire to its strict form, never to a piecemeal change. If flipped: a REST-only migration step is added and one body would have two forms for a while, which OT-WIRE-001 forbids.
