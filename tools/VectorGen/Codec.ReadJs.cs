@@ -135,21 +135,22 @@ internal sealed partial class Codec
         return expected < order.Count ? throw new Refusal("missing-member") : result;
     }
 
+    /// <summary>A key is judged against the key before it only (OT-WIRE-512), as on MessagePack.</summary>
     private static List<KeyValuePair<string, V>> ReadJsMap(JObject obj, Func<JNode, V> readValue)
     {
         var entries = new List<KeyValuePair<string, V>>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         byte[]? previous = null;
         foreach (var (token, value) in obj.Members)
         {
             var key = JsonStrings.Read(token);
-            if (!seen.Add(key))
+            var bytes = Utf8.Strict.GetBytes(key);
+            var order = previous is null ? -1 : ByteComparer.Instance.Compare(previous, bytes);
+            if (order == 0)
             {
                 throw new Refusal("duplicate-key");
             }
 
-            var bytes = Utf8.Strict.GetBytes(key);
-            if (previous is not null && ByteComparer.Instance.Compare(previous, bytes) > 0)
+            if (order > 0)
             {
                 throw new Refusal("unsorted-key");
             }

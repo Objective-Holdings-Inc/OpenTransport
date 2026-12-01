@@ -85,11 +85,18 @@
       "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/value" } } }
     },
     "nestedValue": {
-      "description": "a list nested to the given depth, each level holding one item, the innermost empty: 1 is [], 2 is [[]] (a depth-limit vector cannot nest values that deep in a file)",
+      "description": "containers nested to the given depth, each level holding one item (a list) or one member named a (a map or json object), the innermost empty or holding only the leaf: with the default shape 1 is [], 2 is [[]] (a depth-limit vector cannot nest values that deep in a file)",
       "type": "object",
       "additionalProperties": false,
       "required": ["nested"],
-      "properties": { "nested": { "type": "integer", "minimum": 9 } }
+      "properties": {
+        "nested": { "type": "integer", "minimum": 9 },
+        "shape": {
+          "description": "the container of each level, outermost first: list (every level, the default), map (every level), list-map (a list, then a map, alternating) or map-list",
+          "enum": ["list", "map", "list-map", "map-list"]
+        },
+        "leaf": { "description": "the one value the innermost container holds; absent when it is empty", "$ref": "#/$defs/value" }
+      }
     },
     "membersValue": {
       "description": "a map, an object, a union or a json object: members in wire order (an object by position, a union with $type first, a map and a json object by key bytes)",
@@ -193,7 +200,7 @@
         },
         {
           "if": { "properties": { "wire": { "const": "msgpack" } }, "required": ["wire"] },
-          "then": { "properties": { "input": { "$ref": "#/$defs/hex" } } }
+          "then": { "properties": { "input": { "$ref": "#/$defs/hexOrEmpty" } } }
         }
       ]
     }

@@ -26,7 +26,7 @@
     { "code": "syntax", "description": "the bytes are not a well-formed MessagePack value or JSON text" },
     { "code": "wrong-type", "description": "a token of another kind or format than the slot expects" },
     { "code": "under-read", "description": "the input ends before the value is complete, or a declared length exceeds the remaining bytes" },
-    { "code": "trailing-bytes", "description": "bytes follow the top-level value" },
+    { "code": "trailing-bytes", "description": "bytes follow the top-level MessagePack value (on JSON they are syntax, OT-WIRE-026)" },
     { "code": "non-shortest", "description": "an int, str, bin, array or map header longer than the shortest one" },
     { "code": "ext-mismatch", "description": "an ext code other than the slot's, an unassigned code, or a non-fixext ext format" },
     { "code": "length", "description": "the slot's ext code in another fixext width" },
@@ -461,7 +461,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "invalid-utf8", "non-canonical-text", "syntax"],
       "writeRefusals": ["unpaired-surrogate"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-014", "OT-WIRE-022", "OT-WIRE-024", "OT-WIRE-401"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-014", "OT-WIRE-022", "OT-WIRE-024", "OT-WIRE-026", "OT-WIRE-027", "OT-WIRE-401"],
       "languages": {
         "csharp": { "type": "string", "native": true },
         "dart": { "type": "String", "native": true },
@@ -483,7 +483,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "non-canonical-text"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-402", "OT-WIRE-403"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-028", "OT-WIRE-402", "OT-WIRE-403", "OT-WIRE-406"],
       "languages": {
         "csharp": { "type": "byte[]", "native": true },
         "dart": { "type": "Uint8List", "native": true },
@@ -505,7 +505,7 @@
       "readRefusals": ["wrong-type", "under-read", "ext-mismatch", "length", "non-canonical-text"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-012", "OT-WIRE-404", "OT-WIRE-405"],
+      "rules": ["OT-WIRE-012", "OT-WIRE-028", "OT-WIRE-404", "OT-WIRE-405"],
       "languages": {
         "csharp": { "type": "System.Guid", "native": true, "note": "TryWriteBytes(bigEndian: true) / new Guid(bytes, bigEndian: true)" },
         "dart": { "type": "UuidValue", "native": true, "note": "package:uuid" },
@@ -527,7 +527,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-canonical-text", "range"],
       "writeRefusals": ["sub-microsecond"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-410", "OT-WIRE-411", "OT-WIRE-414", "OT-WIRE-415"],
+      "rules": ["OT-WIRE-028", "OT-WIRE-410", "OT-WIRE-411", "OT-WIRE-414", "OT-WIRE-415"],
       "languages": {
         "csharp": { "type": "System.DateTimeOffset", "native": true },
         "dart": { "type": "OffsetDateTime", "native": false, "note": "OpenTransport type: UTC DateTime + offset minutes" },
@@ -549,7 +549,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-canonical-text"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-412", "OT-WIRE-414"],
+      "rules": ["OT-WIRE-028", "OT-WIRE-412", "OT-WIRE-414"],
       "languages": {
         "csharp": { "type": "System.DateOnly", "native": true },
         "dart": { "type": "LocalDate", "native": false, "note": "OpenTransport type" },
@@ -571,7 +571,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-canonical-text"],
       "writeRefusals": ["sub-microsecond"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-413", "OT-WIRE-414", "OT-WIRE-415"],
+      "rules": ["OT-WIRE-028", "OT-WIRE-413", "OT-WIRE-414", "OT-WIRE-415"],
       "languages": {
         "csharp": { "type": "System.TimeOnly", "native": true },
         "dart": { "type": "LocalTime", "native": false, "note": "OpenTransport type: microseconds since midnight" },
@@ -659,7 +659,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "depth"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-510", "OT-WIRE-600", "OT-WIRE-601"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-510", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603"],
       "languages": {
         "csharp": { "type": "IReadOnlyList<T>", "native": true, "note": "T[], List<T>, IReadOnlyCollection<T> also map here" },
         "dart": { "type": "List<T>", "native": true },
@@ -681,7 +681,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "duplicate-key", "unsorted-key", "depth"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-021", "OT-WIRE-511", "OT-WIRE-600", "OT-WIRE-601"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-021", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603"],
       "languages": {
         "csharp": { "type": "IReadOnlyDictionary<string, V>", "native": true, "note": "Dictionary<string, V> also maps here; the writer sorts" },
         "dart": { "type": "Map<String, V>", "native": true },
@@ -769,7 +769,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "duplicate-key", "unsorted-key", "integral-double", "non-finite", "range", "non-canonical-text", "depth"],
       "writeRefusals": ["integral-double", "non-finite"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-600"],
+      "rules": ["OT-WIRE-512", "OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-600", "OT-WIRE-603"],
       "languages": {
         "csharp": { "type": "System.Text.Json.Nodes.JsonNode?", "native": true },
         "dart": { "type": "Object?", "native": true, "note": "restricted to Null, bool, int, double, String, List, Map" },

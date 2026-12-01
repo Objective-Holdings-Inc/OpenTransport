@@ -21,6 +21,8 @@ internal static class WireCases
         Maps(b, cases);
         HeaderBoundaryCases.Add(b, cases);
         Nullables(b, cases);
+        DepthCases.AddWire(b, cases);
+        ReaderRuleCases.AddWire(b, cases);
         return cases;
     }
 

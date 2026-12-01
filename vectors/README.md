@@ -17,12 +17,12 @@ when it drifts.
 <!-- vector-counts:start -->
 | File | Holds | Cases |
 | --- | --- | ---: |
-| `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals (every integer format edge included) and write refusals | 486 |
+| `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals (every integer format edge included) and write refusals | 488 |
 | `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
-| `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 167 |
+| `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 170 |
 | `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 114 |
-| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 97 |
-| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 152 |
+| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 122 |
+| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 218 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527) | 16 |
 <!-- vector-counts:end -->
@@ -79,7 +79,7 @@ tool writes nothing and exits 1.
 | `foldedValue` | for `write-fold`, the value a reader returns |
 | `msgpack` | the MessagePack bytes, lowercase hex |
 | `json` | the JSON text, exactly |
-| `wire`, `input` | for `refuse`, the wire and the input (hex for `msgpack`, text for `json`) |
+| `wire`, `input` | for `refuse`, the wire and the input (hex for `msgpack`, text for `json`); an empty `input` is an empty body |
 | `inputHex` | for a `json` refusal whose input is not text (invalid UTF-8): the input bytes in hex |
 | `reason` | for `refuse` and `write-refuse`, the reason code (`spec/slots.json` `reasons`) |
 | `op`, `operands`, `mode`, `from`, `to`, `result` | for `decimal-arith.json`: the operation, its operands (values), the rounding mode, the kinds converted from and to, and the result (below) |
@@ -99,7 +99,8 @@ The vector file is test data, not a wire, so big numbers are strings here.
 | `bytes` | `{ "bytes": "4142" }` |
 | `boolean`, null | `{ "bool": true }`, `{ "null": true }` |
 | `duration` finer than a microsecond | `{ "nanoseconds": "1500" }` (`write-refuse` only) |
-| `list` | `{ "items": [ … ] }`; a list nested to a depth with one item per level and an empty innermost list is `{ "nested": 64 }` |
+| `list` | `{ "items": [ … ] }` |
+| containers nested more than 8 deep (the depth vectors) | `{ "nested": 64 }` is 64 lists, one item per level, the innermost empty. `"shape"` names the container of each level, outermost first: `list` (the default), `map` (one member named `a` per level), `list-map` or `map-list` (the two alternating, starting with the named one). `"leaf"` is the one value the innermost container holds instead of nothing |
 | `map`, objects, unions, `json` objects | `{ "members": [ { "name": "a", "value": … } ] }`, in wire order: an object by position (OT-WIRE-523), a union with `$type` first, a map or `json` object by key bytes |
 
 ### What a runner asserts

@@ -48,8 +48,8 @@ internal sealed partial class Codec
                 return ReadMpKind(r, kind.Kind, depth);
             case ListRef list:
                 ExpectFamily(r, MpFamily.Array);
-                CheckDepth(depth, MpFamily.Array, r);
                 var count = r.ReadLength(MpFamily.Array);
+                CheckDepth(depth);
                 var items = new List<V>();
                 for (var i = 0; i < count; i++)
                 {
@@ -58,9 +58,7 @@ internal sealed partial class Codec
 
                 return new VItems(items);
             case MapRef map:
-                ExpectFamily(r, MpFamily.Map);
-                CheckDepth(depth, MpFamily.Map, r);
-                return new VMembers(ReadMpMap(r, k => ReadMp(r, map.Value, depth + 1)));
+                return new VMembers(ReadMpMap(r, depth, k => ReadMp(r, map.Value, depth + 1)));
             case NamedRef named:
                 return ReadMpNamed(r, named, depth);
             default:
@@ -77,15 +75,15 @@ internal sealed partial class Codec
                 return CheckEnumRead(def, ((VInt)underlying).Value);
             case ObjectDef def:
                 ExpectFamily(r, MpFamily.Array);
-                CheckDepth(depth, MpFamily.Array, r);
                 var count = r.ReadLength(MpFamily.Array);
+                CheckDepth(depth);
                 var order = _catalog.MemberOrder(def, named.Arguments);
                 CheckCount(count, order.Count);
                 return new VMembers(ReadMpMembers(r, order, depth));
             case UnionDef def:
                 ExpectFamily(r, MpFamily.Array);
-                CheckDepth(depth, MpFamily.Array, r);
                 var length = r.ReadLength(MpFamily.Array);
+                CheckDepth(depth);
                 if (length == 0 || MpReader.Classify(r.Peek()) != MpFamily.Int)
                 {
                     throw new Refusal("union-tag");
@@ -132,32 +130,42 @@ internal sealed partial class Codec
         return result;
     }
 
-    private static void CheckDepth(int depth, MpFamily expected, MpReader r)
+    /// <summary>OT-WIRE-603: a container header that passed its own checks opens level depth + 1.</summary>
+    private static void CheckDepth(int depth)
     {
-        if (MpReader.Classify(r.Peek()) == expected && depth + 1 > MAX_DEPTH)
+        if (depth + 1 > MAX_DEPTH)
         {
             throw new Refusal("depth");
         }
     }
 
-    /// <summary>Reads a map with str keys: unique, ascending by UTF-8 bytes.</summary>
-    private static List<KeyValuePair<string, V>> ReadMpMap(MpReader r, Func<string, V> readValue)
+    /// <summary>
+    /// Reads a map with str keys in strictly ascending order of their UTF-8 bytes. A key is judged against the
+    /// key before it only (OT-WIRE-512): equal is <c>duplicate-key</c>, lower is <c>unsorted-key</c>, so a repeat
+    /// that is not adjacent is <c>unsorted-key</c>.
+    /// </summary>
+    private static List<KeyValuePair<string, V>> ReadMpMap(
+        MpReader r,
+        int depth,
+        Func<string, V> readValue
+    )
     {
         ExpectFamily(r, MpFamily.Map);
         var count = r.ReadLength(MpFamily.Map);
+        CheckDepth(depth);
         var entries = new List<KeyValuePair<string, V>>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         byte[]? previous = null;
         for (var i = 0; i < count; i++)
         {
             var key = ReadMpString(r);
             var bytes = Utf8.Strict.GetBytes(key);
-            if (!seen.Add(key))
+            var order = previous is null ? -1 : ByteComparer.Instance.Compare(previous, bytes);
+            if (order == 0)
             {
                 throw new Refusal("duplicate-key");
             }
 
-            if (previous is not null && ByteComparer.Instance.Compare(previous, bytes) > 0)
+            if (order > 0)
             {
                 throw new Refusal("unsorted-key");
             }
@@ -169,12 +177,23 @@ internal sealed partial class Codec
         return entries;
     }
 
+    /// <summary>The token of the slot's family, or the refusal of OT-WIRE-007: c1 is syntax, nil is null-not-allowed, anything else wrong-type.</summary>
     private static void ExpectFamily(MpReader r, MpFamily family)
     {
-        if (MpReader.Classify(r.Peek()) != family)
+        var marker = r.Peek();
+        if (MpReader.Classify(marker) == family)
         {
-            throw new Refusal("wrong-type");
+            return;
         }
+
+        throw new Refusal(
+            marker switch
+            {
+                0xc1 => "syntax",
+                0xc0 => "null-not-allowed",
+                _ => "wrong-type",
+            }
+        );
     }
 
     private static string ReadMpString(MpReader r)
@@ -380,8 +399,8 @@ internal sealed partial class Codec
             case MpFamily.Str:
                 return new VText(ReadMpString(r));
             case MpFamily.Array:
-                CheckDepth(depth, MpFamily.Array, r);
                 var count = r.ReadLength(MpFamily.Array);
+                CheckDepth(depth);
                 var items = new List<V>();
                 for (var i = 0; i < count; i++)
                 {
@@ -390,8 +409,7 @@ internal sealed partial class Codec
 
                 return new VItems(items);
             case MpFamily.Map:
-                CheckDepth(depth, MpFamily.Map, r);
-                return new VMembers(ReadMpMap(r, _ => ReadMpJson(r, depth + 1)));
+                return new VMembers(ReadMpMap(r, depth, _ => ReadMpJson(r, depth + 1)));
             default:
                 throw new Refusal("wrong-type");
         }

@@ -26,6 +26,8 @@ internal static class ObjectsCases
         Unions(b, cases);
         Json(b, cases);
         Nullables(b, cases);
+        DepthCases.AddJson(b, cases);
+        ReaderRuleCases.AddJson(b, cases);
         return cases;
     }
 

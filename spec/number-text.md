@@ -7,10 +7,12 @@ is case-sensitive.
 
 A reader decides from the token's bytes (OT-WIRE-025). For every kind below, a reader:
 
+0. checks that the token is a JSON number (RFC 8259 section 6) and refuses any other bytes
+   (`syntax`), a token that ends early such as `-`, `1.` or `1E+` included, whatever its length;
 1. checks the token's length against the kind's bound (section 6) and refuses a longer token
    (`too-long`);
 2. checks the token against the grammar of its section and refuses any other token
-   (`non-canonical-text`, or `syntax` where the JSON grammar itself fails);
+   (`non-canonical-text`);
 3. computes the value and refuses one outside the kind (`range`, `negative-zero`);
 4. formats that value with this document's writer algorithm and refuses the token unless the bytes
    are equal (`non-canonical-text`).
@@ -43,7 +45,8 @@ kinds, and the `flags` of an unsigned underlying kind, use `uint-text`.
 | --- | --- |
 | `0`, `-128`, `18446744073709551615` (`uint64`) | canonical |
 | `-170141183460469231731687303715884105728` (`int128` minimum, 40 bytes) | canonical |
-| `-0`, `+1`, `01`, `1.0`, `1e3`, `1E+0` | refused, `non-canonical-text` (`+1` and `01` fail JSON itself: `syntax`) |
+| `-0`, `1.0`, `1e3`, `1E+0` | refused, `non-canonical-text` |
+| `+1`, `01`, `-` | refused, `syntax` (step 0: not a JSON number) |
 | `128` in `int8`, `-1` in `uint8` | refused, `range` |
 | `"1"` | refused, `wrong-type` |
 
