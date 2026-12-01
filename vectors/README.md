@@ -74,7 +74,7 @@ tool writes nothing and exits 1.
 | `expect` | `golden`, `refuse`, `write-refuse` or `write-fold` (below) |
 | `rules` | the `OT-WIRE` ids the case proves |
 | `groups` | the design-lock guard groups the case belongs to (`decimal.json::negative-zero` is the group `negative-zero` of `decimal.json`); `golden-and-refusal` and `refusal-vectors` are file-level (the file holds both) and have no per-case tag |
-| `status`, `openPoint` | `decided` (an owner ruling in the design lock, for example `P3`, `P4`) or `pending-owner` (the owner has not answered: the MessagePack object and union layout, point `P15`); absent when the case needs no marker |
+| `status`, `openPoint` | `decided` (an owner ruling in the design lock, for example `P3`, `P4`) or `pending-owner` (the owner has not answered; allowed by the schema, and no vector carries it since P15 was resolved); absent when the case needs no marker |
 | `value` | the typed value, language-neutral and exact (below) |
 | `foldedValue` | for `write-fold`, the value a reader returns |
 | `msgpack` | the MessagePack bytes, lowercase hex |
