@@ -344,6 +344,16 @@ internal static class JsonNumberCases
         );
     }
 
+    /// <summary>The id of the text one digit over the precision: decimal32 holds 7 digits, decimal64 16 and decimal128 34.</summary>
+    private static string DigitName(int digits) =>
+        digits switch
+        {
+            8 => "eight-digits",
+            17 => "seventeen-digits",
+            35 => "thirty-five-digits",
+            _ => throw new System.InvalidOperationException($"no id for a {digits}-digit text"),
+        };
+
     private static void Decimals(Builder b, List<Case> cases, DecimalFormat f)
     {
         var kind = f.Kind;
@@ -384,7 +394,7 @@ internal static class JsonNumberCases
                 R("OT-WIRE-307"),
                 DecimalText
             ),
-            ("thirty-five-digits", tooMany, "range", R("OT-WIRE-307"), DecimalText),
+            (DigitName(tooMany.Length), tooMany, "range", R("OT-WIRE-307"), DecimalText),
             (
                 "uppercase-e-without-sign",
                 "1E3",

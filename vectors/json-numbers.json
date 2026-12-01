@@ -1489,7 +1489,7 @@
       ]
     },
     {
-      "id": "decimal32.refuse.text.thirty-five-digits",
+      "id": "decimal32.refuse.text.eight-digits",
       "kind": "decimal32",
       "expect": "refuse",
       "rules": [
@@ -1813,7 +1813,7 @@
       ]
     },
     {
-      "id": "decimal64.refuse.text.thirty-five-digits",
+      "id": "decimal64.refuse.text.seventeen-digits",
       "kind": "decimal64",
       "expect": "refuse",
       "rules": [
