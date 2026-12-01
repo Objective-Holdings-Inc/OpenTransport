@@ -565,8 +565,15 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
   ones from 1e21 up included (their text, `1e+21`, has an exponent), so that the numbers of a `json`
   tree are the same set on both wires: the `int64` integers and the finite binary64 values that are
   not whole. A writer judges a number in this order: non-finite (`non-finite`), a whole number
-  within `int64` (`integral-double`, OT-WIRE-541), a whole number outside it (`range`). (Point
-  P25.)
+  within `int64` (`integral-double`, OT-WIRE-541), a whole number outside it (`range`). A reader
+  MUST refuse the same numbers, on both wires, and judges them in the same order, so that a value a
+  reader accepts is a value the writer writes back (OT-WIRE-001): on MessagePack a `float 64` token
+  (`cb`) whose value is a whole number of magnitude 2^63 or more (`cb 43e0000000000000`, 2^63, and
+  `cb 7fefffffffffffff`, the largest finite value, are `range`), and on JSON a number text whose
+  value is such a whole number and which is written with an exponent (`1e+21`, `-1e+21` and
+  `1.7976931348623157e+308` are `range`; the texts of the values below 1e21 have no exponent and are
+  integers outside `int64` already, OT-WIRE-541). -2^63 is within `int64`: `cb c3e0000000000000` is
+  `integral-double`, and `cb c3e0000000000001` (the next value down) is `range`. (Point P25.)
 
 ### 4.14 Nullable values, presence and default values
 
