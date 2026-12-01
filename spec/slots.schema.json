@@ -77,7 +77,8 @@
             "typeExpr": { "type": ["string", "null"] },
             "typeEntry": { "enum": ["object", "enum", "union"] },
             "flags": { "const": true },
-            "flag": { "const": "nullable" }
+            "flag": { "const": "nullable" },
+            "keyKinds": { "description": "the kinds a key of this container may have (a map: OT-WIRE-511, 513, 514); a catalog with any other key kind is refused at generation time", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["string", "uuid"] } }
           }
         },
         "msgpack": {

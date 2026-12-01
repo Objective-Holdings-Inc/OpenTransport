@@ -59,7 +59,7 @@
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[A-Za-z0-9][A-Za-z0-9.+-]*$" },
         "expect": { "enum": ["accept", "refuse"] },
         "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^OT-WIRE-[0-9]{3}$" } },
-        "diagnostic": { "enum": ["duplicate-order", "negative-order", "duplicate-member-name", "invalid-member-name", "invalid-case-id", "invalid-position"] },
+        "diagnostic": { "enum": ["duplicate-order", "negative-order", "duplicate-member-name", "invalid-member-name", "invalid-case-id", "invalid-position", "invalid-map-key"] },
         "types": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/type" } },
         "positionsOf": { "type": "string" },
         "positions": { "description": "the member names of positionsOf in position order", "type": "array", "items": { "type": "string" } }

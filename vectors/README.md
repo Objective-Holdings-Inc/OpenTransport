@@ -21,10 +21,10 @@ when it drifts.
 | `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
 | `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 170 |
 | `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 114 |
-| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 188 |
-| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 269 |
+| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 192 |
+| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps (string and uuid keys), nullable | 314 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
-| `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, and union case ids) | 21 |
+| `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 30 |
 <!-- vector-counts:end -->
 
 `vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
@@ -70,7 +70,7 @@ tool writes nothing and exits 1.
 | --- | --- |
 | `id` | `<kind>.<expect>.<name>`, unique across all files |
 | `kind` | a kind id from `spec/slots.json` |
-| `slot` | the type expression of the slot when it is not the plain kind: `list<int32>`, `nullable<string>`, a fixture type, a closed generic such as `Page<int32>` |
+| `slot` | the type expression of the slot when it is not the plain kind: `list<int32>`, `nullable<string>`, a fixture type, a closed generic such as `Page<int32>`; a map is `map<V>` with `string` keys and `map<uuid,V>` with `uuid` keys (OT-WIRE-511, 513) |
 | `expect` | `golden`, `refuse`, `write-refuse` or `write-fold` (below) |
 | `rules` | the `OT-WIRE` ids the case proves |
 | `groups` | the design-lock guard groups the case belongs to (`decimal.json::negative-zero` is the group `negative-zero` of `decimal.json`); `golden-and-refusal` and `refusal-vectors` are file-level (the file holds both) and have no per-case tag |
@@ -101,7 +101,7 @@ The vector file is test data, not a wire, so big numbers are strings here.
 | `duration` finer than a microsecond | `{ "nanoseconds": "1500" }` (`write-refuse` only) |
 | `list` | `{ "items": [ … ] }` |
 | containers nested more than 8 deep (the depth vectors) | `{ "nested": 64 }` is 64 lists, one item per level, the innermost empty. `"shape"` names the container of each level, outermost first: `list` (the default), `map` (one member named `a` per level), `list-map` or `map-list` (the two alternating, starting with the named one). `"leaf"` is the one value the innermost container holds instead of nothing |
-| `map`, objects, unions, `json` objects | `{ "members": [ { "name": "a", "value": … } ] }`, in wire order: an object by position (OT-WIRE-523), a union with `$type` first, a map or `json` object by key bytes |
+| `map`, objects, unions, `json` objects | `{ "members": [ { "name": "a", "value": … } ] }`, in wire order: an object by position (OT-WIRE-523), a union with `$type` first, a map or `json` object by key bytes; the `name` of an entry of a `map<uuid,V>` is the canonical lowercase text of its key, in ascending order of the 16 key bytes |
 
 ### What a runner asserts
 
@@ -137,6 +137,7 @@ type exists the type agreed too. Allowed entries: `dotnet`, `java`, `node`, `c`,
 | `dotnet`: the MessagePack bytes equal an encoder over `BinaryPrimitives` (shortest int formats, `Int128`, `UInt128`); `ToString` of the typed value is the JSON text; `TryParse` of the type refuses the out-of-range tokens | integers and `duration` |
 | `dotnet`: `Half`, `float` and `double` give the bits and the shortest text (`"R"` re-laid out by the ECMAScript layout); parsing a refused text gives infinity or another text | binary16, binary32, binary64 |
 | `dotnet`: `Guid` bytes (big-endian), `Convert.ToBase64String`, `DateTimeOffset`, `DateOnly` and `TimeOnly` parse the canonical text | uuid, bytes, datetime, date, time goldens |
+| `dotnet`: every key of a `map<uuid,V>` golden parses as a `Guid`, its canonical text is the key, the keys ascend by the big-endian bytes `Guid` writes and by the ordinal order of the texts, and the MessagePack bytes hold each key as `d811` and its 16 bytes | uuid-keyed map goldens |
 | `dotnet`: `Decimal128` operators, `Round` and `Quantize` give the result and overflow gives infinity; the casts to `Decimal64`, `Decimal32` and `decimal` and back are exact only when value and quantum survive | decimal-arith (not the rounding modes at a positive quantum, which `Round` cannot express) |
 | `java`: `BigInteger` gives the value, range and canonical text of an integer token | integers and `duration`, JSON |
 | `java`: `BigDecimal` gives the datum, the range, the negative zero and `toString()` equals the text | decimal32/64/128, JSON |

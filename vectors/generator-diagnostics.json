@@ -581,6 +581,204 @@
         "alpha",
         "b"
       ]
+    },
+    {
+      "id": "invalid-map-key.integer",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003Cint32,string\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003Cbytes,string\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003Cjson,string\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.nullable-uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003Cnullable\u003Cuuid\u003E,int32\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.list",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003Clist\u003Cstring\u003E,int32\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.object-type",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "B",
+          "members": [
+            {
+              "name": "b",
+              "type": "map\u003CA,int32\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.inside-a-list",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "list\u003Cmap\u003Cdatetime,string\u003E\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.inside-a-map-value",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003Cuuid,map\u003Cint64,string\u003E\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "accept.map-keys-string-and-uuid",
+      "expect": "accept",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "byName",
+              "type": "map\u003Cint32\u003E"
+            },
+            {
+              "name": "byId",
+              "type": "map\u003Cuuid,int32\u003E"
+            },
+            {
+              "name": "nested",
+              "type": "map\u003Cuuid,map\u003Cuuid,string\u003E\u003E"
+            },
+            {
+              "name": "listed",
+              "type": "list\u003Cmap\u003Cuuid,string\u003E\u003E"
+            }
+          ]
+        }
+      ],
+      "positionsOf": "A",
+      "positions": [
+        "byId",
+        "byName",
+        "listed",
+        "nested"
+      ]
     }
   ]
 }

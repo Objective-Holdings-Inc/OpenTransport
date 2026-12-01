@@ -1599,6 +1599,102 @@
       ]
     },
     {
+      "id": "ref.golden.registry-uuid-keyed-map",
+      "kind": "ref",
+      "slot": "Registry",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-513",
+        "OT-WIRE-520",
+        "OT-WIRE-524",
+        "OT-WIRE-525"
+      ],
+      "value": {
+        "members": [
+          {
+            "name": "byId",
+            "value": {
+              "members": [
+                {
+                  "name": "00000000-0000-0000-0000-000000000000",
+                  "value": {
+                    "text": "zero"
+                  }
+                },
+                {
+                  "name": "123e4567-e89b-42d3-a456-426614174000",
+                  "value": {
+                    "text": "v4"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "size",
+            "value": {
+              "int": "2"
+            }
+          }
+        ]
+      },
+      "msgpack": "9282d81100000000000000000000000000000000a47a65726fd811123e4567e89b42d3a456426614174000a2763402",
+      "json": "{\u0022byId\u0022:{\u002200000000-0000-0000-0000-000000000000\u0022:\u0022zero\u0022,\u0022123e4567-e89b-42d3-a456-426614174000\u0022:\u0022v4\u0022},\u0022size\u0022:2}",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.registry-keys-out-of-order",
+      "kind": "ref",
+      "slot": "Registry",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-512",
+        "OT-WIRE-513",
+        "OT-WIRE-520"
+      ],
+      "wire": "msgpack",
+      "input": "9282d811123e4567e89b42d3a456426614174000a176d81100000000000000000000000000000000a17a02",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.registry-text-key",
+      "kind": "ref",
+      "slot": "Registry",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-513",
+        "OT-WIRE-520"
+      ],
+      "wire": "msgpack",
+      "input": "9281d92431323365343536372d653839622d343264332d613435362d343236363134313734303030a17601",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.registry-uppercase-key",
+      "kind": "ref",
+      "slot": "Registry",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-513",
+        "OT-WIRE-525"
+      ],
+      "wire": "json",
+      "input": "{\u0022byId\u0022:{\u0022123E4567-E89B-42D3-A456-426614174000\u0022:\u0022v\u0022},\u0022size\u0022:1}",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "generic.golden.page-int32",
       "kind": "generic",
       "slot": "Page\u003Cint32\u003E",

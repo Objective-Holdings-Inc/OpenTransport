@@ -58,7 +58,9 @@ internal sealed partial class Codec
 
                 return new VItems(items);
             case MapRef map:
-                return new VMembers(ReadMpMap(r, depth, k => ReadMp(r, map.Value, depth + 1)));
+                return new VMembers(
+                    ReadMpMap(r, depth, map.HasUuidKeys, k => ReadMp(r, map.Value, depth + 1))
+                );
             case NamedRef named:
                 return ReadMpNamed(r, named, depth);
             default:
@@ -140,13 +142,15 @@ internal sealed partial class Codec
     }
 
     /// <summary>
-    /// Reads a map with str keys in strictly ascending order of their UTF-8 bytes. A key is judged against the
-    /// key before it only (OT-WIRE-512): equal is <c>duplicate-key</c>, lower is <c>unsorted-key</c>, so a repeat
-    /// that is not adjacent is <c>unsorted-key</c>.
+    /// Reads a map with str keys in strictly ascending order of their UTF-8 bytes, or with uuid keys (fixext 16, code
+    /// 0x11) in strictly ascending order of their 16 bytes (OT-WIRE-513). A key is judged by itself first, then against
+    /// the key before it only (OT-WIRE-512): equal is <c>duplicate-key</c>, lower is <c>unsorted-key</c>, so a repeat
+    /// that is not adjacent is <c>unsorted-key</c>. The entry of a uuid key is named by its canonical text.
     /// </summary>
     private static List<KeyValuePair<string, V>> ReadMpMap(
         MpReader r,
         int depth,
+        bool uuidKeys,
         Func<string, V> readValue
     )
     {
@@ -157,8 +161,7 @@ internal sealed partial class Codec
         byte[]? previous = null;
         for (var i = 0; i < count; i++)
         {
-            var key = ReadMpString(r);
-            var bytes = Utf8.Strict.GetBytes(key);
+            var (key, bytes) = uuidKeys ? ReadMpUuidKey(r) : ReadMpStringKey(r);
             var order = previous is null ? -1 : ByteComparer.Instance.Compare(previous, bytes);
             if (order == 0)
             {
@@ -175,6 +178,31 @@ internal sealed partial class Codec
         }
 
         return entries;
+    }
+
+    private static (string Key, byte[] Bytes) ReadMpStringKey(MpReader r)
+    {
+        var key = ReadMpString(r);
+        return (key, Utf8.Strict.GetBytes(key));
+    }
+
+    /// <summary>A uuid key: nil and c1 are refused as in any slot (OT-WIRE-007), then the fixext 16 of OT-WIRE-404.</summary>
+    private static (string Key, byte[] Bytes) ReadMpUuidKey(MpReader r)
+    {
+        ExpectNotNilOrInvalid(r);
+        var bytes = ReadFixext(r, "uuid");
+        return (Scalars.UuidText(bytes), bytes);
+    }
+
+    private static void ExpectNotNilOrInvalid(MpReader r)
+    {
+        switch (r.Peek())
+        {
+            case 0xc1:
+                throw new Refusal("syntax");
+            case 0xc0:
+                throw new Refusal("null-not-allowed");
+        }
     }
 
     /// <summary>The token of the slot's family, or the refusal of OT-WIRE-007: c1 is syntax, nil is null-not-allowed, anything else wrong-type.</summary>
@@ -409,7 +437,7 @@ internal sealed partial class Codec
 
                 return new VItems(items);
             case MpFamily.Map:
-                return new VMembers(ReadMpMap(r, depth, _ => ReadMpJson(r, depth + 1)));
+                return new VMembers(ReadMpMap(r, depth, false, _ => ReadMpJson(r, depth + 1)));
             default:
                 throw new Refusal("wrong-type");
         }

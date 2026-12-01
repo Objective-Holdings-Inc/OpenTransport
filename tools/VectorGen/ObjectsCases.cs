@@ -20,6 +20,7 @@ internal static class ObjectsCases
         var cases = new List<Case>();
         Enums(b, cases);
         Refs(b, cases);
+        UuidKeyedMembers(b, cases);
         Generics(b, cases);
         Unions(b, cases);
         Json(b, cases);
@@ -58,6 +59,58 @@ internal static class ObjectsCases
             ("note", note is null ? N : T(note)),
             ("title", T("t"))
         );
+
+    /// <summary>OT-WIRE-513: an object member of type <c>map&lt;uuid,string&gt;</c> holds uuid keys in both forms.</summary>
+    private static void UuidKeyedMembers(Builder b, List<Case> cases)
+    {
+        const string NIL = "00000000-0000-0000-0000-000000000000";
+        var rules = R("OT-WIRE-513", "OT-WIRE-520", "OT-WIRE-524", "OT-WIRE-525");
+        cases.Add(
+            b.Golden(
+                "ref",
+                "registry-uuid-keyed-map",
+                Members(("byId", Members((NIL, T("zero")), (UUID, T("v4")))), ("size", Int(2))),
+                rules,
+                null,
+                "Registry"
+            )
+        );
+        var keyNil = "d811" + NIL.Replace("-", string.Empty, System.StringComparison.Ordinal);
+        var keyV4 = "d811" + UUID.Replace("-", string.Empty, System.StringComparison.Ordinal);
+        cases.Add(
+            b.RefuseMp(
+                "ref",
+                "registry-keys-out-of-order",
+                "92" + "82" + keyV4 + "a176" + keyNil + "a17a" + "02",
+                "unsorted-key",
+                R("OT-WIRE-512", "OT-WIRE-513", "OT-WIRE-520"),
+                null,
+                "Registry"
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "ref",
+                "registry-text-key",
+                "92" + "81" + "d924" + Hex.OfText(UUID) + "a176" + "01",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-513", "OT-WIRE-520"),
+                null,
+                "Registry"
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "ref",
+                "registry-uppercase-key",
+                $"{{\"byId\":{{\"{UUID.ToUpperInvariant()}\":\"v\"}},\"size\":1}}",
+                "non-canonical-text",
+                R("OT-WIRE-513", "OT-WIRE-525"),
+                null,
+                "Registry"
+            )
+        );
+    }
 
     private static void Enums(Builder b, List<Case> cases)
     {

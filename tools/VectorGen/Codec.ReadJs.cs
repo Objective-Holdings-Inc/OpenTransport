@@ -71,7 +71,7 @@ internal sealed partial class Codec
                 return items;
             case MapRef map:
                 return node is JObject obj
-                    ? new VMembers(ReadJsMap(obj, v => ReadJs(v, map.Value)))
+                    ? new VMembers(ReadJsMap(obj, map.HasUuidKeys, v => ReadJs(v, map.Value)))
                     : throw new Refusal("wrong-type");
             case NamedRef named:
                 return ReadJsNamed(node, named);
@@ -181,15 +181,22 @@ internal sealed partial class Codec
         return expected < order.Count ? throw new Refusal("missing-member") : result;
     }
 
-    /// <summary>A key is judged against the key before it only (OT-WIRE-512), as on MessagePack.</summary>
-    private static List<KeyValuePair<string, V>> ReadJsMap(JObject obj, Func<JNode, V> readValue)
+    /// <summary>
+    /// A key is judged by itself first (a uuid key holds the canonical text and no escape, OT-WIRE-405 and 028), then
+    /// against the key before it only (OT-WIRE-512), as on MessagePack. A uuid key is compared by its 16 bytes.
+    /// </summary>
+    private static List<KeyValuePair<string, V>> ReadJsMap(
+        JObject obj,
+        bool uuidKeys,
+        Func<JNode, V> readValue
+    )
     {
         var entries = new List<KeyValuePair<string, V>>();
         byte[]? previous = null;
         foreach (var (token, value) in obj.Members)
         {
             var key = JsonStrings.Read(token);
-            var bytes = Utf8.Strict.GetBytes(key);
+            var bytes = uuidKeys ? Scalars.UuidRead(key) : Utf8.Strict.GetBytes(key);
             var order = previous is null ? -1 : ByteComparer.Instance.Compare(previous, bytes);
             if (order == 0)
             {
@@ -411,7 +418,7 @@ internal sealed partial class Codec
                 Unfault(array);
                 return items;
             case JObject obj:
-                return new VMembers(ReadJsMap(obj, ReadJsJson));
+                return new VMembers(ReadJsMap(obj, false, ReadJsJson));
             case JNumber number:
                 if (number.Raw.AsSpan().IndexOfAny(".eE") < 0)
                 {

@@ -56,6 +56,7 @@ internal static class Fixture
             M("items", "list<T>")
         ),
         Obj("Pair2", null, [], M("second", "string"), M("first", "string")),
+        Obj("Registry", null, [], M("size", "int32"), M("byId", "map<uuid,string>")),
         Obj("Wide16", null, [], Wide(16)),
         Obj("Wide15", null, [], Wide(15)),
         Obj("Empty", null, []),

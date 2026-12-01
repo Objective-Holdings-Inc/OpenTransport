@@ -25,6 +25,8 @@ internal static class DiagnosticCases
 
     private static Member M(string name, int? order = null) => new(name, "int32", order);
 
+    private static Member MT(string name, string type) => new(name, type, null);
+
     private static UnionDef Union(string name, params string[] ids) =>
         new(name, [.. ids.Select(id => new UnionCase(id, "A"))]);
 
@@ -32,6 +34,7 @@ internal static class DiagnosticCases
     private static readonly string[] Names = ["OT-WIRE-527"];
     private static readonly string[] Position = ["OT-WIRE-524"];
     private static readonly string[] Both = ["OT-WIRE-523", "OT-WIRE-524"];
+    private static readonly string[] MapKey = ["OT-WIRE-514"];
 
     public static readonly IReadOnlyList<Diagnostic> All =
     [
@@ -169,6 +172,71 @@ internal static class DiagnosticCases
             Both,
             null,
             [Obj("A", null, M("alpha"), M("aB"), M("ab"), M("b"))],
+            null,
+            "A"
+        ),
+        new(
+            "invalid-map-key.integer",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "map<int32,string>"))]
+        ),
+        new(
+            "invalid-map-key.bytes",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "map<bytes,string>"))]
+        ),
+        new(
+            "invalid-map-key.json",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "map<json,string>"))]
+        ),
+        new(
+            "invalid-map-key.nullable-uuid",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "map<nullable<uuid>,int32>"))]
+        ),
+        new(
+            "invalid-map-key.list",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "map<list<string>,int32>"))]
+        ),
+        new(
+            "invalid-map-key.object-type",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, M("a")), Obj("B", null, MT("b", "map<A,int32>"))]
+        ),
+        new(
+            "invalid-map-key.inside-a-list",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "list<map<datetime,string>>"))]
+        ),
+        new(
+            "invalid-map-key.inside-a-map-value",
+            MapKey,
+            "invalid-map-key",
+            [Obj("A", null, MT("a", "map<uuid,map<int64,string>>"))]
+        ),
+        new(
+            "accept.map-keys-string-and-uuid",
+            MapKey,
+            null,
+            [
+                Obj(
+                    "A",
+                    null,
+                    MT("byName", "map<int32>"),
+                    MT("byId", "map<uuid,int32>"),
+                    MT("nested", "map<uuid,map<uuid,string>>"),
+                    MT("listed", "list<map<uuid,string>>")
+                ),
+            ],
             null,
             "A"
         ),

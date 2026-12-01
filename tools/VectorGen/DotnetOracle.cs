@@ -25,6 +25,16 @@ internal static class DotnetOracle
         var kind = c.Kind;
         if (c.Slot is not null)
         {
+            if (
+                c.Expect == "golden"
+                && c.Value is VMembers keyed
+                && TypeRef.Parse(c.Slot) is MapRef { HasUuidKeys: true }
+            )
+            {
+                judged = true;
+                return UuidKeyedMap(c, keyed);
+            }
+
             return null;
         }
 
@@ -516,6 +526,69 @@ internal static class DotnetOracle
                     : Decimal128.EncodeBinary(v) != raw ? "non-canonical"
                     : "ok";
         }
+    }
+
+    // ---- uuid-keyed maps --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// OT-WIRE-513: every key parses as a <see cref="Guid"/>, the keys ascend by the big-endian bytes <see cref="Guid"/>
+    /// writes, that order equals the ordinal order of the texts, and
+    /// the MessagePack bytes start with the keys as fixext 16 code 0x11 in that order.
+    /// </summary>
+    private static string? UuidKeyedMap(Case c, VMembers map)
+    {
+        if (
+            c.MsgPack is { } mp
+            && map.Members.Count <= 15
+            && !mp.StartsWith("8" + map.Members.Count.ToString("x", Ci), StringComparison.Ordinal)
+        )
+        {
+            return "the fixmap header does not hold the entry count";
+        }
+
+        byte[]? previous = null;
+        string? previousText = null;
+        foreach (var (text, _) in map.Members)
+        {
+            var guid = Guid.ParseExact(text, "D");
+            var bytes = new byte[16];
+            guid.TryWriteBytes(bytes, bigEndian: true, out _);
+            if (guid.ToString("D", Ci) != text)
+            {
+                return $"{text} is not the canonical text of its Guid";
+            }
+
+            if (
+                previous is not null
+                && (
+                    previous.AsSpan().SequenceCompareTo(bytes) >= 0
+                    || string.CompareOrdinal(previousText, text) >= 0
+                )
+            )
+            {
+                return "the keys do not ascend by their bytes and by their text";
+            }
+
+            if (
+                c.MsgPack is not null
+                && !c.MsgPack.Contains("d811" + Hex.Encode(bytes), StringComparison.Ordinal)
+            )
+            {
+                return $"{text} is not a fixext 16 key in the MessagePack bytes";
+            }
+
+            if (
+                c.Json is not null
+                && !c.Json.Contains("\"" + text + "\":", StringComparison.Ordinal)
+            )
+            {
+                return $"{text} is not a key in the JSON text";
+            }
+
+            (previous, previousText) = (bytes, text);
+        }
+
+        return null;
     }
 
     // ---- scalars --------------------------------------------------------------------------------------------

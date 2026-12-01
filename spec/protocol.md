@@ -214,7 +214,8 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   is malformed is `syntax`, and one that the text ends inside is `under-read` (OT-WIRE-027), because that
   is a fault of the bytes of the token itself (OT-WIRE-007); a fault before the first escape (a raw
   U+0000–U+001F, invalid UTF-8) comes first. The `$type` key of a union is a member name like any other.
-  Map keys are ordinary strings and follow OT-WIRE-022. (Point P27.)
+  The keys of a `map` with `string` keys are ordinary strings and follow OT-WIRE-022; the keys of
+  a `map` with `uuid` keys are `uuid` text and follow OT-WIRE-028 (OT-WIRE-513). (Point P27.)
 - **OT-WIRE-024.** A JSON string MUST be well-formed UTF-8 (`invalid-utf8`, as OT-WIRE-014). A
   writer whose strings are UTF-16 MUST refuse an unpaired surrogate (`unpaired-surrogate`) and MUST
   NOT replace it. An escaped surrogate such as `\ud800` is refused under OT-WIRE-022.
@@ -363,11 +364,24 @@ members of one cohort, and they are distinct data.
   form without hyphens, a `urn:uuid:` prefix and every other spelling (`non-canonical-text`).
 - **OT-WIRE-407.** A client generated from the catalog, the slot table or an OpenAPI document
   MUST hold a `uuid` as the strong type its language lists in the `languages` column of the slot
-  table, and MUST NOT expose it as a string, whether as a member, a parameter, a return value or
-  a list or map element. It MUST parse the JSON, path or query text at the boundary with the
-  grammar of OT-WIRE-405 and refuse every other spelling (`non-canonical-text`), never mapping one
-  to null or a default; it writes the text of OT-WIRE-405 and the ext of OT-WIRE-404. The wire
-  form does not change.
+  table, and MUST NOT expose it as a string, whether as a member, a parameter, a return value, a
+  list element, a map key or a map value. The generated code of a language that has a strong type
+  therefore contains no string-typed `uuid` anywhere, and the generator's tests MUST assert it
+  (`docs/design/generator-requirements.md`). It MUST parse the JSON, path or query text at the
+  boundary with the grammar of OT-WIRE-405 and refuse every other spelling
+  (`non-canonical-text`), never mapping one to null or a default; it writes the text of
+  OT-WIRE-405 and the ext of OT-WIRE-404. The wire form does not change.
+- **OT-WIRE-408.** A client or a server contract generated from the catalog, the slot table or an
+  OpenAPI document MUST generate every DTO (an object, a closed generic, a case of a union) as an
+  immutable value (design lock D21). Every member is set once, when the value is constructed, and
+  can not be changed afterwards: the type has no public setter and no mutable field. A `list`
+  member is typed as the language's read-only list or collection type, and a `map` member as its
+  read-only dictionary type, each over a backing that throws when something tries to change it; the
+  `languages` column of the slot table names these types. A generated member has no default value
+  (OT-WIRE-552). The wire form does not change, and a generated DTO is read and written by the
+  strict codecs of this section and by no other serializer (design lock D10): a library's own
+  mapping or JSON methods on the generated type are not generated. The generator's tests MUST
+  assert all of this (`docs/design/generator-requirements.md`).
 
 ### 4.9 Dates, times and durations
 
@@ -413,20 +427,44 @@ with the same characters. The grammars are in `number-text.md` section 7.
 
 - **OT-WIRE-510.** A `list` MUST be an `array` on MessagePack (OT-WIRE-011) and a JSON array, with
   its items in order, each in its item kind's form.
-- **OT-WIRE-511.** A `map` has `string` keys. It MUST be a `map` with `str` keys on MessagePack
-  and a JSON object, with its entries in ascending order of the keys' UTF-8 bytes (byte-wise
-  unsigned comparison, which is Unicode code point order). A reader MUST refuse a key of another
-  kind (`wrong-type`), a repeated key (`duplicate-key`) and keys out of order (`unsorted-key`), as
-  OT-WIRE-512 judges them.
+- **OT-WIRE-511.** A `map` has one key kind, `string` or `uuid` (point P29), and a value kind. A
+  `map` with `string` keys (the form `map<V>` in a slot expression) MUST be a `map` with `str` keys
+  on MessagePack and a JSON object, with its entries in ascending order of the keys' UTF-8 bytes
+  (byte-wise unsigned comparison, which is Unicode code point order). A reader MUST refuse a key of
+  another kind (`wrong-type`), a repeated key (`duplicate-key`) and keys out of order
+  (`unsorted-key`), as OT-WIRE-512 judges them. A `map` with `uuid` keys is OT-WIRE-513.
 - **OT-WIRE-512.** The keys of a `map` or of a `json` object MUST be strictly ascending in the
-  order of OT-WIRE-511. A reader judges each key against the key before it only: equal is
-  `duplicate-key`, lower is `unsorted-key`. A key that repeats an earlier key which is not its
-  predecessor (`a`, `b`, `a`) is therefore `unsorted-key`, because it is not greater than its
-  predecessor; a body that passes the order check holds no repeated key. The reader needs no set of
-  the keys it has read. On JSON a key MUST be a string: any other token where a key begins (`{1:2}`,
-  `{null:1}`, `{a:1}`) is `syntax`, because the text is not JSON. On MessagePack a key that is not
-  a `str` is `wrong-type`, and a `c0` key is `null-not-allowed` (OT-WIRE-007). The empty string is a
-  key like any other.
+  order of OT-WIRE-511 (OT-WIRE-513 for `uuid` keys). A reader judges each key by itself first (a
+  `uuid` key must be a well-formed key before it is compared), then against the key before it
+  only: equal is `duplicate-key`, lower is `unsorted-key`. A key that repeats an earlier key which
+  is not its predecessor (`a`, `b`, `a`) is therefore `unsorted-key`, because it is not greater than
+  its predecessor; a body that passes the order check holds no repeated key. The reader needs no set
+  of the keys it has read. On JSON a key MUST be a string: any other token where a key begins
+  (`{1:2}`, `{null:1}`, `{a:1}`) is `syntax`, because the text is not JSON. On MessagePack a key
+  that is not of the map's key form is `wrong-type`, and a `c0` key is `null-not-allowed`
+  (OT-WIRE-007). The empty string is a key like any other in a `map` with `string` keys.
+- **OT-WIRE-513.** A `map` whose key kind is `uuid` (the form `map<uuid,V>`) MUST be written on
+  MessagePack as a `map` whose keys are `fixext 16` code `0x11` with the 16 bytes in RFC 9562 order
+  (OT-WIRE-404), and on JSON as a JSON object whose key strings are the lowercase canonical text of
+  OT-WIRE-405. Its entries MUST be strictly ascending by the 16 key bytes, compared as unsigned
+  bytes from the first. That order is also the ascending order of the canonical texts: all texts
+  have 36 characters with the `-` at the same positions, the first position where two texts differ
+  holds two lowercase hex digits, and the code points of `0`–`9` and `a`–`f` ascend in the order of
+  the digits' values, so the first differing digit decides both comparisons the same way. One order
+  therefore serves both wires. A reader MUST judge a key under the rules of the `uuid` kind and
+  refuse a key in any other form: on MessagePack a `str` (the text form), an integer, `bin` or any
+  other token is `wrong-type`, `c0` is `null-not-allowed`, another ext code or an ext of a format
+  other than `fixext` is `ext-mismatch`, the right code in another `fixext` width is `length`, and
+  a payload that ends early is `under-read` (OT-WIRE-007, 012); on JSON a key that is not the
+  canonical text, or holds an escape (OT-WIRE-028), is `non-canonical-text`, and the empty key is
+  too. Then OT-WIRE-512 judges the order: duplicates are `duplicate-key` and descending keys are
+  `unsorted-key`. A writer writes the keys in this order. Values are in the form of their kind. The wire form of a `map` with `string` keys does not
+  change.
+- **OT-WIRE-514.** A generator MUST refuse to build a catalog in which a `map` has a key of any
+  kind other than `string` or `uuid` (`invalid-map-key`): an integer, a `bytes`, a `json`, a
+  nullable `uuid`, a list, an object or a type parameter, anywhere in the type expressions of the
+  members, nested lists, maps and closed generics included. It is a diagnostic of the generator, not
+  a wire refusal; its vectors are in `vectors/generator-diagnostics.json`.
 
 ### 4.12 Objects and generics
 

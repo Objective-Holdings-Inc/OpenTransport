@@ -318,6 +318,47 @@ named rule and the named vectors only.
 | An escape in the text of `bytes`, `uuid`, `datetime`, `date` or `time` is `non-canonical-text` | OT-WIRE-028 | the kind's own grammar decides | `*.refuse.escape-in-text` |
 | Depth is judged after the header checks on MessagePack and at the bracket on JSON; an empty container at level 65 is refused | OT-WIRE-603 | depth first on MessagePack | `list.refuse.depth-65-header-cut`, `depth-65-non-shortest-header` |
 
+## P29. A `map` may have uuid keys (strong types in collection keys, design lock D20)
+
+Status: **assumed** (the owner ruled "list/set/map values and keys where the language allows" and strong types
+for every uuid; the key form below is the adopted default, reversible).
+
+- **State.** OT-WIRE-511 gave a `map` `string` keys only. A generated client then holds a map keyed by an id
+  either as a string-keyed map (a string-typed uuid, which OT-WIRE-407 forbids) or not at all.
+- **Options.** (a) A `map` has one key kind, `string` or `uuid`. A uuid key is the canonical lowercase text on JSON
+  and `fixext 16` code `0x11` with the 16 RFC 9562 bytes on MessagePack; the entries are strictly ascending by the
+  16 bytes. (b) Any scalar kind as a key (integers, dates, enums). (c) A uuid key as `str` text on MessagePack too.
+- **Recommendation and default.** (a). The key is the same form as the `uuid` kind on each wire (one form per type,
+  D4); (c) would give one uuid two MessagePack forms. (b) is not asked for: a JSON object key is text, so every
+  other kind would need a text form and a refusal grammar of its own. Every other key kind is refused when a
+  generator builds the catalog (OT-WIRE-514, `invalid-map-key`).
+- **Order.** The ascending order of the 16 bytes equals the ascending order of the canonical texts, so one order serves
+  both wires, as both texts have 36
+  characters with the `-` at the same positions, the first position where two texts differ holds two lowercase hex
+  digits, and `0`–`9` (U+0030–0039) precede `a`–`f` (U+0061–0066) in code point order exactly as the digit values ascend.
+  The first differing digit therefore decides the byte comparison (the high nibble before the low one) and the text
+  comparison the same way. The reference codec checks this against `System.Guid` bytes for every golden (`tools/VectorGen`,
+  the .NET oracle), and the order of `Guid.CompareTo` agrees with it on .NET (0 differences in 200,000 random pairs rich in the bytes 0x00, 0x7f, 0x80 and 0xff), but the rule is the 16 bytes, not a library's comparison: a runner compares the bytes (or the canonical texts) and never the bytes of `ToByteArray`, which are little-endian in their first three fields.
+- **Slot expression.** `map<V>` is a `string`-keyed map (every existing vector); `map<uuid,V>` is a uuid-keyed map.
+- **If flipped.** To (b): OT-WIRE-511 to 514 change and each added key kind needs a text grammar, a refusal set and
+  vectors. To (c): OT-WIRE-513 and the MessagePack key vectors of `map.refuse.uuid-key*` change. To string keys only:
+  OT-WIRE-513 and 514, the `uuid-key*` and `uuid-keys-*` vectors of `wire.json`, the four `registry-*` vectors of
+  `objects.json`, the nine `invalid-map-key` and accept cases of `generator-diagnostics.json` and the key kinds of
+  the `map` row go, and OT-WIRE-407 would have to forbid a uuid-keyed collection in a generated client.
+
+## P30. `IReadOnlySet<T>` has no wire kind (design lock D21)
+
+Status: **assumed**.
+
+- **State.** D21 lists `IReadOnlySet<T>` among the read-only collection types a C# DTO may hold "as the shape
+  needs", and Dart sets as unmodifiable sets. The slot table has `list` and `map` only: no `set` kind.
+- **Options.** (a) No set kind: a generator emits `IReadOnlyList<T>` and a Dart `List<T>` for every collection, and
+  uses a set type only when a later `set` kind exists. (b) Add a `set` kind: a `list` on the wire whose items are
+  strictly ascending and unique (a reader refuses a repeat and an order fault), with vectors and a row.
+- **Recommendation and default.** (a). A set kind is a new wire kind with its own order and refusal rules; it
+  needs the owner's decision on the element kinds (a set of strings, of uuids). If flipped to (b): a new row in
+  `spec/slots.json`, rules and vectors, and the generator contract of OT-WIRE-408 names the set type.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -349,11 +390,14 @@ the rules and vectors, and a different answer is a known edit.
   - **Odd tokens in a `json` tree.** A `float 32` (`ca`), a fixext or ext 8 and `bin` are `wrong-type` (only `bin` has a vector), a map key that is not a string is `wrong-type` and a nil key is `null-not-allowed` (OT-WIRE-512), `-0.0` is `integral-double` (it is the integer 0), and a MessagePack integer that is not shortest is `non-shortest`. OT-WIRE-540 names `cb` as the one float token and says nothing of `ca`; this is what the ports implement, not an addition to the spec text. Default: as stated. If flipped: OT-WIRE-540 and 541 name the refusals, with their vectors.
   - **Swapped members of one kind.** Two adjacent members of the same kind written in each other's places read back without a refusal on MessagePack, because the positional layout cannot see it (`ref.golden.pair2-adjacent-strings` is a golden; the cost is named in the layout note). No refusal is possible without names; a vector that states it as accepted would make the cost a decision. Default: accepted, no vector. If flipped: the layout carries names or a check, which reverses D19.
 
+- **P29, uuid keys in a `map`.** May a `map` have `uuid` keys, as the `uuid` kind on each wire, ascending by the 16 bytes? Default: yes, `string` or `uuid` only (OT-WIRE-511, 513, 514). If flipped: see P29.
+- **P30, a set collection.** Is there a `set` wire kind? Default: no; generated DTOs hold `IReadOnlyList<T>` and unmodifiable lists. If flipped: a new row, rules and vectors (P30).
+
 ### Answered by the owner
 
 P15 and O1 to O5 were answered yes, as recommended, on 2026-12-01 (lock D19, change record C9). Kept here with what a flip would have changed.
 
-- **A generated client holds a uuid as a strong type** (owner ruling relayed 2026-12-01: "It's non-optional. String over the wire but strong types in every client that can represent them." and "it also means that C# gets Guids, of course, not strings, on clients that are generated from the spec file."). Lock D20, change record C10, rule OT-WIRE-407; `slots.json` fixes the type per language and `SlotsCheck` refuses a string type in the `uuid` column. The wire form of OT-WIRE-404 and 405 does not change, so no vector changes.
+- **A generated client holds a uuid as a strong type** (owner ruling relayed 2026-12-01: "It's non-optional. String over the wire but strong types in every client that can represent them." and "it also means that C# gets Guids, of course, not strings, on clients that are generated from the spec file."). Lock D20, change records C10 and C11, rule OT-WIRE-407; `slots.json` fixes the type per language (`System.Guid` in C#, `UuidValue` of `package:uuid` in Dart) and `SlotsCheck` refuses a string type in the `uuid` column and any other type for C# and Dart. The wire form of OT-WIRE-404 and 405 does not change; the collection keys of P29 add vectors.
 - **P15, MessagePack layout of objects and unions** (design document `messagepack-layout.md`, questions O1 to O5 below). Default: a positional array, no names, an integer case tag. If flipped: OT-WIRE-520, 521 and 530 change, and the 47 vectors of `objects.json` marked `pending-owner` are regenerated; every JSON vector stays.
 - **O1, what a minor version may change.** A minor catalog version adds types, operations and hubs only (OT-WIRE-528). If flipped to allow new members: positions are no longer a stable contract and the positional array of P15 cannot hold.
 - **O2, the union tag on MessagePack.** An integer: the rank of the case id by UTF-8 bytes (OT-WIRE-530). If flipped to the case id string: OT-WIRE-530 and 531 change, and the union vectors marked `pending-owner` change their tag byte.

@@ -39,7 +39,10 @@ internal abstract record TypeRef
         "json",
     };
 
-    /// <summary>Parses an expression such as <c>list&lt;int32&gt;</c> or <c>pair&lt;string,int32&gt;</c>.</summary>
+    /// <summary>
+    /// Parses an expression such as <c>list&lt;int32&gt;</c>, <c>pair&lt;string,int32&gt;</c>, <c>map&lt;int32&gt;</c> (a
+    /// map with <c>string</c> keys) or <c>map&lt;uuid,int32&gt;</c> (a map with the key kind written first, OT-WIRE-513).
+    /// </summary>
     public static TypeRef Parse(string text)
     {
         var position = 0;
@@ -89,7 +92,8 @@ internal abstract record TypeRef
         return (name, arguments.Count) switch
         {
             ("list", 1) => new ListRef(arguments[0]),
-            ("map", 1) => new MapRef(arguments[0]),
+            ("map", 1) => new MapRef(new KindRef("string"), arguments[0]),
+            ("map", 2) => new MapRef(arguments[0], arguments[1]),
             ("nullable", 1) => new NullableRef(arguments[0]),
             _ when arguments.Count == 0 && LeafKinds.Contains(name) => new KindRef(name),
             _ => new NamedRef(name, arguments),
@@ -107,9 +111,16 @@ internal sealed record ListRef(TypeRef Item) : TypeRef
     public override string Text => "list<" + Item.Text + ">";
 }
 
-internal sealed record MapRef(TypeRef Value) : TypeRef
+/// <summary>A map: the key kind (<c>string</c> or <c>uuid</c> are the only legal ones, OT-WIRE-513 and 514) and the value type.</summary>
+internal sealed record MapRef(TypeRef Key, TypeRef Value) : TypeRef
 {
-    public override string Text => "map<" + Value.Text + ">";
+    public bool HasStringKeys => Key is KindRef { Kind: "string" };
+
+    public bool HasUuidKeys => Key is KindRef { Kind: "uuid" };
+
+    /// <summary>The canonical text: <c>map&lt;V&gt;</c> for string keys, <c>map&lt;K,V&gt;</c> for any other key.</summary>
+    public override string Text =>
+        HasStringKeys ? "map<" + Value.Text + ">" : "map<" + Key.Text + "," + Value.Text + ">";
 }
 
 internal sealed record NullableRef(TypeRef Inner) : TypeRef
@@ -207,6 +218,11 @@ internal sealed class Catalog
                     {
                         return "duplicate-member-name";
                     }
+
+                    if (HasInvalidMapKey(TypeRef.Parse(member.Type)))
+                    {
+                        return "invalid-map-key";
+                    }
                 }
             }
         }
@@ -240,6 +256,17 @@ internal sealed class Catalog
 
         return null;
     }
+
+    /// <summary>OT-WIRE-514: a map anywhere in a type expression whose key is not the kind <c>string</c> or <c>uuid</c>.</summary>
+    private static bool HasInvalidMapKey(TypeRef type) =>
+        type switch
+        {
+            MapRef map => !(map.HasStringKeys || map.HasUuidKeys) || HasInvalidMapKey(map.Value),
+            ListRef list => HasInvalidMapKey(list.Item),
+            NullableRef nullable => HasInvalidMapKey(nullable.Inner),
+            NamedRef named => named.Arguments.Any(HasInvalidMapKey),
+            _ => false,
+        };
 
     private static readonly System.Text.RegularExpressions.Regex WireName = new(
         "^[a-z][A-Za-z0-9]*$",
@@ -331,7 +358,7 @@ internal sealed class Catalog
                 Arguments = [.. named.Arguments.Select(a => Substitute(a, substitution))],
             },
             ListRef list => list with { Item = Substitute(list.Item, substitution) },
-            MapRef map => map with { Value = Substitute(map.Value, substitution) },
+            MapRef map => map with { Value = Substitute(map.Value, substitution) }, // a key is a kind, never a type parameter (OT-WIRE-514)
             NullableRef nullable => nullable with
             {
                 Inner = Substitute(nullable.Inner, substitution),

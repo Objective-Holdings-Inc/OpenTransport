@@ -61,11 +61,19 @@ internal sealed partial class Codec
                 break;
             case MapRef map:
                 CheckDepth(depth);
-                var entries = SortedMembers(((VMembers)value).Members);
+                var entries = SortedMembers(((VMembers)value).Members, map.HasUuidKeys);
                 w.MapHeader(entries.Count);
                 foreach (var (key, v) in entries)
                 {
-                    w.Str(key);
+                    if (map.HasUuidKeys)
+                    {
+                        w.Fixext(0x11, Scalars.UuidRead(key));
+                    }
+                    else
+                    {
+                        w.Str(key);
+                    }
+
                     WriteMp(w, map.Value, v, depth + 1);
                 }
 
@@ -285,7 +293,7 @@ internal sealed partial class Codec
             case MapRef map:
                 CheckDepth(depth);
                 b.Append('{');
-                var entries = SortedMembers(((VMembers)value).Members);
+                var entries = SortedMembers(((VMembers)value).Members, map.HasUuidKeys);
                 for (var i = 0; i < entries.Count; i++)
                 {
                     b.Append(i > 0 ? "," : string.Empty)
@@ -473,13 +481,20 @@ internal sealed partial class Codec
         }
     }
 
-    /// <summary>Entries in ascending order of the UTF-8 bytes of their keys; a repeated key is refused.</summary>
+    /// <summary>
+    /// Entries in ascending order of the UTF-8 bytes of their keys, or of the 16 bytes of a uuid key (the canonical
+    /// text, which a writer refuses to write otherwise, OT-WIRE-405); a repeated key is refused.
+    /// </summary>
     private static List<KeyValuePair<string, V>> SortedMembers(
-        IReadOnlyList<KeyValuePair<string, V>> members
+        IReadOnlyList<KeyValuePair<string, V>> members,
+        bool uuidKeys = false
     )
     {
         var sorted = members
-            .OrderBy(m => Utf8.Strict.GetBytes(m.Key), ByteComparer.Instance)
+            .OrderBy(
+                m => uuidKeys ? Scalars.UuidRead(m.Key) : Utf8.Strict.GetBytes(m.Key),
+                ByteComparer.Instance
+            )
             .ToList();
         for (var i = 1; i < sorted.Count; i++)
         {

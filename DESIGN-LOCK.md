@@ -1,5 +1,5 @@
 ---
-lockVersion: 10
+lockVersion: 11
 date: 2026-12-01
 owner: James Hancock
 built: false
@@ -187,11 +187,20 @@ that name.
 
 ### D20. A client generated from the spec holds a uuid as its language's strong type, never as a string
 
-- Decision: the wire stays the strict lowercase canonical text on JSON, in URL paths and in query strings, and ext `0x11` on MessagePack (OT-WIRE-404, 405). Every client or generator built from the catalog, the slot table or an OpenAPI document holds a `uuid` as the strong type of its language (the `languages` column of `spec/slots.json`: C# `System.Guid`, Dart a 16-byte value type or `package:uuid` `UuidValue`, Java `java.util.UUID`, Rust a `Uuid` wrapper, TypeScript a `Uuid` wrapper) and parses it at the boundary under OT-WIRE-405, refusing every other spelling (`non-canonical-text`). A string-typed `uuid` member, parameter or list element in generated code is a generator defect (OT-WIRE-407).
-- Owner words: "It's non-optional. String over the wire but strong types in every client that can represent them." and "it also means that C# gets Guids, of course, not strings, on clients that are generated from the spec file." (relayed by the Orchestrator, 2026-12-01; owner words as relayed)
+- Decision: the wire stays the strict lowercase canonical text on JSON, in URL paths and in query strings, and ext `0x11` on MessagePack (OT-WIRE-404, 405). Every client or generator built from the catalog, the slot table or an OpenAPI document holds a `uuid` as the strong type of its language (the `languages` column of `spec/slots.json`: C# `System.Guid`, Dart `package:uuid` `UuidValue`, Java `java.util.UUID`, Rust a `Uuid` wrapper, TypeScript a `Uuid` wrapper) and parses it at the boundary under OT-WIRE-405, refusing every other spelling (`non-canonical-text`). The strong type holds wherever a uuid occurs: as a member, a parameter, a return value, a list element, a map key or a map value (OT-WIRE-407). A `map` may have uuid keys besides string keys (OT-WIRE-511, 513, 514; point P29), and a string-typed `uuid` anywhere in generated code is a generator defect. The strong type of Dart is `package:uuid` `UuidValue` in the generated clients and in the OpenTransport.Dart library itself; the library's own `WireUuid` retires, and the type of C# is `System.Guid`. The strict reader refuses every spelling but the canonical lowercase text and the ext, and the writer writes the canonical lowercase text from the 16 bytes however the value was built.
+- Owner words: "It's non-optional. String over the wire but strong types in every client that can represent them." and "it also means that C# gets Guids, of course, not strings, on clients that are generated from the spec file." (relayed by the Orchestrator, 2026-12-01; owner words as relayed). Amended (lock 11) by: "OpenTransport has both Dart and C# client implementations that read the spec JSON file and generate clients from it. Both use UuidValue and Guid respectively automatically as the deserialization types." and "The OpenTransport code should require strong types where the language supports it. Dart and C# do." and, as relayed, strong types for "list/set/map values and keys where the language allows" (relayed by the Orchestrator, 2026-12-01; owner words as relayed).
 - Date: 2026-12-01
 - Ports: `OpenTransport.NET`, `OpenTransport.Dart` and the adopters' generators
-- Guard: `tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType`
+- Guard: `tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType`; `tools/SlotsCheck.Tests::ACSharpOrDartUuidThatIsNotTheOwnersTypeIsReported`; `tools/SlotsCheck.Tests::UuidKeyedMapsAreSpecifiedAndRefusedWhenAnyOtherKeyKindIsUsed`; the vectors `vectors/wire.json` `map.golden.uuid-keys-*`, `map.refuse.uuid-key-*` and `map.refuse.uuid-keys-*`, and `vectors/generator-diagnostics.json` `invalid-map-key.*`
+- Status: LOCKED
+
+### D21. Generated DTOs are immutable
+
+- Decision: every DTO a generator builds from the catalog, the slot table or an OpenAPI document (an object, a closed generic, a case of a union) is an immutable value in every language that can express it (OT-WIRE-408). C#: a `sealed record` (a `record` where inheritance needs it) with init-only properties or positional parameters, `required` where the spec requires a member, collections typed `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `IReadOnlyDictionary<K, V>` or `IReadOnlySet<T>` as the shape needs, over an immutable or read-only backing, no public setter, no mutable field and no default value. Dart: immutable classes with `final` fields and `const` constructors where possible, `@MappableClass` of `dart_mappable` generating `copyWith`, equality, `hashCode` and `toString` (as `swagger_parser` does), with the generated methods limited so that `toMap`, `fromMap` and JSON of `dart_mappable` are not a second serialization form (the wire stays the strict OpenTransport codecs, D10), and collections as unmodifiable lists, sets and maps that throw on mutation. The generator test suites assert that a generated DTO has no public setter, no mutable collection type and no non-final Dart field (`docs/design/generator-requirements.md`). The runtimes' own value types (`UuidValue`, `System.Guid`, the wrappers) are immutable too.
+- Owner words: "All DTOs in all languages that can should be records: on C# IReadOnlyCollection<> (IReadOnlyList/IReadOnlyDictionary as the shape needs) and init-only fields. The same is true for Dart, and in Dart you need to use generators: dart_mappable for copyWith etc., just like swagger_parser. DTOs are always immutable." (relayed by the Orchestrator, 2026-12-01; owner words as relayed)
+- Date: 2026-12-01
+- Ports: the generators of `OpenTransport.NET` (S2) and `OpenTransport.Dart`, and the adopters' generators
+- Guard: `tools/SlotsCheck.Tests::GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt`; the generator test suites of each language repository
 - Status: LOCKED
 
 ## Change records
@@ -257,3 +266,17 @@ that name.
 - Owner instruction: the two sentences quoted under D20 (relayed by the Orchestrator, 2026-12-01).
 - Change: new decision D20 and rule OT-WIRE-407; the wire form of `uuid` is unchanged, so no vector changes. `tools/SlotsCheck` refuses a `uuid` language column whose type is a string type.
 - Evidence: `spec/slots.json` (`uuid` languages), `tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType`.
+
+### C11. Strong types everywhere: Dart UuidValue, uuid map keys
+
+- Date: 2026-12-01
+- Owner instruction: the two sentences quoted under D20 in C10 and, as relayed by the Orchestrator on 2026-12-01: "OpenTransport has both Dart and C# client implementations that read the spec JSON file and generate clients from it. Both use UuidValue and Guid respectively automatically as the deserialization types." and "The OpenTransport code should require strong types where the language supports it. Dart and C# do." together with the ruling "list/set/map values and keys where the language allows" (a strict lowercase-canonical reader that refuses every other spelling, conformance vectors for every refused spelling, and a guard that fails when a generated client holds a string for a uuid slot).
+- Change: D20 amended. The Dart type of `uuid` in `spec/slots.json` is `UuidValue` (`package:uuid`) in the generated clients and in the OpenTransport.Dart library; `WireUuid` and the adapter package retire. `SlotsCheck` requires `System.Guid` for C# and `UuidValue` for Dart exactly, besides refusing a string type in any language. A `map` may have uuid keys (OT-WIRE-513, point P29; MessagePack key `fixext 16` code `0x11`, JSON key the canonical text, strictly ascending by the 16 bytes, which is the order of the texts); any other key kind than string or uuid is refused at generation time (OT-WIRE-514, diagnostic `invalid-map-key`). OT-WIRE-407 covers list elements, map keys and map values, and its test contract is in `docs/design/generator-requirements.md`. The wire form of `uuid` is unchanged; 45 vectors of `wire.json`, 4 of `objects.json` and 9 of `generator-diagnostics.json` are new.
+- Evidence: `vectors/wire.json` (`map.*.uuid-key*`), `vectors/objects.json` (`ref.*.registry-*`), `vectors/generator-diagnostics.json` (`invalid-map-key.*`), `tools/SlotsCheck.Tests::ACSharpOrDartUuidThatIsNotTheOwnersTypeIsReported`.
+
+### C12. Generated DTOs are immutable
+
+- Date: 2026-12-01
+- Owner instruction: the sentences quoted under D21 (relayed by the Orchestrator, 2026-12-01).
+- Change: new decision D21 and rule OT-WIRE-408; the language notes of `list`, `map`, `ref`, `generic` and `union` in `spec/slots.json` name the immutable shapes; the generator test contract is `docs/design/generator-requirements.md`. The wire form does not change, so no vector changes. A C# `IReadOnlySet<T>` has no wire kind (point P30).
+- Evidence: `tools/SlotsCheck.Tests::GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt`.

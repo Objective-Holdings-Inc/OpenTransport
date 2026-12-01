@@ -39,7 +39,7 @@
     { "code": "invalid-utf8", "description": "string bytes that are not well-formed UTF-8" },
     { "code": "unpaired-surrogate", "description": "a writer-side UTF-16 string with an unpaired surrogate" },
     { "code": "duplicate-key", "description": "a key repeated in a map or object" },
-    { "code": "unsorted-key", "description": "map keys not in ascending UTF-8 byte order" },
+    { "code": "unsorted-key", "description": "map keys not in ascending order (UTF-8 bytes of a string key, the 16 bytes of a uuid key)" },
     { "code": "unknown-member", "description": "an object member the type does not declare" },
     { "code": "missing-member", "description": "a declared object member that is absent" },
     { "code": "member-order", "description": "an object member out of the member order (OT-WIRE-523)" },
@@ -508,7 +508,7 @@
       "rules": ["OT-WIRE-012", "OT-WIRE-028", "OT-WIRE-404", "OT-WIRE-405", "OT-WIRE-407"],
       "languages": {
         "csharp": { "type": "System.Guid", "native": true, "note": "TryWriteBytes(bigEndian: true) / new Guid(bytes, bigEndian: true)" },
-        "dart": { "type": "WireUuid", "native": false, "note": "strong type, never a string: the generated app-facing type is package:uuid UuidValue in the adopters' clients and WireUuid (own value type over 16 bytes) in the OpenTransport.Dart library itself; UuidValue reaches the library through the open_transport_uuid_value adapter" },
+        "dart": { "type": "UuidValue", "native": false, "note": "package:uuid UuidValue: the generated clients and the OpenTransport.Dart library itself hold it, the reader accepts ext 0x11 and the canonical lowercase text only, and the writer writes the canonical lowercase text from the 16 bytes however the UuidValue was built" },
         "java": { "type": "java.util.UUID", "native": true },
         "rust": { "type": "Uuid", "native": false, "note": "wrapper over [u8; 16], not a string; crate choice open" },
         "typescript": { "type": "Uuid", "native": false, "note": "branded (nominal) wrapper over the canonical string, not interchangeable with string" }
@@ -659,10 +659,10 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "depth"],
       "writeRefusals": ["depth"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-510", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-408", "OT-WIRE-510", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"],
       "languages": {
-        "csharp": { "type": "IReadOnlyList<T>", "native": true, "note": "T[], List<T>, IReadOnlyCollection<T> also map here" },
-        "dart": { "type": "List<T>", "native": true },
+        "csharp": { "type": "IReadOnlyList<T>", "native": true, "note": "a generated DTO holds IReadOnlyList<T> (IReadOnlyCollection<T> where the shape needs no index) over an immutable or read-only backing (OT-WIRE-408); T[], List<T> and IReadOnlyCollection<T> in a hand-written contract also map here" },
+        "dart": { "type": "List<T>", "native": true, "note": "a generated DTO holds an unmodifiable list that throws on mutation (OT-WIRE-408)" },
         "java": { "type": "java.util.List<T>", "native": true },
         "rust": { "type": "Vec<T>", "native": true },
         "typescript": { "type": "T[]", "native": true }
@@ -674,22 +674,22 @@
       "id": "map",
       "category": "structural",
       "status": "stable",
-      "catalog": { "typeExpr": "map" },
-      "msgpack": { "family": "map", "encoding": "shortest-header-str-keys-sorted" },
+      "catalog": { "typeExpr": "map", "keyKinds": ["string", "uuid"] },
+      "msgpack": { "family": "map", "encoding": "shortest-header-sorted-keys" },
       "json": { "token": "object", "text": "json-object-sorted-keys" },
-      "valueSet": { "keys": "string, unique, ascending UTF-8 byte order" },
-      "readRefusals": ["wrong-type", "under-read", "non-shortest", "duplicate-key", "unsorted-key", "non-canonical-text", "invalid-utf8", "depth"],
+      "valueSet": { "keys": "string (unique, ascending UTF-8 byte order) or uuid (unique, ascending by the 16 bytes, which is the order of the canonical texts)" },
+      "readRefusals": ["wrong-type", "under-read", "non-shortest", "ext-mismatch", "length", "duplicate-key", "unsorted-key", "non-canonical-text", "invalid-utf8", "depth"],
       "writeRefusals": ["depth"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-021", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-021", "OT-WIRE-408", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-513", "OT-WIRE-514", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"],
       "languages": {
-        "csharp": { "type": "IReadOnlyDictionary<string, V>", "native": true, "note": "Dictionary<string, V> also maps here; the writer sorts" },
-        "dart": { "type": "Map<String, V>", "native": true },
-        "java": { "type": "java.util.Map<String, V>", "native": true },
-        "rust": { "type": "BTreeMap<String, V>", "native": true, "note": "ordered by bytes, which matches the wire order" },
-        "typescript": { "type": "Map<string, V>", "native": true }
+        "csharp": { "type": "IReadOnlyDictionary<K, V>", "native": true, "note": "K is string or System.Guid (never a string for a uuid key, OT-WIRE-407); generated DTOs hold it over a read-only or immutable backing (OT-WIRE-408); Dictionary<K, V> in a hand-written contract also maps here; the writer sorts" },
+        "dart": { "type": "Map<K, V>", "native": true, "note": "K is String or UuidValue (package:uuid), never a String for a uuid key; generated DTOs hold an unmodifiable map that throws on mutation (OT-WIRE-408)" },
+        "java": { "type": "java.util.Map<K, V>", "native": true, "note": "K is String or java.util.UUID; unmodifiable in a generated DTO (OT-WIRE-408)" },
+        "rust": { "type": "BTreeMap<K, V>", "native": true, "note": "K is String or Uuid; ordered by bytes, which matches the wire order for both key kinds" },
+        "typescript": { "type": "Map<K, V>", "native": true, "note": "K is string or Uuid (the branded wrapper)" }
       },
-      "openapi": { "schema": { "type": "object", "additionalProperties": { "$slot": "value" }, "x-opentransport-kind": "map" } },
+      "openapi": { "schema": { "type": "object", "additionalProperties": { "$slot": "value" }, "x-opentransport-kind": "map" }, "notes": "a map with uuid keys adds propertyNames with the pattern of the uuid row" },
       "vectors": ["wire.json", "objects.json"]
     },
     {
@@ -700,13 +700,13 @@
       "msgpack": { "family": "array", "encoding": "one-item-per-member-position-order" },
       "json": { "token": "object", "text": "json-object-position-order" },
       "valueSet": { "members": "every declared member, in position order (OT-WIRE-523), exact case-sensitive names" },
-      "readRefusals": ["wrong-type", "under-read", "non-shortest", "ext-mismatch", "unknown-member", "missing-member", "member-order", "duplicate-key", "escaped-name", "depth"],
+      "readRefusals": ["wrong-type", "under-read", "non-shortest", "ext-mismatch", "non-canonical-text", "unknown-member", "missing-member", "member-order", "duplicate-key", "unsorted-key", "escaped-name", "depth"],
       "writeRefusals": ["null-not-allowed", "depth"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-023", "OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526", "OT-WIRE-527", "OT-WIRE-528", "OT-WIRE-551", "OT-WIRE-552", "OT-WIRE-600", "OT-WIRE-604"],
+      "rules": ["OT-WIRE-023", "OT-WIRE-408", "OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526", "OT-WIRE-527", "OT-WIRE-528", "OT-WIRE-551", "OT-WIRE-552", "OT-WIRE-600", "OT-WIRE-604"],
       "languages": {
-        "csharp": { "type": "sealed [DataContract] record or class", "native": true },
-        "dart": { "type": "generated class", "native": true },
+        "csharp": { "type": "sealed [DataContract] record or class", "native": true, "note": "a generated DTO is a sealed record (a record where inheritance needs it) with init-only properties, required where every member must be given (OT-WIRE-551), no public setter and no mutable field (OT-WIRE-408)" },
+        "dart": { "type": "generated class", "native": true, "note": "a generated DTO is an immutable class: final fields, a const constructor where possible, @MappableClass (dart_mappable) with generateMethods limited to copy, equals and stringify; no toMap, fromMap or JSON of its own, the wire stays the strict codecs (OT-WIRE-408)" },
         "java": { "type": "generated record", "native": true },
         "rust": { "type": "generated struct", "native": true },
         "typescript": { "type": "generated interface", "native": true }
@@ -725,10 +725,10 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "unknown-member", "missing-member", "member-order", "duplicate-key", "escaped-name", "depth"],
       "writeRefusals": ["null-not-allowed"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526"],
+      "rules": ["OT-WIRE-408", "OT-WIRE-520", "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526"],
       "languages": {
-        "csharp": { "type": "closed generic [DataContract] type", "native": true },
-        "dart": { "type": "generic class", "native": true },
+        "csharp": { "type": "closed generic [DataContract] type", "native": true, "note": "a generated closed generic DTO is a sealed record as for ref (OT-WIRE-408)" },
+        "dart": { "type": "generic class", "native": true, "note": "an immutable generic class as for ref (OT-WIRE-408)" },
         "java": { "type": "generic record", "native": true },
         "rust": { "type": "generic struct", "native": true },
         "typescript": { "type": "generic interface", "native": true }
@@ -747,10 +747,10 @@
       "readRefusals": ["wrong-type", "under-read", "union-tag", "unknown-member", "missing-member", "member-order", "duplicate-key", "escaped-name", "depth"],
       "writeRefusals": ["null-not-allowed", "depth"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-523", "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-604"],
+      "rules": ["OT-WIRE-408", "OT-WIRE-523", "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-604"],
       "languages": {
-        "csharp": { "type": "abstract [DataContract] base with [KnownType] cases", "native": true },
-        "dart": { "type": "sealed class + subclasses", "native": true },
+        "csharp": { "type": "abstract [DataContract] base with [KnownType] cases", "native": true, "note": "a generated union is an abstract record base with sealed record cases as for ref (OT-WIRE-408)" },
+        "dart": { "type": "sealed class + subclasses", "native": true, "note": "a sealed class with immutable cases as for ref (OT-WIRE-408)" },
         "java": { "type": "sealed interface + records", "native": true },
         "rust": { "type": "enum with struct variants", "native": true },
         "typescript": { "type": "discriminated union", "native": true }

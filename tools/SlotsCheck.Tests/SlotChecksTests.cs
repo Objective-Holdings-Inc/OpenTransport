@@ -212,6 +212,17 @@ internal sealed class SlotChecksTests
             }
         }
 
+        // the owner fixed the type of the two languages that have one (design lock D20, change record C11)
+        if ((string?)languages["csharp"]?["type"] != "System.Guid")
+        {
+            problems.Add("csharp does not hold a uuid as System.Guid");
+        }
+
+        if ((string?)languages["dart"]?["type"] != "UuidValue")
+        {
+            problems.Add("dart does not hold a uuid as UuidValue (package:uuid)");
+        }
+
         var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
         var elsewhere = manifest["coveredElsewhere"]!
             .AsArray()
@@ -253,6 +264,206 @@ internal sealed class SlotChecksTests
             .Contains(
                 $"kind 'uuid' holds '{type}' in {language}, which is a string type or no type; a uuid is a strong type in every language (OT-WIRE-407)"
             );
+    }
+
+    [Test]
+    [Arguments("csharp", "Guid", "System.Guid")]
+    [Arguments("csharp", "byte[]", "System.Guid")]
+    [Arguments("dart", "WireUuid", "UuidValue")]
+    [Arguments("dart", "Uint8List", "UuidValue")]
+    public async Task ACSharpOrDartUuidThatIsNotTheOwnersTypeIsReported(
+        string language,
+        string type,
+        string required
+    )
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "uuid")["languages"]![language]!["type"] = type
+        );
+
+        await Assert
+            .That(Joined(findings))
+            .Contains(
+                $"kind 'uuid' holds '{type}' in {language}, but the strong type of {language} is '{required}' (OT-WIRE-407, design lock D20)"
+            );
+    }
+
+    [Test]
+    public async Task AMapKeyKindOtherThanStringAndUuidInTheSlotTableIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "map")["catalog"]!["keyKinds"]!.AsArray().Add("int32")
+        );
+
+        await Assert.That(Joined(findings)).Contains("does not match its schema");
+    }
+
+    [Test]
+    public async Task AMapThatDropsTheUuidKeyKindIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+        {
+            var keys = Kind(slots, "map")["catalog"]!["keyKinds"]!.AsArray();
+            keys.RemoveAt(1);
+        });
+
+        await Assert
+            .That(Joined(findings))
+            .Contains("kind 'map' must list the key kinds string and uuid in catalog.keyKinds");
+    }
+
+    [Test]
+    public async Task UuidKeyedMapsAreSpecifiedAndRefusedWhenAnyOtherKeyKindIsUsed()
+    {
+        var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
+        var diagnostics = manifest["diagnostics"]!.AsArray().Single()!;
+        var cited = JsonNode.Parse(Repository.DiagnosticsJson)!["cases"]!
+            .AsArray()
+            .Where(c => (string?)c!["diagnostic"] == "invalid-map-key")
+            .ToList();
+        var wireCases = JsonNode.Parse(Repository.VectorFiles["wire.json"])!["cases"]!.AsArray();
+        var keyed = wireCases
+            .Where(c =>
+                ((string?)c!["slot"] ?? string.Empty).StartsWith(
+                    "map<uuid,",
+                    StringComparison.Ordinal
+                )
+            )
+            .ToList();
+        var problems = new List<string>();
+        foreach (var rule in new[] { "OT-WIRE-513", "OT-WIRE-514" })
+        {
+            if (!Repository.ProtocolMarkdown.Contains($"**{rule}.**", StringComparison.Ordinal))
+            {
+                problems.Add($"protocol.md does not define {rule}");
+            }
+        }
+
+        if (!diagnostics["covers"]!.AsArray().Any(r => (string?)r == "OT-WIRE-514"))
+        {
+            problems.Add("the diagnostics file does not list OT-WIRE-514");
+        }
+
+        if (cited.Count < 5)
+        {
+            problems.Add($"only {cited.Count} invalid-map-key diagnostics");
+        }
+
+        // every refused spelling of a uuid key reaches non-canonical-text (JSON) or wrong-type, ext-mismatch, length
+        // or null-not-allowed (MessagePack), and the order faults are duplicate-key and unsorted-key
+        var reasons = keyed
+            .Where(c => (string?)c!["expect"] == "refuse")
+            .Select(c => (string)c!["reason"]!)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (
+            var reason in new[]
+            {
+                "non-canonical-text",
+                "wrong-type",
+                "ext-mismatch",
+                "length",
+                "under-read",
+                "null-not-allowed",
+                "duplicate-key",
+                "unsorted-key",
+                "non-shortest",
+                "syntax",
+            }
+        )
+        {
+            if (!reasons.Contains(reason))
+            {
+                problems.Add($"no uuid-keyed map vector is refused with {reason}");
+            }
+        }
+
+        await Assert.That(Joined(problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt()
+    {
+        var root =
+            SpecSet.FindRoot(AppContext.BaseDirectory)
+            ?? throw new InvalidOperationException("no spec/slots.json above the test binary");
+        var contract = await System
+            .IO.File.ReadAllTextAsync(
+                System.IO.Path.Combine(root, "docs", "design", "generator-requirements.md")
+            )
+            .ConfigureAwait(false);
+        var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
+        var elsewhere = manifest["coveredElsewhere"]!
+            .AsArray()
+            .ToDictionary(
+                e => (string)e!["rule"]!,
+                e => (string)e!["where"]!,
+                StringComparer.Ordinal
+            );
+        var problems = new List<string>();
+        foreach (var rule in new[] { "OT-WIRE-407", "OT-WIRE-408" })
+        {
+            if (!elsewhere.TryGetValue(rule, out var where))
+            {
+                problems.Add($"the manifest does not list {rule} as covered elsewhere");
+            }
+            else if (!where.Contains("generator-requirements.md", StringComparison.Ordinal))
+            {
+                problems.Add($"the manifest guard of {rule} does not name the generator contract");
+            }
+
+            if (!contract.Contains($"## {rule}", StringComparison.Ordinal))
+            {
+                problems.Add($"docs/design/generator-requirements.md has no section for {rule}");
+            }
+        }
+
+        foreach (
+            var assertion in new[]
+            {
+                "no string-typed uuid",
+                "no public setter",
+                "no mutable collection type",
+                "no non-final field",
+                "generator test suites assert it",
+            }
+        )
+        {
+            if (!contract.Contains(assertion, StringComparison.Ordinal))
+            {
+                problems.Add($"the generator contract does not state '{assertion}'");
+            }
+        }
+
+        await Assert.That(Joined(problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task ADtoKindThatDoesNotSayHowItIsHeldImmutablyIsReported()
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "ref")["languages"]!["dart"]!["note"] = "a generated class"
+        );
+
+        await Assert
+            .That(Joined(findings))
+            .Contains("kind 'ref' says nothing in dart of how a generated DTO holds it immutably");
+    }
+
+    [Test]
+    public async Task ARuleThatLeavesOutTheImmutabilityRequirementIsReported()
+    {
+        var set = Repository with
+        {
+            ProtocolMarkdown = Repository.ProtocolMarkdown.Replace(
+                "no public setter",
+                "a setter is fine",
+                StringComparison.Ordinal
+            ),
+        };
+
+        await Assert
+            .That(Joined(SlotChecks.Run(set)))
+            .Contains("OT-WIRE-408 does not say 'no public setter'");
     }
 
     [Test]

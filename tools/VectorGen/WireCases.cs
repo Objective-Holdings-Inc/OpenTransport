@@ -19,6 +19,7 @@ internal static class WireCases
         Times(b, cases);
         Lists(b, cases);
         Maps(b, cases);
+        UuidKeyedMaps(b, cases);
         HeaderBoundaryCases.Add(b, cases);
         Nullables(b, cases);
         DepthCases.AddWire(b, cases);
@@ -767,6 +768,421 @@ internal static class WireCases
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-511"),
                 slot: "map<int32>"
+            )
+        );
+    }
+
+    /// <summary>
+    /// OT-WIRE-513: a map whose keys are uuids. MessagePack keys are fixext 16 code 0x11, JSON keys the canonical
+    /// text, and the entries are strictly ascending by the 16 bytes, which is also the order of the canonical texts.
+    /// </summary>
+    private static void UuidKeyedMaps(Builder b, List<Case> cases)
+    {
+        const string SLOT = "map<uuid,int32>";
+        const string NIL = "00000000-0000-0000-0000-000000000000";
+        const string ONE = "00000000-0000-0000-0000-000000000001";
+        const string V7 = "01934f3c-8a2b-7c4d-9e1f-0a1b2c3d4e5f";
+        const string V4 = "123e4567-e89b-42d3-a456-426614174000";
+        const string MAX_SIGNED = "7fffffff-ffff-ffff-ffff-ffffffffffff";
+        const string MIN_NEGATIVE = "80000000-0000-0000-0000-000000000000";
+        const string MAX = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+        var golden = R("OT-WIRE-404", "OT-WIRE-405", "OT-WIRE-513");
+        var order = R("OT-WIRE-512", "OT-WIRE-513");
+        string Key(string uuid) =>
+            "d811" + uuid.Replace("-", string.Empty, System.StringComparison.Ordinal);
+        var zero16 = new string('0', 32);
+
+        cases.Add(b.Golden("map", "uuid-keys-empty", Members(), golden, slot: SLOT));
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-two",
+                Members((NIL, Int(1)), (V4, Int(2))),
+                golden,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-bytes-above-0x7f-sort-last",
+                Members(
+                    (NIL, Int(1)),
+                    (ONE, Int(2)),
+                    (V7, Int(3)),
+                    (V4, Int(4)),
+                    (MAX_SIGNED, Int(5)),
+                    (MIN_NEGATIVE, Int(6)),
+                    (MAX, Int(7))
+                ),
+                order,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-digit-before-letter",
+                Members(
+                    ("00000000-0000-0000-0000-000000000009", Int(1)),
+                    ("00000000-0000-0000-0000-00000000000a", Int(2)),
+                    ("00000000-0000-0000-0000-000000000010", Int(3))
+                ),
+                order,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-map16-header-16-entries",
+                Members([
+                    .. Enumerable
+                        .Range(0, 16)
+                        .Select(i =>
+                            (
+                                "00000000-0000-0000-0000-0000000000"
+                                    + i.ToString(
+                                        "x2",
+                                        System.Globalization.CultureInfo.InvariantCulture
+                                    ),
+                                (V)Int(i)
+                            )
+                        ),
+                ]),
+                R("OT-WIRE-011", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-and-uuid-values",
+                Members((NIL, T(V4)), (V4, T(NIL))),
+                golden,
+                slot: "map<uuid,uuid>"
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-nested-map",
+                Members((NIL, Members((ONE, Int(1)))), (V4, Members())),
+                golden,
+                slot: "map<uuid,map<uuid,int32>>"
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "uuid-keys-in-list",
+                Items(Members((V4, T("a"))), Members()),
+                golden,
+                slot: "list<map<uuid,string>>"
+            )
+        );
+        cases.Add(
+            b.Golden(
+                "map",
+                "string-keys-hold-uppercase-uuid-text-as-plain-text",
+                Members(("123E4567-E89B-42D3-A456-426614174000", Int(1))),
+                R("OT-WIRE-511"),
+                slot: "map<int32>"
+            )
+        );
+
+        // MessagePack: the key token
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-str-form",
+                "81d924" + Hex.OfText(V4) + "01",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-404", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-other-ext-code",
+                "81d812" + zero16 + "01",
+                "ext-mismatch",
+                R("OT-WIRE-012", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-retired-ext-code",
+                "81d810" + zero16 + "01",
+                "ext-mismatch",
+                R("OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-fixext-8-width",
+                "81d711" + new string('0', 16) + "01",
+                "length",
+                R("OT-WIRE-012", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-timestamp-ext",
+                "81d6ff00000000" + "01",
+                "ext-mismatch",
+                R("OT-WIRE-010", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-ext8-format",
+                "81c71011" + zero16 + "01",
+                "ext-mismatch",
+                R("OT-WIRE-010", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-under-read",
+                "81d811" + new string('0', 30),
+                "under-read",
+                R("OT-WIRE-003", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-integer",
+                "810101",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-nil",
+                "81c001",
+                "null-not-allowed",
+                R("OT-WIRE-007", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-bin",
+                "81c410" + zero16 + "01",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-ext-key-in-a-string-keyed-map",
+                "81d811" + zero16 + "01",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-511"),
+                slot: "map<int32>"
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keyed-array-for-map",
+                "90",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-map16-header-for-one-entry",
+                "de0001" + Key(V4) + "01",
+                "non-shortest",
+                R("OT-WIRE-011", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+
+        // MessagePack: the order of the keys
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-duplicate-msgpack",
+                "82" + Key(V4) + "01" + Key(V4) + "02",
+                "duplicate-key",
+                R("OT-WIRE-021", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-out-of-order-msgpack",
+                "82" + Key(V4) + "01" + Key(NIL) + "02",
+                "unsorted-key",
+                order,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-repeated-not-adjacent-msgpack",
+                "83" + Key(NIL) + "01" + Key(V4) + "02" + Key(NIL) + "03",
+                "unsorted-key",
+                order,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-byte-above-0x7f-before-below-msgpack",
+                "82" + Key(MIN_NEGATIVE) + "01" + Key(MAX_SIGNED) + "02",
+                "unsorted-key",
+                order,
+                slot: SLOT
+            )
+        );
+
+        // JSON: the key text
+        (string Name, string Text)[] spellings =
+        [
+            ("uppercase", "123E4567-E89B-42D3-A456-426614174000"),
+            ("braces", "{123e4567-e89b-42d3-a456-426614174000}"),
+            ("no-hyphens", "123e4567e89b42d3a456426614174000"),
+            ("urn-prefix", "urn:uuid:123e4567-e89b-42d3-a456-426614174000"),
+            ("hyphens-misplaced", "123e45-67e89b-42d3-a456-426614174000"),
+            ("non-hex-character-g", "123e4567-e89b-42d3-a456-42661417400g"),
+            ("thirty-five-characters", "123e4567-e89b-42d3-a456-42661417400"),
+            ("thirty-seven-characters", "123e4567-e89b-42d3-a456-4266141740000"),
+            ("one-uppercase-hex-digit", "123e4567-e89b-42d3-a456-42661417400A"),
+            ("empty", string.Empty),
+        ];
+        foreach (var (name, text) in spellings)
+        {
+            cases.Add(
+                b.RefuseJs(
+                    "map",
+                    "uuid-key-" + name,
+                    "{\"" + text + "\":1}",
+                    "non-canonical-text",
+                    R("OT-WIRE-405", "OT-WIRE-513"),
+                    slot: SLOT
+                )
+            );
+        }
+
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-escape-in-text",
+                "{\"123e4567-e89b-42d3-a456-42661417400\\u0030\":1}",
+                "non-canonical-text",
+                R("OT-WIRE-028", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-judged-before-its-order",
+                "{\"" + MAX + "\":1,\"00000000-0000-0000-0000-00000000000A\":2}",
+                "non-canonical-text",
+                R("OT-WIRE-405", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-integer-json",
+                "{1:2}",
+                "syntax",
+                R("OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-null-json",
+                "{null:1}",
+                "syntax",
+                R("OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-keyed-array-for-object",
+                "[]",
+                "wrong-type",
+                R("OT-WIRE-002", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+
+        // JSON: the order of the keys
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-keys-duplicate-json",
+                "{\"" + V4 + "\":1,\"" + V4 + "\":2}",
+                "duplicate-key",
+                R("OT-WIRE-021", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-keys-out-of-order-json",
+                "{\"" + V4 + "\":1,\"" + NIL + "\":2}",
+                "unsorted-key",
+                order,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-keys-repeated-not-adjacent-json",
+                "{\"" + NIL + "\":1,\"" + V4 + "\":2,\"" + NIL + "\":3}",
+                "unsorted-key",
+                order,
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-keys-byte-above-0x7f-before-below-json",
+                "{\"" + MIN_NEGATIVE + "\":1,\"" + MAX_SIGNED + "\":2}",
+                "unsorted-key",
+                order,
+                slot: SLOT
             )
         );
     }

@@ -55,6 +55,15 @@ internal static partial class SlotChecks
         "System.String",
     };
 
+    /// <summary>The exact strong type of the languages whose type the owner fixed (design lock D20, change record C11).</summary>
+    private static readonly Dictionary<string, string> RequiredUuidTypes = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["csharp"] = "System.Guid",
+        ["dart"] = "UuidValue",
+    };
+
     /// <summary>Runs every check.</summary>
     public static IReadOnlyList<string> Run(SpecSet set)
     {
@@ -236,10 +245,15 @@ internal static partial class SlotChecks
         }
 
         CheckUuidIsStronglyTyped(kinds, findings);
+        CheckMapKeys(kinds, findings);
+        CheckImmutableDtos(kinds, protocolMarkdown, findings);
         return kinds;
     }
 
-    /// <summary>OT-WIRE-407: no language holds a uuid as a string.</summary>
+    /// <summary>
+    /// OT-WIRE-407 and design lock D20: no language holds a uuid as a string, and the two languages with a strong
+    /// type that the owner named hold exactly that type: <c>System.Guid</c> in C# and <c>UuidValue</c> (package:uuid) in Dart.
+    /// </summary>
     private static void CheckUuidIsStronglyTyped(
         Dictionary<string, JsonObject> kinds,
         List<string> findings
@@ -259,6 +273,101 @@ internal static partial class SlotChecks
                 findings.Add(
                     $"{SLOTS}: kind 'uuid' holds '{type}' in {language}, which is a string type or no type; a uuid is a strong type in every language (OT-WIRE-407)"
                 );
+            }
+            else if (RequiredUuidTypes.TryGetValue(language, out var required) && type != required)
+            {
+                findings.Add(
+                    $"{SLOTS}: kind 'uuid' holds '{type}' in {language}, but the strong type of {language} is '{required}' (OT-WIRE-407, design lock D20)"
+                );
+            }
+        }
+    }
+
+    /// <summary>OT-WIRE-511, 513 and 514: a map key is a string or a uuid, and the slot table says so.</summary>
+    private static void CheckMapKeys(Dictionary<string, JsonObject> kinds, List<string> findings)
+    {
+        if (!kinds.TryGetValue("map", out var map))
+        {
+            findings.Add($"{SLOTS}: there is no kind 'map'");
+            return;
+        }
+
+        var keyKinds = Strings(map["catalog"]!["keyKinds"]?.AsArray() ?? [])
+            .Order(StringComparer.Ordinal);
+        if (!keyKinds.SequenceEqual(["string", "uuid"], StringComparer.Ordinal))
+        {
+            findings.Add(
+                $"{SLOTS}: kind 'map' must list the key kinds string and uuid in catalog.keyKinds (OT-WIRE-511, 513)"
+            );
+        }
+
+        foreach (var rule in new[] { "OT-WIRE-513", "OT-WIRE-514" })
+        {
+            if (!Strings(map["rules"]!.AsArray()).Contains(rule, StringComparer.Ordinal))
+            {
+                findings.Add($"{SLOTS}: kind 'map' does not cite {rule}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// OT-WIRE-408 and design lock D21: the structural kinds a generated DTO is made of cite the rule, and the C# and
+    /// Dart columns say how they are held, immutably. The text of the rule names what the generator tests assert.
+    /// </summary>
+    private static void CheckImmutableDtos(
+        Dictionary<string, JsonObject> kinds,
+        string protocolMarkdown,
+        List<string> findings
+    )
+    {
+        foreach (var id in new[] { "list", "map", "ref", "generic", "union" })
+        {
+            if (!kinds.TryGetValue(id, out var kind))
+            {
+                continue;
+            }
+
+            if (!Strings(kind["rules"]!.AsArray()).Contains("OT-WIRE-408", StringComparer.Ordinal))
+            {
+                findings.Add($"{SLOTS}: kind '{id}' does not cite OT-WIRE-408");
+            }
+
+            foreach (var language in new[] { "csharp", "dart" })
+            {
+                var note = (string?)kind["languages"]![language]!["note"] ?? string.Empty;
+                if (!note.Contains("OT-WIRE-408", StringComparison.Ordinal))
+                {
+                    findings.Add(
+                        $"{SLOTS}: kind '{id}' says nothing in {language} of how a generated DTO holds it immutably (OT-WIRE-408)"
+                    );
+                }
+            }
+        }
+
+        var start = protocolMarkdown.IndexOf("**OT-WIRE-408.**", StringComparison.Ordinal);
+        if (start < 0)
+        {
+            findings.Add($"{PROTOCOL}: OT-WIRE-408 (generated DTOs are immutable) is not defined");
+            return;
+        }
+
+        var end = protocolMarkdown.IndexOf("- **OT-WIRE-", start + 1, StringComparison.Ordinal);
+        var text = protocolMarkdown[start..(end < 0 ? protocolMarkdown.Length : end)];
+        foreach (
+            var phrase in new[]
+            {
+                "immutable",
+                "no public setter",
+                "no mutable field",
+                "read-only",
+                "throws",
+                "no other serializer",
+            }
+        )
+        {
+            if (!text.Contains(phrase, StringComparison.Ordinal))
+            {
+                findings.Add($"{PROTOCOL}: OT-WIRE-408 does not say '{phrase}'");
             }
         }
     }

@@ -179,6 +179,22 @@
       ]
     },
     {
+      "name": "Registry",
+      "entry": "object",
+      "members": [
+        {
+          "name": "size",
+          "type": "int32",
+          "position": 1
+        },
+        {
+          "name": "byId",
+          "type": "map\u003Cuuid,string\u003E",
+          "position": 0
+        }
+      ]
+    },
+    {
       "name": "Wide16",
       "entry": "object",
       "members": [

@@ -101,7 +101,7 @@
       "guards": ["golden-and-refusal", "json-value-key-order", "member-order", "positional"],
       "covers": [
         "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-006", "OT-WIRE-007", "OT-WIRE-011", "OT-WIRE-012", "OT-WIRE-020", "OT-WIRE-021",
-        "OT-WIRE-023", "OT-WIRE-027", "OT-WIRE-103", "OT-WIRE-201", "OT-WIRE-500", "OT-WIRE-501", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-520",
+        "OT-WIRE-023", "OT-WIRE-027", "OT-WIRE-103", "OT-WIRE-201", "OT-WIRE-500", "OT-WIRE-501", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-513", "OT-WIRE-520",
         "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526", "OT-WIRE-527",
         "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-542", "OT-WIRE-550", "OT-WIRE-551",
         "OT-WIRE-552", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"
@@ -109,7 +109,7 @@
       "planned": [
         { "kind": "enum", "golden": 3, "refuse": 3, "write": 1 },
         { "kind": "flags", "golden": 3, "refuse": 3, "write": 0 },
-        { "kind": "ref", "golden": 13, "refuse": 40, "write": 2 },
+        { "kind": "ref", "golden": 14, "refuse": 43, "write": 2 },
         { "kind": "generic", "golden": 4, "refuse": 3, "write": 0 },
         { "kind": "union", "golden": 5, "refuse": 20, "write": 1 },
         { "kind": "json", "golden": 17, "refuse": 44, "write": 18 },
@@ -118,7 +118,7 @@
     },
     {
       "file": "wire.json",
-      "holds": "booleans, strings, bytes, uuid, dates and times, lists, maps, nullable",
+      "holds": "booleans, strings, bytes, uuid, dates and times, lists, maps (string and uuid keys), nullable",
       "status": "complete",
       "families": "the non-numeric scalars, dates and times, collections, the MessagePack and JSON envelope rules and the limits",
       "guards": ["refusal-vectors"],
@@ -128,7 +128,7 @@
         "OT-WIRE-015", "OT-WIRE-020", "OT-WIRE-021", "OT-WIRE-022", "OT-WIRE-024", "OT-WIRE-026",
         "OT-WIRE-027", "OT-WIRE-028", "OT-WIRE-400", "OT-WIRE-401", "OT-WIRE-402", "OT-WIRE-403",
         "OT-WIRE-404", "OT-WIRE-405", "OT-WIRE-406", "OT-WIRE-410", "OT-WIRE-411", "OT-WIRE-412",
-        "OT-WIRE-413", "OT-WIRE-414", "OT-WIRE-415", "OT-WIRE-510", "OT-WIRE-511", "OT-WIRE-512",
+        "OT-WIRE-413", "OT-WIRE-414", "OT-WIRE-415", "OT-WIRE-510", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-513",
         "OT-WIRE-550", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"
       ],
       "planned": [
@@ -140,22 +140,23 @@
         { "kind": "date", "golden": 5, "refuse": 10, "write": 0 },
         { "kind": "time", "golden": 4, "refuse": 7, "write": 1 },
         { "kind": "list", "golden": 5, "refuse": 20, "write": 3 },
-        { "kind": "map", "golden": 8, "refuse": 37, "write": 3 },
+        { "kind": "map", "golden": 17, "refuse": 73, "write": 3 },
         { "kind": "nullable", "golden": 2, "refuse": 2, "write": 0 }
       ]
     }
   ],
   "coveredElsewhere": [
     { "rule": "OT-WIRE-602", "where": "conformance/scenarios (planned limits scenario)", "why": "the 16 MiB body ceiling is a frame-level limit; a vector file cannot hold a body that size" },
-    { "rule": "OT-WIRE-407", "where": "tools/SlotsCheck (the uuid language column) and tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType; generator conformance in each language repository", "why": "the type a generated client exposes is a property of generated code, not of a value on the wire; the wire form is covered by OT-WIRE-404 and 405" },
+    { "rule": "OT-WIRE-407", "where": "tools/SlotsCheck (the uuid language column: System.Guid and UuidValue exactly, never a string) and tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType; the generator test contract in docs/design/generator-requirements.md, asserted by each language's generator tests", "why": "the type a generated client exposes is a property of generated code, not of a value on the wire; the wire form is covered by OT-WIRE-404, 405 and 513" },
+    { "rule": "OT-WIRE-408", "where": "tools/SlotsCheck (the language notes of list, map, ref, generic and union, and the text of the rule) and tools/SlotsCheck.Tests::GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt; the generator test contract in docs/design/generator-requirements.md, asserted by each language's generator tests", "why": "the shape of a generated DTO is a property of generated code, not of a value on the wire; the wire form does not change" },
     { "rule": "OT-WIRE-528", "where": "catalog drift guard (planned slice S3, CatalogBreakingDiff)", "why": "stability within a catalog major is a property of two catalogs, not of a value on the wire" }
   ],
   "diagnostics": [
     {
       "file": "generator-diagnostics.json",
-      "holds": "what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, and union case ids)",
-      "covers": ["OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-527"],
-      "cases": 21
+      "holds": "what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids)",
+      "covers": ["OT-WIRE-514", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-527"],
+      "cases": 30
     }
   ]
 }

@@ -1,0 +1,68 @@
+# Generator requirements (OT-WIRE-407 and OT-WIRE-408)
+
+Status: binding contract for every generator built from the catalog, the slot table or an OpenAPI
+document (the .NET generator, the Dart generator and the adopters' generators). The rules are in
+`spec/protocol.md` section 4.8; the design lock decisions are D20 (strong types) and D21 (immutable
+DTOs). A rule about generated code is not a property of a value on the wire, so no vector file holds
+it. `conformance/scenarios` holds transport scenarios only, so this file is the place where the
+generator requirements are written down until a scenario format for generators exists. The checks
+that can run at the spec level are in `tools/SlotsCheck` (the language columns of `spec/slots.json`
+and the text of the rules); the checks on generated code are tests of each generator, listed below.
+
+Each generator keeps a test suite that generates code from a fixture catalog (the fixture of
+`vectors/fixture.opentransport.json` has a uuid member, a uuid-keyed map, a list, a closed generic
+and a union) and asserts every line below on the generated code or on the types it builds. A line
+that fails is a defect of the generator, never a reason to relax the line.
+
+## OT-WIRE-407
+
+A uuid is a strong type in every generated client. The generator test suites assert it.
+
+- The generated code has no string-typed uuid: not as a member, a parameter, a return value, a list
+  element, a map key or a map value, and not inside a closed generic, a union case, a nullable or a
+  nested collection.
+- The type is the one the `uuid` row of `spec/slots.json` names for the language: `System.Guid` in
+  C#, `UuidValue` of `package:uuid` in Dart. The Java, Rust and TypeScript generators use their
+  rows (`java.util.UUID`, a `Uuid` wrapper over the 16 bytes, a branded `Uuid`).
+- The reader of the generated client parses the JSON, path or query text at the boundary with the
+  grammar of OT-WIRE-405 and refuses every other spelling (`non-canonical-text`): uppercase hex,
+  braces, no hyphens, a `urn:uuid:` prefix, misplaced hyphens, a non-hex character, 35 and 37
+  characters, an escape. It never maps one to null or a default. Every refused spelling of
+  `vectors/wire.json` (the `uuid.refuse.*` and `map.refuse.uuid-key-*` cases) is a test of the
+  generated reader.
+- A map key of the kind `uuid` is the strong type too (`IReadOnlyDictionary<System.Guid, V>`,
+  `Map<UuidValue, V>`), and the generator refuses a map key of any other kind than `string` or
+  `uuid` at generation time (`invalid-map-key`, OT-WIRE-514,
+  `vectors/generator-diagnostics.json`).
+- The writer writes the canonical lowercase text from the 16 bytes (OT-WIRE-405) and the ext of
+  OT-WIRE-404, however the value was built.
+
+## OT-WIRE-408
+
+Generated DTOs are immutable. The generator test suites assert it.
+
+- A generated DTO has no public setter and no mutable field. In C# every property is init-only
+  (`init`), the type is a `sealed record` (a `record` where inheritance needs it), and a member the
+  catalog requires is `required`; there is no public field and no `set`. In Dart every field is
+  `final`: there is no non-final field.
+- A generated DTO has no mutable collection type: a `list` member is a read-only list or collection
+  type (C#: `IReadOnlyList<T>`, or `IReadOnlyCollection<T>` where the shape needs no index) and a
+  `map` member is a read-only dictionary type (C#: `IReadOnlyDictionary<K, V>`; a set type
+  `IReadOnlySet<T>` is for a shape that needs it, point P30); the backing is an immutable or
+  read-only collection. In Dart the lists, sets and maps of a DTO are unmodifiable and throw when
+  something tries to change them. A test mutates each collection member through every route the
+  language offers (a cast to the mutable interface, `add`, `remove`, `clear`, an index assignment)
+  and expects an exception or a compile error.
+- A generated DTO has no default value for a member (OT-WIRE-552): the constructor takes every
+  member, a nullable member included.
+- In Dart a DTO is an immutable class with `final` fields, a `const` constructor where the members
+  allow it, and `@MappableClass` of `dart_mappable`, with the methods it generates limited to
+  `copyWith`, equality, `hashCode` and `toString`. Its own `toMap`, `fromMap` and JSON methods are
+  not generated, because they would be a second serialization form (design lock D10): the wire
+  stays the strict OpenTransport codecs. A test checks that the generated class has no such method.
+- Equality of two DTOs of equal members holds, and a copy that changes one member leaves the
+  original unchanged. A collection member compares by its items, not by reference.
+- The values of the runtime libraries are immutable too (`System.Guid`, `UuidValue`, the wrappers
+  of `spec/slots.json`); nothing in a generated DTO exposes a mutable value.
+- The wire form does not change: every generated DTO round-trips through the strict codecs and
+  every vector of `vectors/objects.json` holds for it.
