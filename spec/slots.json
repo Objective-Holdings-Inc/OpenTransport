@@ -505,13 +505,13 @@
       "readRefusals": ["wrong-type", "under-read", "ext-mismatch", "length", "non-canonical-text"],
       "writeRefusals": [],
       "writeFolds": [],
-      "rules": ["OT-WIRE-012", "OT-WIRE-028", "OT-WIRE-404", "OT-WIRE-405"],
+      "rules": ["OT-WIRE-012", "OT-WIRE-028", "OT-WIRE-404", "OT-WIRE-405", "OT-WIRE-407"],
       "languages": {
         "csharp": { "type": "System.Guid", "native": true, "note": "TryWriteBytes(bigEndian: true) / new Guid(bytes, bigEndian: true)" },
-        "dart": { "type": "WireUuid", "native": false, "note": "own value type over 16 bytes; package:uuid UuidValue only in app code through the open_transport_uuid_value adapter" },
+        "dart": { "type": "WireUuid", "native": false, "note": "strong type, never a string: the generated app-facing type is package:uuid UuidValue in the adopters' clients and WireUuid (own value type over 16 bytes) in the OpenTransport.Dart library itself; UuidValue reaches the library through the open_transport_uuid_value adapter" },
         "java": { "type": "java.util.UUID", "native": true },
-        "rust": { "type": "Uuid", "native": false, "note": "wrapper over [u8; 16]; crate choice open" },
-        "typescript": { "type": "Uuid", "native": false, "note": "wrapper over the canonical string" }
+        "rust": { "type": "Uuid", "native": false, "note": "wrapper over [u8; 16], not a string; crate choice open" },
+        "typescript": { "type": "Uuid", "native": false, "note": "branded (nominal) wrapper over the canonical string, not interchangeable with string" }
       },
       "openapi": { "schema": { "type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "x-opentransport-kind": "uuid" } },
       "vectors": ["wire.json"]

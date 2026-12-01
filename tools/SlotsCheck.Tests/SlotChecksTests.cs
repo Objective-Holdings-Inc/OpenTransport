@@ -197,6 +197,65 @@ internal sealed class SlotChecksTests
     }
 
     [Test]
+    public async Task EveryLanguageHoldsAUuidAsAStrongType()
+    {
+        var uuid = Kind(JsonNode.Parse(Repository.SlotsJson)!.AsObject(), "uuid");
+        var languages = uuid["languages"]!.AsObject();
+        var stringTypes = new[] { "string", "String", "str", "java.lang.String", "System.String" };
+        var problems = new List<string>();
+        foreach (var language in new[] { "csharp", "dart", "java", "rust", "typescript" })
+        {
+            var type = (string?)languages[language]?["type"];
+            if (string.IsNullOrWhiteSpace(type) || stringTypes.Contains(type))
+            {
+                problems.Add($"{language} holds a uuid as '{type}'");
+            }
+        }
+
+        var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
+        var elsewhere = manifest["coveredElsewhere"]!
+            .AsArray()
+            .Select(e => (string)e!["rule"]!)
+            .ToHashSet(StringComparer.Ordinal);
+        if (!Repository.ProtocolMarkdown.Contains("**OT-WIRE-407.**", StringComparison.Ordinal))
+        {
+            problems.Add("protocol.md does not define OT-WIRE-407");
+        }
+
+        if (!elsewhere.Contains("OT-WIRE-407"))
+        {
+            problems.Add("the manifest does not list OT-WIRE-407 as covered elsewhere");
+        }
+
+        if (!uuid["rules"]!.AsArray().Any(r => (string?)r == "OT-WIRE-407"))
+        {
+            problems.Add("the uuid kind does not cite OT-WIRE-407");
+        }
+
+        await Assert.That(Joined(problems)).IsEqualTo(string.Empty);
+        await Assert.That(languages.Count).IsEqualTo(5);
+    }
+
+    [Test]
+    [Arguments("csharp", "System.String")]
+    [Arguments("dart", "String")]
+    [Arguments("java", "java.lang.String")]
+    [Arguments("rust", "str")]
+    [Arguments("typescript", "string")]
+    public async Task AUuidHeldAsAStringInAnyLanguageIsReported(string language, string type)
+    {
+        var findings = RunWithSlots(slots =>
+            Kind(slots, "uuid")["languages"]![language]!["type"] = type
+        );
+
+        await Assert
+            .That(Joined(findings))
+            .Contains(
+                $"kind 'uuid' holds '{type}' in {language}, which is a string type or no type; a uuid is a strong type in every language (OT-WIRE-407)"
+            );
+    }
+
+    [Test]
     public async Task NoVectorIsPendingOwnerForP15()
     {
         var pending = new List<string>();

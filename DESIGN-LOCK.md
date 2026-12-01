@@ -1,5 +1,5 @@
 ---
-lockVersion: 9
+lockVersion: 10
 date: 2026-12-01
 owner: James Hancock
 built: false
@@ -185,6 +185,15 @@ that name.
 - Guard: `vectors/objects.json` (every MessagePack object, union and `json` vector active, none `pending-owner`); `tools/SlotsCheck.Tests::NoVectorIsPendingOwnerForP15`
 - Status: LOCKED
 
+### D20. A client generated from the spec holds a uuid as its language's strong type, never as a string
+
+- Decision: the wire stays the strict lowercase canonical text on JSON, in URL paths and in query strings, and ext `0x11` on MessagePack (OT-WIRE-404, 405). Every client or generator built from the catalog, the slot table or an OpenAPI document holds a `uuid` as the strong type of its language (the `languages` column of `spec/slots.json`: C# `System.Guid`, Dart a 16-byte value type or `package:uuid` `UuidValue`, Java `java.util.UUID`, Rust a `Uuid` wrapper, TypeScript a `Uuid` wrapper) and parses it at the boundary under OT-WIRE-405, refusing every other spelling (`non-canonical-text`). A string-typed `uuid` member, parameter or list element in generated code is a generator defect (OT-WIRE-407).
+- Owner words: "It's non-optional. String over the wire but strong types in every client that can represent them." and "it also means that C# gets Guids, of course, not strings, on clients that are generated from the spec file." (relayed by the Orchestrator, 2026-12-01; owner words as relayed)
+- Date: 2026-12-01
+- Ports: `OpenTransport.NET`, `OpenTransport.Dart` and the adopters' generators
+- Guard: `tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -241,3 +250,10 @@ that name.
 - Owner instruction: the answers quoted under D19 (O1 to O5 yes, P15 approved; relayed by the Orchestrator, 2026-12-01).
 - Change: P15 and O1 to O5 resolved; the 47 object, union and generic vectors that carried `pending-owner` in the file are active decided vectors, and with the 15 unmarked MessagePack refusals of objects, unions and `json` trees the runners held back, 62 cases are now run on the MessagePack side; the `layout-pending-owner` markers leave `spec/protocol.md`.
 - Evidence: `vectors/objects.json`, `vectors/manifest.json`.
+
+### C10. A generated client holds a uuid as a strong type
+
+- Date: 2026-12-01
+- Owner instruction: the two sentences quoted under D20 (relayed by the Orchestrator, 2026-12-01).
+- Change: new decision D20 and rule OT-WIRE-407; the wire form of `uuid` is unchanged, so no vector changes. `tools/SlotsCheck` refuses a `uuid` language column whose type is a string type.
+- Evidence: `spec/slots.json` (`uuid` languages), `tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType`.

@@ -147,6 +147,7 @@
   ],
   "coveredElsewhere": [
     { "rule": "OT-WIRE-602", "where": "conformance/scenarios (planned limits scenario)", "why": "the 16 MiB body ceiling is a frame-level limit; a vector file cannot hold a body that size" },
+    { "rule": "OT-WIRE-407", "where": "tools/SlotsCheck (the uuid language column) and tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType; generator conformance in each language repository", "why": "the type a generated client exposes is a property of generated code, not of a value on the wire; the wire form is covered by OT-WIRE-404 and 405" },
     { "rule": "OT-WIRE-528", "where": "catalog drift guard (planned slice S3, CatalogBreakingDiff)", "why": "stability within a catalog major is a property of two catalogs, not of a value on the wire" }
   ],
   "diagnostics": [

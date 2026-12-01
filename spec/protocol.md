@@ -361,6 +361,13 @@ members of one cohort, and they are distinct data.
 - **OT-WIRE-405.** On JSON, and in URL paths, `uuid` MUST be the RFC 9562 text in lowercase: 8, 4,
   4, 4 and 12 hex digits joined by `-`. A reader MUST refuse uppercase hex, braces, the 32-digit
   form without hyphens, a `urn:uuid:` prefix and every other spelling (`non-canonical-text`).
+- **OT-WIRE-407.** A client generated from the catalog, the slot table or an OpenAPI document
+  MUST hold a `uuid` as the strong type its language lists in the `languages` column of the slot
+  table, and MUST NOT expose it as a string, whether as a member, a parameter, a return value or
+  a list or map element. It MUST parse the JSON, path or query text at the boundary with the
+  grammar of OT-WIRE-405 and refuse every other spelling (`non-canonical-text`), never mapping one
+  to null or a default; it writes the text of OT-WIRE-405 and the ext of OT-WIRE-404. The wire
+  form does not change.
 
 ### 4.9 Dates, times and durations
 
