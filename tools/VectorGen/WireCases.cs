@@ -22,6 +22,7 @@ internal static class WireCases
         HeaderBoundaryCases.Add(b, cases);
         Nullables(b, cases);
         DepthCases.AddWire(b, cases);
+        DepthCases.AddWireWriters(b, cases);
         ReaderRuleCases.AddWire(b, cases);
         return cases;
     }
@@ -356,6 +357,19 @@ internal static class WireCases
                 R("OT-WIRE-405")
             )
         );
+        (string Name, string Text)[] spellings =
+        [
+            ("non-hex-character-g", "123e4567-e89b-42d3-a456-42661417400g"),
+            ("thirty-five-characters", "123e4567-e89b-42d3-a456-42661417400"),
+            ("thirty-seven-characters", "123e4567-e89b-42d3-a456-4266141740000"),
+            ("one-uppercase-hex-digit", "123e4567-e89b-42d3-a456-42661417400A"),
+        ];
+        foreach (var (name, text) in spellings)
+        {
+            cases.Add(
+                b.RefuseJs("uuid", name, "\"" + text + "\"", "non-canonical-text", R("OT-WIRE-405"))
+            );
+        }
     }
 
     private static void DateTimes(Builder b, List<Case> cases)
@@ -371,6 +385,10 @@ internal static class WireCases
             ("year-1-minimum", "0001-01-01T00:00:00.000000Z"),
             ("year-9999-maximum", "9999-12-31T23:59:59.999999Z"),
             ("leap-day", "2024-02-29T12:00:00.000000Z"),
+            ("leap-day-2000", "2000-02-29T12:00:00.000000Z"),
+            ("offset-minus-12", "2026-11-15T14:30:00.000000-12:00"),
+            ("year-1-instant-edge-offset-plus-14", "0001-01-01T14:00:00.000000+14:00"),
+            ("year-9999-instant-edge-offset-minus-14", "9999-12-31T09:59:59.999999-14:00"),
         ];
         foreach (var (name, text) in golden)
         {
@@ -379,7 +397,7 @@ internal static class WireCases
                     "datetime",
                     name,
                     T(text),
-                    name is "year-1-minimum" or "year-9999-maximum"
+                    name.StartsWith("year-", System.StringComparison.Ordinal)
                         ? R("OT-WIRE-410", "OT-WIRE-411")
                         : rules
                 )
@@ -403,6 +421,10 @@ internal static class WireCases
             ("week-date", "2026-W46-7T14:30:00.000000Z"),
             ("ordinal-date", "2026-319T14:30:00.000000Z"),
             ("nonexistent-date", "2026-02-29T14:30:00.000000Z"),
+            ("century-not-leap-1900-02-29", "1900-02-29T00:00:00.000000Z"),
+            ("offset-plus-14-30", "2026-11-15T14:30:00.000000+14:30"),
+            ("offset-minus-14-01", "2026-11-15T14:30:00.000000-14:01"),
+            ("offset-minute-60", "2026-11-15T14:30:00.000000+05:60"),
         ];
         foreach (var (name, text) in refuse)
         {
@@ -411,15 +433,19 @@ internal static class WireCases
             );
         }
 
-        cases.Add(
-            b.RefuseJs(
-                "datetime",
-                "instant-before-year-1",
-                "\"0001-01-01T00:00:00.000000+01:00\"",
-                "range",
-                R("OT-WIRE-411")
-            )
-        );
+        // the text is well formed and its offset is legal; the instant in UTC leaves years 0001 to 9999 (OT-WIRE-411)
+        (string, string)[] outOfRange =
+        [
+            ("instant-before-year-1", "0001-01-01T00:00:00.000000+01:00"),
+            ("instant-before-year-1-one-microsecond", "0001-01-01T13:59:59.999999+14:00"),
+            ("instant-before-year-1-offset-plus-00-01", "0001-01-01T00:00:00.000000+00:01"),
+            ("instant-after-year-9999-offset-minus-14", "9999-12-31T10:00:00.000000-14:00"),
+            ("instant-after-year-9999-offset-minus-00-01", "9999-12-31T23:59:59.999999-00:01"),
+        ];
+        foreach (var (name, text) in outOfRange)
+        {
+            cases.Add(b.RefuseJs("datetime", name, "\"" + text + "\"", "range", R("OT-WIRE-411")));
+        }
         cases.Add(
             b.RefuseMp(
                 "datetime",
@@ -458,6 +484,7 @@ internal static class WireCases
                 ("year-1-minimum", "0001-01-01"),
                 ("year-9999-maximum", "9999-12-31"),
                 ("leap-day", "2024-02-29"),
+                ("leap-day-2000", "2000-02-29"),
                 ("ordinary", "2026-11-15"),
             }
         )
@@ -471,6 +498,7 @@ internal static class WireCases
                 ("with-time", "2026-11-15T00:00:00.000000Z"),
                 ("with-offset", "2026-11-15Z"),
                 ("february-29-not-leap", "2026-02-29"),
+                ("century-not-leap-1900-02-29", "1900-02-29"),
                 ("month-13", "2026-13-01"),
                 ("november-31", "2026-11-31"),
                 ("year-zero", "0000-01-01"),

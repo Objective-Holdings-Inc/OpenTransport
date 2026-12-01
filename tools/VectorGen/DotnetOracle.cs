@@ -522,6 +522,21 @@ internal static class DotnetOracle
 
     private static string? Scalar(Case c, out bool judged)
     {
+        if (c is { Kind: "datetime", Expect: "refuse", Reason: "range", Input: { } input })
+        {
+            // OT-WIRE-411: .NET cannot hold an instant outside years 0001 to 9999 either
+            judged = true;
+            return DateTimeOffset.TryParseExact(
+                input[1..^1],
+                "yyyy-MM-dd'T'HH:mm:ss.ffffffK",
+                Ci,
+                DateTimeStyles.None,
+                out _
+            )
+                ? $"{input} parses as a .NET DateTimeOffset"
+                : null;
+        }
+
         judged = c.Expect == "golden";
         if (!judged || c.Value is null)
         {

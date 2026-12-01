@@ -204,27 +204,19 @@ internal static class ValueJson
         var levels = new List<bool>();
         var current = value;
         V? leaf = null;
-        while (true)
+        while (IsLevel(current))
         {
             V? child;
-            switch (current)
+            if (current is VItems items)
             {
-                case VItems items:
-                    levels.Add(true);
-                    child = items.Items.Count == 1 ? items.Items[0] : null;
-                    if (items.Items.Count > 1)
-                    {
-                        return null;
-                    }
-
-                    break;
-                case VMembers { Members.Count: <= 1 } members
-                    when members.Members.Count == 0 || members.Members[0].Key == "a":
-                    levels.Add(false);
-                    child = members.Members.Count == 1 ? members.Members[0].Value : null;
-                    break;
-                default:
-                    return null;
+                levels.Add(true);
+                child = items.Items.Count == 1 ? items.Items[0] : null;
+            }
+            else
+            {
+                var members = ((VMembers)current).Members;
+                levels.Add(false);
+                child = members.Count == 1 ? members[0].Value : null;
             }
 
             if (child is null)
@@ -232,14 +224,13 @@ internal static class ValueJson
                 break;
             }
 
-            if (child is VItems or VMembers)
+            if (!IsLevel(child))
             {
-                current = child;
-                continue;
+                leaf = child; // a scalar, or a container that is more than one level of the chain (an object, a longer list)
+                break;
             }
 
-            leaf = child;
-            break;
+            current = child;
         }
 
         if (levels.Count <= 8)
@@ -252,6 +243,12 @@ internal static class ValueJson
         );
         return shape is null ? null : new Chain(levels.Count, shape, leaf);
     }
+
+    /// <summary>A container that is one level of a chain: a list of at most one item, or a map with no member or one member named <c>a</c>.</summary>
+    private static bool IsLevel(V value) =>
+        value is VItems { Items.Count: <= 1 }
+        || value is VMembers { Members.Count: 0 }
+        || value is VMembers { Members.Count: 1 } one && one.Members[0].Key == "a";
 
     /// <summary>True when level <paramref name="level"/> (1 is the outermost) of the shape is a list.</summary>
     internal static bool IsList(string shape, int level) =>

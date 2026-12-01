@@ -11,14 +11,44 @@ internal sealed partial class Codec
 {
     private const int EXPONENT_GUARD = 100000;
 
-    /// <summary>Reads a whole JSON body of the type; throws <see cref="Refusal"/> with the reason code.</summary>
-    public V ReadJson(TypeRef type, byte[] input) => ReadJs(JsonParser.Parse(input), type);
+    /// <summary>
+    /// Reads a whole JSON body of the type; throws <see cref="Refusal"/> with the reason code. The tokens are read in
+    /// text order, so the first faulty token decides (OT-WIRE-007, point P20): a token of another kind than the slot's
+    /// is <c>wrong-type</c> at its first byte, a fault inside a token is reported where it is met, and bytes after the
+    /// value come last.
+    /// </summary>
+    public V ReadJson(TypeRef type, byte[] input)
+    {
+        var (root, trailing) = JsonParser.Parse(input);
+        var value = ReadJs(root, type);
+        return trailing ? throw new Refusal("syntax") : value;
+    }
+
+    /// <summary>The fault the parser found inside this token, thrown once the reader has reached it.</summary>
+    private static void Unfault(JNode node)
+    {
+        if (node.Fault is { } reason)
+        {
+            throw new Refusal(reason);
+        }
+    }
 
     private V ReadJs(JNode node, TypeRef type)
     {
+        if (node is JFault)
+        {
+            Unfault(node);
+        }
+
         if (type is NullableRef nullable)
         {
-            return node is JNull ? new VNull() : ReadJs(node, nullable.Inner);
+            if (node is not JNull)
+            {
+                return ReadJs(node, nullable.Inner);
+            }
+
+            Unfault(node);
+            return new VNull();
         }
 
         if (node is JNull && type is not KindRef { Kind: "json" })
@@ -31,9 +61,14 @@ internal sealed partial class Codec
             case KindRef kind:
                 return ReadJsKind(node, kind.Kind);
             case ListRef list:
-                return node is JArray array
-                    ? new VItems([.. array.Items.Select(item => ReadJs(item, list.Item))])
-                    : throw new Refusal("wrong-type");
+                if (node is not JArray array)
+                {
+                    throw new Refusal("wrong-type");
+                }
+
+                var items = new VItems([.. array.Items.Select(item => ReadJs(item, list.Item))]);
+                Unfault(array);
+                return items;
             case MapRef map:
                 return node is JObject obj
                     ? new VMembers(ReadJsMap(obj, v => ReadJs(v, map.Value)))
@@ -64,21 +99,27 @@ internal sealed partial class Codec
                     throw new Refusal("wrong-type");
                 }
 
-                if (
-                    union.Members.Count == 0
-                    || !union.Members[0].Key.Raw.AsSpan().SequenceEqual("$type"u8)
-                )
+                if (union.Members.Count == 0)
                 {
-                    if (union.Members.Count > 0 && union.Members[0].Key.HasEscape)
-                    {
-                        throw new Refusal("escaped-name");
-                    }
+                    Unfault(union);
+                    throw new Refusal("union-tag");
+                }
 
+                var first = union.Members[0].Key;
+                if (first.HasEscape)
+                {
+                    throw new Refusal("escaped-name");
+                }
+
+                Unfault(first);
+                if (!first.Raw.AsSpan().SequenceEqual("$type"u8))
+                {
                     throw new Refusal("union-tag");
                 }
 
                 if (union.Members[0].Value is not JString tag)
                 {
+                    Unfault(union.Members[0].Value);
                     throw new Refusal("wrong-type");
                 }
 
@@ -111,6 +152,7 @@ internal sealed partial class Codec
                 throw new Refusal("escaped-name");
             }
 
+            Unfault(token);
             var name = Utf8.Strict.GetString(token.Raw);
             var index = order.ToList().FindIndex(m => m.Name == name);
             if (index < 0)
@@ -132,6 +174,7 @@ internal sealed partial class Codec
             expected++;
         }
 
+        Unfault(obj); // an object that is cut has not ended: it is not missing a member yet
         return expected < order.Count ? throw new Refusal("missing-member") : result;
     }
 
@@ -159,6 +202,7 @@ internal sealed partial class Codec
             entries.Add(new(key, readValue(value)));
         }
 
+        Unfault(obj);
         return entries;
     }
 
@@ -167,7 +211,13 @@ internal sealed partial class Codec
         switch (kind)
         {
             case "boolean":
-                return node is JBool b ? new VBool(b.Value) : throw new Refusal("wrong-type");
+                if (node is not JBool b)
+                {
+                    throw new Refusal("wrong-type");
+                }
+
+                Unfault(b);
+                return new VBool(b.Value);
             case "string":
                 return node is JString s
                     ? new VText(JsonStrings.Read(s))
@@ -202,6 +252,7 @@ internal sealed partial class Codec
                     throw new Refusal("wrong-type");
                 }
 
+                Unfault(number);
                 if (Kinds.IsInteger(kind))
                 {
                     return ReadJsInteger(number.Raw, kind);
@@ -339,6 +390,11 @@ internal sealed partial class Codec
 
     private static V ReadJsJson(JNode node)
     {
+        if (node is not (JArray or JObject or JString))
+        {
+            Unfault(node); // a container or a string reads what precedes its fault first
+        }
+
         switch (node)
         {
             case JNull:
@@ -348,7 +404,9 @@ internal sealed partial class Codec
             case JString s:
                 return new VText(JsonStrings.Read(s));
             case JArray array:
-                return new VItems([.. array.Items.Select(ReadJsJson)]);
+                var items = new VItems([.. array.Items.Select(ReadJsJson)]);
+                Unfault(array);
+                return items;
             case JObject obj:
                 return new VMembers(ReadJsMap(obj, ReadJsJson));
             case JNumber number:
