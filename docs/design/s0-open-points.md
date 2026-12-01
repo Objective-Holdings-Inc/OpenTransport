@@ -179,8 +179,8 @@ Status: **assumed** (recommendation built in).
 Status: **resolved 2026-12-01** (lock D19, change record C9). The owner approved the recommended layout and answered
 O1 to O5 yes: an object is a MessagePack `array` of exactly N items indexed by the position of OT-WIRE-523 and
 OT-WIRE-524 (no holes, no names, `c0` for a null member), and a union is an `array` of an integer case tag followed
-by the case's members. The 62 MessagePack object, union and `json` vectors that carried `"status": "pending-owner"`
-and `"openPoint": "P15"` are active (the JSON vectors of the same types were always decided). The member order
+by the case's members. The 47 object, union and generic vectors that carried `"status": "pending-owner"` and
+`"openPoint": "P15"` are active (with the 15 unmarked MessagePack refusals the runners held back, 62 cases run on the MessagePack side) (the JSON vectors of the same types were always decided). The member order
 itself (D17) and the JSON object form are decided.
 
 ## P16. Reader precedence for object members (added by the vector slice)

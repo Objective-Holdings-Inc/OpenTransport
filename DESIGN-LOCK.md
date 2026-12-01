@@ -239,5 +239,5 @@ that name.
 
 - Date: 2026-12-01
 - Owner instruction: the answers quoted under D19 (O1 to O5 yes, P15 approved; relayed by the Orchestrator, 2026-12-01).
-- Change: P15 and O1 to O5 resolved; the 62 MessagePack object, union and `json` vectors that carried `pending-owner` are active; the `layout-pending-owner` markers leave `spec/protocol.md`.
+- Change: P15 and O1 to O5 resolved; the 47 object, union and generic vectors that carried `pending-owner` in the file are active decided vectors, and with the 15 unmarked MessagePack refusals of objects, unions and `json` trees the runners held back, 62 cases are now run on the MessagePack side; the `layout-pending-owner` markers leave `spec/protocol.md`.
 - Evidence: `vectors/objects.json`, `vectors/manifest.json`.
