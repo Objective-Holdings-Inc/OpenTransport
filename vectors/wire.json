@@ -2279,6 +2279,208 @@
       ]
     },
     {
+      "id": "string.refuse.non-shortest-str8-header-holding-0-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "d900",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.non-shortest-str8-header-holding-31-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "d91f61616161616161616161616161616161616161616161616161616161616161",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.non-shortest-str16-header-holding-32-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "da00206161616161616161616161616161616161616161616161616161616161616161",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.non-shortest-str16-header-holding-255-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "da00ff616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "string.refuse.non-shortest-str32-header-holding-256-bytes",
+      "kind": "string",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "db0000010061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.non-shortest-bin16-header-holding-0-bytes",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "c50000",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.non-shortest-bin16-header-holding-255-bytes",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "c500ff616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "bytes.refuse.non-shortest-bin32-header-holding-256-bytes",
+      "kind": "bytes",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "c60000010061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.non-shortest-array16-header-holding-0-items",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "dc0000",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.non-shortest-array16-header-holding-15-items",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "dc000f000000000000000000000000000000",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "list.refuse.non-shortest-array32-header-holding-16-items",
+      "kind": "list",
+      "slot": "list\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "dd0000001000000000000000000000000000000000",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.non-shortest-map16-header-holding-0-entries",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "de0000",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.non-shortest-map16-header-holding-15-entries",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "de000fa16100a16200a16300a16400a16500a16600a16700a16800a16900a16a00a16b00a16c00a16d00a16e00a16f00",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.non-shortest-map32-header-holding-16-entries",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-011"
+      ],
+      "wire": "msgpack",
+      "input": "df00000010a16100a16200a16300a16400a16500a16600a16700a16800a16900a16a00a16b00a16c00a16d00a16e00a16f00a17000",
+      "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "nullable.golden.string-null",
       "kind": "nullable",
       "slot": "nullable\u003Cstring\u003E",
