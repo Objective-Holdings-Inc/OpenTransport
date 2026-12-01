@@ -20,6 +20,7 @@ internal static class IeeeCases
         Floats(b, cases);
         Duration(b, cases);
         IntegerBoundaryCases.Duration(b, cases);
+        ReaderRuleCases.AddIeee(b, cases);
         return cases;
     }
 
@@ -216,7 +217,13 @@ internal static class IeeeCases
                         "non-shortest",
                         R("OT-WIRE-101")
                     )
-                    : b.RefuseMp(kind, seedName, nonShortest, "non-shortest", R("OT-WIRE-101"))
+                    : b.RefuseMp(
+                        kind,
+                        seedName,
+                        nonShortest,
+                        "non-shortest",
+                        kind == "uint64" ? R("OT-WIRE-007", "OT-WIRE-101") : R("OT-WIRE-101")
+                    )
             );
 
             cases.Add(

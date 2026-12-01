@@ -49,8 +49,19 @@ internal static class ValueJson
             case VNanos n:
                 w.WriteString("nanoseconds", Big.Str(n.Nanoseconds));
                 break;
-            case VItems list when NestedDepth(list) is var depth and > 8:
-                w.WriteNumber("nested", depth);
+            case VItems or VMembers when FindChain(value) is { } chain:
+                w.WriteNumber("nested", chain.Depth);
+                if (chain.Shape != "list")
+                {
+                    w.WriteString("shape", chain.Shape);
+                }
+
+                if (chain.Leaf is not null)
+                {
+                    w.WritePropertyName("leaf");
+                    Write(w, chain.Leaf);
+                }
+
                 break;
             case VItems list:
                 w.WriteStartArray("items");
@@ -142,13 +153,11 @@ internal static class ValueJson
 
         if (o.ContainsKey("nested"))
         {
-            V chain = new VItems([]);
-            for (var i = 1; i < (int)o["nested"]!; i++)
-            {
-                chain = new VItems([chain]);
-            }
-
-            return chain;
+            return BuildChain(
+                (int)o["nested"]!,
+                o["shape"] is { } shape ? (string)shape! : "list",
+                o["leaf"] is { } leaf ? Parse(leaf) : null
+            );
         }
 
         if (o.ContainsKey("items"))
@@ -183,18 +192,95 @@ internal static class ValueJson
         return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>The depth of a list that holds one list that holds one list ... down to an empty list; 0 for any other value.</summary>
-    private static int NestedDepth(VItems list)
+    /// <summary>The shape names of a nested chain: every level a list, every level a map, or the two alternating from the named one.</summary>
+    private static readonly string[] Shapes = ["list", "map", "list-map", "map-list"];
+
+    /// <summary>One container per level, each holding the next, down to an empty innermost container or one that holds only the leaf.</summary>
+    internal sealed record Chain(int Depth, string Shape, V? Leaf);
+
+    /// <summary>The chain a value is when it nests more than 8 levels the way a depth vector does (see <see cref="BuildChain"/>); null for any other value.</summary>
+    private static Chain? FindChain(V value)
     {
-        var depth = 1;
-        V current = list;
-        while (current is VItems { Items.Count: 1 } one && one.Items[0] is VItems inner)
+        var levels = new List<bool>();
+        var current = value;
+        V? leaf = null;
+        while (true)
         {
-            depth++;
-            current = inner;
+            V? child;
+            switch (current)
+            {
+                case VItems items:
+                    levels.Add(true);
+                    child = items.Items.Count == 1 ? items.Items[0] : null;
+                    if (items.Items.Count > 1)
+                    {
+                        return null;
+                    }
+
+                    break;
+                case VMembers { Members.Count: <= 1 } members
+                    when members.Members.Count == 0 || members.Members[0].Key == "a":
+                    levels.Add(false);
+                    child = members.Members.Count == 1 ? members.Members[0].Value : null;
+                    break;
+                default:
+                    return null;
+            }
+
+            if (child is null)
+            {
+                break;
+            }
+
+            if (child is VItems or VMembers)
+            {
+                current = child;
+                continue;
+            }
+
+            leaf = child;
+            break;
         }
 
-        return current is VItems { Items.Count: 0 } ? depth : 0;
+        if (levels.Count <= 8)
+        {
+            return null;
+        }
+
+        var shape = Shapes.FirstOrDefault(s =>
+            Enumerable.Range(0, levels.Count).All(i => IsList(s, i + 1) == levels[i])
+        );
+        return shape is null ? null : new Chain(levels.Count, shape, leaf);
+    }
+
+    /// <summary>True when level <paramref name="level"/> (1 is the outermost) of the shape is a list.</summary>
+    internal static bool IsList(string shape, int level) =>
+        shape switch
+        {
+            "list" => true,
+            "map" => false,
+            "list-map" => level % 2 == 1,
+            "map-list" => level % 2 == 0,
+            _ => throw new FormatException("unknown shape: " + shape),
+        };
+
+    /// <summary>
+    /// The value of a nested form: <paramref name="depth"/> containers, each holding the next (a map holds one
+    /// member named <c>a</c>), the innermost empty or holding only <paramref name="leaf"/>.
+    /// </summary>
+    internal static V BuildChain(int depth, string shape, V? leaf)
+    {
+        V? inner = null;
+        for (var level = depth; level >= 1; level--)
+        {
+            var isList = IsList(shape, level);
+            var child = inner ?? leaf;
+            inner = isList
+                ? new VItems(child is null ? [] : [child])
+                : new VMembers(child is null ? [] : [new KeyValuePair<string, V>("a", child)]);
+        }
+
+        return inner ?? throw new FormatException("a nested value needs a depth of at least 1");
     }
 
     private static bool HasLoneSurrogate(string text)

@@ -1986,6 +1986,7 @@
       "kind": "uint64",
       "expect": "refuse",
       "rules": [
+        "OT-WIRE-007",
         "OT-WIRE-101"
       ],
       "wire": "msgpack",
@@ -8080,6 +8081,36 @@
       "wire": "msgpack",
       "input": "d3ffffffff80000000",
       "reason": "non-shortest",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.ext-token-fixext-16",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-015"
+      ],
+      "wire": "msgpack",
+      "input": "d81100000000000000000000000000000000",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "binary64.refuse.ext-token-binary16",
+      "kind": "binary64",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-002",
+        "OT-WIRE-015"
+      ],
+      "wire": "msgpack",
+      "input": "d5183c00",
+      "reason": "wrong-type",
       "checkedAgainst": [
         "dotnet"
       ]

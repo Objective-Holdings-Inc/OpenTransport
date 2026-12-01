@@ -49,11 +49,8 @@ internal sealed class JsonParser
         var node = parser.Value(0);
         if (parser._position < data.Length)
         {
-            throw new Refusal(
-                data[parser._position] is (byte)' ' or (byte)'\t' or (byte)'\n' or (byte)'\r'
-                    ? "syntax"
-                    : "trailing-bytes"
-            );
+            // OT-WIRE-026: bytes after the value are not JSON text, never trailing-bytes
+            throw new Refusal("syntax");
         }
 
         return node;
@@ -111,7 +108,8 @@ internal sealed class JsonParser
         Accept((byte)'-');
         if (_position >= _data.Length)
         {
-            throw new Refusal("under-read");
+            // OT-WIRE-007: a number token is judged on its own bytes, so a cut one is syntax
+            throw new Refusal("syntax");
         }
 
         if (_data[_position] == '0')

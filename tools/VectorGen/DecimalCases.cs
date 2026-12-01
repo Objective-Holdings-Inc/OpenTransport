@@ -350,7 +350,7 @@ internal static class DecimalCases
                 "other-fixext-width",
                 wrongWidthMarker + code + new string('0', wrongWidthPayload),
                 "length",
-                R("OT-WIRE-012")
+                R("OT-WIRE-007", "OT-WIRE-012")
             ),
             b.RefuseMp(
                 kind,
@@ -374,7 +374,7 @@ internal static class DecimalCases
                 R("OT-WIRE-004", "OT-WIRE-005")
             ),
             b.RefuseMp(kind, "int-family", "05", "wrong-type", R("OT-WIRE-002")),
-            b.RefuseMp(kind, "header-only", header, "under-read", R("OT-WIRE-003")),
+            b.RefuseMp(kind, "header-only", header, "under-read", R("OT-WIRE-003", "OT-WIRE-007")),
             b.RefuseMp(
                 kind,
                 "large-form-coefficient-above-limit",
@@ -394,7 +394,7 @@ internal static class DecimalCases
                 "timestamp-ext",
                 "d6ff00000000",
                 "ext-mismatch",
-                R("OT-WIRE-010", "OT-WIRE-012")
+                R("OT-WIRE-007", "OT-WIRE-010", "OT-WIRE-012")
             ),
             b.RefuseMp(
                 kind,

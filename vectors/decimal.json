@@ -848,6 +848,7 @@
       "kind": "decimal32",
       "expect": "refuse",
       "rules": [
+        "OT-WIRE-007",
         "OT-WIRE-012"
       ],
       "wire": "msgpack",
@@ -1931,6 +1932,7 @@
       "kind": "decimal64",
       "expect": "refuse",
       "rules": [
+        "OT-WIRE-007",
         "OT-WIRE-012"
       ],
       "wire": "msgpack",
@@ -3369,6 +3371,7 @@
       "kind": "decimal128",
       "expect": "refuse",
       "rules": [
+        "OT-WIRE-007",
         "OT-WIRE-012"
       ],
       "wire": "msgpack",
@@ -3441,7 +3444,8 @@
       "kind": "decimal128",
       "expect": "refuse",
       "rules": [
-        "OT-WIRE-003"
+        "OT-WIRE-003",
+        "OT-WIRE-007"
       ],
       "wire": "msgpack",
       "input": "d812",
@@ -3469,6 +3473,7 @@
       "kind": "decimal128",
       "expect": "refuse",
       "rules": [
+        "OT-WIRE-007",
         "OT-WIRE-010",
         "OT-WIRE-012"
       ],

@@ -190,9 +190,19 @@ internal static class Oracles
             }
             else if (c.Expect == "refuse" && c.Wire == "json" && c.Reason == "non-canonical-text")
             {
-                var content = JsonStrings.Read(
-                    (JString)JsonParser.Parse(Utf8.Strict.GetBytes(c.Input!))
-                );
+                string content;
+                try
+                {
+                    content = JsonStrings.Read(
+                        (JString)JsonParser.Parse(Utf8.Strict.GetBytes(c.Input!))
+                    );
+                }
+                catch (Refusal)
+                {
+                    // a non-canonical escape (OT-WIRE-028) is refused before the text is a base64 text: no oracle judges it
+                    return;
+                }
+
                 node.Add(
                     (
                         c,

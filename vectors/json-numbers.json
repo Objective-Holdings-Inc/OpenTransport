@@ -2727,6 +2727,51 @@
       "checkedAgainst": [
         "dotnet"
       ]
+    },
+    {
+      "id": "int8.refuse.text.syntax-before-length",
+      "kind": "int8",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-103"
+      ],
+      "wire": "json",
+      "input": "\u002B11111",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "decimal32.refuse.text.syntax-before-length",
+      "kind": "decimal32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-308"
+      ],
+      "wire": "json",
+      "input": "0123456789012345",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "int32.refuse.text.minus-only",
+      "kind": "int32",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-102"
+      ],
+      "wire": "json",
+      "input": "-",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
     }
   ]
 }

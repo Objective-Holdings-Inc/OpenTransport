@@ -129,6 +129,7 @@ internal static class JsonNumberCases
                 openPoint: "P3"
             )
         );
+        ReaderRuleCases.AddJsonNumbers(b, cases);
         return cases;
     }
 
