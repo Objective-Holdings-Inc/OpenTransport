@@ -45,6 +45,16 @@ internal static partial class SlotChecks
         "flags",
     };
 
+    /// <summary>The spellings of a string type in the language columns; none may be a uuid type (OT-WIRE-407).</summary>
+    private static readonly HashSet<string> StringTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "string",
+        "str",
+        "&str",
+        "java.lang.String",
+        "System.String",
+    };
+
     /// <summary>Runs every check.</summary>
     public static IReadOnlyList<string> Run(SpecSet set)
     {
@@ -225,7 +235,32 @@ internal static partial class SlotChecks
             CheckOpenApi(id, kind, findings);
         }
 
+        CheckUuidIsStronglyTyped(kinds, findings);
         return kinds;
+    }
+
+    /// <summary>OT-WIRE-407: no language holds a uuid as a string.</summary>
+    private static void CheckUuidIsStronglyTyped(
+        Dictionary<string, JsonObject> kinds,
+        List<string> findings
+    )
+    {
+        if (!kinds.TryGetValue("uuid", out var uuid))
+        {
+            findings.Add($"{SLOTS}: there is no kind 'uuid' (OT-WIRE-407)");
+            return;
+        }
+
+        foreach (var (language, column) in uuid["languages"]!.AsObject())
+        {
+            var type = ((string)column!["type"]!).Trim();
+            if (type.Length == 0 || StringTypes.Contains(type))
+            {
+                findings.Add(
+                    $"{SLOTS}: kind 'uuid' holds '{type}' in {language}, which is a string type or no type; a uuid is a strong type in every language (OT-WIRE-407)"
+                );
+            }
+        }
     }
 
     private static Dictionary<string, string> CheckExtCodes(

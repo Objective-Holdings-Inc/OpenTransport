@@ -353,6 +353,7 @@ the rules and vectors, and a different answer is a known edit.
 
 P15 and O1 to O5 were answered yes, as recommended, on 2026-12-01 (lock D19, change record C9). Kept here with what a flip would have changed.
 
+- **A generated client holds a uuid as a strong type** (owner ruling relayed 2026-12-01: "It's non-optional. String over the wire but strong types in every client that can represent them." and "it also means that C# gets Guids, of course, not strings, on clients that are generated from the spec file."). Lock D20, change record C10, rule OT-WIRE-407; `slots.json` fixes the type per language and `SlotsCheck` refuses a string type in the `uuid` column. The wire form of OT-WIRE-404 and 405 does not change, so no vector changes.
 - **P15, MessagePack layout of objects and unions** (design document `messagepack-layout.md`, questions O1 to O5 below). Default: a positional array, no names, an integer case tag. If flipped: OT-WIRE-520, 521 and 530 change, and the 47 vectors of `objects.json` marked `pending-owner` are regenerated; every JSON vector stays.
 - **O1, what a minor version may change.** A minor catalog version adds types, operations and hubs only (OT-WIRE-528). If flipped to allow new members: positions are no longer a stable contract and the positional array of P15 cannot hold.
 - **O2, the union tag on MessagePack.** An integer: the rank of the case id by UTF-8 bytes (OT-WIRE-530). If flipped to the case id string: OT-WIRE-530 and 531 change, and the union vectors marked `pending-owner` change their tag byte.
