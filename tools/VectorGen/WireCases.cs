@@ -19,6 +19,7 @@ internal static class WireCases
         Times(b, cases);
         Lists(b, cases);
         Maps(b, cases);
+        HeaderBoundaryCases.Add(b, cases);
         Nullables(b, cases);
         return cases;
     }

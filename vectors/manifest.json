@@ -1,7 +1,7 @@
 {
   "spec": "opentransport-vector-manifest/1",
   "status": "complete",
-  "numericTarget": 739,
+  "numericTarget": 960,
   "files": [
     {
       "file": "ieee.json",
@@ -10,26 +10,26 @@
       "guards": ["golden-and-refusal", "refuse-nan-infinity", "negative-zero", "dart-wasm-and-native-runner"],
       "covers": [
         "OT-WIRE-001", "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-004", "OT-WIRE-005", "OT-WIRE-006",
-        "OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102", "OT-WIRE-104",
+        "OT-WIRE-010", "OT-WIRE-012", "OT-WIRE-013", "OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102", "OT-WIRE-104",
         "OT-WIRE-105", "OT-WIRE-200", "OT-WIRE-201", "OT-WIRE-202", "OT-WIRE-203", "OT-WIRE-205",
         "OT-WIRE-415", "OT-WIRE-416", "OT-WIRE-700", "OT-WIRE-701"
       ],
       "planned": [
-        { "kind": "int8", "golden": 10, "refuse": 5, "write": 0 },
-        { "kind": "int16", "golden": 10, "refuse": 5, "write": 0 },
-        { "kind": "int32", "golden": 10, "refuse": 5, "write": 0 },
-        { "kind": "int64", "golden": 10, "refuse": 5, "write": 0 },
-        { "kind": "uint8", "golden": 8, "refuse": 5, "write": 0 },
-        { "kind": "uint16", "golden": 8, "refuse": 5, "write": 0 },
-        { "kind": "uint32", "golden": 8, "refuse": 5, "write": 0 },
-        { "kind": "uint64", "golden": 8, "refuse": 5, "write": 0 },
-        { "kind": "int128", "golden": 10, "refuse": 5, "write": 0 },
-        { "kind": "uint128", "golden": 10, "refuse": 5, "write": 0 },
+        { "kind": "int8", "golden": 10, "refuse": 13, "write": 0 },
+        { "kind": "int16", "golden": 10, "refuse": 23, "write": 0 },
+        { "kind": "int32", "golden": 10, "refuse": 33, "write": 0 },
+        { "kind": "int64", "golden": 10, "refuse": 39, "write": 0 },
+        { "kind": "uint8", "golden": 8, "refuse": 13, "write": 0 },
+        { "kind": "uint16", "golden": 8, "refuse": 21, "write": 0 },
+        { "kind": "uint32", "golden": 8, "refuse": 28, "write": 0 },
+        { "kind": "uint64", "golden": 8, "refuse": 31, "write": 0 },
+        { "kind": "int128", "golden": 10, "refuse": 21, "write": 0 },
+        { "kind": "uint128", "golden": 10, "refuse": 15, "write": 0 },
         { "kind": "binary16", "golden": 14, "refuse": 7, "write": 3 },
         { "kind": "binary32", "golden": 16, "refuse": 7, "write": 3 },
         { "kind": "binary64", "golden": 24, "refuse": 7, "write": 3 },
         { "kind": "binary128", "golden": 16, "refuse": 7, "write": 3 },
-        { "kind": "duration", "golden": 8, "refuse": 3, "write": 2 }
+        { "kind": "duration", "golden": 8, "refuse": 37, "write": 2 }
       ]
     },
     {
@@ -126,14 +126,14 @@
       ],
       "planned": [
         { "kind": "boolean", "golden": 2, "refuse": 3, "write": 0 },
-        { "kind": "string", "golden": 12, "refuse": 16, "write": 1 },
-        { "kind": "bytes", "golden": 6, "refuse": 9, "write": 0 },
+        { "kind": "string", "golden": 12, "refuse": 21, "write": 1 },
+        { "kind": "bytes", "golden": 6, "refuse": 12, "write": 0 },
         { "kind": "uuid", "golden": 5, "refuse": 10, "write": 0 },
         { "kind": "datetime", "golden": 8, "refuse": 18, "write": 1 },
         { "kind": "date", "golden": 4, "refuse": 8, "write": 0 },
         { "kind": "time", "golden": 4, "refuse": 7, "write": 1 },
-        { "kind": "list", "golden": 4, "refuse": 5, "write": 0 },
-        { "kind": "map", "golden": 4, "refuse": 6, "write": 0 },
+        { "kind": "list", "golden": 4, "refuse": 8, "write": 0 },
+        { "kind": "map", "golden": 4, "refuse": 9, "write": 0 },
         { "kind": "nullable", "golden": 2, "refuse": 2, "write": 0 }
       ]
     }

@@ -14,12 +14,12 @@ file, when a case cites a rule its file does not list, or when the planned numer
 
 | File | Holds | Cases |
 | --- | --- | ---: |
-| `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals and write refusals | 265 |
+| `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals (every integer format edge included) and write refusals | 486 |
 | `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
 | `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 167 |
 | `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 114 |
 | `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 97 |
-| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 138 |
+| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 152 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527) | 16 |
 

@@ -14,9 +14,12 @@ internal static class IeeeCases
     {
         var cases = new List<Case>();
         Integers(b, cases);
+        IntegerBoundaryCases.Integers(b, cases);
         Wide(b, cases);
+        IntegerBoundaryCases.Wide(b, cases);
         Floats(b, cases);
         Duration(b, cases);
+        IntegerBoundaryCases.Duration(b, cases);
         return cases;
     }
 
