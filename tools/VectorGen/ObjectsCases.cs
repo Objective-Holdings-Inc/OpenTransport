@@ -25,6 +25,7 @@ internal static class ObjectsCases
         Generics(b, cases);
         Unions(b, cases);
         Json(b, cases);
+        JsonGaps(b, cases);
         Nullables(b, cases);
         DepthCases.AddJson(b, cases);
         ReaderRuleCases.AddJson(b, cases);
@@ -949,6 +950,136 @@ internal static class ObjectsCases
                 R("OT-WIRE-006", "OT-WIRE-540")
             )
         );
+    }
+
+    /// <summary>
+    /// The gaps the two implementations found in the JSON side of objects, unions and trees: points P25 (a whole number
+    /// of 2^63 or more has no round trip), P26 (the tag of a union) and P27 (member names, separators).
+    /// </summary>
+    private static void JsonGaps(Builder b, List<Case> cases)
+    {
+        const string flat = "Flat5";
+        const string tail = ":7,\"beta\":\"x\",\"delta\":1,\"epsilon\":5,\"gamma\":\"g\"}";
+        var names = R("OT-WIRE-023", "OT-WIRE-027", "OT-WIRE-526");
+        void Name(string id, string nameText, string reason, string[] rules) =>
+            cases.Add(
+                b.RefuseJs("ref", id, "{\"" + nameText + "\"" + tail, reason, rules, null, flat)
+            );
+        Name("json-escaped-name-canonical-newline", "al\\npha", "escaped-name", names);
+        Name("json-escaped-name-solidus", "al\\/pha", "escaped-name", names);
+        Name("json-escaped-name-quote", "al\\\"pha", "escaped-name", names);
+        Name("json-escaped-name-in-the-middle", "al\\u0070ha", "escaped-name", names);
+        Name("json-escaped-name-uppercase-hex", "\\u0041lpha", "escaped-name", names);
+        Name("json-escaped-name-lone-surrogate", "\\ud800", "escaped-name", names);
+        Name("json-malformed-escape-in-name", "al\\xpha", "syntax", names);
+        Name("json-short-unicode-escape-in-name", "al\\u12pha", "syntax", names);
+        var syntax = R("OT-WIRE-020", "OT-WIRE-526");
+        cases.Add(
+            b.RefuseJs("ref", "json-name-is-a-number", "{1" + tail, "syntax", syntax, null, flat)
+        );
+        cases.Add(
+            b.RefuseJs("ref", "json-name-is-null", "{null" + tail, "syntax", syntax, null, flat)
+        );
+        cases.Add(
+            b.RefuseJs(
+                "ref",
+                "json-name-is-not-quoted",
+                "{alpha" + tail,
+                "syntax",
+                syntax,
+                null,
+                flat
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "ref",
+                "json-trailing-comma",
+                "{\"alpha\":7,\"beta\":\"x\",\"delta\":1,\"epsilon\":5,\"gamma\":\"g\",}",
+                "syntax",
+                syntax,
+                null,
+                flat
+            )
+        );
+
+        // P26: the tag of a union is a string slot named $type, and its value is a case id (OT-WIRE-527, 531)
+        var tag = R("OT-WIRE-007", "OT-WIRE-531");
+        void Tag(string id, string text, string reason, string[] rules) =>
+            cases.Add(b.RefuseJs("union", id, text, reason, rules, null, "Shape"));
+        Tag("json-type-is-a-number", "{\"$type\":1,\"side\":3}", "wrong-type", tag);
+        Tag("json-type-is-true", "{\"$type\":true,\"side\":3}", "wrong-type", tag);
+        Tag("json-type-is-an-array", "{\"$type\":[\"square\"],\"side\":3}", "wrong-type", tag);
+        Tag("json-type-is-an-object", "{\"$type\":{},\"side\":3}", "wrong-type", tag);
+        Tag("json-type-is-null", "{\"$type\":null,\"side\":3}", "null-not-allowed", tag);
+        Tag(
+            "json-type-is-not-a-case-id",
+            "{\"$type\":\"Square\",\"side\":3}",
+            "union-tag",
+            R("OT-WIRE-527", "OT-WIRE-531")
+        );
+        Tag(
+            "json-type-is-empty",
+            "{\"$type\":\"\",\"side\":3}",
+            "union-tag",
+            R("OT-WIRE-527", "OT-WIRE-531")
+        );
+        Tag("json-empty-object", "{}", "union-tag", R("OT-WIRE-531"));
+        Tag(
+            "json-first-key-escaped",
+            "{\"\\u0024type\":\"square\",\"side\":3}",
+            "escaped-name",
+            R("OT-WIRE-023", "OT-WIRE-531")
+        );
+        Tag(
+            "json-first-key-is-a-number",
+            "{1:\"square\"}",
+            "syntax",
+            R("OT-WIRE-020", "OT-WIRE-531")
+        );
+        Tag(
+            "json-second-type-key",
+            "{\"$type\":\"square\",\"$type\":\"square\",\"side\":3}",
+            "unknown-member",
+            R("OT-WIRE-526", "OT-WIRE-531")
+        );
+
+        // P25: a whole number of 2^63 or more has plain-digit text up to 1e21 that no reader takes for a float
+        var range = R("OT-WIRE-541");
+        void Read(string id, string text, string reason, string[] rules) =>
+            cases.Add(b.RefuseJs("json", id, text, reason, rules));
+        Read("integer-above-int64-json", "9223372036854775808", "range", range);
+        Read("integer-below-int64-json", "-9223372036854775809", "range", range);
+        Read("integer-above-int64-in-array-json", "[1,9223372036854775808]", "range", range);
+        Read(
+            "integer-too-long-json",
+            "100000000000000000000",
+            "too-long",
+            R("OT-WIRE-103", "OT-WIRE-541")
+        );
+        Read("trailing-comma-array-json", "[1,]", "syntax", syntax);
+        Read("trailing-comma-object-json", "{\"a\":1,}", "syntax", syntax);
+        Read("name-is-a-number-json", "{1:2}", "syntax", R("OT-WIRE-512", "OT-WIRE-020"));
+        Read("name-is-not-quoted-json", "{a:1}", "syntax", R("OT-WIRE-512", "OT-WIRE-020"));
+        cases.Add(
+            b.Golden(
+                "json",
+                "largest-non-integral-float",
+                Bits("432fffffffffffff"),
+                R("OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-542")
+            )
+        );
+        var write = R("OT-WIRE-006", "OT-WIRE-542");
+        void Refuse(string id, V value, string reason) =>
+            cases.Add(b.WriteRefuse("json", id, value, reason, write));
+        Refuse("integral-just-below-2-pow-63", Bits("43dfffffffffffff"), "integral-double");
+        Refuse("integral-minus-2-pow-63", Bits("c3e0000000000000"), "integral-double");
+        Refuse("integral-2-pow-63", Bits("43e0000000000000"), "range");
+        Refuse("integral-below-minus-2-pow-63", Bits("c3e0000000000001"), "range");
+        Refuse("integral-1e20-plain-digit-text", Bits("4415af1d78b58c40"), "range");
+        Refuse("integral-1e21-first-exponent-text", Bits("444b1ae4d6e2ef50"), "range");
+        Refuse("integral-largest-finite", Bits("7fefffffffffffff"), "range");
+        Refuse("integral-in-array", Items(Int(1), Bits("43e0000000000000")), "range");
     }
 
     private static void Nullables(Builder b, List<Case> cases)

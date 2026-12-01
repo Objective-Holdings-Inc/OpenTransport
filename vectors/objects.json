@@ -2702,6 +2702,651 @@
       ]
     },
     {
+      "id": "ref.refuse.json-escaped-name-canonical-newline",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022al\\npha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-escaped-name-solidus",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022al\\/pha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-escaped-name-quote",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022al\\\u0022pha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-escaped-name-in-the-middle",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022al\\u0070ha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-escaped-name-uppercase-hex",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022\\u0041lpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-escaped-name-lone-surrogate",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022\\ud800\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-malformed-escape-in-name",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022al\\xpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-short-unicode-escape-in-name",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-027",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022al\\u12pha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-name-is-a-number",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{1:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-name-is-null",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{null:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-name-is-not-quoted",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{alpha:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "ref.refuse.json-trailing-comma",
+      "kind": "ref",
+      "slot": "Flat5",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022alpha\u0022:7,\u0022beta\u0022:\u0022x\u0022,\u0022delta\u0022:1,\u0022epsilon\u0022:5,\u0022gamma\u0022:\u0022g\u0022,}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-a-number",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:1,\u0022side\u0022:3}",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-true",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:true,\u0022side\u0022:3}",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-an-array",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:[\u0022square\u0022],\u0022side\u0022:3}",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-an-object",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:{},\u0022side\u0022:3}",
+      "reason": "wrong-type",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-null",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:null,\u0022side\u0022:3}",
+      "reason": "null-not-allowed",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-not-a-case-id",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:\u0022Square\u0022,\u0022side\u0022:3}",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-type-is-empty",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:\u0022\u0022,\u0022side\u0022:3}",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-empty-object",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{}",
+      "reason": "union-tag",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-first-key-escaped",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-023",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022\\u0024type\u0022:\u0022square\u0022,\u0022side\u0022:3}",
+      "reason": "escaped-name",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-first-key-is-a-number",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{1:\u0022square\u0022}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "union.refuse.json-second-type-key",
+      "kind": "union",
+      "slot": "Shape",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-526",
+        "OT-WIRE-531"
+      ],
+      "wire": "json",
+      "input": "{\u0022$type\u0022:\u0022square\u0022,\u0022$type\u0022:\u0022square\u0022,\u0022side\u0022:3}",
+      "reason": "unknown-member",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.integer-above-int64-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541"
+      ],
+      "wire": "json",
+      "input": "9223372036854775808",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.integer-below-int64-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541"
+      ],
+      "wire": "json",
+      "input": "-9223372036854775809",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.integer-above-int64-in-array-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541"
+      ],
+      "wire": "json",
+      "input": "[1,9223372036854775808]",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.integer-too-long-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-103",
+        "OT-WIRE-541"
+      ],
+      "wire": "json",
+      "input": "100000000000000000000",
+      "reason": "too-long",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.trailing-comma-array-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "[1,]",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.trailing-comma-object-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-020",
+        "OT-WIRE-526"
+      ],
+      "wire": "json",
+      "input": "{\u0022a\u0022:1,}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.name-is-a-number-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-512",
+        "OT-WIRE-020"
+      ],
+      "wire": "json",
+      "input": "{1:2}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.name-is-not-quoted-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-512",
+        "OT-WIRE-020"
+      ],
+      "wire": "json",
+      "input": "{a:1}",
+      "reason": "syntax",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.golden.largest-non-integral-float",
+      "kind": "json",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-540",
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "432fffffffffffff"
+      },
+      "msgpack": "cb432fffffffffffff",
+      "json": "4503599627370495.5",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-just-below-2-pow-63",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "43dfffffffffffff"
+      },
+      "reason": "integral-double",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-minus-2-pow-63",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "c3e0000000000000"
+      },
+      "reason": "integral-double",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-2-pow-63",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "43e0000000000000"
+      },
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-below-minus-2-pow-63",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "c3e0000000000001"
+      },
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-1e20-plain-digit-text",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "4415af1d78b58c40"
+      },
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-1e21-first-exponent-text",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "444b1ae4d6e2ef50"
+      },
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-largest-finite",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "bits": "7fefffffffffffff"
+      },
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.write-refuse.integral-in-array",
+      "kind": "json",
+      "expect": "write-refuse",
+      "rules": [
+        "OT-WIRE-006",
+        "OT-WIRE-542"
+      ],
+      "value": {
+        "items": [
+          {
+            "int": "1"
+          },
+          {
+            "bits": "43e0000000000000"
+          }
+        ]
+      },
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "nullable.golden.int32-null",
       "kind": "nullable",
       "slot": "nullable\u003Cint32\u003E",

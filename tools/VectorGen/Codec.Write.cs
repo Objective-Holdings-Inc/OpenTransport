@@ -221,7 +221,7 @@ internal sealed partial class Codec
                 w.Int(CheckInteger("int64", i.Value));
                 break;
             case VBits f:
-                w.FloatWithPayload(CheckJsonFloat(f.Bytes));
+                w.FloatWithPayload(CheckJsonFloatForWrite(f.Bytes));
                 break;
             case VText t:
                 w.Str(t.Text);
@@ -438,7 +438,7 @@ internal sealed partial class Codec
                 b.Append(Big.Str(CheckInteger("int64", i.Value)));
                 break;
             case VBits f:
-                b.Append(FloatFormat.Binary64.Text(CheckJsonFloat(f.Bytes)));
+                b.Append(FloatFormat.Binary64.Text(CheckJsonFloatForWrite(f.Bytes)));
                 break;
             case VText t:
                 b.Append(JsonStrings.Write(t.Text));
@@ -565,6 +565,18 @@ internal sealed partial class Codec
         }
 
         return bits;
+    }
+
+    /// <summary>
+    /// A binary64 a writer puts in a json tree (OT-WIRE-542): finite, not an integer within int64 (<c>integral-double</c>),
+    /// and not an integer outside int64 either (<c>range</c>), so that every written value reads back identical.
+    /// </summary>
+    private static byte[] CheckJsonFloatForWrite(byte[] bits)
+    {
+        CheckJsonFloat(bits); // what it leaves is a finite value that is not an integer within int64
+        var (m, e) = FloatFormat.Binary64.Magnitude(bits);
+        var integral = e >= 0 || (m & (Big.Pow2(-e) - 1)).IsZero;
+        return integral ? throw new Refusal("range") : bits;
     }
 
     private static byte[] DecimalPayload(string kind, V value)

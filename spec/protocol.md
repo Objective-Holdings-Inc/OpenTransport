@@ -193,7 +193,8 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
 - **OT-WIRE-020.** A JSON body MUST be one RFC 8259 JSON text in UTF-8, with no byte order mark
   and no whitespace outside strings (design lock D16). A reader MUST refuse a byte order mark, whitespace outside
   strings, comments, trailing commas and any token RFC 8259 does not define, `NaN` and `Infinity`
-  included (`syntax`).
+  included (`syntax`). A trailing comma is `syntax` at the byte after it, where a `]` or `}` starts no
+  token (`[1,]`, `{"a":1,}`). (Point P27.)
 - **OT-WIRE-021.** A reader MUST refuse an object (of an object kind or a `map`) that holds the
   same key twice. The reason is `duplicate-key` for an object kind (OT-WIRE-526); for a `map` or a
   `json` object it is `duplicate-key` when the second key follows the first and `unsorted-key`
@@ -207,8 +208,13 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   included (`non-canonical-text`), and a raw U+0000–U+001F (`syntax`). A text that is not an escape
   RFC 8259 defines is OT-WIRE-027.
 - **OT-WIRE-023.** An object member name MUST be written without escapes. A reader MUST refuse a
-  member name that holds an escape, even one that decodes to the expected name (`escaped-name`).
-  Map keys are ordinary strings and follow OT-WIRE-022.
+  member name that holds an escape (`escaped-name`): any escape OT-WIRE-027 admits, the canonical ones
+  (`\n`, `\"`), `\/` and every `\u` escape (`\u0061`, `\u0041`, `\ud800`) included, even one that decodes to
+  the expected name. The first escape decides and nothing after it in the name is judged. An escape that
+  is malformed is `syntax`, and one that the text ends inside is `under-read` (OT-WIRE-027), because that
+  is a fault of the bytes of the token itself (OT-WIRE-007); a fault before the first escape (a raw
+  U+0000–U+001F, invalid UTF-8) comes first. The `$type` key of a union is a member name like any other.
+  Map keys are ordinary strings and follow OT-WIRE-022. (Point P27.)
 - **OT-WIRE-024.** A JSON string MUST be well-formed UTF-8 (`invalid-utf8`, as OT-WIRE-014). A
   writer whose strings are UTF-16 MUST refuse an unpaired surrogate (`unpaired-surrogate`) and MUST
   NOT replace it. An escaped surrogate such as `\ud800` is refused under OT-WIRE-022.
@@ -480,13 +486,19 @@ member order, the JSON form and the readers of the JSON form are decided (design
   whose name is not declared is `unknown-member`. An entry whose name is declared at a position
   below e is `duplicate-key`, and at a position above e it is `member-order`; at e it is read, and
   e grows by 1. When the object ends and e is below N, the reader refuses `missing-member`. The
-  first fault in the text decides (this precedence is an addition of the vector slice, point P16).
+  first fault in the text decides (this precedence is an addition of the vector slice, point P16). A
+  member name MUST be a string: any other token where a name begins (`{1:2}`, `{null:1}`, `{a:1}`) is
+  `syntax`, because the text is not JSON, as for a `map` key (OT-WIRE-512); so is a trailing comma
+  (OT-WIRE-020). (Point P27.)
 - **OT-WIRE-522.** A closed `generic` MUST be written as the object it denotes, with every type
   parameter replaced by its argument's kind and form. Its positions are the positions of the open
   type; a position never depends on a type argument, and nothing on either wire names the
   arguments.
 - **OT-WIRE-527.** A wire name MUST match `^[a-z][A-Za-z0-9]*$`, so that its byte order is the
   same in UTF-8, UTF-16 and ASCII. A generator MUST refuse another name (`invalid-member-name`).
+  The id of a union case is a wire name in this sense, because the tag of a case on MessagePack is
+  the rank of its id by byte order (OT-WIRE-530): a generator MUST refuse another case id
+  (`invalid-case-id`). (Point P26.)
 - **OT-WIRE-528.** Within one catalog major, the members of an existing object type (their
   positions, names, kinds and nullability), the members of an existing enum or flags type, and the
   cases of an existing union MUST NOT change. A minor version MAY add types, operations and hubs
@@ -524,8 +536,14 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
   become the case id string, question O2.)
 - **OT-WIRE-531.** A reader MUST refuse an empty array, a tag of another kind, and a tag that names
   no declared case (`union-tag`), then apply OT-WIRE-521 to the remaining items; on JSON it MUST
-  refuse a value whose first key is not `$type`, whose `$type` is absent, or whose case id the
-  union does not declare (`union-tag`), then apply OT-WIRE-526 to the remaining members.
+  refuse a value whose first key is not `$type`, whose `$type` is absent (`{}` included), or whose
+  case id the union does not declare (`union-tag`), then apply OT-WIRE-526 to the remaining members.
+  The first key is a member name (OT-WIRE-023: an escape in it is `escaped-name`). The value of
+  `$type` is a `string` slot, so OT-WIRE-007 judges it: a token that is not a string is `wrong-type`
+  (a number, `true`, an array, an object) and `null` is `null-not-allowed`, never `union-tag`; a
+  string that is no valid case id (OT-WIRE-527: `Square`, the empty string) names no declared case
+  and is `union-tag`. A second `$type` after the tag is `unknown-member`: the case does not declare it.
+  (Point P26.)
 - **OT-WIRE-540.** A `json` value is a tree of null, boolean, integer, binary64 number,
   string, array and string-keyed object. It MUST be written with `nil`, `c2` / `c3`, the int family
   (OT-WIRE-101, `int64` range), `cb`, `str`, `array` and `map` on MessagePack, and the matching
@@ -536,7 +554,21 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
 - **OT-WIRE-541.** A number whose value is an integer within `int64` MUST be written as
   an integer, never as a float. A reader MUST refuse a float that holds such a value
   (`integral-double`): `cb 3ff0000000000000` is refused, and JSON `1` is the integer 1. A reader
-  MUST refuse `bin` and every ext (`wrong-type`), and an integer outside `int64` (`range`).
+  MUST refuse `bin` and every ext (`wrong-type`), and an integer outside `int64` (`range`). A JSON
+  integer token is judged as an `int64` token (OT-WIRE-102, 103): `9223372036854775808` and
+  `-9223372036854775809` are `range`, and a token longer than 20 bytes (`100000000000000000000`) is
+  `too-long` first.
+- **OT-WIRE-542.** A writer MUST refuse a binary64 number in a `json` tree whose value is an
+  integer outside `int64`, that is, a whole number of magnitude 2^63 or more (`range`), on both
+  wires, and MUST NOT write it as an integer or any other way. The canonical text of such a value
+  has no `.`, and from 2^63 up to just below 1e21 no exponent either (`9223372036854776000` for
+  2^63, `100000000000000000000` for 1e20), so a reader takes it for an integer outside `int64` and
+  refuses it (OT-WIRE-541): the value would not read back. The rule covers every such value, the
+  ones from 1e21 up included (their text, `1e+21`, has an exponent), so that the numbers of a `json`
+  tree are the same set on both wires: the `int64` integers and the finite binary64 values that are
+  not whole. A writer judges a number in this order: non-finite (`non-finite`), a whole number
+  within `int64` (`integral-double`, OT-WIRE-541), a whole number outside it (`range`). (Point
+  P25.)
 
 ### 4.14 Nullable values, presence and default values
 

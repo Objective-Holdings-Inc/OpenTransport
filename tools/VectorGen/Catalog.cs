@@ -169,7 +169,7 @@ internal sealed class Catalog
     public TypeDef Find(string name) =>
         _types.TryGetValue(name, out var def) ? def : throw new KeyNotFoundException(name);
 
-    /// <summary>The generator or catalog diagnostic (OT-WIRE-523, 524, 527) for a set of types, or null when they are valid.</summary>
+    /// <summary>The generator or catalog diagnostic (OT-WIRE-523, 524, 527; a union case id follows OT-WIRE-527) for a set of types, or null when they are valid.</summary>
     public static string? Diagnose(
         IReadOnlyList<TypeDef> types,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? declaredPositions = null
@@ -208,6 +208,14 @@ internal sealed class Catalog
                         return "duplicate-member-name";
                     }
                 }
+            }
+        }
+
+        foreach (var union in types.OfType<UnionDef>())
+        {
+            if (union.Cases.Any(c => !WireName.IsMatch(c.Id)))
+            {
+                return "invalid-case-id";
             }
         }
 

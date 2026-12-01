@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace VectorGen;
 
-/// <summary>generator-diagnostics.json: what a generator or a catalog reader refuses when it builds a catalog (OT-WIRE-523, 524, 527).</summary>
+/// <summary>generator-diagnostics.json: what a generator or a catalog reader refuses when it builds a catalog (OT-WIRE-523, 524, 527; a union case id follows OT-WIRE-527).</summary>
 internal static class DiagnosticCases
 {
     /// <summary>One case: a type list, the diagnostic expected (null when the catalog is accepted) and, for an accepted one, the positions.</summary>
@@ -24,6 +24,9 @@ internal static class DiagnosticCases
         new(name, parent, [], members);
 
     private static Member M(string name, int? order = null) => new(name, "int32", order);
+
+    private static UnionDef Union(string name, params string[] ids) =>
+        new(name, [.. ids.Select(id => new UnionCase(id, "A"))]);
 
     private static readonly string[] Order = ["OT-WIRE-523"];
     private static readonly string[] Names = ["OT-WIRE-527"];
@@ -86,6 +89,36 @@ internal static class DiagnosticCases
             Names,
             "invalid-member-name",
             [Obj("A", null, M("1a"))]
+        ),
+        new(
+            "invalid-case-id.uppercase-first-letter",
+            Names,
+            "invalid-case-id",
+            [Obj("A", null, M("a")), Union("U", "circle", "Square")]
+        ),
+        new(
+            "invalid-case-id.non-ascii",
+            Names,
+            "invalid-case-id",
+            [Obj("A", null, M("a")), Union("U", "\u00e9lan")]
+        ),
+        new(
+            "invalid-case-id.underscore",
+            Names,
+            "invalid-case-id",
+            [Obj("A", null, M("a")), Union("U", "a_b")]
+        ),
+        new(
+            "invalid-case-id.leading-digit",
+            Names,
+            "invalid-case-id",
+            [Obj("A", null, M("a")), Union("U", "1a")]
+        ),
+        new(
+            "invalid-case-id.empty",
+            Names,
+            "invalid-case-id",
+            [Obj("A", null, M("a")), Union("U", "")]
         ),
         new(
             "invalid-position.catalog-positions-differ-from-ranks",
@@ -187,9 +220,16 @@ internal static class DiagnosticCases
                 }
 
                 w.WriteStartArray("types");
-                foreach (var type in d.Types.OfType<ObjectDef>())
+                foreach (var type in d.Types)
                 {
-                    WriteType(w, type, d.DeclaredPositions);
+                    if (type is UnionDef union)
+                    {
+                        WriteUnion(w, union);
+                    }
+                    else
+                    {
+                        WriteType(w, (ObjectDef)type, d.DeclaredPositions);
+                    }
                 }
 
                 w.WriteEndArray();
@@ -214,6 +254,24 @@ internal static class DiagnosticCases
         }
 
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    private static void WriteUnion(Utf8JsonWriter w, UnionDef union)
+    {
+        w.WriteStartObject();
+        w.WriteString("name", union.Name);
+        w.WriteString("entry", "union");
+        w.WriteStartArray("cases");
+        foreach (var unionCase in union.Cases)
+        {
+            w.WriteStartObject();
+            w.WriteString("id", unionCase.Id);
+            w.WriteString("type", unionCase.Type);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+        w.WriteEndObject();
     }
 
     private static void WriteType(

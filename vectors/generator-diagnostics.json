@@ -246,6 +246,155 @@
       ]
     },
     {
+      "id": "invalid-case-id.uppercase-first-letter",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-case-id",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "U",
+          "entry": "union",
+          "cases": [
+            {
+              "id": "circle",
+              "type": "A"
+            },
+            {
+              "id": "Square",
+              "type": "A"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-case-id.non-ascii",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-case-id",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "U",
+          "entry": "union",
+          "cases": [
+            {
+              "id": "\u00E9lan",
+              "type": "A"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-case-id.underscore",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-case-id",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "U",
+          "entry": "union",
+          "cases": [
+            {
+              "id": "a_b",
+              "type": "A"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-case-id.leading-digit",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-case-id",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "U",
+          "entry": "union",
+          "cases": [
+            {
+              "id": "1a",
+              "type": "A"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-case-id.empty",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-527"
+      ],
+      "diagnostic": "invalid-case-id",
+      "types": [
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "int32"
+            }
+          ]
+        },
+        {
+          "name": "U",
+          "entry": "union",
+          "cases": [
+            {
+              "id": "",
+              "type": "A"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "invalid-position.catalog-positions-differ-from-ranks",
       "expect": "refuse",
       "rules": [

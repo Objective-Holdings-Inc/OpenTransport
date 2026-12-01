@@ -119,10 +119,13 @@ internal sealed partial class Codec
 
                 if (union.Members[0].Value is not JString tag)
                 {
-                    Unfault(union.Members[0].Value);
-                    throw new Refusal("wrong-type");
+                    // $type is a string slot (OT-WIRE-007): null is null-not-allowed, any other token wrong-type
+                    var value = union.Members[0].Value;
+                    Unfault(value);
+                    throw new Refusal(value is JNull ? "null-not-allowed" : "wrong-type");
                 }
 
+                // a string that is no valid case id (OT-WIRE-527) names no declared case: union-tag
                 var id = JsonStrings.Read(tag);
                 var caseType =
                     def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
