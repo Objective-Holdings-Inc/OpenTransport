@@ -100,19 +100,19 @@
       "families": "DTO-level goldens and refusals against the fixture catalog vectors/fixture.opentransport.json: member order, presence, unknown and duplicate members, nullable, inheritance, closed generics, enums and flags, unions and json trees",
       "guards": ["golden-and-refusal", "json-value-key-order", "member-order", "positional"],
       "covers": [
-        "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-006", "OT-WIRE-007", "OT-WIRE-011", "OT-WIRE-012", "OT-WIRE-021",
-        "OT-WIRE-023", "OT-WIRE-201", "OT-WIRE-500", "OT-WIRE-501", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-520",
-        "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526",
-        "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-550", "OT-WIRE-551",
+        "OT-WIRE-002", "OT-WIRE-003", "OT-WIRE-006", "OT-WIRE-007", "OT-WIRE-011", "OT-WIRE-012", "OT-WIRE-020", "OT-WIRE-021",
+        "OT-WIRE-023", "OT-WIRE-027", "OT-WIRE-103", "OT-WIRE-201", "OT-WIRE-500", "OT-WIRE-501", "OT-WIRE-511", "OT-WIRE-512", "OT-WIRE-520",
+        "OT-WIRE-521", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-526", "OT-WIRE-527",
+        "OT-WIRE-530", "OT-WIRE-531", "OT-WIRE-540", "OT-WIRE-541", "OT-WIRE-542", "OT-WIRE-550", "OT-WIRE-551",
         "OT-WIRE-552", "OT-WIRE-600", "OT-WIRE-601", "OT-WIRE-603", "OT-WIRE-604"
       ],
       "planned": [
         { "kind": "enum", "golden": 3, "refuse": 3, "write": 1 },
         { "kind": "flags", "golden": 3, "refuse": 3, "write": 0 },
-        { "kind": "ref", "golden": 13, "refuse": 28, "write": 2 },
+        { "kind": "ref", "golden": 13, "refuse": 40, "write": 2 },
         { "kind": "generic", "golden": 4, "refuse": 3, "write": 0 },
-        { "kind": "union", "golden": 5, "refuse": 9, "write": 1 },
-        { "kind": "json", "golden": 16, "refuse": 27, "write": 10 },
+        { "kind": "union", "golden": 5, "refuse": 20, "write": 1 },
+        { "kind": "json", "golden": 17, "refuse": 35, "write": 18 },
         { "kind": "nullable", "golden": 4, "refuse": 4, "write": 0 }
       ]
     },
@@ -152,9 +152,9 @@
   "diagnostics": [
     {
       "file": "generator-diagnostics.json",
-      "holds": "what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527)",
+      "holds": "what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, and union case ids)",
       "covers": ["OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-527"],
-      "cases": 16
+      "cases": 21
     }
   ]
 }
