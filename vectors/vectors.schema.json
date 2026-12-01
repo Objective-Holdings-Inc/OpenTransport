@@ -147,7 +147,7 @@
         "kind": { "type": "string", "pattern": "^[a-z][a-z0-9]*$" },
         "expect": { "enum": ["golden", "refuse", "write-refuse", "write-fold"] },
         "slot": { "description": "the type expression of the slot when it is not the plain kind: list<int32>, nullable<string>, a fixture type, a closed generic", "type": "string", "minLength": 1 },
-        "status": { "description": "decided: an owner ruling recorded in the design lock; pending-owner: the owner has not answered yet and the vector may change", "enum": ["decided", "pending-owner"] },
+        "status": { "description": "decided: an owner ruling recorded in the design lock; pending-owner: the owner has not answered yet and the vector may change (allowed, and no vector carries it since P15 was resolved)", "enum": ["decided", "pending-owner"] },
         "openPoint": { "type": "string", "pattern": "^P[0-9]+$" },
         "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/ruleId" } },
         "groups": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/token" } },

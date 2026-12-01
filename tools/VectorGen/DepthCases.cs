@@ -296,9 +296,7 @@ internal static class DepthCases
                 "depth-64-object-in-63-lists",
                 ValueJson.BuildChain(LIMIT - 1, "list", flat),
                 R("OT-WIRE-520", "OT-WIRE-525", "OT-WIRE-600"),
-                slot: TypedSlot("list", LIMIT - 1, "Flat5"),
-                status: "pending-owner",
-                openPoint: "P15"
+                slot: TypedSlot("list", LIMIT - 1, "Flat5")
             )
         );
         cases.Add(
@@ -308,9 +306,7 @@ internal static class DepthCases
                 Rep("91", LIMIT) + "950000000000",
                 "depth",
                 R("OT-WIRE-600", "OT-WIRE-603"),
-                slot: TypedSlot("list", LIMIT, "Flat5"),
-                status: "pending-owner",
-                openPoint: "P15"
+                slot: TypedSlot("list", LIMIT, "Flat5")
             )
         );
         cases.Add(

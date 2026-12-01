@@ -7,8 +7,6 @@ namespace VectorGen;
 /// <summary>objects.json: DTO-level cases against vectors/fixture.opentransport.json.</summary>
 internal static class ObjectsCases
 {
-    private const string PENDING = "pending-owner";
-    private const string POINT = "P15";
     private static readonly string[] Positional = ["positional"];
     private static readonly string[] OrderAndPositional = ["member-order", "positional"];
     private static readonly string[] OrderGroup = ["member-order"];
@@ -143,7 +141,7 @@ internal static class ObjectsCases
         var nulls = R("OT-WIRE-520", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-551");
         var defaults = R("OT-WIRE-520", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-551", "OT-WIRE-552");
         Case Ref(string name, V value, string slot, string[] r, string[] g) =>
-            b.Golden("ref", name, value, r, g, slot, status: PENDING, openPoint: POINT);
+            b.Golden("ref", name, value, r, g, slot);
 
         cases.Add(
             Ref("flat5-all-set", Flat5(7, "x", "3c00", 5, "g"), "Flat5", rules, OrderAndPositional)
@@ -224,8 +222,6 @@ internal static class ObjectsCases
                 Positional
             )
         );
-
-        var pend = (string?)PENDING;
         var flatItems = new[] { "01", "c0", "d5183c00", "c0", "a167" }; // alpha 1, beta null, delta 1.0, epsilon null, gamma "g"
         string Array(params string[] items) =>
             Hex.Encode(new[] { (byte)(0x90 | items.Length) }) + string.Concat(items);
@@ -239,9 +235,7 @@ internal static class ObjectsCases
                 "wrong-type",
                 rules521,
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -252,23 +246,11 @@ internal static class ObjectsCases
                 "missing-member",
                 rules521,
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "ref",
-                "empty-array",
-                "90",
-                "missing-member",
-                rules521,
-                Positional,
-                "Flat5",
-                pend,
-                POINT
-            )
+            b.RefuseMp("ref", "empty-array", "90", "missing-member", rules521, Positional, "Flat5")
         );
         cases.Add(
             b.RefuseMp(
@@ -278,9 +260,7 @@ internal static class ObjectsCases
                 "unknown-member",
                 rules521,
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -291,9 +271,7 @@ internal static class ObjectsCases
                 "non-shortest",
                 R("OT-WIRE-011", "OT-WIRE-521"),
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -304,9 +282,7 @@ internal static class ObjectsCases
                 "null-not-allowed",
                 rules521,
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -317,9 +293,7 @@ internal static class ObjectsCases
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-521"),
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -330,9 +304,7 @@ internal static class ObjectsCases
                 "missing-member",
                 rules521,
                 Positional,
-                "Holder",
-                pend,
-                POINT
+                "Holder"
             )
         );
         cases.Add(
@@ -343,9 +315,7 @@ internal static class ObjectsCases
                 "wrong-type",
                 rules521,
                 Positional,
-                "Holder",
-                pend,
-                POINT
+                "Holder"
             )
         );
         cases.Add(
@@ -356,9 +326,7 @@ internal static class ObjectsCases
                 "ext-mismatch",
                 R("OT-WIRE-012", "OT-WIRE-521"),
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -369,9 +337,7 @@ internal static class ObjectsCases
                 "under-read",
                 R("OT-WIRE-003", "OT-WIRE-601"),
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -382,9 +348,7 @@ internal static class ObjectsCases
                 "under-read",
                 R("OT-WIRE-601"),
                 Positional,
-                "Flat5",
-                pend,
-                POINT
+                "Flat5"
             )
         );
         cases.Add(
@@ -402,9 +366,7 @@ internal static class ObjectsCases
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-521"),
                 Positional,
-                "Leaf",
-                pend,
-                POINT
+                "Leaf"
             )
         );
 
@@ -571,16 +533,7 @@ internal static class ObjectsCases
     {
         var rules = R("OT-WIRE-520", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-525");
         Case G(string name, V value, string slot) =>
-            b.Golden(
-                "generic",
-                name,
-                value,
-                rules,
-                Positional,
-                slot,
-                status: PENDING,
-                openPoint: POINT
-            );
+            b.Golden("generic", name, value, rules, Positional, slot);
         cases.Add(
             G(
                 "page-int32",
@@ -613,7 +566,6 @@ internal static class ObjectsCases
                 "Page<int32>"
             )
         );
-        var pend = (string?)PENDING;
         cases.Add(
             b.RefuseMp(
                 "generic",
@@ -622,9 +574,7 @@ internal static class ObjectsCases
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-522"),
                 Positional,
-                "Page<string>",
-                pend,
-                POINT
+                "Page<string>"
             )
         );
         cases.Add(
@@ -635,9 +585,7 @@ internal static class ObjectsCases
                 "missing-member",
                 R("OT-WIRE-521", "OT-WIRE-522"),
                 Positional,
-                "Page<int32>",
-                pend,
-                POINT
+                "Page<int32>"
             )
         );
         cases.Add(
@@ -664,37 +612,14 @@ internal static class ObjectsCases
             );
         VMembers Square(int side) => Members(("$type", T("square")), ("side", Int(side)));
         Case U(string name, V value, string slot) =>
-            b.Golden(
-                "union",
-                name,
-                value,
-                rules,
-                Positional,
-                slot,
-                status: PENDING,
-                openPoint: POINT
-            );
+            b.Golden("union", name, value, rules, Positional, slot);
         cases.Add(U("circle", Circle(5, "c"), "Shape"));
         cases.Add(U("square", Square(3), "Shape"));
         cases.Add(U("shapes-in-list", Items(Circle(1, null), Square(2)), "list<Shape>"));
         cases.Add(U("nullable-shape-null", N, "nullable<Shape>"));
         cases.Add(U("shape-in-map", Members(("a", Square(4))), "map<Shape>"));
-
-        var pend = (string?)PENDING;
         var r531 = R("OT-WIRE-531");
-        cases.Add(
-            b.RefuseMp(
-                "union",
-                "empty-array",
-                "90",
-                "union-tag",
-                r531,
-                Positional,
-                "Shape",
-                pend,
-                POINT
-            )
-        );
+        cases.Add(b.RefuseMp("union", "empty-array", "90", "union-tag", r531, Positional, "Shape"));
         cases.Add(
             b.RefuseMp(
                 "union",
@@ -703,9 +628,7 @@ internal static class ObjectsCases
                 "union-tag",
                 r531,
                 Positional,
-                "Shape",
-                pend,
-                POINT
+                "Shape"
             )
         );
         cases.Add(
@@ -716,9 +639,7 @@ internal static class ObjectsCases
                 "union-tag",
                 r531,
                 Positional,
-                "Shape",
-                pend,
-                POINT
+                "Shape"
             )
         );
         cases.Add(
@@ -729,9 +650,7 @@ internal static class ObjectsCases
                 "missing-member",
                 R("OT-WIRE-521", "OT-WIRE-531"),
                 Positional,
-                "Shape",
-                pend,
-                POINT
+                "Shape"
             )
         );
         cases.Add(
@@ -742,9 +661,7 @@ internal static class ObjectsCases
                 "unknown-member",
                 R("OT-WIRE-521", "OT-WIRE-531"),
                 Positional,
-                "Shape",
-                pend,
-                POINT
+                "Shape"
             )
         );
         cases.Add(
@@ -755,9 +672,7 @@ internal static class ObjectsCases
                 "wrong-type",
                 r531,
                 Positional,
-                "Shape",
-                pend,
-                POINT
+                "Shape"
             )
         );
         cases.Add(
@@ -1136,9 +1051,7 @@ internal static class ObjectsCases
                 "missing-member",
                 R("OT-WIRE-551"),
                 Positional,
-                "Ordered",
-                PENDING,
-                POINT
+                "Ordered"
             )
         );
     }

@@ -176,12 +176,12 @@ Status: **assumed** (recommendation built in).
 
 ## P15. MessagePack layout of objects and unions (owner questions O1 to O5 of `messagepack-layout.md`)
 
-Status: **pending-owner**. The vectors implement the recommended layout: an object is a MessagePack `array` of
-exactly N items indexed by the position of OT-WIRE-523 and OT-WIRE-524 (no holes, no names, `c0` for a null
-member), and a union is an `array` of an integer case tag followed by the case's members. Every MessagePack
-object or union vector carries `"status": "pending-owner"` and `"openPoint": "P15"` (the JSON vectors of the same
-types are decided). The member order itself (D17) and the JSON object form are decided. A different answer to
-O1 to O3 changes only the vectors with this marker and OT-WIRE-520, 521 and 530.
+Status: **resolved 2026-12-01** (lock D19, change record C9). The owner approved the recommended layout and answered
+O1 to O5 yes: an object is a MessagePack `array` of exactly N items indexed by the position of OT-WIRE-523 and
+OT-WIRE-524 (no holes, no names, `c0` for a null member), and a union is an `array` of an integer case tag followed
+by the case's members. The 47 object, union and generic vectors that carried `"status": "pending-owner"` and
+`"openPoint": "P15"` are active (with the 15 unmarked MessagePack refusals the runners held back, 62 cases run on the MessagePack side) (the JSON vectors of the same types were always decided). The member order
+itself (D17) and the JSON object form are decided.
 
 ## P16. Reader precedence for object members (added by the vector slice)
 
@@ -329,7 +329,6 @@ the rules and vectors, and a different answer is a known edit.
 - **P8, base64 with non-zero unused bits.** Is `QR==` refused? Default: yes, with every whitespace (OT-WIRE-403 and 406). If flipped: two texts name one byte string, OT-WIRE-001 needs an exception, and the `bytes.refuse.nonzero-unused-bits*` vectors become goldens.
 - **P10, OpenAPI form of a nullable slot.** Is it always `anyOf: [inner, {"type": "null"}]`? Default: yes. If flipped: only the `openapi` column of `slots.json` and the generator change; no vector changes.
 - **P11, Java type for `flags`.** A generated wrapper over the integer (as Dart), or `EnumSet`? Default: the wrapper. If flipped: only the Java column of `slots.json` changes; no vector changes.
-- **P15, MessagePack layout of objects and unions** (design document `messagepack-layout.md`, questions O1 to O5 below). Default: a positional array, no names, an integer case tag. If flipped: OT-WIRE-520, 521 and 530 change, and the 47 vectors of `objects.json` marked `pending-owner` are regenerated; every JSON vector stays.
 - **P16, precedence of object member faults on JSON.** Does the first fault in the text decide (undeclared, then repeated, then out of order, then missing)? Default: yes (OT-WIRE-526). If flipped: the text of OT-WIRE-526 changes; no vector has two faults of that kind.
 - **P17, ambiguities the first vectors worked around.** Resolved by the vector-gaps slice and written as rules (P23 lists the ones still reversible); nothing waits on the owner.
 - **P18, `DataContractSerializer` and MessagePack-CSharp against D17.** Information only: neither library gives the D17 order, so the generator owns it. Default: no action. If the owner wants a library adapter, that is a new slice; no rule or vector changes.
@@ -342,6 +341,12 @@ the rules and vectors, and a different answer is a known edit.
 - **P25, a whole number of 2^63 or more in a `json` tree.** Does a writer refuse it? Its canonical text is plain digits up to 1e21 (`9223372036854776000`), which every reader takes for an integer outside `int64` and refuses, so the value could not be read back. Default: yes, the writer refuses every whole binary64 of magnitude 2^63 or more with `range`, on both wires, 1e21 and above included although their text (`1e+21`) has an exponent and would read back (OT-WIRE-542; the value set is the one `slots.json` already named: `int64` integers and non-whole binary64 values). Readers are unchanged: a reader still accepts `1e+21` and a MessagePack float of 2^63 or more, which no writer produces. If flipped to the narrow rule (refuse only 2^63 up to just below 1e21): OT-WIRE-542 and the `slots.json` value set change, and the write refusals for 1e21 and the largest finite value (`json.write-refuse.integral-1e21-first-exponent-text`, `json.write-refuse.integral-largest-finite`) become goldens. If the owner wants readers to close the set too (refuse a float of 2^63 or more, `range`): one reader rule and its vectors on both wires.
 - **P26, the tag of a union on JSON.** A case id follows the wire-name pattern (OT-WIRE-527), a `$type` that is not a string is `wrong-type`, `null` is `null-not-allowed` (the reference codec said `wrong-type`), and a string that is no valid case id (`Square`, empty) is `union-tag`; a generator refuses such an id (`invalid-case-id`, five new `generator-diagnostics.json` cases). Default: yes. If flipped to free-form case ids: OT-WIRE-527 drops the sentence on case ids, the five diagnostics go, and the escaping rule for a case id in the tag is needed.
 - **P27, member names and separators on JSON.** A member name with any well-formed escape is `escaped-name` (`\n`, `\/`, `A`, `\ud800` as well as `a`), a malformed or cut escape in a name is `syntax` or `under-read`, a name that is not a string and a trailing comma are `syntax`. Default: yes (OT-WIRE-020, 023, 526). If flipped (for example an escape that decodes to a name that does not exist is `unknown-member`): OT-WIRE-023 changes and the `ref` vectors of `objects.json` named `json-escaped-name-*` change their reason (the 8 escape vectors); nothing is marked pending.
+
+### Answered by the owner
+
+P15 and O1 to O5 were answered yes, as recommended, on 2026-12-01 (lock D19, change record C9). Kept here with what a flip would have changed.
+
+- **P15, MessagePack layout of objects and unions** (design document `messagepack-layout.md`, questions O1 to O5 below). Default: a positional array, no names, an integer case tag. If flipped: OT-WIRE-520, 521 and 530 change, and the 47 vectors of `objects.json` marked `pending-owner` are regenerated; every JSON vector stays.
 - **O1, what a minor version may change.** A minor catalog version adds types, operations and hubs only (OT-WIRE-528). If flipped to allow new members: positions are no longer a stable contract and the positional array of P15 cannot hold.
 - **O2, the union tag on MessagePack.** An integer: the rank of the case id by UTF-8 bytes (OT-WIRE-530). If flipped to the case id string: OT-WIRE-530 and 531 change, and the union vectors marked `pending-owner` change their tag byte.
 - **O3, what `Order` means.** A sort key, not an index (OT-WIRE-524): `[Order = 5]` on the only member is position 0. If flipped to an index: holes appear in the array, and OT-WIRE-520, 521, 523 and 524 and the order vectors change.

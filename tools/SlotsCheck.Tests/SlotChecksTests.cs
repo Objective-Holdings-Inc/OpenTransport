@@ -11,6 +11,9 @@ namespace SlotsCheck.Tests;
 
 internal sealed class SlotChecksTests
 {
+    /// <summary>The cases of objects.json tagged positional (D19): the P15 layout vectors.</summary>
+    private const int POSITIONAL_OBJECT_VECTORS = 43;
+
     private static readonly SpecSet Repository = SpecSet.Load(
         SpecSet.FindRoot(AppContext.BaseDirectory)
             ?? throw new InvalidOperationException("no spec/slots.json above the test binary")
@@ -191,6 +194,39 @@ internal sealed class SlotChecksTests
         }
 
         await Assert.That(Joined(problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task NoVectorIsPendingOwnerForP15()
+    {
+        var pending = new List<string>();
+        foreach (var (file, text) in Repository.VectorFiles)
+        {
+            if (JsonNode.Parse(text)?["cases"] is not JsonArray cases)
+            {
+                continue;
+            }
+
+            foreach (var vector in cases)
+            {
+                if (
+                    (string?)vector!["status"] == "pending-owner"
+                    || (string?)vector["openPoint"] == "P15"
+                )
+                {
+                    pending.Add($"{file}: {(string)vector["id"]!}");
+                }
+            }
+        }
+
+        var positional = JsonNode.Parse(Repository.VectorFiles["objects.json"])!["cases"]!
+            .AsArray()
+            .Count(c =>
+                c!["groups"] is JsonArray groups && groups.Any(g => (string?)g == "positional")
+            );
+
+        await Assert.That(Joined(pending)).IsEqualTo(string.Empty);
+        await Assert.That(positional).IsEqualTo(POSITIONAL_OBJECT_VECTORS);
     }
 
     [Test]

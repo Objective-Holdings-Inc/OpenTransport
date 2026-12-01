@@ -628,9 +628,7 @@ internal static class ReaderRuleCases
                 "95a178c1c1c1",
                 "wrong-type",
                 R("OT-WIRE-007", "OT-WIRE-521"),
-                slot: flat,
-                status: "pending-owner",
-                openPoint: "P15"
+                slot: flat
             )
         );
         cases.Add(
@@ -640,9 +638,7 @@ internal static class ReaderRuleCases
                 "95c1a1780000",
                 "syntax",
                 R("OT-WIRE-007", "OT-WIRE-521"),
-                slot: flat,
-                status: "pending-owner",
-                openPoint: "P15"
+                slot: flat
             )
         );
         cases.Add(

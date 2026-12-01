@@ -425,10 +425,9 @@ with the same characters. The grammars are in `number-text.md` section 7.
 
 An object type has members, each declared by one class of an inheritance chain. The member order
 and the position of a member are fixed by the first two rules; the MessagePack and JSON forms and
-their readers follow. The MessagePack layout (an array indexed by position, rules OT-WIRE-520,
-521, 530 and 531) is `layout-pending-owner`: the vectors for it carry the status `pending-owner`
-until the owner answers the questions O1 to O3 (`docs/design/s0-open-points.md`, point P15). The
-member order, the JSON form and the readers of the JSON form are decided (design lock D17).
+their readers follow. The MessagePack layout is an array indexed by position (rules OT-WIRE-520,
+521, 530 and 531; design lock D19); the member order and the JSON form are decided (design lock
+D17).
 
 - **OT-WIRE-523.** The members of an object type MUST be ordered by this key, ascending:
   1. the inheritance level of the class that declares the member, the root class being level 0;
@@ -468,7 +467,7 @@ member order, the JSON form and the readers of the JSON form are decided (design
   included. Item i MUST be the value of the member at position i, in its kind's form; a nullable
   member that holds null is `c0`. A MessagePack object MUST NOT carry member names, and no position
   is ever reserved or left empty. An object without members is `90`. A `map` or `json` value stays
-  a MessagePack `map`, because its keys are data. (`layout-pending-owner`)
+  a MessagePack `map`, because its keys are data.
 - **OT-WIRE-525.** An object MUST be written on JSON as a JSON object that holds every member,
   keyed by its wire name, with the members in position order. Member names compare by exact,
   case-sensitive code point equality.
@@ -477,7 +476,7 @@ member order, the JSON form and the readers of the JSON form are decided (design
   more than N items (`unknown-member`); and `c0` at the position of a member that is not nullable
   (`null-not-allowed`). It MUST NOT ignore an item, supply a value for a position it did not read,
   or accept an array whose length differs from N. The length is judged after the header checks of
-  OT-WIRE-011 and OT-WIRE-601. (`layout-pending-owner`)
+  OT-WIRE-011 and OT-WIRE-601.
 - **OT-WIRE-526.** A reader of a JSON object MUST refuse any token other than a JSON object, an
   array included (`wrong-type`); a member name the type does not declare, one that differs only in
   case included (`unknown-member`); a declared member that is absent (`missing-member`); a member
@@ -532,8 +531,7 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
   of the case id among the union's case ids, ordered by their UTF-8 bytes, in the uint family
   (OT-WIRE-101); item 1 + i MUST be the case's member at position i. On JSON a union value MUST be
   a JSON object whose first key is `$type`, holding the case id as a `string`, followed by the
-  case's members as in OT-WIRE-525. (`layout-pending-owner` for the MessagePack form: the tag may
-  become the case id string, question O2.)
+  case's members as in OT-WIRE-525.
 - **OT-WIRE-531.** A reader MUST refuse an empty array, a tag of another kind, and a tag that names
   no declared case (`union-tag`), then apply OT-WIRE-521 to the remaining items; on JSON it MUST
   refuse a value whose first key is not `$type`, whose `$type` is absent (`{}` included), or whose
