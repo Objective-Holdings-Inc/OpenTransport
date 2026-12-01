@@ -1,5 +1,5 @@
 ---
-lockVersion: 6
+lockVersion: 7
 date: 2026-11-30
 owner: James Hancock
 built: false
@@ -167,6 +167,15 @@ that name.
 - Guard: `vectors/objects.json::member-order`; `tools/SlotsCheck.Tests::MemberOrderRulesAreSpecified`
 - Status: LOCKED
 
+### D18. The first adopter's Dart code may adopt the OpenTransport forms before its single cut
+
+- Decision: the first adopter's Dart code may adopt the OpenTransport wire forms and do the type sweep before that adopter's single wire cut (#815), despite its interim freeze on Dart date fields, through an ADR 0056 amendment. This is the explicit exception that allows the Dart regeneration of the date and time properties (DateOnly and TimeOnly as integers, TimeSpan as microsecond integers) to land ahead of the cut. It adds no second wire form: the readers take the integer only and refuse every other form.
+- Owner words: the owner approved the design defaults on 2026-11-30, including "Dart may adopt before #815 via an ADR 0056 amendment" (relayed by the Orchestrator, 2026-11-30; the question was "may Dart adopt the public package and do the type sweep before #815 despite the interim freeze on Dart date fields", answered yes, as an ADR 0056 amendment).
+- Date: 2026-11-30
+- Ports: ADR 0056 amendment 1 (draft in the adopter's planning notes)
+- Guard: `vectors/ieee.json::refuse-second-form`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -203,4 +212,10 @@ that name.
 
 - Date: 2026-12-01
 - Owner instruction: the answers quoted under D16 and D17 (relayed by the Orchestrator, 2026-12-01).
+- Evidence: none (pre-build)
+
+### C7. Dart adoption before the cut
+
+- Date: 2026-11-30
+- Owner instruction: the approval quoted under D18 (relayed by the Orchestrator, 2026-11-30).
 - Evidence: none (pre-build)
