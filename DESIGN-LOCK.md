@@ -1,5 +1,5 @@
 ---
-lockVersion: 7
+lockVersion: 8
 date: 2026-11-30
 owner: James Hancock
 built: false
@@ -169,7 +169,7 @@ that name.
 
 ### D18. The first adopter's Dart code may adopt the OpenTransport forms before its single cut
 
-- Decision: the first adopter's Dart code may adopt the OpenTransport wire forms and do the type sweep before that adopter's single wire cut (#815), despite its interim freeze on Dart date fields, through an ADR 0056 amendment. This is the explicit exception that allows the Dart regeneration of the date and time properties (DateOnly and TimeOnly as integers, TimeSpan as microsecond integers) to land ahead of the cut. It adds no second wire form: the readers take the integer only and refuse every other form.
+- Decision: the first adopter's Dart code may adopt the OpenTransport package and do the type sweep before that adopter's single wire cut (#815), despite its interim freeze on Dart date fields, through an ADR 0056 amendment. This is the explicit exception that allows the Dart regeneration of the date, time and duration properties ahead of the cut: Dart properties convert to the form the server writes TODAY on the OpenTransport MessagePack path (`DateOnly` and `TimeOnly` as integers, `TimeSpan` members as microsecond integers), which is NOT the strict OpenTransport 1.0 form (`DateOnly` is `yyyy-MM-dd` text and `TimeOnly` is `HH:mm:ss.ffffff` text, OT-WIRE-412 to 414); the strict form arrives with the cut. It adds no second form: the readers take the one form of their path and refuse every other.
 - Owner words: the owner approved the design defaults on 2026-11-30, including "Dart may adopt before #815 via an ADR 0056 amendment" (relayed by the Orchestrator, 2026-11-30; the question was "may Dart adopt the public package and do the type sweep before #815 despite the interim freeze on Dart date fields", answered yes, as an ADR 0056 amendment).
 - Date: 2026-11-30
 - Ports: ADR 0056 amendment 1 (draft in the adopter's planning notes)
@@ -219,3 +219,9 @@ that name.
 - Date: 2026-11-30
 - Owner instruction: the approval quoted under D18 (relayed by the Orchestrator, 2026-11-30).
 - Evidence: none (pre-build)
+
+### C8. D18 clarified
+
+- Date: 2026-12-01
+- Change: D18 says the exception covers the form the server writes today (integers), not the strict 1.0 form (text); found by the .NET implementer because the earlier wording contradicted OT-WIRE-412 to 414 and the vectors.
+- Evidence: `OpenTransport.NET` `docs/design/open-points.md` S1b.
