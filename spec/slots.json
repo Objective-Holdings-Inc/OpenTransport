@@ -508,7 +508,7 @@
       "rules": ["OT-WIRE-012", "OT-WIRE-028", "OT-WIRE-404", "OT-WIRE-405"],
       "languages": {
         "csharp": { "type": "System.Guid", "native": true, "note": "TryWriteBytes(bigEndian: true) / new Guid(bytes, bigEndian: true)" },
-        "dart": { "type": "UuidValue", "native": true, "note": "package:uuid" },
+        "dart": { "type": "WireUuid", "native": false, "note": "own value type over 16 bytes; package:uuid UuidValue only in app code through the open_transport_uuid_value adapter" },
         "java": { "type": "java.util.UUID", "native": true },
         "rust": { "type": "Uuid", "native": false, "note": "wrapper over [u8; 16]; crate choice open" },
         "typescript": { "type": "Uuid", "native": false, "note": "wrapper over the canonical string" }
@@ -530,7 +530,7 @@
       "rules": ["OT-WIRE-028", "OT-WIRE-410", "OT-WIRE-411", "OT-WIRE-414", "OT-WIRE-415"],
       "languages": {
         "csharp": { "type": "System.DateTimeOffset", "native": true },
-        "dart": { "type": "OffsetDateTime", "native": false, "note": "OpenTransport type: UTC DateTime + offset minutes" },
+        "dart": { "type": "OffsetDateTime", "native": false, "note": "own value type: UTC epoch microseconds + offset minutes; a Dart DateTime only through a named adapter, never on the wire layer" },
         "java": { "type": "java.time.OffsetDateTime", "native": true, "note": "writer refuses sub-microsecond nanos" },
         "rust": { "type": "OffsetDateTime", "native": false, "note": "wrapper; crate choice open" },
         "typescript": { "type": "OffsetDateTime", "native": false, "note": "wrapper" }
