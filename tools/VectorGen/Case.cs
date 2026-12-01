@@ -18,7 +18,7 @@ internal sealed class Case
 
     public IReadOnlyList<string> Groups { get; init; } = [];
 
-    /// <summary>decided or pending-owner; null for a case that needs no marker.</summary>
+    /// <summary>decided (an owner ruling in the design lock); the schema still allows pending-owner but no vector carries it; null for a case that needs no marker.</summary>
     public string? Status { get; init; }
 
     public string? OpenPoint { get; init; }

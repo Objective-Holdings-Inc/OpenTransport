@@ -228,8 +228,6 @@
         "member-order",
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -285,8 +283,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -343,8 +339,6 @@
         "member-order",
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -400,8 +394,6 @@
         "member-order",
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -463,8 +455,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -645,8 +635,6 @@
         "member-order",
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -683,8 +671,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -799,8 +785,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -922,8 +906,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": []
       },
@@ -948,8 +930,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1011,8 +991,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1087,8 +1065,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1196,8 +1172,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "85a5616c70686101a462657461c0a564656c7461d5183c00a7657073696c6f6ec0a567616d6d61a167",
       "reason": "wrong-type",
@@ -1216,8 +1190,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9401c0d5183c00c0",
       "reason": "missing-member",
@@ -1236,8 +1208,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "90",
       "reason": "missing-member",
@@ -1256,8 +1226,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9601c0d5183c00c0a16700",
       "reason": "unknown-member",
@@ -1277,8 +1245,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "dc000501c0d5183c00c0a167",
       "reason": "non-shortest",
@@ -1297,8 +1263,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "95c0c0d5183c00c0a167",
       "reason": "null-not-allowed",
@@ -1318,8 +1282,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "95a131c0d5183c00c0a167",
       "reason": "wrong-type",
@@ -1338,8 +1300,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "939401c0d5183c00c0c090",
       "reason": "missing-member",
@@ -1358,8 +1318,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9385a5616c70686101a462657461c0a564656c7461d5183c00a7657073696c6f6ec0a567616d6d61a167c090",
       "reason": "wrong-type",
@@ -1379,8 +1337,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9501c0d5190000c0a167",
       "reason": "ext-mismatch",
@@ -1400,8 +1356,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9501c0d5183c00c0",
       "reason": "under-read",
@@ -1420,8 +1374,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "ddffffffff010203",
       "reason": "under-read",
@@ -1441,8 +1393,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "96a3646f63d811123e4567e89b42d3a456426614174000c0c0c0a174",
       "reason": "wrong-type",
@@ -1662,8 +1612,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1713,8 +1661,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1761,8 +1707,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1840,8 +1784,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1882,8 +1824,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "93920102c002",
       "reason": "wrong-type",
@@ -1903,8 +1843,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9290c0",
       "reason": "missing-member",
@@ -1944,8 +1882,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -1987,8 +1923,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -2024,8 +1958,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "items": [
           {
@@ -2087,8 +2019,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "null": true
       },
@@ -2111,8 +2041,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "members": [
           {
@@ -2153,8 +2081,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "90",
       "reason": "union-tag",
@@ -2173,8 +2099,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "92a6636972636c6501",
       "reason": "union-tag",
@@ -2193,8 +2117,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "920201",
       "reason": "union-tag",
@@ -2214,8 +2136,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9200c0",
       "reason": "missing-member",
@@ -2235,8 +2155,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "9401030101",
       "reason": "unknown-member",
@@ -2255,8 +2173,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "82a52474797065a6737175617265a47369646501",
       "reason": "wrong-type",
@@ -3473,8 +3389,6 @@
       "groups": [
         "positional"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "94a16202c301",
       "reason": "missing-member",
@@ -4048,8 +3962,6 @@
         "OT-WIRE-525",
         "OT-WIRE-600"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "value": {
         "nested": 63,
         "leaf": {
@@ -4102,8 +4014,6 @@
         "OT-WIRE-600",
         "OT-WIRE-603"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "91919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191950000000000",
       "reason": "depth",
@@ -4227,8 +4137,6 @@
         "OT-WIRE-007",
         "OT-WIRE-521"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "95a178c1c1c1",
       "reason": "wrong-type",
@@ -4245,8 +4153,6 @@
         "OT-WIRE-007",
         "OT-WIRE-521"
       ],
-      "status": "pending-owner",
-      "openPoint": "P15",
       "wire": "msgpack",
       "input": "95c1a1780000",
       "reason": "syntax",
