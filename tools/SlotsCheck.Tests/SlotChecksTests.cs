@@ -217,6 +217,32 @@ internal sealed class SlotChecksTests
     }
 
     [Test]
+    public async Task NumericTargetIsTheSumOfThePlannedNumericCases()
+    {
+        // The numeric kinds of spec/slots.json plus duration, enum and flags (integers on the wire).
+        var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
+        var kinds = Kinds(JsonNode.Parse(Repository.SlotsJson)!.AsObject());
+        var numeric = manifest["files"]!
+            .AsArray()
+            .Select(f => f!.AsObject())
+            .SelectMany(f => f["planned"]!.AsArray().Select(p => p!.AsObject()))
+            .Where(p =>
+            {
+                var category = (string)
+                    kinds.First(k => (string)k["id"]! == (string)p["kind"]!)["category"]!;
+                return category
+                        is "signed-integer"
+                            or "unsigned-integer"
+                            or "binary-float"
+                            or "decimal"
+                    || (string)p["kind"]! is "duration" or "enum" or "flags";
+            })
+            .Sum(p => (int)p["golden"]! + (int)p["refuse"]! + (int)p["write"]!);
+
+        await Assert.That((int)manifest["numericTarget"]!).IsEqualTo(numeric);
+    }
+
+    [Test]
     public async Task AVectorReasonTheKindCannotRaiseIsReported()
     {
         var decimals = JsonNode.Parse(Repository.VectorFiles["decimal.json"])!.AsObject();
