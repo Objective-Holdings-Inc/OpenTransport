@@ -3050,6 +3050,141 @@
       ]
     },
     {
+      "id": "json.refuse.whole-1e21-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "json",
+      "input": "1e\u002B21",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-minus-1e21-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "json",
+      "input": "-1e\u002B21",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-largest-finite-json",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "json",
+      "input": "1.7976931348623157e\u002B308",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-2-pow-63-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "msgpack",
+      "input": "cb43e0000000000000",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-minus-2-pow-63-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "msgpack",
+      "input": "cbc3e0000000000000",
+      "reason": "integral-double",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-below-minus-2-pow-63-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "msgpack",
+      "input": "cbc3e0000000000001",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-1e20-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "msgpack",
+      "input": "cb4415af1d78b58c40",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-1e21-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "msgpack",
+      "input": "cb444b1ae4d6e2ef50",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "json.refuse.whole-largest-finite-msgpack",
+      "kind": "json",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-541",
+        "OT-WIRE-542"
+      ],
+      "wire": "msgpack",
+      "input": "cb7fefffffffffffff",
+      "reason": "range",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "json.refuse.trailing-comma-array-json",
       "kind": "json",
       "expect": "refuse",

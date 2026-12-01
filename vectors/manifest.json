@@ -112,7 +112,7 @@
         { "kind": "ref", "golden": 13, "refuse": 40, "write": 2 },
         { "kind": "generic", "golden": 4, "refuse": 3, "write": 0 },
         { "kind": "union", "golden": 5, "refuse": 20, "write": 1 },
-        { "kind": "json", "golden": 17, "refuse": 35, "write": 18 },
+        { "kind": "json", "golden": 17, "refuse": 44, "write": 18 },
         { "kind": "nullable", "golden": 4, "refuse": 4, "write": 0 }
       ]
     },

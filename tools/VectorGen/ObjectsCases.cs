@@ -972,6 +972,19 @@ internal static class ObjectsCases
             "too-long",
             R("OT-WIRE-103", "OT-WIRE-541")
         );
+        // P25: a reader refuses the numbers a writer refuses (OT-WIRE-542, OT-WIRE-001): a whole binary64 of 2^63 or more
+        var whole = R("OT-WIRE-541", "OT-WIRE-542");
+        Read("whole-1e21-json", "1e+21", "range", whole);
+        Read("whole-minus-1e21-json", "-1e+21", "range", whole);
+        Read("whole-largest-finite-json", "1.7976931348623157e+308", "range", whole);
+        void ReadMp(string id, string hex, string reason) =>
+            cases.Add(b.RefuseMp("json", id, hex, reason, whole));
+        ReadMp("whole-2-pow-63-msgpack", "cb43e0000000000000", "range");
+        ReadMp("whole-minus-2-pow-63-msgpack", "cbc3e0000000000000", "integral-double");
+        ReadMp("whole-below-minus-2-pow-63-msgpack", "cbc3e0000000000001", "range");
+        ReadMp("whole-1e20-msgpack", "cb4415af1d78b58c40", "range");
+        ReadMp("whole-1e21-msgpack", "cb444b1ae4d6e2ef50", "range");
+        ReadMp("whole-largest-finite-msgpack", "cb7fefffffffffffff", "range");
         Read("trailing-comma-array-json", "[1,]", "syntax", syntax);
         Read("trailing-comma-object-json", "{\"a\":1,}", "syntax", syntax);
         Read("name-is-a-number-json", "{1:2}", "syntax", R("OT-WIRE-512", "OT-WIRE-020"));
