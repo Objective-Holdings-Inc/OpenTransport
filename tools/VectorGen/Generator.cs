@@ -2,12 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 
 namespace VectorGen;
 
 /// <summary>Builds every vector file, runs the cross-checks and renders the files.</summary>
 internal static class Generator
 {
+    private const string CountsStart = "<!-- vector-counts:start -->";
+    private const string CountsEnd = "<!-- vector-counts:end -->";
+    private const string FixtureHolds =
+        "the fixture catalog the objects vectors use (types, orders, positions, enums, union cases)";
+
     public static readonly string[] FileNames =
     [
         "ieee.json",
@@ -48,6 +54,11 @@ internal static class Generator
                 .Where(g => g.Count() > 1)
                 .Select(g => $"case id {g.Key} is used {g.Count()} times")
         );
+        if (root is not null)
+        {
+            findings.AddRange(PlanFindings(root, files));
+        }
+
         if (findings.Count > 0)
         {
             return new Output(new Dictionary<string, string>(), findings, files, 0);
@@ -77,8 +88,104 @@ internal static class Generator
 
         texts["vectors/fixture.opentransport.json"] = Fixture.ToJson();
         texts["vectors/generator-diagnostics.json"] = DiagnosticCases.Render();
+        if (root is not null)
+        {
+            var readme = ReadmeWithCounts(root, files, texts["vectors/generator-diagnostics.json"]);
+            if (readme is null)
+            {
+                findings.Add("vectors/README.md: the vector-counts markers are missing");
+            }
+            else
+            {
+                texts["vectors/README.md"] = readme;
+            }
+        }
+
         return new Output(texts, findings, files, judged);
     }
+
+    /// <summary>The planned counts of manifest.json must equal the cases built for each file and kind.</summary>
+    private static List<string> PlanFindings(string root, Dictionary<string, List<Case>> files)
+    {
+        var findings = new List<string>();
+        foreach (var file in ReadManifest(root)["files"]!.AsArray().Select(f => f!.AsObject()))
+        {
+            var name = (string)file["file"]!;
+            if (!files.TryGetValue(name, out var cases))
+            {
+                findings.Add(
+                    $"vectors/manifest.json lists {name}, which the generator does not build"
+                );
+                continue;
+            }
+
+            var planned = file["planned"]!.AsArray().Select(p => p!.AsObject()).ToList();
+            foreach (var plan in planned)
+            {
+                var kind = (string)plan["kind"]!;
+                var of = cases.Where(c => c.Kind == kind).ToList();
+                var built = (
+                    of.Count(c => c.Expect == "golden"),
+                    of.Count(c => c.Expect == "refuse"),
+                    of.Count(c => c.Expect is "write-refuse" or "write-fold")
+                );
+                var expected = ((int)plan["golden"]!, (int)plan["refuse"]!, (int)plan["write"]!);
+                if (built != expected)
+                {
+                    findings.Add($"{name} {kind}: planned {expected}, built {built}");
+                }
+            }
+
+            var total = planned.Sum(p => (int)p["golden"]! + (int)p["refuse"]! + (int)p["write"]!);
+            if (cases.Count != total)
+            {
+                findings.Add($"{name}: planned {total} cases, built {cases.Count}");
+            }
+        }
+
+        return findings;
+    }
+
+    /// <summary>The README with the table between the count markers rebuilt from the manifest and the built cases; null when a marker is missing.</summary>
+    private static string? ReadmeWithCounts(
+        string root,
+        Dictionary<string, List<Case>> files,
+        string diagnosticsText
+    )
+    {
+        var text = File.ReadAllText(Path.Combine(root, "vectors", "README.md"));
+        var start = text.IndexOf(CountsStart, StringComparison.Ordinal);
+        var end = text.IndexOf(CountsEnd, StringComparison.Ordinal);
+        if (start < 0 || end < start)
+        {
+            return null;
+        }
+
+        var manifest = ReadManifest(root);
+        var lines = new List<string> { "| File | Holds | Cases |", "| --- | --- | ---: |" };
+        foreach (var file in manifest["files"]!.AsArray().Select(f => f!.AsObject()))
+        {
+            var name = (string)file["file"]!;
+            lines.Add($"| `{name}` | {(string)file["holds"]!} | {files[name].Count} |");
+        }
+
+        lines.Add($"| `fixture.opentransport.json` | {FixtureHolds} | n/a |");
+        var diagnostics = manifest["diagnostics"]!.AsArray().Select(d => d!.AsObject()).Single();
+        var count = JsonNode.Parse(diagnosticsText)!["cases"]!.AsArray().Count;
+        lines.Add(
+            $"| `{(string)diagnostics["file"]!}` | {(string)diagnostics["holds"]!} | {count} |"
+        );
+        return text[..(start + CountsStart.Length)]
+            + "\n"
+            + string.Join('\n', lines)
+            + "\n"
+            + text[end..];
+    }
+
+    private static JsonObject ReadManifest(string root) =>
+        JsonNode
+            .Parse(File.ReadAllText(Path.Combine(root, "vectors", "manifest.json")))!
+            .AsObject();
 
     public static string? FindRoot(string start)
     {

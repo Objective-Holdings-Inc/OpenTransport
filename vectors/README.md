@@ -10,8 +10,11 @@ is checked in.
 `manifest.json` lists every file, the kinds and case counts each holds, the rules each covers, and the
 design-lock guard groups each carries. `tools/SlotsCheck` fails when a rule in `protocol.md` is covered by no
 file, when a case cites a rule its file does not list, or when the planned numeric counts do not add up to
-`numericTarget`.
+`numericTarget`. `tools/VectorGen` fails when a planned count (per file and kind) differs from the cases it builds.
+The table below is written by `generate` between the markers from the manifest and the built cases; `check` fails
+when it drifts.
 
+<!-- vector-counts:start -->
 | File | Holds | Cases |
 | --- | --- | ---: |
 | `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals (every integer format edge included) and write refusals | 486 |
@@ -22,6 +25,7 @@ file, when a case cites a rule its file does not list, or when the planned numer
 | `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps, nullable | 152 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527) | 16 |
+<!-- vector-counts:end -->
 
 `vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
 the diagnostics file. `status` is `seed` while a file holds only the first verified cases, and `complete` when
