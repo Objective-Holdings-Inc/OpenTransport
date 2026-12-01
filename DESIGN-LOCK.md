@@ -1,6 +1,6 @@
 ---
-lockVersion: 8
-date: 2026-11-30
+lockVersion: 9
+date: 2026-12-01
 owner: James Hancock
 built: false
 ---
@@ -176,6 +176,15 @@ that name.
 - Guard: `vectors/ieee.json::refuse-second-form`
 - Status: LOCKED
 
+### D19. MessagePack objects are positional arrays, unions are `[case rank, members]`
+
+- Decision: a MessagePack object is an `array` of exactly N items, one per member, in the D17 order; the position is the rank of the member under the D17 sort key (level, then members with `Order` ascending, then the rest by ordinal UTF-8 name), `Order` is a sort key and not an index (OT-WIRE-523, 524), there are no holes and no names, and a null member is `c0`. A union is an `array` of an integer tag, the rank of the case id by UTF-8 bytes, followed by that case's members (OT-WIRE-530, 531). A `json` tree is a MessagePack value tree of the same strictness (OT-WIRE-540, 541). The JSON form stays a name-keyed object in the same member order. A minor catalog version adds types, operations and hubs only, never members, so positions are a stable contract; they are pinned by the last released catalog and the drift guard (OT-WIRE-528). A partial record-hub update is its own patch type, never a partly filled record. The change of JSON key order for REST bodies belongs to the single cut that moves every wire to its strict form.
+- Owner words: the owner answered yes to questions O1 to O5 of `messagepack-layout.md`, each as recommended, and approved P15 (relayed by the Orchestrator, 2026-12-01 07:50 EST; the relay gives the answers, not a sentence to quote).
+- Date: 2026-12-01
+- Ports: `OpenTransport.NET` and `OpenTransport.Dart` S1c and S4c implement it; the design document is `messagepack-layout.md` in the planning notes
+- Guard: `vectors/objects.json` (every MessagePack object, union and `json` vector active, none `pending-owner`); `tools/SlotsCheck.Tests::NoVectorIsPendingOwnerForP15`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -225,3 +234,10 @@ that name.
 - Date: 2026-12-01
 - Change: D18 says the exception covers the form the server writes today (integers), not the strict 1.0 form (text); found by the .NET implementer because the earlier wording contradicted OT-WIRE-412 to 414 and the vectors.
 - Evidence: `OpenTransport.NET` `docs/design/open-points.md` S1b.
+
+### C9. MessagePack layout of objects and unions
+
+- Date: 2026-12-01
+- Owner instruction: the answers quoted under D19 (O1 to O5 yes, P15 approved; relayed by the Orchestrator, 2026-12-01).
+- Change: P15 and O1 to O5 resolved; the 62 MessagePack object, union and `json` vectors that carried `pending-owner` are active; the `layout-pending-owner` markers leave `spec/protocol.md`.
+- Evidence: `vectors/objects.json`, `vectors/manifest.json`.
