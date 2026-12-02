@@ -7,6 +7,26 @@
   },
   "types": [
     {
+      "name": "Access",
+      "entry": "enum",
+      "underlying": "uint8",
+      "flags": true,
+      "members": [
+        {
+          "name": "none",
+          "value": 0
+        },
+        {
+          "name": "view",
+          "value": 1
+        },
+        {
+          "name": "manage",
+          "value": 12
+        }
+      ]
+    },
+    {
       "name": "Circle",
       "entry": "object",
       "parent": "Shape",
@@ -138,6 +158,42 @@
         {
           "name": "high",
           "value": 5
+        }
+      ]
+    },
+    {
+      "name": "Mask64",
+      "entry": "enum",
+      "underlying": "uint64",
+      "flags": true,
+      "members": [
+        {
+          "name": "low",
+          "value": 1
+        },
+        {
+          "name": "high",
+          "value": 9223372036854775808
+        }
+      ]
+    },
+    {
+      "name": "Mask8",
+      "entry": "enum",
+      "underlying": "int8",
+      "flags": true,
+      "members": [
+        {
+          "name": "low",
+          "value": 1
+        },
+        {
+          "name": "mid",
+          "value": 2
+        },
+        {
+          "name": "high",
+          "value": 64
         }
       ]
     },

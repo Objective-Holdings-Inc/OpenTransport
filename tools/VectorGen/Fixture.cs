@@ -85,6 +85,24 @@ internal static class Fixture
             true,
             [new EnumMember("read", 1), new EnumMember("write", 2), new EnumMember("execute", 4)]
         ),
+        new EnumDef(
+            "Access",
+            "uint8",
+            true,
+            [new EnumMember("none", 0), new EnumMember("view", 1), new EnumMember("manage", 12)]
+        ),
+        new EnumDef(
+            "Mask8",
+            "int8",
+            true,
+            [new EnumMember("low", 1), new EnumMember("mid", 2), new EnumMember("high", 64)]
+        ),
+        new EnumDef(
+            "Mask64",
+            "uint64",
+            true,
+            [new EnumMember("low", 1), new EnumMember("high", System.Numerics.BigInteger.One << 63)]
+        ),
     ]);
 
     /// <summary>Reads a fixture catalog file back (what a language runner does with it).</summary>

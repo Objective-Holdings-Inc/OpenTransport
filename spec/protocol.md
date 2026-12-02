@@ -254,9 +254,10 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   decide: `2147483647` is `ce 7fffffff`, and the equally long `d2 7fffffff` is refused.
 - **OT-WIRE-102.** On JSON an integer MUST be written as its canonical integer text
   (`number-text.md` section 2): `-?(0|[1-9][0-9]*)`, with a minus sign only for a negative value.
-  A reader MUST refuse `-0`, a leading `+`, a leading zero, a fraction (`1.0`) and an exponent
-  (`1e3`, `1E+0`) (`non-canonical-text`), a quoted number (`wrong-type`), and a value outside the
-  kind's range (`range`).
+  A reader MUST refuse a leading `+` and a leading zero (`+1`, `01`), which are not a JSON number
+  (`syntax`, OT-WIRE-020), `-0`, a fraction (`1.0`) and an exponent (`1e3`, `1E+0`), which are a
+  JSON number that is not canonical (`non-canonical-text`), a quoted number (`wrong-type`), and a
+  value outside the kind's range (`range`). (Point P55.)
 - **OT-WIRE-103.** A reader MUST refuse an integer token longer than the kind's longest text
   before it parses the token (`too-long`): `int8` 4, `int16` 6, `int32` 11, `int64` 20, `int128`
   40, `uint8` 3, `uint16` 5, `uint32` 10, `uint64` 20 and `uint128` 39 bytes.
@@ -421,7 +422,15 @@ with the same characters. The grammars are in `number-text.md` section 7.
   refuse an undeclared value (`undeclared-enum`).
 - **OT-WIRE-501.** A `flags` value MUST be written as the integer of its set bits in the form of
   its underlying integer kind. A reader MUST refuse a bit outside the union of the declared member
-  values (`flags-mask`). Zero is legal.
+  values, the mask (`flags-mask`). Zero is legal, and so is every combination of declared bits,
+  whether or not a member has that exact value. The reader judges one token in the order of
+  OT-WIRE-007: the integer as a value of the underlying kind first (its format, its shortest form,
+  then its range, so a negative value of an unsigned kind, or one above the kind, is `range`), and
+  only then the mask. A negative value of a signed kind is in range and has the sign bit set, which
+  the mask never has (OT-CAT-030 requires every declared value to be at least 0), so it is
+  `flags-mask`. A writer MUST refuse a value that has a bit outside the mask (`flags-mask`), 256
+  and -1 in a `uint8` slot included: a typed value cannot hold an integer outside its kind, so
+  `range` is not a refusal of a flags writer. (Points P52 and P53.)
 
 ### 4.11 Lists and maps
 

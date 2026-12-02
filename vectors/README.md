@@ -21,7 +21,7 @@ when it drifts.
 | `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
 | `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 170 |
 | `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 114 |
-| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 192 |
+| `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 295 |
 | `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps (string and uuid keys), nullable | 314 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 30 |

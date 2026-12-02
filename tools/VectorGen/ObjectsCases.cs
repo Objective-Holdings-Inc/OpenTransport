@@ -26,6 +26,7 @@ internal static class ObjectsCases
         Json(b, cases);
         JsonGaps(b, cases);
         Nullables(b, cases);
+        FlagsCases.Add(b, cases);
         DepthCases.AddJson(b, cases);
         ReaderRuleCases.AddJson(b, cases);
         return cases;

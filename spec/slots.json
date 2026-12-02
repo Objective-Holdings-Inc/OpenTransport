@@ -45,7 +45,7 @@
     { "code": "member-order", "description": "an object member out of the member order (OT-WIRE-523)" },
     { "code": "escaped-name", "description": "a JSON member name that contains an escape" },
     { "code": "undeclared-enum", "description": "an enum value the type does not declare" },
-    { "code": "flags-mask", "description": "a flags bit outside the declared members" },
+    { "code": "flags-mask", "description": "a flags bit outside the declared members (a negative value of a signed kind included)" },
     { "code": "null-not-allowed", "description": "null in a slot that is not nullable" },
     { "code": "depth", "description": "nesting deeper than 64" },
     { "code": "sub-microsecond", "description": "a writer-side time or duration value finer than one microsecond" },

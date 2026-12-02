@@ -332,7 +332,7 @@ internal sealed class CatalogCheckTests
                     .AsArray()
                     .Count
             )
-            .IsEqualTo(18);
+            .IsEqualTo(21);
     }
 
     [Test]

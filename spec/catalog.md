@@ -276,8 +276,9 @@ and `Mask64.high` 9223372036854775808, and two values that are one double apart 
   the declared values, and a declared value of 0 is legal. The `underlying` kind is explicit: a catalog
   holds no default.
 
-A wire value is refused when it is not a declared value (`undeclared-enum`) or has a bit outside the mask
-(`flags-mask`); that is a wire rule, not a catalog rule.
+A wire value of an `enum` that is not a declared value is refused (`undeclared-enum`). A wire value of a `flags` type
+is refused when it has a bit outside the mask (`flags-mask`); a combination of declared bits is valid even when no
+member has that exact value. Both are wire rules, not catalog rules. (Point P54.)
 
 ### 4.3 `union`
 

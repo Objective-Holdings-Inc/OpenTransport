@@ -763,6 +763,53 @@ Status: **assumed**.
   member; each generator test then asserts the suppression. The message is escaped like any other catalog text in C#
   (`generator-requirements.md`).
 
+## P52. A negative `flags` value of a signed kind is `flags-mask`, of an unsigned kind `range` (work package V1)
+
+Status: **assumed** (owner ruling of the owner thread, 2026-12-02).
+
+- **State.** OT-WIRE-501 named only the mask. A negative value has no bits in the sense of the rule unless the text says how
+  a negative integer is judged.
+- **Decision.** The reader judges the integer as a value of the underlying kind first (OT-WIRE-007: format, shortest form,
+  range), then the mask. On an unsigned kind a negative value is `range`. On a signed kind it is in range, has the sign bit
+  set and the mask never has it (OT-CAT-030: declared values of at least 0), so it is `flags-mask`. Vectors: `Mask8`
+  (`int8`, members 1, 2, 64) and the negative vectors of `Permission` and `Mask64`.
+- **If flipped.** To `range` for every negative value: OT-WIRE-501 and the `flags-mask` text of `slots.json` change, and the
+  four negative vectors of `Mask8` (`-1` and `-128`, both wires) change their reason.
+
+## P53. A `flags` writer refuses a value outside the kind as `flags-mask` (work package V1)
+
+Status: **assumed** (owner ruling, 2026-12-02).
+
+- **State.** `slots.json` lists only `flags-mask` as a flags write refusal; a value outside the kind (256 into a `uint8`
+  slot) had no reason.
+- **Decision.** It carries bits outside the mask, so it is `flags-mask`. A typed value cannot hold an integer outside its
+  kind, so `range` is not a refusal of a flags writer. Vectors: `flags.write-refuse.above-range-256` and
+  `flags.write-refuse.int8-negative-one`.
+- **If flipped.** A `range` write refusal is added to the `flags` row of `slots.json` and these two vectors change reason.
+
+## P54. A combination of declared `flags` bits is valid whether or not a member has that value (work package V1)
+
+Status: **assumed** (owner ruling, 2026-12-02).
+
+- **State.** `catalog.md` 4.2 said a wire value is refused when it is "not a declared value (`undeclared-enum`)", which read
+  literally also refused `read|execute` for a flags type.
+- **Decision.** `undeclared-enum` is the refusal of an `enum` only. A `flags` value is refused only for a bit outside the
+  mask (`flags-mask`), so a part of a multi-bit member, or the sum of two members that no member names, is valid. The
+  sentence of `catalog.md` is tightened to say so. Vectors: the `Access` goldens.
+- **If flipped.** A flags value must then be a declared value or a sum of whole members: OT-WIRE-501 gains a second refusal and
+  the `Access` goldens `combined-member-low-bit-only` and `combined-member-high-bit-only` become refusals.
+
+## P55. A leading `+` or a leading zero in a JSON integer is `syntax` (work package V1)
+
+Status: **resolved** by the existing vectors (`uint8.refuse.text.leading-zero`) and `number-text.md` section 2; the rule text
+was the one that disagreed.
+
+- **State.** OT-WIRE-102 listed `+` and a leading zero under `non-canonical-text`; `number-text.md` and the vectors say
+  `syntax` (the token is not a JSON number, RFC 8259).
+- **Decision.** OT-WIRE-102 now says `syntax` for both. No vector changes.
+- **If flipped.** The vectors `*.refuse.text.leading-zero` and `flags.refuse.leading-zero-json` change reason to
+  `non-canonical-text`, and OT-WIRE-020 stops covering them.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -805,6 +852,7 @@ the rules and vectors, and a different answer is a known edit.
   catalogued; `map<string,V>` and `nullable<json>` are refused; enum values are JSON integers with an explicit
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
+- **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 
