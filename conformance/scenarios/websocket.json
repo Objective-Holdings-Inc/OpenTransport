@@ -1,0 +1,173 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "websocket.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "ws-stream-ids",
+      "summary": "Operation streams on one socket take the ids 1, 2 in the order the client opens them; their frames interleave.",
+      "rules": ["OT-SES-900", "OT-SES-901", "OT-SES-910"],
+      "transports": ["websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/remove/{id}", "value": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/remove/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": {} } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "ws-id-gap",
+      "summary": "A new stream id that skips a number closes the session (unknown-stream).",
+      "rules": ["OT-SES-901"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "close": "protocol-violation", "reason": "unknown-stream" }
+      ]
+    },
+    {
+      "id": "ws-new-id-without-open",
+      "summary": "A new stream id must be opened by OPEN.",
+      "rules": ["OT-SES-901"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "close": "protocol-violation", "reason": "unknown-stream" }
+      ]
+    },
+    {
+      "id": "ws-frame-for-closed-stream",
+      "summary": "A frame for a stream whose two directions ended closes the session; ids are not reused.",
+      "rules": ["OT-SES-910"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/remove/{id}", "value": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/remove/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/remove/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "close": "protocol-violation", "reason": "unknown-stream" }
+      ]
+    },
+    {
+      "id": "ws-text-message",
+      "summary": "Every message is binary: a text message closes the session.",
+      "rules": ["OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "text": "{}" },
+        { "actor": "server", "close": "protocol-violation", "reason": "text-message" }
+      ]
+    },
+    {
+      "id": "ws-non-shortest-stream-id",
+      "summary": "The stream id is a varint in its shortest form: 40 01 for 1 closes the session.",
+      "rules": ["OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "messageHex": "40011200" },
+        { "actor": "server", "close": "protocol-violation", "reason": "non-shortest" }
+      ]
+    },
+    {
+      "id": "ws-two-frames-in-one-message",
+      "summary": "A message holds exactly one frame: bytes after it close the session (frame-length).",
+      "rules": ["OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "messageHex": "0112001200" },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-length" }
+      ]
+    },
+    {
+      "id": "ws-reset-answered",
+      "summary": "A RESET of a stream whose server direction is open is answered by a RESET with cancel.",
+      "rules": ["OT-SES-920", "OT-SES-501"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frameHex": "200100" },
+        { "actor": "server", "stream": 1, "frameHex": "200100" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" }
+      ]
+    },
+    {
+      "id": "ws-reset-stragglers",
+      "summary": "After its RESET a client discards the frames of that id until the answer, and the session goes on.",
+      "rules": ["OT-SES-920"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "cancel" },
+        { "actor": "client", "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "ws-close-code",
+      "summary": "A session close on the WebSocket uses 4000 plus the code and the code's name as the reason (here 4002 version-mismatch).",
+      "rules": ["OT-SES-941", "OT-SES-240"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "9.0" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "close": "version-mismatch" }
+      ]
+    },
+    {
+      "id": "ws-unknown-reset-code",
+      "summary": "A RESET with a code the table does not hold is read as internal-error: the stream ends and the RESET is answered.",
+      "rules": ["OT-SES-921", "OT-SES-500", "OT-SES-920"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frameHex": "200163" },
+        { "actor": "server", "stream": 1, "frameHex": "200100" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" }
+      ]
+    }
+  ]
+}

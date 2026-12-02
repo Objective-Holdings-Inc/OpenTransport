@@ -47,6 +47,8 @@ internal static class Generator
         };
 
         findings.AddRange(DiagnosticCases.Verify());
+        var session = SessionCases.Build();
+        findings.AddRange(SessionCases.Verify(session));
         findings.AddRange(
             files
                 .Values.SelectMany(l => l)
@@ -57,6 +59,7 @@ internal static class Generator
         if (root is not null)
         {
             findings.AddRange(PlanFindings(root, files));
+            findings.AddRange(SessionPlanFindings(root, session.Count));
         }
 
         if (findings.Count > 0)
@@ -91,9 +94,15 @@ internal static class Generator
             Fixture.ClosedUsesOf(files["objects.json"])
         );
         texts["vectors/generator-diagnostics.json"] = DiagnosticCases.Render();
+        texts["vectors/session.json"] = SessionCases.Render(session);
         if (root is not null)
         {
-            var readme = ReadmeWithCounts(root, files, texts["vectors/generator-diagnostics.json"]);
+            var readme = ReadmeWithCounts(
+                root,
+                files,
+                texts["vectors/generator-diagnostics.json"],
+                session.Count
+            );
             if (readme is null)
             {
                 findings.Add("vectors/README.md: the vector-counts markers are missing");
@@ -149,11 +158,28 @@ internal static class Generator
         return findings;
     }
 
+    /// <summary>The planned count of the session vectors in manifest.json must equal the cases built.</summary>
+    private static List<string> SessionPlanFindings(string root, int built)
+    {
+        var plan = ReadManifest(root)["session"]
+            ?.AsArray()
+            .Select(s => s!.AsObject())
+            .SingleOrDefault();
+        if (plan is null)
+        {
+            return ["vectors/manifest.json has no session entry"];
+        }
+
+        var planned = (int)plan["cases"]!;
+        return planned == built ? [] : [$"session.json: planned {planned} cases, built {built}"];
+    }
+
     /// <summary>The README with the table between the count markers rebuilt from the manifest and the built cases; null when a marker is missing.</summary>
     private static string? ReadmeWithCounts(
         string root,
         Dictionary<string, List<Case>> files,
-        string diagnosticsText
+        string diagnosticsText,
+        int sessionCount
     )
     {
         var text = File.ReadAllText(Path.Combine(root, "vectors", "README.md"));
@@ -177,6 +203,10 @@ internal static class Generator
         var count = JsonNode.Parse(diagnosticsText)!["cases"]!.AsArray().Count;
         lines.Add(
             $"| `{(string)diagnostics["file"]!}` | {(string)diagnostics["holds"]!} | {count} |"
+        );
+        var session = manifest["session"]!.AsArray().Select(s => s!.AsObject()).Single();
+        lines.Add(
+            $"| `{(string)session["file"]!}` | {(string)session["holds"]!} | {sessionCount} |"
         );
         return text[..(start + CountsStart.Length)]
             + "\n"

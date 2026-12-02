@@ -1791,4 +1791,58 @@ internal sealed class CatalogCheckTests
             NamedExpr named => named.Args.Any(a => Contains(a, kind)),
             _ => false,
         };
+
+    [Test]
+    public async Task EveryScenarioFileConformsToItsSchemaAndItsCatalogIsClean()
+    {
+        var folder = Path.Combine(Root, "conformance", "scenarios");
+        var schema = Json.Schema.JsonSchema.FromText(
+            await File.ReadAllTextAsync(Path.Combine(folder, "scenarios.schema.json"))
+                .ConfigureAwait(false)
+        );
+        var problems = new List<string>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var files = Directory
+            .GetFiles(folder, "*.json")
+            .Select(Path.GetFileName)
+            .Where(n =>
+                n is not "scenarios.schema.json"
+                && !n!.EndsWith(".catalog.json", StringComparison.Ordinal)
+            )
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        foreach (var name in files)
+        {
+            var text = await File.ReadAllTextAsync(Path.Combine(folder, name!))
+                .ConfigureAwait(false);
+            using var document = JsonDocument.Parse(text);
+            if (!schema.Evaluate(document.RootElement).IsValid)
+            {
+                problems.Add($"{name}: does not conform to scenarios.schema.json");
+            }
+
+            var root = JsonNode.Parse(text)!;
+            if ((string)root["file"]! != name)
+            {
+                problems.Add($"{name}: its file member names another file");
+            }
+
+            foreach (var scenario in root["scenarios"]!.AsArray())
+            {
+                if (!ids.Add(name + "::" + (string)scenario!["id"]!))
+                {
+                    problems.Add($"{name}: the scenario id {scenario["id"]} is used twice");
+                }
+            }
+        }
+
+        var catalogText = await File.ReadAllTextAsync(Path.Combine(folder, "session.catalog.json"))
+            .ConfigureAwait(false);
+        problems.AddRange(
+            Checker.Check(catalogText).Select(f => $"session.catalog.json: {f.Code} at {f.Path}")
+        );
+
+        await Assert.That(files.Count).IsGreaterThanOrEqualTo(10);
+        await Assert.That(Joined(problems)).IsEqualTo(string.Empty);
+    }
 }

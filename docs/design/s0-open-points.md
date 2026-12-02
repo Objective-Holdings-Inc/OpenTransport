@@ -810,6 +810,264 @@ was the one that disagreed.
 - **If flipped.** The vectors `*.refuse.text.leading-zero` and `flags.refuse.leading-zero-json` change reason to
   `non-canonical-text`, and OT-WIRE-020 stops covering them.
 
+## P56. The protocol token is required on WebTransport (work package P1)
+
+Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversible)**.
+
+- **State.** `spec/session.md` 2.3 negotiates the protocol major and the session codec with `WT-Available-Protocols` and
+  `WT-Protocol` (`Sec-WebSocket-Protocol` on the WebSocket). Chrome 158 and Firefox 161 send and expose them (captured,
+  `chrome-wt-protocols-1.json`, `firefox-wt-protocols-1.json`); Safari 27.2 was not captured sending them, and no passing
+  Safari CONNECT is captured at all (`draft-matrix.md` 8).
+- **Options.** (a) Required: a CONNECT without a supported token is 400 (OT-SES-010). (b) Optional, with MessagePack as the
+  default codec (a default is a configuration point, D10). (c) The codec in a request header (browsers cannot set one).
+- **Recommendation and default.** (a). A Safari that cannot offer a token reaches the service through the WebSocket
+  fallback (D1), whose `Sec-WebSocket-Protocol` every browser supports.
+- **If flipped.** To (b): OT-SES-010 and 011 gain a default, the scenario `session.json::connect-without-protocol` becomes
+  a success, and every client must still send the token on the WebSocket.
+
+## P57. Credentials travel in-band only (work package P1)
+
+Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversible)**.
+
+- **State.** Browsers cannot set headers on a WebTransport CONNECT or a WebSocket upgrade, and WebTransport omits cookies,
+  so the source implementation authenticates browsers with an in-band first call and native clients with an
+  `Authorization` header on the CONNECT (two carriers). `spec/session.md` keeps one: `AUTHENTICATE` on the control stream
+  for every client (OT-SES-013, 220), and refuses the header, a query and a cookie.
+- **Options.** (a) In-band only. (b) In-band for browsers and the CONNECT header for native clients (refuse a session
+  that uses both). (c) The header only, with browsers on a ticket in the URL (refused: a credential in a URL).
+- **Recommendation and default.** (a): one path that every client and every test exercises; a refused token costs one
+  round trip more than a refused CONNECT, which the 10 s handshake deadline bounds.
+- **If flipped.** To (b): OT-SES-013 allows `Authorization` on a CONNECT from a client without `Origin`, OT-SES-220 makes
+  `AUTHENTICATE` absent for such a session, and the scenarios `session.json::authorization-header-refused` and
+  `session.json::ready` gain a header variant.
+
+## P58. Anonymous operations (work package P1; catalog change)
+
+Status: **resolved** (owner decision relayed 2026-12-02, adopted default, reversible); **catalog change needed**.
+
+- **State.** `catalog.md` 8.2 reads absent roles as "authenticated, no role gate", so format 1.0 cannot mark an operation
+  anonymous. The adopter has anonymous endpoints today (sign-up, verification, an unauthenticated mount).
+- **Decision.** Protocol 1 has anonymous sessions: `AUTHENTICATE` with a null token (OT-SES-226), the session can open only
+  operations the catalog marks anonymous (OT-SES-316, 401 otherwise), lives for the credential cap and cannot be
+  refreshed; REST serves such an operation without `Authorization` (OT-SES-830). The catalog change, for the next format
+  minor: an optional `security.anonymous: true` on a service, hub or operation (the nearest wins, as roles do), which
+  makes the operation callable without a principal; a catalog reader refuses `anonymous` together with a non-empty
+  `roles` on the same element. Until it lands no operation is anonymous.
+- **If flipped.** To no anonymous sessions: `Authenticate.token` is not nullable again, OT-SES-226 and 316 go, and the
+  scenario `session.json::anonymous-session` becomes a refusal.
+
+## P59. Credentials are refreshed in place; revocation closes the session (work package P1)
+
+Status: **resolved** (owner requirement relayed 2026-12-02: a session is never torn down at token expiry, its state stays
+hot, modelled on the authentication refresh of SignalR in .NET 11).
+
+- **State.** The source implementation ends a session at the token's expiry (capped at one hour) and has no refresh, so a
+  client with 300 s tokens loses every live stream every five minutes. The extraction plan (section 3.10) also asks for a
+  revocation signal.
+- **Decision.** `REFRESH` and `REFRESHED` on the control stream (`spec/session.md` 4.5, OT-SES-250 to 258): same subject,
+  a later expiry, a rate limit, an atomic swap of principal and expiry, the role gate re-run on open streams, relative
+  lifetimes (`expiresIn`), a close at expiry plus a grace without one, and a close (`auth-expired`) on revocation. The
+  design note (`session-protocol.md` S5a) holds the evidence and the alternatives. Points P69 to P72 are the parts the
+  owner may still turn.
+- **If flipped.** Back to no refresh: section 4.5 goes and the session ends at its credential's expiry.
+
+## P60. A `push` operation carries a `request` and a `method` that nothing uses (work package P1; catalog change)
+
+Status: **assumed**; **catalog change needed**.
+
+- **State.** OT-CAT-060 requires a `request` of every streaming shape, `push` included, and the schema a `method` of every
+  operation (the `rich` fixture's `Notify` has `request: Empty`, `method: GET`). On the wire a `push` is one `PUSH` frame
+  with a value of its `response` type on the hub's client channel (OT-SES-611); the client sends nothing per call. The
+  adopter's ADR 0059 does not build client replies ("the client answers by invoking a hub operation").
+- **Options.** (a) The catalog refuses a `request` on a `push` (`request-not-allowed`) and fixes its `method` (or drops it for
+  `push`). (b) The catalog keeps both and the protocol ignores them (a catalog field with no meaning, refused elsewhere as a
+  configuration point). (c) The `request` becomes a client reply to each call (result-returning client calls, a new frame).
+- **Recommendation and default.** (a), in the next catalog format change; until then the protocol does not carry the
+  `request` (OT-SES-611), which is (b) for format 1.0.
+- **If flipped.** To (c): a reply frame, a correlation per `PUSH`, and a deadline for the reply.
+
+## P61. Creating a record: `RecordOpen` (work package P1; follows P38; catalog change)
+
+Status: **resolved** (owner decision relayed 2026-12-02: records are upserted, a null id is new; adopted, reversible);
+**catalog change needed**.
+
+- **State.** OT-CAT-080 gives a record hub's `Open` exactly one path parameter, `id` of type `uuid`, non-nullable, so
+  "a null id creates" could not be said.
+- **Decision.** The parameters object of a record hub's `Open` is the protocol object `RecordOpen { id: nullable<uuid> }`
+  (`spec/session.md` section 9, OT-SES-700, 706): null creates a record whose id the server assigns and sends first; a set
+  id opens it, and an unknown or invisible id is 404 `record-not-found`. The server never creates under a client's id.
+- **Catalog change (a follow-up catalog package).** OT-CAT-080: a record hub's `Open` MUST declare no path parameter (its
+  `pattern` has no braces and `parameters` is empty) instead of exactly one `id`; the code `invalid-record-operation`
+  covers a parameter; `rich.catalog.json` (`open/{id}` of `surveys`), `refusals.json` (`invalid-record-operation.*`) and
+  `conformance/scenarios/session.catalog.json` follow. Until it lands, catalogs keep the format 1.0 shape (`open/{id}`),
+  the key of `Open` keeps its placeholder, and `RecordOpen.id` (nullable) stands in the place of the path parameter
+  (`spec/session.md` section 9); the scenarios use `v1/boards/open/{id}` with a `RecordOpen`, so nothing in them changes
+  but the key when the catalog does.
+- **If flipped.** To an `id` path parameter (the first default): creation is a separate operation of the hub, 404 on an
+  unknown id, and `RecordOpen` goes.
+
+## P62. No record version: last writer wins (work package P1)
+
+Status: **resolved** (owner decision relayed 2026-12-02, adopted default, reversible).
+
+- **State.** The extraction plan proposed a server-assigned version and 409 on a stale update; the source implementation
+  has none on the wire.
+- **Decision.** Last writer wins; a domain refusal is a `PROBLEM` 409 or a case of the response union (OT-SES-702, 703).
+  A hub that counts takes intent cases (`increment`) in its request union, because absolute patches lose concurrent
+  increments.
+- **If flipped.** To a version: OT-CAT-080 requires an `int64` `version` member, OT-SES-702 refuses a stale patch (409),
+  and `record-hub.json::stale-patch-conflict` becomes a version conflict.
+
+## P63. A patch whose nullable member means "unchanged" cannot clear a nullable member (work package P1)
+
+Status: **assumed**; information for the catalog owners.
+
+- **State.** The `rich` fixture's `SurveyPatch` has `nullable<string> title`: a null reads as "not changed", so a record
+  member that is itself nullable cannot be set to null through it. What a patch means is the hub's contract; the protocol
+  only carries the value (OT-SES-702).
+- **Options.** (a) The hub's contract, not the protocol's. (b) A patch type per member with an explicit "set" flag, or a
+  union per member (`set`, `clear`).
+- **Recommendation and default.** (a).
+- **If flipped.** To (b): a catalog convention for patch types and a rule in `catalog.md` 8.3.
+
+## P64. A REST stream body is a frame sequence (work package P1)
+
+Status: **assumed**.
+
+- **State.** The source implementation streams REST as concatenated MessagePack items or NDJSON, which cannot carry an error
+  or an end after the status line, so a cut stream reads as complete. `spec/session.md` 10.3 uses the frames of the session
+  (`MESSAGE`, `END`, `PROBLEM`) under `application/vnd.opentransport.msgpack-frames` and
+  `application/vnd.opentransport.json-frames`.
+- **Options.** (a) Frames. (b) NDJSON and concatenated MessagePack, with an error object as a possible last line (a second
+  shape of each item). (c) Server-sent events.
+- **Recommendation and default.** (a). The media type names are not registered; a registration (IANA vendor tree) is the
+  owner's choice.
+- **If flipped.** To (b) or (c): OT-SES-812 and 820, the REST scenarios, and what the OpenAPI emitter writes.
+
+## P65. Datagrams are not in protocol 1 (work package P1)
+
+Status: **assumed** (follows P39).
+
+- **State.** The source implementation fails every datagram endpoint closed; P39 keeps `datagram` out of the catalog; design
+  lock D14 lets the hello carry only the catalog version, so a datagram capability cannot be negotiated there.
+- **Options.** (a) No datagram in protocol 1; a peer that sends one closes the session (OT-SES-020). (b) A later protocol
+  token adds datagrams for operations the catalog marks.
+- **Recommendation and default.** (a) now, (b) when an operation needs it (a lock change, a catalog shape, a token).
+- **If flipped.** A new protocol major, a catalog shape and a datagram framing.
+
+## P66. Problem type URIs (work package P1)
+
+Status: **assumed**.
+
+- **State.** RFC 9457 names a problem type by an absolute URI. `spec/session.md` 6.2 uses
+  `https://opentransport.dev/problems/<code>` for the protocol's own problems (the host already names the repository's
+  schemas) and the code as `title`.
+- **Options.** (a) That base. (b) A `tag:` URI, which needs no host. (c) `about:blank` and the code in `title` only.
+- **Recommendation and default.** (a), with a page per code published when the site exists.
+- **If flipped.** The `type` of every protocol problem in the scenarios and the vectors.
+
+## P67. The client channel takes no open request (work package P1)
+
+Status: **assumed**.
+
+- **State.** The adopter's ADR 0059 maps the client channel with an open request `TOpen`; the catalog has no place for it
+  (the channel is protocol, OT-CAT-061, P36), so `spec/session.md` opens it with no parameters and no message (OT-SES-610).
+- **Options.** (a) No open request. (b) A hub key naming the open request type, sent as one `MESSAGE` after `OPEN`.
+- **Recommendation and default.** (a).
+- **If flipped.** To (b): a hub key in the catalog, OT-SES-610 sends one `MESSAGE`, and its type is checked like a request.
+
+## P68. The numbers of the limits (work package P1)
+
+Status: **resolved for the message limit (owner decision relayed 2026-12-02: fixed at 4 MiB in protocol 1, servers may only lower it); the other numbers assumed**.
+
+- **State.** `spec/session.md` section 12 takes its defaults from the source implementation (4 MiB per message, 16 MiB
+  ceiling, 100 streams (98 operation streams since round 2, OT-SES-951), 16 MiB buffered per session, 10 s handshake, 10 s first frame, 30 s frame read, one hour of
+  lifetime, 1,024 queued client calls) and adds 16 KiB for control and `OPEN` frames and 64 KiB for a `PROBLEM`. The QUIC
+  layer budgets 8 MiB per connection (its Q2-Q8).
+- **Recommendation and default.** These numbers. A server may be stricter, never looser.
+- **If flipped.** Only the table and the limit scenarios.
+
+## P69. A refresh with another subject closes the session (work package P1)
+
+Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversible)**.
+
+- **State.** SignalR refuses a refresh whose user differs (403) and keeps the connection with its current identity.
+- **Options.** (a) Refuse with 403 `subject-changed` and close the session (`subject-changed`, OT-SES-254). (b) Refuse
+  with 403 and keep the session (SignalR).
+- **Recommendation and default.** (a): another subject on an open session is a security event.
+- **If flipped.** To (b): OT-SES-254 drops the close and the close code 9; the scenario
+  `refresh.json::refresh-other-subject-closes` keeps the session open.
+
+## P70. Refresh rate limits (work package P1)
+
+Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversible; the client backoff of round 2 keeps a conforming client under the limit)**.
+
+- **State.** SignalR names no rate limit. `spec/session.md` refuses a refresh sooner than five seconds after the last
+  accepted one (429) and closes a session that sends more than ten in sixty seconds (`overloaded`).
+- **Recommendation and default.** These numbers; a server may be stricter.
+- **If flipped.** The limits table and `refresh.json::refresh-flood`.
+
+## P71. No option to keep a session past its credential's expiry (work package P1)
+
+Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversible)**.
+
+- **State.** SignalR keeps a connection open past its token's expiry unless `CloseOnAuthenticationExpiration` is set.
+  `spec/session.md` always closes at expiry plus a small grace (five seconds by default, at most 30 s, OT-SES-225).
+- **Options.** (a) Always close. (b) A server option to keep the session open past expiry.
+- **Recommendation and default.** (a): a session that outlives its credential is the gap the refresh closes, and an option
+  makes two behaviours a client cannot tell apart.
+- **If flipped.** To (b): OT-SES-225 becomes a server choice and `refresh.json::expiry-without-refresh` is skipped under
+  it.
+
+## P72. Every server implements refresh (work package P1)
+
+Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversible)**.
+
+- **State.** SignalR's refresh is off unless the server enables it and needs protocol version 1 or later. Protocol 1 of
+  OpenTransport is new, so no older peer exists.
+- **Options.** (a) Mandatory for every server, no switch (OT-SES-257). (b) Optional, announced in `AUTHENTICATED`.
+- **Recommendation and default.** (a). A client may still never refresh and gets the close at expiry.
+- **If flipped.** To (b): `Authenticated` gains a member (`refresh: boolean`), and a client must handle a server without
+  refresh by reconnecting before expiry.
+
+## P73. The hook after an accepted refresh has no rule (work package P1)
+
+Status: **assumed**.
+
+- **State.** SignalR runs `OnAuthenticationRefreshedAsync` on the hub after each refresh. `spec/session.md` names the
+  equivalent (`onCredentialRefreshed`) only in the informative surface of section 4.5: it is server API, not wire behaviour,
+  and no scenario can observe it.
+- **Options.** (a) Informative only; each server package documents it. (b) A rule that every server offers the hook, tested
+  by the harness.
+- **Recommendation and default.** (a).
+- **If flipped.** To (b): a rule in section 4.5 and a harness step `expect-refreshed-hook`.
+
+## P74. Close codes a browser does not show (work package P1, round 2)
+
+Status: **assumed**; **needs evidence** (a browser capture, Q2-2b row of the WebTransport layer's browser runbook).
+
+- **State.** Firefox was captured closing with `H3_NO_ERROR` and no session-close capsule. Whether it surfaces a server's
+  close code to the page is not captured (unverified). Clients depend on the code to choose between reconnecting with a
+  new token (`auth-expired`), stopping (`subject-changed`, `version-mismatch`) and reconnecting now (`going-away`).
+- **Decision.** A session that ends with no code is reported as `going-away` (OT-SES-242).
+- **If flipped.** If a browser drops codes, the server also writes the code in a last control frame before the close (a
+  new frame type, so protocol 2), or the client treats a missing code as `auth-expired` when its credential is near expiry.
+
+## P75. Points the round-2 review raised that wait for a later package (work package P1)
+
+Status: **assumed**: each is open with the default stated; none changes a byte of protocol 1.
+
+- **The fallback trigger (D1).** How long a client waits for WebTransport before the WebSocket, and which outcomes trigger
+  it. Default: fall back after 3 s or on a transport failure (UDP blocked, QUIC timeout), never on an HTTP refusal (400,
+  401, 403, 404), and remember the choice per origin for the page's life. If flipped: a client rule in section 2.
+- **A pre-authentication budget.** Before `AUTHENTICATED` a peer may use the session's 16 MiB. Default: a server buffers only
+  control frames (16 KiB) before readiness and gives operation streams no credit. If flipped: a row in section 12.
+- **`HELLO` with merged catalogs.** A merged catalog's `info.version` and a service's own can differ in major. Default: a
+  server answers the version of the merged catalog it was generated from. If flipped: a per-service version (OT-CAT-090).
+- **A mount below a base path.** Default: a session's mount is at the origin root. If flipped: OT-SES-001 allows a base path.
+- **A strict `Content-Type`.** `application/json; charset=utf-8` (which the Dart `http` package adds to string bodies) is
+  refused (OT-SES-810, D16); S5b sets the header itself.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -853,6 +1111,7 @@ the rules and vectors, and a different answer is a known edit.
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
+- **P56 to P75, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's. Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 

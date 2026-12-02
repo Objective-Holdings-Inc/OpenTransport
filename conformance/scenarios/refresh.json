@@ -1,0 +1,525 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "refresh.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "refresh-keeps-session-hot",
+      "summary": "A refresh before expiry renews the credential in place: the server stream and the client channel opened before it go on past the old expiry, and new calls work.",
+      "rules": ["OT-SES-224", "OT-SES-250", "OT-SES-251", "OT-SES-252", "OT-SES-253"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 200000 },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 7 }] },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 7 } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "after" } },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "after" } } },
+        { "actor": "server", "stream": 3, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "refresh-websocket-fallback",
+      "summary": "The same refresh on the WebSocket fallback: REFRESH on stream 0, the session and its client channel stay.",
+      "rules": ["OT-SES-250", "OT-SES-253", "OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 240000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 120000 },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 2 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } }
+      ]
+    },
+    {
+      "id": "expiry-without-refresh",
+      "summary": "Without a refresh the session lives through the grace and closes when the expiry plus the grace has passed (auth-expired).",
+      "rules": ["OT-SES-225", "OT-SES-257"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 304000 },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "clock", "advanceMs": 2000 },
+        { "actor": "server", "close": "auth-expired" }
+      ]
+    },
+    {
+      "id": "refresh-within-grace",
+      "summary": "Clock skew and a refresh in flight: a REFRESH that arrives after the expiry but within the grace is accepted.",
+      "rules": ["OT-SES-224", "OT-SES-225", "OT-SES-252"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 303000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "still" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "still" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "refresh-other-subject-closes",
+      "summary": "A token of another subject is refused with 403 subject-changed and the session is closed (point P69).",
+      "rules": ["OT-SES-252", "OT-SES-254", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "admin" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 403, "title": "subject-changed" } } },
+        { "actor": "server", "close": "subject-changed" }
+      ]
+    },
+    {
+      "id": "refresh-other-issuer-closes",
+      "summary": "The same subject name from another issuer is another subject.",
+      "rules": ["OT-SES-252", "OT-SES-254"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-other-issuer" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 403, "title": "subject-changed" } } },
+        { "actor": "server", "close": "subject-changed" }
+      ]
+    },
+    {
+      "id": "refresh-stale-token",
+      "summary": "A token that expires before the session's current credential is refused (409 stale-credential); the session goes on unchanged.",
+      "rules": ["OT-SES-252", "OT-SES-255"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-stale" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 409, "title": "stale-credential" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "unchanged" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "unchanged" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 296000 },
+        { "actor": "server", "close": "auth-expired" }
+      ]
+    },
+    {
+      "id": "refresh-replayed-token",
+      "summary": "The token of the last accepted refresh sent again does not move the expiry forward: 409 stale-credential.",
+      "rules": ["OT-SES-252", "OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed", "replay": true } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 409, "title": "stale-credential" } } }
+      ]
+    },
+    {
+      "id": "refresh-expired-token",
+      "summary": "An expired token is refused with 401; the session keeps its credential and closes at its own expiry.",
+      "rules": ["OT-SES-252", "OT-SES-255", "OT-SES-225"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-expired" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "clock", "advanceMs": 156000 },
+        { "actor": "server", "close": "auth-expired" }
+      ]
+    },
+    {
+      "id": "refresh-policy-refused",
+      "summary": "The server's refresh policy refuses: 403 forbidden, and the session goes on with its current credential.",
+      "rules": ["OT-SES-252", "OT-SES-255"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "refuse-refresh" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "open" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "open" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "refresh-during-unary",
+      "summary": "A unary call in flight at the moment of a refresh is unaffected and completes.",
+      "rules": ["OT-SES-253"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "done" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "done" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "refresh-during-record-stream",
+      "summary": "A record stream stays open across a refresh, and the next patch is authorized with the new principal and echoed.",
+      "rules": ["OT-SES-253", "OT-SES-702"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 200000 },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": null, "votes": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 1 } } }
+      ]
+    },
+    {
+      "id": "refresh-promotes-roles",
+      "summary": "New roles apply to later calls: a hub refused before the refresh opens after it.",
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "clock", "advanceMs": 60000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-promoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/alerts/alert", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/alerts/alert", "value": { "count": 1 } } }
+      ]
+    },
+    {
+      "id": "refresh-demotes-ends-stream",
+      "summary": "A renewed principal that lost the role of an open stream loses that stream (403); a stream it still may hold goes on.",
+      "rules": ["OT-SES-253", "OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 3 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 3 } } }
+      ]
+    },
+    {
+      "id": "refresh-too-soon",
+      "summary": "A refresh less than five seconds after the last accepted one is refused with 429; the session stays, and a later one is accepted.",
+      "rules": ["OT-SES-252", "OT-SES-255"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } }
+      ]
+    },
+    {
+      "id": "refresh-flood",
+      "summary": "More than ten REFRESH frames in sixty seconds close the session (overloaded); the rate check comes before any token validation, so the frames sent too soon are 429 without being validated, and the eleventh is not judged.",
+      "rules": ["OT-SES-252", "OT-SES-256"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "close": "overloaded" }
+      ]
+    },
+    {
+      "id": "refresh-before-ready",
+      "summary": "A REFRESH before AUTHENTICATED is out of order and closes the session.",
+      "rules": ["OT-SES-250", "OT-SES-105"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-authentication" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "token-without-expiry-gets-the-cap",
+      "summary": "A token without an expiry gets the server's maximum credential lifetime, so every session has one and the client can schedule its refresh.",
+      "rules": ["OT-SES-221", "OT-SES-224"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member-no-expiry" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } }
+      ]
+    },
+    {
+      "id": "client-schedules-refresh",
+      "summary": "A client refreshes by itself at max(L/2, min(0.8 L, L - 5 min)) after it read the lifetime: 150 s for a 300 s credential, with a fresh token each time.",
+      "rules": ["OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 149000 },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000 },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } }
+      ]
+    },
+    {
+      "id": "client-refresh-failed",
+      "summary": "A refused refresh is reported to the application and the session stays open; a call still works.",
+      "rules": ["OT-SES-255", "OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "app", "side": "client", "do": "expect-refresh-failed", "problem": { "status": 401, "title": "unauthenticated" } },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "refresh-old-iat",
+      "summary": "The default refresh policy accepts only a newer token: a later exp with an iat older than the session's credential is 403 forbidden, and the session goes on.",
+      "rules": ["OT-SES-252", "OT-SES-255"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-old-iat" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } }
+      ]
+    },
+    {
+      "id": "refresh-expired-in-tolerance",
+      "summary": "A token expired 120 s ago passes a validator's usual clock tolerance but has no lifetime left: 401, never a zero or negative expiresIn.",
+      "rules": ["OT-SES-224", "OT-SES-252", "OT-SES-111"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-expired-in-tolerance" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } }
+      ]
+    },
+    {
+      "id": "refresh-zero-lifetime",
+      "summary": "A token whose exp is the moment it is judged has no lifetime left: 401.",
+      "rules": ["OT-SES-224", "OT-SES-252"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-zero-lifetime" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } }
+      ]
+    },
+    {
+      "id": "authenticate-expired-in-tolerance",
+      "summary": "AUTHENTICATE with a token inside the validator's tolerance but past its exp is refused: 401 and the close unauthenticated.",
+      "rules": ["OT-SES-221", "OT-SES-224"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member-expired-in-tolerance" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "close": "unauthenticated" }
+      ]
+    },
+    {
+      "id": "authenticate-zero-lifetime",
+      "summary": "AUTHENTICATE with a token of zero lifetime is refused: the server never sends expiresIn of zero.",
+      "rules": ["OT-SES-221", "OT-SES-224", "OT-SES-111"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member-zero-lifetime" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "close": "unauthenticated" }
+      ]
+    },
+    {
+      "id": "refresh-demote-unary-finishes",
+      "summary": "A unary call in flight keeps the principal it started with: after a demoting refresh it still finishes; only streams that live on are re-judged.",
+      "rules": ["OT-SES-253"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/echo" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/echo", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "a": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/echo", "value": { "a": 1 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "a": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/echo", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "a": 2 } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+      ]
+    },
+    {
+      "id": "client-refresh-backoff",
+      "summary": "A client retries a refused refresh with backoff (5 s, 10 s, 20 s, ...), so a conforming client never meets the ten-a-minute limit.",
+      "rules": ["OT-SES-258", "OT-SES-256"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "clock", "advanceMs": 19999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000 }
+      ]
+    },
+    {
+      "id": "client-new-token-after-stale",
+      "summary": "After 409 stale-credential the client forces its token source to issue a new token; it never sends the refused token again.",
+      "rules": ["OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 409, "title": "stale-credential" } } },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } }
+      ]
+    }
+  ]
+}

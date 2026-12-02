@@ -1,0 +1,858 @@
+# OpenTransport session and RPC protocol (protocol 1)
+
+Status: normative text for sections 1, 2, 5 to 12 and 14 of `protocol.md`. The decisions, their evidence and the
+alternatives are in `docs/design/session-protocol.md`; the points that wait on the owner are P56 to P72 of
+`docs/design/s0-open-points.md`, and each states the default this text adopts. The conformance scenarios are in
+`conformance/scenarios/`, the frame vectors in `vectors/session.json`.
+
+The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 2119 and RFC 8174 when, and only when,
+they appear in capitals. Every MUST carries a conformance id `OT-SES-nnn`. A refusal names one code from the closed
+lists of section 16. Examples are hex bytes (MessagePack) or JSON text.
+
+This text frames the values of `protocol.md` section 4 and addresses the operations of `catalog.md`. It adds no wire
+form: every payload is one value in the form section 4 fixes, and every operation, hub and type is the catalog's.
+
+## 1. Terms
+
+| Term | Meaning |
+| --- | --- |
+| session | one WebTransport session (or one WebSocket connection, section 11) between a client and the server of one service mount |
+| stream | a bidirectional stream of a session; on the WebSocket, a stream id |
+| control stream | the first stream of a session; it carries `HELLO`, `AUTHENTICATE`, `AUTHENTICATED`, `REFRESH`, `REFRESHED`, `DRAIN` and the `PROBLEM` that refuses an `AUTHENTICATE` or a `REFRESH` |
+| credential | the bearer token a session authenticated with, or renewed with `REFRESH`, and its expiry (OT-SES-224) |
+| operation stream | every other stream; it carries one call of one operation, or one hub's client channel |
+| direction | the bytes one side sends on a stream; a stream has two |
+| terminal frame | `END`, or `PROBLEM` from the server: the last frame of a direction |
+| operation key | the composed path template of an operation (`catalog.md` 8.1: `join(service.pattern, hub.pattern, operation.pattern)` with its `{name}` placeholders), for example `api/notes/get/{id}` |
+| client channel | the stream at the key `<hub path>/client` that carries a hub's server-to-client calls (section 8) |
+| session codec | MessagePack or JSON, fixed for the session by the protocol token (section 2.3) |
+| session transports | `webtransport` and `websocket`, which the catalog lists together (OT-CAT-061) |
+
+## 2. Connection and session
+
+### 2.1 Where a session lives
+
+- **OT-SES-001.** A session serves exactly one service: the service whose `mount` the request path names. A client
+  MUST open its WebTransport session with an extended CONNECT whose `:path` is `/` followed by the `mount`, byte for byte,
+  and its WebSocket fallback with an upgrade request whose path is `/` followed by the `mount` and `-ws`. A server MUST
+  refuse (404) a path that is not exactly one of these, a prefix match, another case and a trailing `/` included, and
+  MUST refuse (400) a request whose target has a query string or a fragment.
+- **OT-SES-002.** A client MUST carry every operation, hub and client channel of a service on its one session, and MUST
+  NOT open a second session on the same mount while one is open, except while the first one drains (section 4.6). A
+  client MAY hold sessions of several services at once.
+- **OT-SES-003.** The session transports carry only the operations that list them, and the client channels of the
+  service's hubs. An operation that lists only `rest` is not on the session (section 5.2).
+- **OT-SES-004.** A server speaks the WebTransport draft its peer speaks (design lock D3, `draft-matrix.md`). Nothing in
+  this protocol depends on the draft: every rule below holds on each of them. A peer that announced a limit of one session
+  per connection (the draft-13 line) holds one session on that connection; a client that needs a second service opens a
+  second connection.
+
+### 2.2 Establishing a session
+
+A session is ready after these steps, in order:
+
+1. the client sends the CONNECT (or the upgrade), offering the protocol tokens it speaks (2.3) and its `Origin`, if it
+   is a browser;
+2. the server checks the path (OT-SES-001), the offer (OT-SES-010), the `Origin` (OT-SES-012) and the credential carriers
+   (OT-SES-013), and answers `200` (`101` for the upgrade) with the token it chose;
+3. the client opens the control stream and writes `HELLO` and `AUTHENTICATE` (section 4);
+4. the server answers `HELLO` and `AUTHENTICATED`.
+
+The client opens its first operation stream after it has read `AUTHENTICATED`.
+
+- **OT-SES-005.** A server MUST answer a refused CONNECT or upgrade with a status and no body: 400 for a malformed
+  request (a query string, no supported protocol token, a credential carrier of OT-SES-013), 403 for an `Origin` that is
+  not allowed, 404 for an unknown path, 503 when it takes no more sessions (its session cap, or a drain).
+
+### 2.3 The protocol token
+
+| Token | Protocol | Session codec |
+| --- | --- | --- |
+| `opentransport.1.msgpack` | this specification, major 1 | MessagePack (`protocol.md` 4.3) |
+| `opentransport.1.json` | this specification, major 1 | JSON (`protocol.md` 4.4) |
+
+- **OT-SES-010.** A client MUST offer one or both tokens, in its order of preference: in `WT-Available-Protocols` (a
+  structured-field list of strings) on WebTransport and in `Sec-WebSocket-Protocol` on the WebSocket. A server MUST choose
+  the first token of the offer that it supports and send it in `WT-Protocol` (a structured-field string) or
+  `Sec-WebSocket-Protocol`. A server MUST refuse (400) a request that offers no token it supports. A client MUST close a
+  session whose answer names no token or a token it did not offer (`protocol-violation`).
+- **OT-SES-011.** Every payload of the session is in the chosen codec. There is no per-frame codec, no second codec in a
+  session, and no default: a session has exactly one codec, the one its token names.
+
+The protocol major is in the token. A later major is a new token; a minor of this protocol does not exist, because a
+peer refuses every frame type and every field it does not know (OT-SES-104). The catalog's own version travels in
+`HELLO` (section 4.2).
+
+### 2.4 Origin and credentials at connect
+
+- **OT-SES-012.** A server MUST check the `Origin` of a CONNECT or upgrade that carries one against its allow list (its
+  own origin and the origins its deployment allows) and MUST refuse (403) any other. A request without `Origin` comes
+  from a client that is not a browser and is not refused for it.
+- **OT-SES-013.** Credentials travel only in `AUTHENTICATE` (section 4.3). A server MUST refuse (400) a CONNECT or upgrade
+  that carries an `Authorization` header or a query string, and MUST NOT read a cookie, a client certificate or any other
+  part of the request as a credential of the session. A client MUST NOT send them.
+
+### 2.5 Streams, datagrams and keep-alive
+
+- **OT-SES-020.** Every stream of a session MUST be a bidirectional stream the client opens. A server MUST NOT open a
+  stream, and either side MUST NOT open a unidirectional stream or send a datagram on the session. A peer that receives
+  any of them MUST close the session (`protocol-violation`).
+- **OT-SES-021.** On WebTransport a server MUST send ack-eliciting traffic (a QUIC PING when it has nothing else to
+  send) at least every 10 s on a session that has no other traffic, so that a client that cannot send a PING itself (a
+  browser) keeps its session and its path open. A client whose QUIC stack it controls SHOULD do the same. Both sides use
+  an idle timeout of at least 30 s. On the WebSocket section 11.5 applies. There is no ping frame in this protocol.
+
+## 3. Frames
+
+### 3.1 Layout
+
+```text
+frame   = type length payload
+type    = 1 byte (section 3.2)
+length  = QUIC variable-length integer (RFC 9000 section 16), the number of payload bytes
+payload = length bytes
+```
+
+- **OT-SES-100.** `length` MUST be written in the shortest of the four varint forms that holds it (1 byte up to 63, 2
+  bytes up to 16,383, 4 bytes up to 1,073,741,823, 8 bytes above). A reader MUST refuse a longer form (`non-shortest`):
+  `40 05` for 5.
+- **OT-SES-101.** A reader MUST refuse a `length` above the limit of the frame (section 12) before it reads or buffers
+  the payload (`frame-too-large`). The ceiling of every frame is 16,777,216 bytes (16 MiB, OT-WIRE-602).
+- **OT-SES-102.** A stream or a message that ends inside a frame (inside `type`, `length` or the payload) MUST be refused
+  (`under-read`).
+- **OT-SES-103.** A payload MUST be exactly what its type names: one value in the session codec for the types that carry
+  one, read under every rule of `protocol.md` section 4 (bytes after the value are `trailing-bytes` on MessagePack and
+  `syntax` on JSON), and no bytes at all for `END` and `DRAIN`, which have `length` 0, and one byte for `RESET`. A reader
+  MUST refuse another length of `END`, `DRAIN` and `RESET` (`frame-length`).
+- **OT-SES-104.** A reader MUST refuse a `type` that section 3.2 does not define (`unknown-frame`). There is no
+  extension type and no frame a reader skips.
+- **OT-SES-106.** A reader MUST judge a frame in this order and report the first fault: the `type` (`unknown-frame`, then
+  `frame-order` for a type this transport does not carry), the `length` (`under-read`, `non-shortest`), the fixed length of
+  `END`, `DRAIN` and `RESET` (`frame-length`), the limit (`frame-too-large`), the payload bytes (`under-read`), and last
+  the payload's value (`protocol.md` section 4). So `12 40 00` is `non-shortest` and `12 3f` is `frame-length`, although
+  neither has its payload. `vectors/session.json` holds a golden and a refusal for each.
+
+### 3.2 Frame types
+
+| Type | Name | Sender | Stream | Payload |
+| --- | --- | --- | --- | --- |
+| `01` | `HELLO` | both | control, first frame of each direction | `Hello` |
+| `02` | `AUTHENTICATE` | client | control, after `HELLO`, once | `Authenticate` |
+| `03` | `AUTHENTICATED` | server | control, after `HELLO`, once | `Authenticated` |
+| `04` | `DRAIN` | server | control, at most once | none |
+| `05` | `REFRESH` | client | control, after readiness, one outstanding at a time | `Refresh` |
+| `06` | `REFRESHED` | server | control, the answer to an accepted `REFRESH` | `Refreshed` |
+| `10` | `OPEN` | client | operation, first frame of the client direction | `Open` |
+| `11` | `MESSAGE` | both | operation | a value of the operation's `request` (client) or `response` (server) |
+| `12` | `END` | both | operation, terminal | none |
+| `13` | `PROBLEM` | server | operation, terminal; control, before an authentication close | `Problem` |
+| `14` | `PUSH` | server | client channel | `Push` |
+| `20` | `RESET` | both | WebSocket only (section 11) | one byte, a stream reset code |
+
+- **OT-SES-105.** A reader MUST refuse a frame on a stream or in a direction the table does not give it (`frame-order`):
+  `OPEN` that is not the first frame of the client direction of an operation stream, a second `OPEN`, `HELLO` on an
+  operation stream, `MESSAGE` on the control stream, `PUSH` on a stream that is not a client channel, `PROBLEM` or `PUSH`
+  from the client, `AUTHENTICATE` or `REFRESH` from the server, `AUTHENTICATED` or `REFRESHED` from the client, a
+  `REFRESH` before readiness, any frame after the terminal frame of its direction, and
+  `RESET` on WebTransport.
+
+### 3.3 Protocol objects
+
+The payloads are objects of fixed types, written as `protocol.md` section 4 writes an object: on MessagePack an array of
+the members in position order (OT-WIRE-520), on JSON an object keyed by the member names in position order
+(OT-WIRE-525), every member always present (OT-WIRE-551), and read by the same strict readers (OT-WIRE-521, 526). The
+positions are the order of D17 (no `Order`, so ascending by name).
+
+| Object | Members (position, name, kind) |
+| --- | --- |
+| `Hello` | 0 `version` `string` |
+| `Authenticate` | 0 `token` `nullable<string>` (null: an anonymous session, OT-SES-226) |
+| `Authenticated` | 0 `expiresIn` `duration` |
+| `Refresh` | 0 `token` `string` |
+| `Refreshed` | 0 `expiresIn` `duration` |
+| `Open` | 0 `operation` `string`, 1 `parameters` the parameters object of the operation (a `RecordOpen` for a record hub's `Open`, OT-SES-700) |
+| `RecordOpen` | 0 `id` `nullable<uuid>` |
+| `Push` | 0 `operation` `string`, 1 `value` the `response` type of the named `push` operation |
+| `Problem` | 0 `detail` `nullable<string>`, 1 `errors` `list<ProblemError>`, 2 `status` `int32`, 3 `title` `string`, 4 `type` `string` |
+| `ProblemError` | 0 `message` `string`, 1 `path` `string` |
+
+- **OT-SES-110 (the parameters object).** The parameters object of an operation is an object whose members are the
+  operation's `parameters`, in the order the catalog lists them (the order of the path, OT-CAT-062): member i is at
+  position i and has its parameter's type. An operation without parameters has the object without members (`90`, `{}`).
+  A reader MUST read `Open.operation` first, resolve it (section 5.2) and then read `parameters` with that operation's
+  types; a fault in them is `invalid-data` (section 6).
+- **OT-SES-111.** `Hello.version` MUST match `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`; a non-null `Authenticate.token` and
+  `Refresh.token` MUST be 1 to 8,192 bytes of UTF-8; `expiresIn` MUST be greater than zero. A reader MUST refuse another
+  value (`protocol-violation` on the control stream). A server never has to send a lifetime of zero or less: it refuses
+  such a credential (OT-SES-224).
+- **OT-SES-112 (depth).** The protocol object around a value (`Open`, `Push`) adds no level to the depth limit of
+  OT-WIRE-600: the 64 levels count from the value (the parameters object, `Push.value`, a `MESSAGE` payload), so every
+  value that is legal in a `MESSAGE` is legal in a `PUSH`.
+
+## 4. The control stream
+
+### 4.1 Opening
+
+- **OT-SES-200.** The first stream a client opens on a session (on WebTransport the one with the lowest stream id, on the
+  WebSocket the id 0) MUST be the control stream, and its first frame MUST be `HELLO`. A server MUST close the session
+  (`protocol-violation`) when the first frame of the first stream is not `HELLO`, or when `HELLO` is the first frame of any
+  other stream. Streams that arrive after the control stream and before readiness are OT-SES-223.
+- **OT-SES-201.** The control stream lives as long as the session. A side that receives the end (FIN) or a reset of the
+  control stream MUST close the session (`protocol-violation`), unless the session is closing.
+- **OT-SES-202.** A fault on the control stream (any refusal of section 3 or 4) MUST close the session
+  (`protocol-violation`); the control stream is never reset alone.
+
+### 4.2 Hello
+
+- **OT-SES-210.** The client's `HELLO` carries the `info.version` of the catalog its code was generated from; the
+  server's `HELLO` carries the `info.version` of the catalog it serves. When the majors differ, the server MUST answer its
+  `HELLO` and then close the session (`version-mismatch`), and a client that reads a `HELLO` of another major MUST close it
+  the same way. Minors may differ in either direction: an operation the server does not have is `unknown-operation`
+  (section 5.2), and an operation the client does not know is never sent to it.
+- **OT-SES-211.** A server MUST answer `HELLO` before it reads `AUTHENTICATE`.
+
+### 4.3 Authentication
+
+- **OT-SES-220.** A client MUST send `AUTHENTICATE` right after its `HELLO` (it need not wait for the server's
+  `HELLO`), with the bearer token of its principal, or with a null token for an anonymous session (OT-SES-226).
+- **OT-SES-221.** A server MUST answer a valid token with `AUTHENTICATED`, whose `expiresIn` is the remaining lifetime of
+  the session's credential (OT-SES-224), and a refused token with a `PROBLEM` on the control stream (401
+  `unauthenticated`, `detail` null) followed by a session close (`unauthenticated`). A server MUST NOT echo the token, or
+  say why it was refused, in any field.
+- **OT-SES-222.** A server MUST close a session (`handshake-timeout`) whose `HELLO` or `AUTHENTICATE` has not arrived 10 s
+  after the session was established. A second `AUTHENTICATE` is `frame-order` (`protocol-violation`): a session has one
+  subject for its life, and a new token of it travels in `REFRESH` (section 4.5).
+- **OT-SES-223.** A client MUST NOT open an operation stream before it has read `AUTHENTICATED`. A server MUST reset a
+  stream that arrives before it has sent `AUTHENTICATED` with `refused` without reading it.
+- **OT-SES-224.** The expiry of a session's credential is the expiry of its token exactly: the expiry the server's
+  authentication reports for it, else the token's `exp` claim, else, for an opaque token, the expiry its introspection
+  reports; then capped at the server's maximum credential lifetime from the moment the server accepted it (one hour by
+  default), so a token without an expiry has one. A validator's clock tolerance MUST NOT extend it (a tolerance may
+  apply to `nbf` and `iat` only). A token whose capped expiry is not later than the moment the server judges it is
+  refused (401 `unauthenticated`), so every lifetime a server sends is greater than zero. A lifetime on the wire is
+  always relative (`expiresIn`, a `duration` from the moment the server sent the frame), never an instant, so that no
+  rule depends on two clocks agreeing. There is no other limit to a session's life: it lasts as long as its credential
+  is renewed (section 4.5). A server SHOULD NOT accept credentials whose lifetime is shorter than 30 s: below that the
+  refresh schedule of OT-SES-258 meets the rate limit of OT-SES-252.
+- **OT-SES-225.** A server MUST close the session (`auth-expired`) when its credential's expiry plus the server's grace
+  (five seconds by default, at most 30 s) has passed without an accepted `REFRESH`, and MUST close it at once
+  (`auth-expired`) when it learns the credential was revoked. A server MUST NOT keep a session open past that point.
+  During the grace the session works as before: new calls are served, because every extension still needs a valid token.
+- **OT-SES-226 (anonymous session).** A client that has no token sends `AUTHENTICATE` with a null token. The server answers
+  `AUTHENTICATED` with the maximum credential lifetime as `expiresIn`, and the session is anonymous: it can call only the
+  operations the catalog marks anonymous, and every other `OPEN` is a `PROBLEM` 401 `unauthenticated` (OT-SES-316). Format
+  1.0 of the catalog marks none, so until the catalog gains the marker (point P58) an anonymous session can open no
+  operation. An anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`); it ends
+  at its expiry, and a client that obtains a token opens a new session. A server that serves no anonymous operation MAY
+  refuse an anonymous `AUTHENTICATE` as it refuses a bad token (OT-SES-221).
+
+### 4.4 Readiness
+
+The session is ready on the server when it sends `AUTHENTICATED`, and on the client when it reads it. From then on the
+control stream carries only `REFRESH`, `REFRESHED`, the `PROBLEM` that refuses a `REFRESH`, `DRAIN` and the session close.
+
+### 4.5 Refreshing the credential in place
+
+A client renews the credential of an open session with `REFRESH`. The session, every stream of it and all the state the
+server keeps for it (hub instances, group membership, client channels, record streams, caches) stay as they are.
+
+- **OT-SES-250.** A client MAY send `REFRESH` with a new bearer token of its principal at any time after readiness, and
+  MUST NOT send another before it has read the answer to the previous one. A `REFRESH` before readiness, or on an anonymous
+  session, is `frame-order` (`protocol-violation`).
+- **OT-SES-251.** A server MUST judge the `REFRESH` frames of a session one at a time, in the order received, and answer
+  each with `REFRESHED` (accepted) or a `PROBLEM` on the control stream (refused). On the control stream a `PROBLEM` is an
+  answer and ends nothing by itself.
+- **OT-SES-252.** A server MUST count each `REFRESH` when it receives it (OT-SES-256) and then accept it only when all of
+  these hold, judged in this order, answering the first that fails with the problem named. The cheap check comes first,
+  so that a refused frame costs no token validation:
+  1. at least five seconds have passed since the last accepted `REFRESH` of the session: 429 `too-many-calls`;
+  2. the token passes the server's validation of a session token (signature, issuer, audience), as `AUTHENTICATE` does,
+     and its capped expiry (OT-SES-224) is later than now: 401 `unauthenticated`;
+  3. its subject is the session's (for a JWT, the `sub` and `iss` claims; otherwise the subject and issuer the
+     server's authentication defines): 403 `subject-changed`, then OT-SES-254;
+  4. its capped expiry is later than the session's current expiry: 409 `stale-credential`;
+  5. the server's refresh policy accepts the previous and the new principal: 403 `forbidden`. The default policy accepts
+     only a newer token: one whose `iat` is later than the `iat` of the session's credential when both have one (else
+     check 4 decides alone), so that a session renews only through tokens issued anew and one long-lived token cannot
+     be replayed every cap period. Audience and issuer are the validation's; scopes and roles are the role gate's
+     (OT-SES-253) and the policy's.
+- **OT-SES-253.** An accepted `REFRESH` MUST replace the session's principal and its expiry in one step, and `REFRESHED`
+  carries the new `expiresIn`. From then on every new operation stream, and every client message a record hub
+  authorizes (OT-SES-702), is authorized with the new principal. A `unary` or `client-stream` call already running keeps
+  the principal it started with and finishes. A stream that lives on (a `server-stream` or `duplex` whose server
+  direction has not ended, a client channel, a record hub) is re-judged: the server MUST run the role gate of OT-SES-312
+  against the new principal, and for a record hub also the record read check of OT-SES-700, and end each stream that
+  fails with a `PROBLEM` 403 `forbidden`. A stream whose server direction has ended is not affected. Nothing else
+  changes: no other stream ends, no hub instance, group membership or client channel is dropped, and the session's
+  routing identity (its subject) is the same.
+- **OT-SES-254.** A `REFRESH` whose token names another subject is a security event, not a renewal: after the `PROBLEM`
+  403 `subject-changed` the server MUST close the session (`subject-changed`) (point P69).
+- **OT-SES-255.** Any other refused `REFRESH` leaves the session, its principal and its expiry as they were. The server
+  does not retry and does not close the session for it; the client MAY send another `REFRESH` with a fresh token while
+  the session lasts.
+- **OT-SES-256.** A server MUST close a session (`overloaded`) that sends more than ten `REFRESH` frames in sixty seconds,
+  counted on receipt; the frame that exceeds the count is not judged.
+- **OT-SES-257.** Every server implements `REFRESH`; there is no option that turns it off (point P72). A client that never
+  refreshes gets the close of OT-SES-225 at its credential's expiry.
+- **OT-SES-258.** A client that refreshes by itself schedules it from the moment it read a lifetime `L` (`expiresIn` of
+  `AUTHENTICATED` or `REFRESHED`), at `max(L / 2, min(0.8 L, L - refreshBeforeExpiration))`, with
+  `refreshBeforeExpiration` five minutes unless the application sets another; it uses a monotonic clock, and after a
+  suspend it judges the remaining lifetime first. It asks its token source for a fresh token for every `REFRESH` and
+  never sends one token twice; after a 409 `stale-credential` it asks the source to force a new token (not one from its
+  cache). After a refusal other than `subject-changed` it MAY try again, backing off: 5 s, 10 s, 20 s, 40 s, then every
+  60 s, so that a conforming client stays under the ten frames a minute of OT-SES-256. A successful refresh resets the
+  backoff.
+
+The client surface mirrors the authentication refresh of SignalR, so that a developer who knows one knows the other
+(informative): an option `enableAutoRefresh` (default true) and `refreshBeforeExpiration` (default five minutes); a
+token provider called for each refresh, with a flag that forces a new token (after a 409); a method `refreshAuthentication()` that answers the new lifetime; events
+`authenticationRefreshed` and `authenticationRefreshFailed`. The server surface: `maximumCredentialLifetime` (default one
+hour), `expiryGrace` (default five seconds), a refresh policy hook given the previous principal, the new principal, the
+new expiry and the session (the equivalent of `OnAuthenticationRefresh`), and a hook after an accepted refresh that hubs
+can use to re-check group membership (`OnAuthenticationRefreshed`).
+
+### 4.6 Drain
+
+- **OT-SES-230.** A server that wants a session to end writes `DRAIN` on the control stream. After it, the server MUST
+  reset every new operation stream with `refused`, MUST let the open ones run until they end or its drain deadline
+  passes, and then MUST close the session (`going-away`). A client that reads `DRAIN` MUST NOT open another operation
+  stream on that session and SHOULD open a new session for new calls.
+- **OT-SES-231.** A server that stops without draining closes every session with `going-away`.
+
+### 4.7 Closing a session
+
+| Code | Name | WebSocket close code | Meaning |
+| --- | --- | --- | --- |
+| 0 | `done` | 1000 | the client or the server ends the session normally |
+| 1 | `protocol-violation` | 4001 | a fault this specification names as a session fault |
+| 2 | `version-mismatch` | 4002 | the catalog majors differ (OT-SES-210) |
+| 3 | `unauthenticated` | 4003 | the token was refused (OT-SES-221) |
+| 4 | `auth-expired` | 4004 | the credential expired without a refresh, or was revoked (OT-SES-225) |
+| 5 | `going-away` | 4005 | the server drains or stops (section 4.6) |
+| 6 | `handshake-timeout` | 4006 | `HELLO` or `AUTHENTICATE` did not arrive in time (OT-SES-222) |
+| 7 | `overloaded` | 4007 | the session exceeded a resource cap of section 12, or sent too many `REFRESH` frames (OT-SES-256) |
+| 8 | `internal-error` | 4008 | the server cannot go on |
+| 9 | `subject-changed` | 4009 | a `REFRESH` named another subject (OT-SES-254) |
+
+- **OT-SES-240.** A side closes a session with one code of the table: on WebTransport as the application error code of the
+  session close, on the WebSocket as the close code of the table. The reason MUST be the code's name, in ASCII, and
+  nothing else: never peer-supplied text, a token, an exception message or a path.
+- **OT-SES-241.** The close of a session ends every stream of it at once; no terminal frame is owed. A client reports
+  each call that had not ended as failed with the close's name.
+- **OT-SES-242.** A side that receives a code the table does not hold reports the session closed as `protocol-violation`.
+  A session that ends with no code at all (a QUIC close without a session close, which a browser may send) is reported
+  as `going-away`: the client may reconnect at once, with its backoff (point P74).
+
+## 5. Operation streams
+
+### 5.1 Opening a call
+
+- **OT-SES-300.** A client opens a stream per call and writes `OPEN` with the operation key and the parameters object.
+  For a client channel the key is `<hub path>/client`, with no parameters (section 8.2).
+- **OT-SES-301.** The operation key is compared byte for byte with the composed paths of the service: no case folding, no
+  leading or trailing `/`, no percent-decoding and no matching of values against the placeholders.
+
+### 5.2 How a server resolves a call
+
+A server MUST judge an `OPEN` in this order and answer the first refusal with a `PROBLEM` (section 6):
+
+1. **OT-SES-310.** The key names an operation of this session's service that lists the session transports, or the client
+   channel of one of its hubs that declares a `push` operation; otherwise 404 `unknown-operation`. A key that names a `push` operation is 405 `not-allowed`.
+2. **OT-SES-311.** The parameters object reads (OT-SES-110); otherwise 400 `invalid-data`.
+3. **OT-SES-316.** The session is authenticated, or the operation is one the catalog marks anonymous (OT-SES-226);
+   otherwise 401 `unauthenticated`.
+4. **OT-SES-312.** The principal holds a role of the effective `security.roles` (the hub's, else the service's; absent or
+   empty means no role gate, `catalog.md` 8.2); otherwise 403 `forbidden`.
+5. **OT-SES-313.** For a client channel: no client channel of this hub is open on this session; otherwise 409
+   `client-already-open` (section 8.2).
+6. **OT-SES-314.** The request messages read, within the operation's message limit (section 12); otherwise 400
+   `invalid-data` or 413 `payload-too-large`.
+7. **OT-SES-315.** The request passes validation; otherwise 422 `validation` with at least one entry in `errors`.
+8. The handler runs; its own refusals are section 6.2.
+
+### 5.3 Shapes
+
+| Shape | Client direction | Server direction |
+| --- | --- | --- |
+| `unary` with `request` (`POST`, `PATCH`) | `OPEN`, one `MESSAGE`, `END` | one `MESSAGE`, `END`; or `PROBLEM` |
+| `unary` without `request` (`GET`, `DELETE`) | `OPEN`, `END` | one `MESSAGE`, `END`; or `PROBLEM` |
+| `server-stream` | `OPEN`, one `MESSAGE`, `END` | any number of `MESSAGE`, then `END` or `PROBLEM` |
+| `client-stream` | `OPEN`, any number of `MESSAGE`, `END` | one `MESSAGE`, `END`; or `PROBLEM` |
+| `duplex` | `OPEN`, any number of `MESSAGE`, `END` | any number of `MESSAGE`, then `END` or `PROBLEM` |
+| client channel | `OPEN`, `END` | any number of `PUSH`, then `END` or `PROBLEM` |
+
+- **OT-SES-320.** Each side MUST send exactly the frames of its row, in that order. A reader MUST refuse another count or
+  order (`frame-order`): a second `MESSAGE` of a unary request, a `MESSAGE` before `OPEN` or in a request without
+  `request`, a unary response `END` without a `MESSAGE`, a second response `MESSAGE` of a unary or client-stream call.
+- **OT-SES-321.** For `unary` and `server-stream` a server MUST read the client direction to its `END` before the handler
+  runs, so that a refused request has no effect. For `client-stream` it MUST NOT send the response `MESSAGE` before the
+  client's `END`; it MAY send a `PROBLEM` at any time. For `duplex` the two directions are independent.
+- **OT-SES-322.** A `MESSAGE` holds one value of the operation's `request` (from the client) or `response` (from the
+  server), as the catalog's type expression names it. A response is never null: an operation that returns nothing
+  answers an object without members (`catalog.md` 7).
+
+### 5.4 Ending a direction
+
+- **OT-SES-330.** A side MUST end each direction it sends with exactly one terminal frame, `END` (either side) or
+  `PROBLEM` (the server), and on WebTransport MUST finish that direction (FIN) right after it. Nothing follows a terminal
+  frame (OT-SES-105).
+- **OT-SES-331.** A direction that finishes (FIN) without a terminal frame MUST be refused (`missing-end`): it is a
+  truncated stream, never a complete one.
+- **OT-SES-332.** A side that has ended its own direction and will not read the other one any more sends `STOP_SENDING`
+  with `cancel` on WebTransport (a `RESET` with `cancel` on the WebSocket); the other side then stops sending without a
+  terminal frame. A server MUST do so after a `PROBLEM` sent before the client's `END`.
+- **OT-SES-333.** A stream is over when both directions have ended (terminal frame and FIN) or when it was reset.
+
+### 5.5 Faults on an operation stream
+
+- **OT-SES-340.** A server that refuses a frame of an operation stream under section 3 (`non-shortest`, `under-read`,
+  `frame-length`, `unknown-frame`, `frame-order`, `missing-end`) MUST reset the stream with `frame-error`, and one with
+  `frame-too-large` with `too-large`. A frame-level refusal never becomes a `PROBLEM`: the frame boundaries are lost. The
+  one exception is a client `MESSAGE` refused from its length header for the operation's message limit (OT-SES-314):
+  the server direction is intact, so the server answers on it with a `PROBLEM` 413 `payload-too-large` and sends
+  `STOP_SENDING` with `too-large` (on the WebSocket, a `RESET` with `too-large` after the `PROBLEM`). Every other
+  `frame-too-large` (an `OPEN`, a control frame) is the reset or close of this rule.
+- **OT-SES-341.** A server that refuses the value inside a well-formed `OPEN` or `MESSAGE` under `protocol.md` section 4
+  MUST answer a `PROBLEM` 400 `invalid-data` whose `detail` is the reason code of section 4 (`wrong-type`,
+  `missing-member`, ...) and nothing else.
+- **OT-SES-342.** A client that refuses a frame or a value from the server MUST reset the stream with `frame-error`
+  (`too-large` for `frame-too-large`) and report the call failed with the reason.
+
+### 5.6 Ordering and flow control
+
+- **OT-SES-350.** The frames of one direction arrive in the order they were sent. Nothing orders frames of different
+  streams, and a server MAY run calls of one hub concurrently. A client that needs an order between two calls waits for
+  the first to end.
+- **OT-SES-351.** On WebTransport the only flow control is QUIC's (stream and connection credit). A receiver applies
+  backpressure by not reading; a sender MUST NOT buffer without bound for a peer that does not read. On the WebSocket
+  section 11.4 applies.
+- **OT-SES-352.** A client MUST NOT poll: a value that changes is delivered by a stream that stays open (a server stream,
+  a duplex, a record hub or the client channel), never by repeating a call on a timer.
+
+## 6. Problems
+
+### 6.1 The problem object
+
+- **OT-SES-400.** A `PROBLEM` carries one `Problem` (section 3.3), the RFC 9457 problem details of this protocol:
+  `type` an absolute URI, `title` a short text, `status` the HTTP status, `detail` a text or null, `errors` a list (empty
+  unless the problem is a validation problem) of `ProblemError`, whose `path` is a JSON Pointer (RFC 6901) into the JSON
+  form of the request value (`/items/0/title`; the empty string is the whole value) and whose `message` is a text for
+  the user.
+- **OT-SES-401.** `status` MUST be one of 400, 401, 403, 404, 405, 409, 413, 422, 429, 500 and 503. A client MUST refuse a
+  `PROBLEM` with another status as it refuses any value (OT-SES-342, reason `range`).
+- **OT-SES-402.** A server MUST NOT put a stack trace, an exception message, a file path, a store key, a token or a
+  peer-supplied text other than the request's own member path into any field of a problem.
+
+### 6.2 Protocol problems and application problems
+
+The protocol's own problems have `type` `https://opentransport.dev/problems/<code>` and `title` exactly `<code>`:
+
+| Code | Status | When |
+| --- | --- | --- |
+| `invalid-data` | 400 | a value refused under `protocol.md` section 4 (`detail` is the reason code); a REST body or parameter in another form |
+| `unsupported-media-type` | 400 | a REST `Content-Type` or `Accept` that section 10 does not allow |
+| `query-not-allowed` | 400 | a REST request with a query string |
+| `token-in-url` | 400 | a REST request whose query names `access_token` |
+| `unauthenticated` | 401 | no token, or a refused token (REST; the control stream before a close; a refused `REFRESH`) |
+| `subject-changed` | 403 | a `REFRESH` whose token names another subject (OT-SES-254) |
+| `forbidden` | 403 | the principal holds no role of the operation (OT-SES-312) |
+| `unknown-operation` | 404 | the key or REST path names no operation of the service on this transport |
+| `record-not-found` | 404 | a record hub's `Open` of an id that does not exist (OT-SES-700) |
+| `not-allowed` | 405 | an `OPEN` of a `push`; a REST request for a duplex, a push or a client channel, or with another method |
+| `client-already-open` | 409 | a second client channel of a hub on one session |
+| `stale-credential` | 409 | a `REFRESH` whose expiry is not later than the session's (OT-SES-252) |
+| `payload-too-large` | 413 | a message above the operation's limit |
+| `validation` | 422 | the request failed validation; `errors` names each member |
+| `too-many-calls` | 429 | the server's rate limit for the principal or the session |
+| `internal-error` | 500 | the server failed; `detail` is null |
+| `client-too-slow` | 503 | a client channel the client did not read fast enough (section 8.3) |
+| `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request) |
+
+- **OT-SES-410.** A server MAY answer any operation with a protocol problem. An application problem (one the handler
+  raises) MUST have a status the operation lists in `problems` (OT-CAT-063); a handler that raises another status, or
+  fails, is answered with 500 `internal-error`. An application problem has a `type` the application chooses (an absolute
+  URI, or `about:blank`) and the `title` that goes with it.
+- **OT-SES-411.** A problem has the same members, values and status on every transport: a `PROBLEM` frame on a session,
+  the response body of a REST call (section 10.5), and a `PROBLEM` in a REST stream body.
+
+## 7. Cancellation, resets and deadlines
+
+### 7.1 Stream reset codes
+
+| Code | Name | Sent when |
+| --- | --- | --- |
+| 0 | `cancel` | the sender gives up the call: a client cancel or deadline, a side that will not read further (OT-SES-332) |
+| 1 | `refused` | the server did not process the stream: before readiness (OT-SES-223), after `DRAIN` (OT-SES-230), over the stream cap (section 12) |
+| 2 | `frame-error` | a frame or value refusal (OT-SES-340, 342) |
+| 3 | `too-large` | a frame longer than the receiver's limit (OT-SES-101) |
+| 4 | `timeout` | a server read deadline (OT-SES-510) |
+| 5 | `overloaded` | a buffer cap of the stream (section 11.4, section 12) |
+| 6 | `internal-error` | the sender cannot go on and cannot send a `PROBLEM` |
+
+- **OT-SES-500.** On WebTransport a reset is `RESET_STREAM` and `STOP_SENDING` with the WebTransport application error
+  code of the table (both, unless a direction already ended); on the WebSocket it is a `RESET` frame (section 11.3). The
+  codes are 0 to 255 on every draft. A receiver MUST treat a code the table does not hold as `internal-error`.
+- **OT-SES-501.** A reset ends the stream; no terminal frame follows it, and the receiver MUST NOT expect one. A server
+  that receives a client's `cancel` MUST stop the handler of that call.
+- **OT-SES-502.** A client MAY repeat a call without risk only when its stream was reset with `refused`: the server
+  promises it did not run. Every other end of a call that did not deliver an answer leaves its effect unknown
+  (section 13). An intermediary (a proxy) MUST NOT send `refused` for a stream it has forwarded, so the promise holds
+  through it.
+
+### 7.2 Deadlines
+
+- **OT-SES-510.** No deadline travels on the wire. A client that gives up on a call resets it with `cancel` and reports a
+  timeout itself. A server MUST reset a stream with `timeout` when `OPEN` has not arrived 10 s after the stream opened, or
+  when a frame it started to read has not completed 30 s after its first byte. The time between two frames of a stream is
+  not limited.
+
+## 8. Hubs
+
+### 8.1 A hub on a session
+
+- **OT-SES-600.** A hub's state lives for one session: a server MUST NOT share a hub instance between sessions, and the
+  instance ends when the session does. Nothing on the wire joins a hub: the first call to it, or the client channel,
+  starts it. On REST a hub's state lives for one request (section 10.6).
+- **OT-SES-601.** Groups, routing and membership are server-side. No frame names a group, a connection or a user, and no
+  operation lets a client join a group; a server MUST decide membership from the principal and its own checks.
+
+### 8.2 The client channel and `push`
+
+- **OT-SES-610.** A client that uses a hub with `push` operations opens the hub's client channel right after its session
+  is ready: `OPEN` with the key `<hub path>/client` (where `<hub path>` is `join(service.pattern, hub.pattern)`) and no
+  parameters, then `END`.
+- **OT-SES-611.** The server sends each server-to-client call as one `PUSH` whose `operation` is the key of a `push`
+  operation of that hub and whose `value` is of that operation's `response` type, in the order the hub sent them. The
+  `request` a catalog lists for a `push` is not carried (point P60). A client MUST refuse a `PUSH` whose `operation` is
+  not a `push` operation of that hub by resetting the channel with `frame-error`.
+- **OT-SES-612.** A hub has at most one open client channel per session: an `OPEN` of it while one is open is 409
+  `client-already-open`. Once a channel has fully ended (a terminal frame and FIN both ways, or a reset), the client MAY
+  open it again on the same session; the new channel carries only the calls sent after it opened, and the client
+  reloads what it shows, as after a reconnect. An `OPEN` refused with 403 or 404 opened nothing. The hub's roles apply
+  (403).
+- **OT-SES-613.** A server MUST NOT drop a call from a client channel that stays open. A call is queued from the moment the
+  hub sends it until the transport has sent its last byte; a server MUST NOT hand the transport more bytes of a channel
+  than the stream's flow-control credit allows, so that a client that does not read makes the queue grow. A server whose
+  queue for a channel reaches 1,024 calls or 4 MiB of payload, whichever comes first (a server may set lower limits,
+  never higher), MUST end the channel with `PROBLEM` 503 `client-too-slow` after the calls already queued; the client
+  opens the channel again (OT-SES-612) and reloads what it shows. The queues of a session's channels count toward the
+  bytes buffered per session (section 12). A call the server cannot write at all (above the message limit, too deep) is
+  refused to the hub that sends it, never queued. The channel ends with `END` when the hub ends while the session stays
+  (a drain).
+- **OT-SES-614.** Calls to one client from one sender arrive in the order sent. Nothing orders a `PUSH` against the
+  messages of another stream.
+
+## 9. Record hubs
+
+A record hub is the hub of `catalog.md` 8.3: `record: {type, patch}` and an operation `Open`, a `duplex` (design locks D7
+and D19). A record is upserted: a null id creates, a set id opens (point P61). So the record's id is not a path
+parameter: the parameters object of `Open` is the protocol object `RecordOpen { id: nullable<uuid> }` whatever the
+catalog declares, and the operation key is `Open`'s composed path as always. Format 1.0 of the catalog still gives `Open`
+the path parameter `id` (OT-CAT-080), so its key holds the placeholder (`v1/boards/open/{id}`) and `RecordOpen.id` stands
+in that parameter's place, nullable; the catalog change of point P61 removes the parameter, and the key then has none.
+
+- **OT-SES-700.** After `OPEN`, the server's first `MESSAGE` MUST be the record (the record type, or its case of the
+  response union). With a null `id` the server creates a new record, assigns its id, and sends it first. With an `id`
+  it sends the record with that id as it is; a record that does not exist, or that the principal may not read, is a
+  `PROBLEM` 404 `record-not-found` instead (one answer, so that a refusal reveals nothing), and no record follows. A
+  creation the principal may not make is a `PROBLEM` 403 `forbidden`.
+- **OT-SES-701.** After the first message, the server MUST send the whole record again after every change to it, by any
+  writer, the client's own changes included, in the order the changes were made. It never sends a partial record. It
+  may skip a state when it sends a later one instead, so a slow reader costs one pending record.
+- **OT-SES-702.** Each client `MESSAGE` is a value of the operation's `request`: the patch type, or a case of the request
+  union (a patch, or another action the union declares, such as a deletion). The server applies them in the order
+  received, and authorizes each with the session's principal at the moment it applies it (so after a `REFRESH`, the new
+  one, OT-SES-253). Concurrent writers are last-writer-wins: this version carries no record version (point P62). A
+  patch with absolute values loses a concurrent change of the same member, so a hub that counts (votes, stock) declares
+  intent cases in its request union (`increment`) instead of absolute members.
+- **OT-SES-703.** A server that refuses a client message either sends the refusal as a case of the response union, when
+  the union declares one, and keeps the stream open, or ends the stream with a `PROBLEM` (400, 403, 409 for a conflict
+  with the record's state, 422 for validation); the client then opens the record again, and the first message
+  resynchronises it.
+- **OT-SES-704.** When the record ceases to exist the server MUST send the response union's case for that, if it declares
+  one, and then `END`. Nothing else ends the server direction except a `PROBLEM`, a reset and the session's end.
+- **OT-SES-705.** A client stops following a record by resetting the stream with `cancel`. Its `END` only says it sends no
+  more changes; the server direction goes on.
+- **OT-SES-706.** The id of a record the server creates is the server's: a client never chooses it, and a set `id` that
+  does not exist never creates (404, OT-SES-700).
+
+## 10. REST projection
+
+### 10.1 Which operations
+
+- **OT-SES-800.** Every operation that lists `rest` is reachable as `<method> <base>/<path>`: `<method>` the catalog's,
+  `<base>` the deployment's base URL, `<path>` the composed path with every `{name}` replaced by the parameter's text
+  (10.2). A request for a known path with another method is 405 `not-allowed` with an `Allow` header naming the method.
+  A request for a `duplex` or a `push` operation, or for a client channel route, is 405 `not-allowed`; any other path is
+  404 `unknown-operation`. A CORS preflight (`OPTIONS` with `Access-Control-Request-Method`) is answered by OT-SES-832;
+  any other `OPTIONS`, and `HEAD`, is 405 `not-allowed`.
+- **OT-SES-803 (judging order).** A server MUST judge a REST request in this order and answer the first refusal:
+  1. the path names a route (404 `unknown-operation`), then the method is the operation's (405 `not-allowed`; a preflight
+     goes to OT-SES-832 here);
+  2. the query: one that names `access_token` is 400 `token-in-url`, any other query 400 `query-not-allowed`;
+  3. the origin of a cross-origin browser request (OT-SES-832): 403 `forbidden`;
+  4. the credentials (OT-SES-830): 401 `unauthenticated`;
+  5. the media types (OT-SES-810, 811): 400 `unsupported-media-type`;
+  6. the path parameters (OT-SES-801): 400 `invalid-data`;
+  7. the roles (OT-SES-312): 403 `forbidden`;
+  8. the body (OT-SES-810, 812, the message limit): 400 `invalid-data`, 413 `payload-too-large`;
+  9. validation: 422 `validation`; then the handler.
+
+### 10.2 Path parameters
+
+- **OT-SES-801.** A parameter's text is its canonical text of `protocol.md` section 4 (integers OT-WIRE-102, `boolean`
+  `true` and `false`, `uuid` OT-WIRE-405, `date`, `time` and `datetime` OT-WIRE-410 to 413, an enum its integer, a
+  `string` its characters), written as UTF-8 with every byte outside the RFC 3986 unreserved set (`A`-`Z`, `a`-`z`,
+  `0`-`9`, `-`, `.`, `_`, `~`) as `%` and two uppercase hex digits. A server judges a segment in two steps and answers
+  400 `invalid-data` with the reason in `detail`:
+  1. the percent-encoding: a lowercase hex digit, an encoded unreserved byte, a raw byte that must be encoded, or a `%`
+     without two hex digits is `non-canonical-text`; bytes that are not UTF-8 after decoding are `invalid-utf8`;
+  2. the decoded text, judged by the text grammar of its kind in `protocol.md` section 4 exactly as a JSON token of that
+     kind is judged, with the same reason: `07` and `+7` for an integer are `syntax` (OT-WIRE-102), `TRUE` for a `boolean`
+     is `syntax`, an uppercase `uuid` is `non-canonical-text` (OT-WIRE-405), `2026-02-30` for a `date` is
+     `non-canonical-text`, and an integer out of its kind's range is `range`.
+
+  An encoded `/` (`%2F`) is part of a `string` parameter's text, never a path separator. A `string` parameter MUST NOT be
+  empty on REST (an empty segment is no route, 404): a client refuses to send one.
+- **OT-SES-802.** There are no query, header, cookie or form parameters. A request with a query string is 400
+  `query-not-allowed`, or `token-in-url` when the query names `access_token`.
+
+### 10.3 Bodies and media types
+
+| Body | Media type |
+| --- | --- |
+| one value (a unary request or response, the request of a server stream) | `application/msgpack` or `application/json` |
+| a direction of frames (a client-stream request, a server-stream response) | `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` |
+| a problem | `application/problem+msgpack` or `application/problem+json` |
+
+- **OT-SES-810.** A `GET` or `DELETE` request MUST NOT have a body (400 `invalid-data`). A `POST` or `PATCH` request MUST
+  have a body whose `Content-Type` is exactly one of the two media types of its row, with no parameter (400
+  `unsupported-media-type`); its codec reads the body.
+- **OT-SES-811.** The response media type is chosen by `Accept`: absent or `*/*` means the JSON media type of the
+  response's row; exactly one media type of that row means it; anything else is 400 `unsupported-media-type`, answered in
+  `application/problem+json`. A problem is answered in the problem media type of the chosen codec.
+- **OT-SES-812.** A frames body is the frames of one direction of section 5.3 without `OPEN`: `MESSAGE` frames, then `END`,
+  or a `PROBLEM` in a server's body. Its payloads are in the codec the media type names. A reader refuses it as section 3
+  refuses a stream (400 `invalid-data` with the frame reason, for a request); a body that ends without its terminal frame is
+  `missing-end`.
+
+### 10.4 Status
+
+- **OT-SES-820.** A success is 200 for every method. A server stream answers 200 when its first frame is ready; a
+  failure after that is a `PROBLEM` frame in the body, never a second status. A failure before it is the problem's status
+  with a problem body.
+
+### 10.5 Authentication and origin
+
+- **OT-SES-830.** A REST request carries its token in `Authorization: Bearer <token>`. A missing or refused token is 401
+  `unauthenticated` with `WWW-Authenticate: Bearer`, except for an operation the catalog marks anonymous (OT-SES-226),
+  which needs none. A server MUST NOT read a cookie as a credential. A cross-origin browser request is allowed only for
+  the origins of OT-SES-012 (OT-SES-832).
+- **OT-SES-832 (CORS).** A server MUST answer a CORS preflight for a route of section 10.1 from an origin of its allow list
+  (OT-SES-012) with 204, `Access-Control-Allow-Origin` naming that origin (never `*`), `Access-Control-Allow-Methods`
+  naming the operation's method, `Access-Control-Allow-Headers` naming `Authorization`, `Content-Type` and `Accept`,
+  `Access-Control-Expose-Headers` naming `Allow` and `WWW-Authenticate`, and `Vary: Origin`; and MUST answer a preflight
+  from any other origin with 403 and no CORS header. An actual cross-origin request from an allowed origin carries
+  `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers` as above; one from another origin is 403 `forbidden`.
+  No credential mode involves cookies (`Access-Control-Allow-Credentials` is never sent). A server without an allow list
+  serves no cross-origin REST.
+- **OT-SES-833.** Every response to an authenticated REST request, a problem included, carries `Cache-Control: no-store`.
+- **OT-SES-831.** A REST call runs the same resolution (section 5.2), roles, validation and handler as the session call,
+  and answers the same problems (OT-SES-411).
+
+### 10.6 Hubs on REST
+
+- **OT-SES-840.** Each REST request to a hub operation has its own hub instance; nothing a request leaves in a hub is seen
+  by another request. A `push` is never sent on REST.
+
+### 10.7 What an OpenAPI emitter needs (informative)
+
+The emitter (another package) writes, for each operation that lists `rest`: the path with its parameters (`in: path`,
+the schema of the kind, `required: true`), the method, the request and response bodies under the media types of 10.3,
+the frames media types of a stream with the item schema in an `x-opentransport-frames` extension, every status of
+`problems` plus 400, 401, 403, 404, 413, 429 and 500 with the `Problem` schema, the bearer security scheme, and for a
+duplex or a `push` operation (not projected) an `x-opentransport` extension naming the session key, so that a reader of
+the document sees every operation of the catalog.
+
+## 11. WebSocket binding
+
+### 11.1 Messages
+
+- **OT-SES-900.** The upgrade follows section 2 (`<mount>-ws`, the protocol token in `Sec-WebSocket-Protocol`, `Origin`,
+  no credential carrier). Every message MUST be a binary message holding a stream id (a QUIC varint in its shortest form)
+  and exactly one frame of section 3. A peer MUST close the session (`protocol-violation`) on a text message, a stream id
+  that is not shortest (`non-shortest`), a message that ends inside the id or the frame (`under-read`), and bytes after
+  the frame (`frame-length`).
+- **OT-SES-901.** The stream id 0 is the control stream. The client opens an operation stream by sending its `OPEN` with
+  the next id: 1 for the first, then exactly one more than the previous. A server MUST close the session
+  (`protocol-violation`) on a new id that skips a number or is not carried by an `OPEN` (`unknown-stream`).
+
+### 11.2 Ending
+
+- **OT-SES-910.** A direction ends with its terminal frame (there is no FIN). A stream whose two directions ended is over,
+  and its id is never used again. A frame for an id that is over, or that was never opened, MUST close the session
+  (`protocol-violation`, `unknown-stream`), except the frames of 11.3.
+
+### 11.3 Reset
+
+- **OT-SES-920.** `RESET` (type `20`, a one-byte payload, the code of section 7.1) ends both directions of its stream.
+  A side that receives a `RESET` for a stream whose own direction has not ended MUST answer it with a `RESET` of the same
+  id (with `cancel`) and send nothing more on it. A side that sent a `RESET` MUST discard the frames of that id that
+  arrive until it reads the answer, or the peer's terminal frame of the direction it reset, and then forgets the id.
+- **OT-SES-921.** A `RESET` with a code the table does not hold is read as `internal-error` (OT-SES-500).
+
+### 11.4 Buffers
+
+- **OT-SES-930.** The WebSocket has no per-stream flow control. A receiver MUST cap what it buffers per stream (the
+  message limit of the operation) and per session (16 MiB by default) and MUST reset a stream that exceeds its cap with
+  `overloaded`, and close a session that exceeds the session cap (`overloaded`).
+
+### 11.5 Ping and close
+
+- **OT-SES-940.** The server sends a WebSocket ping at least every 15 s; both sides answer pings with pongs (RFC 6455). A
+  side that has received nothing for 30 s closes the connection.
+- **OT-SES-941.** A session close uses the WebSocket close code of section 4.7 and the code's name as the reason.
+
+## 12. Limits
+
+A server MAY set a limit lower than its default, never higher than the ceiling. The message limit is fixed at 4 MiB in
+protocol 1 in both directions: a server may lower it for an operation, never raise it, so a client knows the largest
+message it can meet without reading anything (a catalog field may carry per-operation limits later).
+
+| Limit | Default | Ceiling | At the limit |
+| --- | --- | --- | --- |
+| payload of a `MESSAGE` (the operation's message limit) | 4 MiB | 4 MiB | `PROBLEM` 413 `payload-too-large` and `STOP_SENDING` `too-large` (client to server); reset `too-large` (server to client) |
+| payload of `HELLO`, `AUTHENTICATE`, `AUTHENTICATED`, `REFRESH`, `REFRESHED`, `OPEN` | 16 KiB | 16 KiB | session close `protocol-violation` (control); reset `too-large` (`OPEN`) |
+| payload of `PUSH` | the message limit (4 MiB) | 4 MiB | refused to the hub that sends it, never queued (OT-SES-613) |
+| payload of `PROBLEM` | 64 KiB | 64 KiB | the sender truncates nothing: it sends 500 `internal-error` instead |
+| token | 8 KiB | 8 KiB | session close `protocol-violation` (OT-SES-111) |
+| operation streams open at once per session | 98 | | reset `refused` (OT-SES-951) |
+| bytes buffered per session, received and queued to send | 16 MiB | | close `overloaded` |
+| calls queued in a client channel | 1,024 calls or 4 MiB | | `PROBLEM` 503 `client-too-slow` (OT-SES-613) |
+| `HELLO` and `AUTHENTICATE` after the session is established | 10 s | | close `handshake-timeout` |
+| `OPEN` after a stream opened | 10 s | | reset `timeout` |
+| a started frame | 30 s | | reset `timeout` |
+| credential lifetime (from the moment the server accepted the token) | 1 h | | the expiry of OT-SES-224 |
+| grace after the credential's expiry | 5 s | 30 s | close `auth-expired` (OT-SES-225) |
+| time since the last accepted `REFRESH` | 5 s | | `PROBLEM` 429 `too-many-calls` on the control stream |
+| `REFRESH` frames in sixty seconds | 10 | | close `overloaded` (OT-SES-256) |
+| WebTransport idle timeout | 30 s | | the connection closes |
+| nesting of a value | 64 | 64 | `protocol.md` OT-WIRE-600 |
+
+- **OT-SES-950.** A server MUST enforce every limit of the table at the stated point and with the stated refusal, before
+  it allocates for the thing it refuses.
+- **OT-SES-951.** The protocol layer, not the transport, refuses an operation stream over the cap, with `refused`. The
+  transport's stream allowance per session MUST therefore be at least the operation cap plus two (the control stream,
+  and the stream the protocol layer refuses): with the WebTransport layer's default of 100 streams per session, which
+  counts the control stream and resets a stream beyond it with an HTTP/3 error rather than `refused`, the operation cap
+  is 98.
+
+## 13. Reconnecting and versions
+
+- **OT-SES-960.** Nothing resumes. A client whose session ended opens a new session (section 2.2), opens again the client
+  channels and the record hubs it follows (each record's first message resynchronises it) and repeats a call only when
+  it was `refused` (OT-SES-502). A unary `GET` whose answer was lost MAY be repeated; any other call whose answer was lost
+  MUST NOT be repeated automatically: its effect is unknown, and the protocol has no idempotency key.
+- **OT-SES-961.** A protocol change is a new protocol token (section 2.3). A catalog minor may add operations, hubs and
+  types (OT-CAT-100); a client and a server of different minors of one major interoperate (OT-SES-210).
+
+## 14. Security considerations
+
+- **Size and time.** Every frame length is checked before its payload is read (OT-SES-101), every payload is read by a
+  strict reader with the depth limit of OT-WIRE-600, and every wait of the server has a deadline (section 12), so a peer
+  that sends slowly, partially or too much holds a bounded amount of memory and time. A server also applies the caps of
+  its WebTransport layer (connections, sessions per connection, pending requests and streams, bytes per connection).
+- **Authentication.** No credential travels in a URL, a header of a session request or a cookie (OT-SES-013): a URL is
+  logged by proxies and servers, and a cookie of a WebSocket upgrade is sent by the browser to any page that opens one
+  (cross-site WebSocket hijacking). A session authenticates inside TLS before any call; a refused or late
+  authentication closes it (OT-SES-221, 222); it ends at its credential's expiry or revocation unless renewed
+  (OT-SES-225). A bearer token is replayable by whoever holds it: its lifetime is the defence, and a server MUST NOT
+  accept `HELLO`, `AUTHENTICATE`, `REFRESH` or any stream in QUIC 0-RTT data, which an attacker can replay.
+- **Refresh.** A refresh renews a session only for the same subject (OT-SES-252); another subject closes the session
+  (OT-SES-254), so a stolen session cannot be carried over to, or taken over by, another person's token. A refresh must
+  move the expiry forward and, by the default policy, carry a later `iat`, so an old or replayed token cannot shorten or
+  reset a session and one long-lived token cannot renew it forever; a token with neither `iat` nor `exp` can still be
+  replayed once per cap period by whoever holds it, which a bearer token always allows. The rate limit is judged before
+  any validation, so it bounds the validation work one session can cause (OT-SES-252, 256). A `REFRESH` from another
+  session of the same subject is accepted: its holder could `AUTHENTICATE` with it anyway, and TLS protects the frame;
+  binding a token to its holder (DPoP) is the later answer. The role gate and the record read check are re-run for the
+  streams that live on after a refresh (OT-SES-253), so a renewed principal with fewer rights loses what it may no
+  longer hold. The expiry is the token's own, never stretched by a validator's tolerance (OT-SES-224). The relative
+  lifetimes make the schedule independent of the peers' clocks; the grace only covers the refresh in flight and is small.
+- **Origin.** A browser always sends `Origin` with a WebTransport CONNECT and a WebSocket upgrade; checking it (OT-SES-012)
+  stops another site's page from using a user's network position. A request without `Origin` is not a browser's and
+  must authenticate like any other.
+- **Certificates.** A browser accepts a WebTransport server whose certificate is not in the Web PKI only through
+  `serverCertificateHashes`, for a certificate valid for at most 14 days; a deployment that relies on it rotates the
+  certificate and the published hash before then. It is for development and closed networks: a production server has a
+  Web PKI certificate.
+- **Error hygiene.** A problem never carries a stack trace, an exception message, a path of the server, a store key, a
+  token or another peer's text (OT-SES-402); a close reason is the code's name only (OT-SES-240).
+- **Logging.** A server logs the operation key, the codes and the problem codes; it MUST NOT log a token or a payload,
+  and it writes every peer-controlled string it does log (a key that named no operation, a protocol token) escaped, so
+  that a control character cannot forge a log line.
+- **Fan-out.** A client that stops reading its client channel costs the server at most the channel's queue
+  (OT-SES-613); it is cut off, never waited for.
+
+## 15. Examples
+
+MessagePack session, catalog `conformance/scenarios/session.catalog.json`, `id` `0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b`.
+Every row is a case of `vectors/session.json`, which also holds the JSON forms.
+
+| Frame | Bytes |
+| --- | --- |
+| `HELLO` `3.2` | `01 05 91 a3 33 2e 32` |
+| `AUTHENTICATED` 300 s | `03 06 91 ce 11 e1 a3 00` |
+| `END` | `12 00` |
+| `OPEN` `v1/items/get/{id}` | `10 26 92 b1 76 31 2f 69 74 65 6d 73 2f 67 65 74 2f 7b 69 64 7d 91 d8 11 0b 9e 3f 2a 4c 1d 4e 8f 9a 7b 1c 2d 3e 4f 5a 6b` |
+| `PROBLEM` 404 `unknown-operation` | `13 40 4e 95 c0 90 cd 01 94 b1` `unknown-operation` `d9 34` `https://opentransport.dev/problems/unknown-operation` |
+| `RESET` `cancel` (WebSocket, stream 3) | `03 20 01 00` |
+
+A unary `GET` on WebTransport, as the frames of one stream (`>` client, `<` server):
+
+```text
+> OPEN {"operation":"v1/items/get/{id}","parameters":{"id":"0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}
+> END, FIN
+< MESSAGE {"id":"0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b","text":"first"}
+< END, FIN
+```
+
+## 16. Closed lists
+
+- **Frame refusal reasons** (sections 3 and 11): `non-shortest`, `under-read`, `frame-too-large`, `frame-length`,
+  `unknown-frame`, `frame-order`, `missing-end`, `unknown-stream`, `text-message`; a payload refusal names a reason of
+  `protocol.md` section 4 (`spec/slots.json` `reasons`).
+- **Stream reset codes** (section 7.1): `cancel` 0, `refused` 1, `frame-error` 2, `too-large` 3, `timeout` 4,
+  `overloaded` 5, `internal-error` 6.
+- **Session close codes** (section 4.7): `done` 0, `protocol-violation` 1, `version-mismatch` 2, `unauthenticated` 3,
+  `auth-expired` 4, `going-away` 5, `handshake-timeout` 6, `overloaded` 7, `internal-error` 8, `subject-changed` 9.
+- **Problem codes** (section 6.2): `invalid-data`, `unsupported-media-type`, `query-not-allowed`, `token-in-url`,
+  `unauthenticated`, `forbidden`, `unknown-operation`, `not-allowed`, `client-already-open`, `payload-too-large`,
+  `validation`, `too-many-calls`, `internal-error`, `client-too-slow`, `unavailable`, `subject-changed`,
+  `stale-credential`, `record-not-found`.
+
+## Appendix A. Parity with SignalR authentication refresh (informative)
+
+This appendix adds no rule. It maps each feature of the authentication refresh of ASP.NET Core SignalR in .NET 11 to
+section 4.5, so that a reader who knows one knows the other; `docs/design/session-protocol.md` S5a gives the reasons.
+
+| SignalR (.NET 11) | OpenTransport protocol 1 | Status |
+| --- | --- | --- |
+| `EnableAuthenticationRefresh` (server option, default off) | no option: every server implements `REFRESH` (OT-SES-257); a client that never refreshes gets the close at expiry | different (one behaviour, nothing for two peers to disagree on; P72) |
+| `CloseOnAuthenticationExpiration` | always on: the session closes at expiry plus a grace (OT-SES-225); the grace length is the server option `expiryGrace` (default 5 s, at most 30 s) | different (no option to outlive the credential; P71) |
+| `MaximumAuthenticationExpiration` | `maximumCredentialLifetime`, default one hour; also gives a token without an expiry a lifetime (OT-SES-224) | same |
+| `OnAuthenticationRefresh(AuthenticationRefreshContext)` returning false (403) | the refresh policy hook, check 5 of OT-SES-252: 403 `forbidden`, the session keeps its credential (OT-SES-255) | same |
+| built-in same-user check (subject, name identifier or UPN, with the issuer) | check 3 of OT-SES-252: the subject and issuer (`sub` and `iss` for a JWT) | different (another subject also closes the session, OT-SES-254; P69) |
+| `OnAuthenticationRefreshedAsync` hub hook | `onCredentialRefreshed`, named in the informative surface of section 4.5; no rule requires it | different (an implementation surface, not a wire behaviour; P73) |
+| negotiate response reports the remaining lifetime | `AUTHENTICATED.expiresIn`, and `REFRESHED.expiresIn` after each refresh (OT-SES-221, 253), a relative `duration` | same |
+| `/refresh` HTTP endpoint (connection token in the query, bearer header) | the `REFRESH` frame on the control stream (OT-SES-250), on WebTransport and the WebSocket alike | different (no second route, no token in a header the browser cannot set) |
+| principal replaced in place; a running hub method keeps the old one | the same (OT-SES-253), plus the role gate and the record read check re-run on the streams that live on, which ends a stream the new principal may not hold | different (stricter: a stream can outlive many refreshes) |
+| `UserIdentifier` (routing identity) never changes | the subject never changes (OT-SES-252, 254), so group membership and routing stay (OT-SES-253) | same |
+| a failed refresh does not close the connection and is not retried | the same (OT-SES-255); the client may try again with a fresh token, backing off 5, 10, 20, 40 then 60 s (OT-SES-258) | same, except a different subject (P69) |
+| client `AccessTokenProvider` called for every refresh | the client's token provider, asked for a fresh token for every `REFRESH`; a token is never sent twice (OT-SES-258) | same |
+| `WithAuthenticationRefresh`: `EnableAutoRefresh` (default true), `RefreshBeforeExpiration` (default 5 min) | `enableAutoRefresh` (default true), `refreshBeforeExpiration` (default 5 min); the schedule is `max(L/2, min(0.8 L, L - refreshBeforeExpiration))` (OT-SES-258) | different (the L/2 floor stops a loop for a token shorter than the margin) |
+| `RefreshAuthenticationAsync()` returns the new lifetime | `refreshAuthentication()`, answering the new `expiresIn` (section 4.5, informative) | same |
+| events `AuthenticationRefreshed`, `AuthenticationRefreshFailed` | events `authenticationRefreshed`, `authenticationRefreshFailed` (section 4.5, informative) | same |
+| proxies must forward `/refresh` | nothing to forward: the refresh rides the session the proxy already routes by its mount | dropped (no endpoint exists) |
+| requires protocol version 1 or later | refresh is part of protocol 1 (OT-SES-257); there is no earlier protocol | same |
+| (no counterpart) session state survives a refresh | the session's state (hub instances, group membership, client channels, record streams, caches) belongs to the session, not to its credential, so a refresh changes the principal and the expiry and nothing else (OT-SES-253) | added |

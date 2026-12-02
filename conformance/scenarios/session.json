@@ -1,0 +1,408 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "session.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "ready",
+      "summary": "A session is established: protocol token, HELLO both ways, AUTHENTICATE, AUTHENTICATED, then a first call.",
+      "rules": ["OT-SES-001", "OT-SES-010", "OT-SES-011", "OT-SES-200", "OT-SES-210", "OT-SES-211", "OT-SES-220", "OT-SES-221", "OT-SES-223"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"], "origin": "https://app.example" } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"], "origin": "https://app.example" } },
+        { "actor": "server", "transports": ["webtransport"], "connectResponse": { "status": 200, "protocol": "opentransport.1.msgpack" } },
+        { "actor": "server", "transports": ["websocket"], "connectResponse": { "status": 101, "protocol": "opentransport.1.msgpack" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "connect-json-codec",
+      "summary": "The server takes the first token of the offer it supports; every payload of the session is then JSON.",
+      "rules": ["OT-SES-010", "OT-SES-011"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["json"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.json", "opentransport.1.msgpack"] } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.json", "opentransport.1.msgpack"] } },
+        { "actor": "server", "transports": ["webtransport"], "connectResponse": { "status": 200, "protocol": "opentransport.1.json" } },
+        { "actor": "server", "transports": ["websocket"], "connectResponse": { "status": 101, "protocol": "opentransport.1.json" } },
+        { "actor": "client", "stream": 0, "frameHex": "01117b2276657273696f6e223a22322e31227d" },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frameHex": "01117b2276657273696f6e223a22322e31227d" },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated" } }
+      ]
+    },
+    {
+      "id": "connect-without-protocol",
+      "summary": "A CONNECT or upgrade that offers no protocol token is refused with 400 (point P56).",
+      "rules": ["OT-SES-005", "OT-SES-010"],
+      "transports": ["webtransport", "websocket"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": [] } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": [] } },
+        { "actor": "server", "connectResponse": { "status": 400 } }
+      ]
+    },
+    {
+      "id": "connect-unknown-protocol",
+      "summary": "An offer of only a protocol major the server does not speak is refused with 400.",
+      "rules": ["OT-SES-005", "OT-SES-010"],
+      "transports": ["webtransport", "websocket"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.2.msgpack"] } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.2.msgpack"] } },
+        { "actor": "server", "connectResponse": { "status": 400 } }
+      ]
+    },
+    {
+      "id": "connect-answer-not-offered",
+      "summary": "A client closes a session whose answer names a token it did not offer.",
+      "rules": ["OT-SES-010"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "connectResponse": { "status": 200, "protocol": "opentransport.1.json" } },
+        { "actor": "client", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "connect-query-refused",
+      "summary": "A request target with a query string (here a token) is refused with 400; no credential in a URL.",
+      "rules": ["OT-SES-001", "OT-SES-005", "OT-SES-013"],
+      "transports": ["webtransport", "websocket"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk?access_token=abc", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws?access_token=abc", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "connectResponse": { "status": 400 } }
+      ]
+    },
+    {
+      "id": "authorization-header-refused",
+      "summary": "A CONNECT or upgrade that carries an Authorization header is refused with 400 (point P57).",
+      "rules": ["OT-SES-005", "OT-SES-013"],
+      "transports": ["webtransport", "websocket"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"], "headers": { "authorization": "Bearer abc" } } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"], "headers": { "authorization": "Bearer abc" } } },
+        { "actor": "server", "connectResponse": { "status": 400 } }
+      ]
+    },
+    {
+      "id": "connect-path-case",
+      "summary": "The mount is matched byte for byte: another case and a trailing slash are 404.",
+      "rules": ["OT-SES-001", "OT-SES-005"],
+      "transports": ["webtransport", "websocket"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/Desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws/", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "connectResponse": { "status": 404 } }
+      ]
+    },
+    {
+      "id": "connect-origin-refused",
+      "summary": "A browser Origin that the server does not allow is refused with 403.",
+      "rules": ["OT-SES-005", "OT-SES-012"],
+      "transports": ["webtransport", "websocket"],
+      "start": "none",
+      "steps": [
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"], "origin": "https://elsewhere.example" } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"], "origin": "https://elsewhere.example" } },
+        { "actor": "server", "connectResponse": { "status": 403 } }
+      ]
+    },
+    {
+      "id": "hello-version-mismatch",
+      "summary": "Another catalog major: the server answers its HELLO and closes the session (version-mismatch).",
+      "rules": ["OT-SES-210", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "3.0" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "close": "version-mismatch" }
+      ]
+    },
+    {
+      "id": "hello-minor-differs",
+      "summary": "Another catalog minor of the same major is accepted.",
+      "rules": ["OT-SES-210", "OT-SES-961"],
+      "transports": ["webtransport", "websocket"],
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.0" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated" } }
+      ]
+    },
+    {
+      "id": "hello-malformed-version",
+      "summary": "A HELLO whose version is not <major>.<minor> closes the session.",
+      "rules": ["OT-SES-111", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.01" } },
+        { "actor": "server", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "first-stream-not-hello",
+      "summary": "The first stream of a session must start with HELLO; an OPEN there closes the session.",
+      "rules": ["OT-SES-200"],
+      "transports": ["webtransport", "websocket"],
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "second-hello-stream",
+      "summary": "A HELLO on any stream but the first closes the session.",
+      "rules": ["OT-SES-200", "OT-SES-105"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "authenticate-refused",
+      "summary": "A refused token: a PROBLEM 401 on the control stream, then the close unauthenticated.",
+      "rules": ["OT-SES-221", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "close": "unauthenticated" }
+      ]
+    },
+    {
+      "id": "handshake-timeout",
+      "summary": "No AUTHENTICATE 10 s after the session was established: the session is closed.",
+      "rules": ["OT-SES-222"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "server", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "stream-before-ready",
+      "summary": "An operation stream that arrives before AUTHENTICATED is reset with refused and never reaches a handler.",
+      "rules": ["OT-SES-223", "OT-SES-502"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-authentication" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "stream": 1, "reset": "refused" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "second-authenticate",
+      "summary": "A second AUTHENTICATE closes the session: a new token of the session's subject travels in REFRESH.",
+      "rules": ["OT-SES-222", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "admin" } },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "auth-expired",
+      "summary": "Without a refresh the session closes at its credential's expiry plus the grace, and every call of it ends.",
+      "rules": ["OT-SES-225", "OT-SES-241"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "revoked",
+      "summary": "A revoked token closes the session at once.",
+      "rules": ["OT-SES-225"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "close": "auth-expired" }
+      ]
+    },
+    {
+      "id": "drain",
+      "summary": "DRAIN: new streams are refused, the open call finishes, then the session closes with going-away.",
+      "rules": ["OT-SES-230", "OT-SES-502"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "drain" },
+        { "actor": "server", "stream": 0, "frame": { "type": "drain" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "stream": 2, "reset": "refused" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "client-close",
+      "summary": "A client closes its session with done; every call of it ends and the server cancels the handlers.",
+      "rules": ["OT-SES-240", "OT-SES-241", "OT-SES-501"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "control-stream-ended",
+      "summary": "The end of the control stream before the session closes is a protocol violation.",
+      "rules": ["OT-SES-201"],
+      "transports": ["webtransport"],
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 0, "fin": true },
+        { "actor": "server", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "control-stream-unknown-frame",
+      "summary": "A frame type that does not exist on the control stream closes the session.",
+      "rules": ["OT-SES-104", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 0, "frameHex": "0700" },
+        { "actor": "server", "close": "protocol-violation", "reason": "unknown-frame" }
+      ]
+    },
+    {
+      "id": "unidirectional-stream-refused",
+      "summary": "Protocol 1 has no unidirectional stream: one closes the session.",
+      "rules": ["OT-SES-020"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "send": "unidirectional-stream" },
+        { "actor": "server", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "datagram-refused",
+      "summary": "Protocol 1 has no datagram: one closes the session (point P65).",
+      "rules": ["OT-SES-020"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "send": "datagram" },
+        { "actor": "server", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "server-opened-stream-refused",
+      "summary": "A client closes the session when the server opens a stream.",
+      "rules": ["OT-SES-020"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "server", "send": "bidirectional-stream" },
+        { "actor": "client", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "anonymous-session",
+      "summary": "AUTHENTICATE with a null token opens an anonymous session: it lasts the credential cap, can open only operations the catalog marks anonymous (none in format 1.0: 401), and cannot be refreshed.",
+      "rules": ["OT-SES-226", "OT-SES-316", "OT-SES-250"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member" } },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "server-keep-alive",
+      "summary": "On a quiet session the server sends keep-alive traffic: a QUIC PING within 10 s on WebTransport (a browser cannot send one), a ping within 15 s on the WebSocket.",
+      "rules": ["OT-SES-021", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "server", "transports": ["webtransport"], "send": "keep-alive" },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "server", "transports": ["websocket"], "send": "keep-alive" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "hubs.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "client-channel-push",
+      "summary": "The client channel: OPEN of <hub path>/client and END; each server-to-client call is one PUSH naming the push operation, in the order sent.",
+      "rules": ["OT-SES-610", "OT-SES-611", "OT-SES-614", "OT-SES-600"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 2 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } },
+        { "actor": "app", "side": "client", "do": "expect-pushes", "operation": "v1/items/notify", "values": [{ "count": 1 }, { "count": 2 }] }
+      ]
+    },
+    {
+      "id": "client-channel-second-open",
+      "summary": "An OPEN of a hub's client channel while one is open is 409 client-already-open.",
+      "rules": ["OT-SES-313", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 409, "title": "client-already-open" } } }
+      ]
+    },
+    {
+      "id": "client-channel-cancel-then-reopen",
+      "summary": "A channel that has fully ended (here reset) may be opened again on the same session; the new channel carries the calls sent after it opened.",
+      "rules": ["OT-SES-612", "OT-SES-313"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 5 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 5 } } }
+      ]
+    },
+    {
+      "id": "client-channel-forbidden",
+      "summary": "An unauthorized hub join: the client channel of a hub whose roles the principal lacks is 403 forbidden.",
+      "rules": ["OT-SES-312", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+      ]
+    },
+    {
+      "id": "client-channel-with-role",
+      "summary": "The same hub's client channel for a principal that holds its role carries its pushes.",
+      "rules": ["OT-SES-312", "OT-SES-611"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "admin",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/alerts/alert", "value": { "count": 9 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/alerts/alert", "value": { "count": 9 } } }
+      ]
+    },
+    {
+      "id": "client-channel-of-hub-without-push",
+      "summary": "A hub that declares no push has no client channel: 404 unknown-operation.",
+      "rules": ["OT-SES-310"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+      ]
+    },
+    {
+      "id": "client-channel-message-refused",
+      "summary": "The client channel takes no request MESSAGE (point P67).",
+      "rules": ["OT-SES-320", "OT-SES-610"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "client-channel-too-slow",
+      "summary": "A stalled reader (no stream credit) makes every call queue: at 1,024 queued calls the server ends the channel with PROBLEM 503 client-too-slow after the queued calls, drops nothing, and the client may reopen the channel.",
+      "rules": ["OT-SES-613", "OT-SES-612"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "stop-reading" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 }, "count": 1025 },
+        { "actor": "app", "side": "client", "do": "resume-reading" },
+        { "actor": "server", "stream": 1, "count": 1024, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 503, "title": "client-too-slow" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 2 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } }
+      ]
+    },
+    {
+      "id": "push-of-another-operation",
+      "summary": "A client refuses a PUSH that names an operation that is not a push of the hub.",
+      "rules": ["OT-SES-611", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/get/{id}", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "hub-state-per-session",
+      "summary": "Each session has its own hub instance: a channel opened on a new session is a new channel of a new hub.",
+      "rules": ["OT-SES-600", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "done" },
+        { "actor": "client", "transports": ["webtransport"], "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack", "opentransport.1.json"] } },
+        { "actor": "client", "transports": ["websocket"], "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack", "opentransport.1.json"] } },
+        { "actor": "server", "transports": ["webtransport"], "connectResponse": { "status": 200, "protocol": "opentransport.1.msgpack" } },
+        { "actor": "server", "transports": ["websocket"], "connectResponse": { "status": 101, "protocol": "opentransport.1.msgpack" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 4 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 4 } } }
+      ]
+    }
+  ]
+}

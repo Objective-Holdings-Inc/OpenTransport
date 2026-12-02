@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/conformance/scenarios/scenarios.schema.json",
+  "title": "Session scenarios",
+  "description": "The format of a scenario file of conformance/scenarios: transport-agnostic exchanges of frames between a client and a server, with the outcome each side must produce (spec/session.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "file", "catalog", "mount", "scenarios"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-scenarios/1" },
+    "file": { "description": "The file's own name.", "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.json$" },
+    "catalog": { "description": "The catalog the scenarios run against, relative to the file.", "type": "string" },
+    "mount": { "description": "The mount of the service under test, as the catalog writes it.", "type": "string" },
+    "scenarios": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scenario" } }
+  },
+  "$defs": {
+    "scenario": {
+      "description": "One scenario: the steps of both peers, in order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "summary", "rules", "transports", "start", "steps"],
+      "properties": {
+        "id": { "description": "Unique in the file; a guard names it as <file>::<id>.", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "summary": { "type": "string", "minLength": 1 },
+        "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^OT-(SES|WIRE|CAT)-[0-9]{3}$" } },
+        "transports": {
+          "description": "The transports the scenario runs on; a session scenario that lists both runs once on each.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["webtransport", "websocket", "rest"] }
+        },
+        "codecs": {
+          "description": "The session codecs the scenario runs with; absent means both.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["msgpack", "json"] }
+        },
+        "subject": {
+          "description": "Which implementation the scenario can test; absent means both (the runner plays the other side).",
+          "enum": ["server", "client"]
+        },
+        "start": {
+          "description": "none: nothing is open. connected: the session is established with the first token of the codec, no stream open. ready: connected, and the control stream (stream 0) has carried HELLO and AUTHENTICATE of the principal and the server's HELLO and AUTHENTICATED.",
+          "enum": ["none", "connected", "ready"]
+        },
+        "principal": { "description": "The principal of a ready start; absent means member.", "$ref": "#/$defs/principal" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+      }
+    },
+    "principal": {
+      "description": "A token the harness issues when the step uses it (README): the subject, roles and lifetime are fixed per name.",
+      "enum": ["member", "member-renewed", "member-promoted", "member-demoted", "member-stale", "member-old-iat", "member-expired", "member-expired-in-tolerance", "member-zero-lifetime", "member-no-expiry", "member-other-issuer", "admin", "outsider", "refused", "anonymous"]
+    },
+    "transportFilter": {
+      "description": "The step applies only on these transports.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["webtransport", "websocket"] }
+    },
+    "resetCode": { "enum": ["cancel", "refused", "frame-error", "too-large", "timeout", "overloaded", "internal-error"] },
+    "closeCode": { "enum": ["done", "protocol-violation", "version-mismatch", "unauthenticated", "auth-expired", "going-away", "handshake-timeout", "overloaded", "internal-error", "subject-changed"] },
+    "frameReason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order", "missing-end", "unknown-stream", "text-message"] },
+    "step": {
+      "type": "object",
+      "required": ["actor"],
+      "properties": {
+        "actor": { "enum": ["client", "server", "app", "clock", "network"] },
+        "transports": { "$ref": "#/$defs/transportFilter" }
+      },
+      "oneOf": [
+        { "$ref": "#/$defs/frameStep" },
+        { "$ref": "#/$defs/rawStep" },
+        { "$ref": "#/$defs/finStep" },
+        { "$ref": "#/$defs/resetStep" },
+        { "$ref": "#/$defs/stopSendingStep" },
+        { "$ref": "#/$defs/closeStep" },
+        { "$ref": "#/$defs/connectStep" },
+        { "$ref": "#/$defs/connectResponseStep" },
+        { "$ref": "#/$defs/otherStreamStep" },
+        { "$ref": "#/$defs/httpStep" },
+        { "$ref": "#/$defs/httpResponseStep" },
+        { "$ref": "#/$defs/appStep" },
+        { "$ref": "#/$defs/clockStep" },
+        { "$ref": "#/$defs/networkStep" }
+      ]
+    },
+    "peer": { "enum": ["client", "server"] },
+    "frameStep": {
+      "description": "A frame sent by the actor on a stream; on WebTransport a terminal frame is followed by FIN.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "stream", "frame"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "stream": { "type": "integer", "minimum": 0 },
+        "count": { "description": "The step stands for this many steps on the streams stream, stream + 1, ... (for a cap of streams), or, with a push, for this many frames on the one stream.", "type": "integer", "minimum": 2 },
+        "frame": { "$ref": "#/$defs/frame" }
+      }
+    },
+    "rawStep": {
+      "description": "Bytes the actor writes: frameHex on a stream (the WebSocket binding prefixes the stream id), messageHex as one whole WebSocket message, text as one WebSocket text message.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor"],
+      "oneOf": [{ "required": ["stream", "frameHex"] }, { "required": ["messageHex"] }, { "required": ["text"] }],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "stream": { "type": "integer", "minimum": 0 },
+        "frameHex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
+        "repeatPayload": { "description": "The runner sends this many more payload bytes (zeros) after frameHex, for frames too long to write out.", "type": "integer", "minimum": 1 },
+        "messageHex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+        "text": { "type": "string" }
+      }
+    },
+    "finStep": {
+      "description": "The actor finishes its direction (WebTransport FIN) without a terminal frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "stream", "fin"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "stream": { "type": "integer", "minimum": 0 },
+        "fin": { "const": true }
+      }
+    },
+    "resetStep": {
+      "description": "The actor resets a stream: RESET_STREAM and STOP_SENDING on WebTransport, a RESET frame on the WebSocket.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "stream", "reset"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "stream": { "type": "integer", "minimum": 0 },
+        "reset": { "$ref": "#/$defs/resetCode" },
+        "reason": { "description": "The refusal behind the reset, for the reader; not on the wire.", "$ref": "#/$defs/frameReason" }
+      }
+    },
+    "stopSendingStep": {
+      "description": "The actor will not read a direction any more: STOP_SENDING on WebTransport, a RESET after its terminal frame on the WebSocket.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "stream", "stopSending"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "stream": { "type": "integer", "minimum": 0 },
+        "stopSending": { "$ref": "#/$defs/resetCode" }
+      }
+    },
+    "closeStep": {
+      "description": "The actor closes the session with a code; the reason is the code's name.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "close"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "close": { "$ref": "#/$defs/closeCode" },
+        "reason": { "$ref": "#/$defs/frameReason" }
+      }
+    },
+    "connectStep": {
+      "description": "The client's extended CONNECT (webtransport) or upgrade (websocket).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "connect"],
+      "properties": {
+        "actor": { "const": "client" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "connect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["transport", "target", "protocols"],
+          "properties": {
+            "transport": { "enum": ["webtransport", "websocket"] },
+            "target": { "description": "The request target (path and query).", "type": "string" },
+            "protocols": { "type": "array", "items": { "type": "string" } },
+            "origin": { "type": "string" },
+            "headers": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "connectResponseStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "connectResponse"],
+      "properties": {
+        "actor": { "const": "server" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "connectResponse": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": { "enum": [101, 200, 400, 403, 404, 503] },
+            "protocol": { "type": "string" }
+          }
+        }
+      }
+    },
+    "otherStreamStep": {
+      "description": "Transport traffic below the frames: what protocol 1 never uses (a unidirectional stream, a stream the server opens, a datagram) and keep-alive traffic (a QUIC PING on WebTransport, a ping on the WebSocket).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "send"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/peer" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "send": { "enum": ["unidirectional-stream", "bidirectional-stream", "datagram", "keep-alive"] }
+      }
+    },
+    "httpStep": {
+      "description": "A REST request; target is relative to the deployment's base URL.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "http"],
+      "properties": {
+        "actor": { "const": "client" },
+        "http": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "target"],
+          "properties": {
+            "method": { "type": "string" },
+            "target": { "type": "string" },
+            "principal": { "$ref": "#/$defs/principal" },
+            "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "body": { "$ref": "#/$defs/body" }
+          }
+        }
+      }
+    },
+    "httpResponseStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "httpResponse"],
+      "properties": {
+        "actor": { "const": "server" },
+        "httpResponse": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+            "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "body": { "$ref": "#/$defs/body" }
+          }
+        }
+      }
+    },
+    "body": {
+      "description": "A REST body: one value in the JSON form (written in the codec of the content type), a problem, or a sequence of frames.",
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["value"] }, { "required": ["problem"] }, { "required": ["frames"] }, { "required": ["hex"] }],
+      "properties": {
+        "value": {},
+        "problem": { "$ref": "#/$defs/problem" },
+        "frames": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/frame" } },
+        "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" }
+      }
+    },
+    "appStep": {
+      "description": "What the application of the implementation under test does, or must observe (README: the harness API).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "side", "do"],
+      "properties": {
+        "actor": { "const": "app" },
+        "transports": { "$ref": "#/$defs/transportFilter" },
+        "side": { "$ref": "#/$defs/peer" },
+        "do": {
+          "enum": [
+            "return", "fail", "throw", "fail-validation", "hold", "push", "change-record", "delete-record", "refuse-patch-in-band",
+            "drain", "revoke", "hold-authentication", "refuse-refresh", "stop-reading", "resume-reading", "expect-cancelled", "expect-not-called",
+            "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
+            "expect-refreshed", "expect-refresh-failed"
+          ]
+        },
+        "operation": { "type": "string" },
+        "parameters": { "type": "object" },
+        "request": {},
+        "requests": { "type": "array" },
+        "value": {},
+        "values": { "type": "array" },
+        "problem": { "$ref": "#/$defs/problem" },
+        "errors": { "type": "array", "items": { "$ref": "#/$defs/problemError" } },
+        "reset": { "$ref": "#/$defs/resetCode" },
+        "close": { "$ref": "#/$defs/closeCode" },
+        "deadlineMs": { "type": "integer", "minimum": 1 },
+        "principal": { "$ref": "#/$defs/principal" },
+        "expiresIn": { "type": "integer", "minimum": 1 },
+        "count": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "clockStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "advanceMs"],
+      "properties": {
+        "actor": { "const": "clock" },
+        "advanceMs": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "networkStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "do"],
+      "properties": {
+        "actor": { "const": "network" },
+        "do": { "enum": ["block-udp"] }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["type", "version"], "properties": { "type": { "const": "hello" }, "version": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "principal"], "properties": { "type": { "const": "authenticate" }, "principal": { "$ref": "#/$defs/principal" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "enum": ["authenticated", "refreshed"] }, "expiresIn": { "description": "Microseconds; absent means any positive lifetime.", "type": "integer", "minimum": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "principal"], "properties": { "type": { "const": "refresh" }, "principal": { "$ref": "#/$defs/principal" }, "replay": { "description": "Send again the exact token of the previous refresh instead of a fresh one.", "const": true } } },
+        { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "enum": ["drain", "end"] } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "operation", "parameters"], "properties": { "type": { "const": "open" }, "operation": { "type": "string" }, "parameters": { "type": "object" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "value"], "properties": { "type": { "const": "message" }, "value": {} } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "problem"], "properties": { "type": { "const": "problem" }, "problem": { "$ref": "#/$defs/problem" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "operation", "value"], "properties": { "type": { "const": "push" }, "operation": { "type": "string" }, "value": {} } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "code"], "properties": { "type": { "const": "reset" }, "code": { "$ref": "#/$defs/resetCode" } } }
+      ]
+    },
+    "problem": {
+      "description": "A Problem; an absent type is https://opentransport.dev/problems/<title>, an absent detail is null and absent errors are empty.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "title"],
+      "properties": {
+        "status": { "enum": [400, 401, 403, 404, 405, 409, 413, 422, 429, 500, 503] },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "detail": { "type": ["string", "null"] },
+        "errors": { "type": "array", "items": { "$ref": "#/$defs/problemError" } }
+      }
+    },
+    "problemError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message", "path"],
+      "properties": { "message": { "type": "string" }, "path": { "type": "string" } }
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "transport-selection.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "fallback",
+      "summary": "Design lock D1: WebTransport first; when it cannot connect the client falls back to the WebSocket at <mount>-ws, and the same call answers the same way.",
+      "rules": ["OT-SES-001", "OT-SES-002", "OT-SES-010", "OT-SES-900"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "codecs": ["msgpack"],
+      "start": "none",
+      "steps": [
+        { "actor": "network", "do": "block-udp" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "client", "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "connectResponse": { "status": 101, "protocol": "opentransport.1.msgpack" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "webtransport-first",
+      "summary": "With WebTransport reachable the client uses it and opens no WebSocket.",
+      "rules": ["OT-SES-001", "OT-SES-002"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "codecs": ["msgpack"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "connectResponse": { "status": 200, "protocol": "opentransport.1.msgpack" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "one-session-per-mount",
+      "summary": "Two calls of one service ride one session: the second call opens stream 2, not a second session.",
+      "rules": ["OT-SES-002", "OT-SES-300"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/remove/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/remove/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": {} } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    }
+  ]
+}

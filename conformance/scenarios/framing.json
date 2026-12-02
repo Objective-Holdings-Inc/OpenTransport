@@ -1,0 +1,294 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "framing.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "unknown-frame-type",
+      "summary": "A frame type that does not exist resets the stream with frame-error; nothing is skipped.",
+      "rules": ["OT-SES-104", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1500" },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "unknown-frame" }
+      ]
+    },
+    {
+      "id": "non-shortest-length",
+      "summary": "A frame length in a longer varint form than it needs is refused.",
+      "rules": ["OT-SES-100", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1140029101" },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "non-shortest" }
+      ]
+    },
+    {
+      "id": "end-with-payload",
+      "summary": "END has an empty payload; a length of 1 is refused.",
+      "rules": ["OT-SES-103", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "120100" },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-length" }
+      ]
+    },
+    {
+      "id": "second-open",
+      "summary": "A second OPEN on one stream is a frame out of order.",
+      "rules": ["OT-SES-105", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "message-before-open",
+      "summary": "The first frame of an operation stream must be OPEN.",
+      "rules": ["OT-SES-105", "OT-SES-340"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "message-after-end",
+      "summary": "Nothing follows a terminal frame: a MESSAGE after END is refused (the duplicate end of a direction).",
+      "rules": ["OT-SES-105", "OT-SES-330", "OT-SES-340"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "late" } } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "duplicate-end",
+      "summary": "A second END is a frame after the terminal frame.",
+      "rules": ["OT-SES-105", "OT-SES-340"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "fin-without-end",
+      "summary": "A direction that finishes without END is a truncated stream (missing-end), never a complete one; the handler never runs.",
+      "rules": ["OT-SES-331", "OT-SES-340"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } } },
+        { "actor": "client", "stream": 1, "fin": true },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "missing-end" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
+      ]
+    },
+    {
+      "id": "fin-without-end-from-server",
+      "summary": "A client refuses a server direction that finishes without a terminal frame and reports the call failed.",
+      "rules": ["OT-SES-331", "OT-SES-342"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "fin": true },
+        { "actor": "client", "stream": 1, "reset": "frame-error", "reason": "missing-end" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "unary-two-messages",
+      "summary": "A unary request carries exactly one MESSAGE; a second is refused.",
+      "rules": ["OT-SES-320", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "a" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "b" } } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
+      ]
+    },
+    {
+      "id": "get-with-message",
+      "summary": "An operation without a request takes no MESSAGE.",
+      "rules": ["OT-SES-320", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "unary-response-without-message",
+      "summary": "A client refuses a unary answer that is an END without a MESSAGE.",
+      "rules": ["OT-SES-320", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "reset": "frame-error", "reason": "frame-order" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "truncated-frame",
+      "summary": "A stream that ends inside a frame is under-read.",
+      "rules": ["OT-SES-102", "OT-SES-340"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "110591" },
+        { "actor": "client", "stream": 1, "fin": true },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "under-read" }
+      ]
+    },
+    {
+      "id": "trailing-bytes-in-payload",
+      "summary": "A MESSAGE payload holds exactly one value: a byte after it is 400 invalid-data (trailing-bytes).",
+      "rules": ["OT-SES-103", "OT-SES-341", "OT-WIRE-004"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1103910100" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "trailing-bytes" } } }
+      ]
+    },
+    {
+      "id": "json-whitespace-in-payload",
+      "summary": "A JSON payload with whitespace outside strings is 400 invalid-data (syntax), design lock D16.",
+      "rules": ["OT-SES-103", "OT-SES-341", "OT-WIRE-020"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["json"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "110b7b22636f756e74223a20317d" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "syntax" } } }
+      ]
+    },
+    {
+      "id": "problem-from-client",
+      "summary": "A PROBLEM is the server's frame: from the client it is out of order.",
+      "rules": ["OT-SES-105", "OT-SES-340"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data" } } },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "reset-frame-on-webtransport",
+      "summary": "RESET is a frame of the WebSocket binding only; on WebTransport it is out of order.",
+      "rules": ["OT-SES-105", "OT-SES-340"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "200100" },
+        { "actor": "server", "stream": 1, "reset": "frame-error", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "open-timeout",
+      "summary": "A stream whose OPEN has not arrived 10 s after it opened is reset with timeout.",
+      "rules": ["OT-SES-510"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frameHex": "" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "server", "stream": 1, "reset": "timeout" }
+      ]
+    },
+    {
+      "id": "frame-read-timeout",
+      "summary": "A frame whose first byte arrived and whose rest has not arrived 30 s later is reset with timeout.",
+      "rules": ["OT-SES-510"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1105" },
+        { "actor": "clock", "advanceMs": 30000 },
+        { "actor": "server", "stream": 1, "reset": "timeout" }
+      ]
+    },
+    {
+      "id": "idle-between-frames",
+      "summary": "The time between two frames is not limited: a client stream that waits 60 s between messages goes on.",
+      "rules": ["OT-SES-510"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/upload", "value": { "count": 2 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "clock", "advanceMs": 60000 },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    }
+  ]
+}

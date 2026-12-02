@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/vectors/session.schema.json",
+  "title": "Session frame vectors",
+  "description": "The format of vectors/session.json: frames of spec/session.md, each a golden (the bytes a writer writes and a reader reads back) or a refusal (the bytes a reader refuses, with the reason).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "file", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-session-vectors/1" },
+    "file": { "const": "session.json" },
+    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "expect", "rules", "transport", "hex"],
+      "properties": {
+        "id": { "description": "Unique: <frame|websocket>.<golden|refuse>.<name>[.<codec>].", "type": "string", "pattern": "^(frame|websocket)\\.(golden|refuse)\\.[a-z0-9][a-z0-9-]*(\\.(msgpack|json))?$" },
+        "expect": { "enum": ["golden", "refuse"] },
+        "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^OT-SES-[0-9]{3}$" } },
+        "transport": { "description": "webtransport: the bytes are one direction of a stream that ends after them; websocket: the bytes are one message.", "enum": ["webtransport", "websocket"] },
+        "codec": { "description": "The session codec of the payload; absent for a frame without a payload or a refusal judged before the payload.", "enum": ["msgpack", "json"] },
+        "stream": { "description": "The stream id of a WebSocket message.", "type": "integer", "minimum": 0 },
+        "limit": { "description": "The payload limit the reader applies; absent means the default of the frame type (spec/session.md section 12).", "type": "integer", "minimum": 0 },
+        "frame": {
+          "description": "What a golden holds: the frame type and its payload value in the JSON wire form, or the payload length of a frame-layer case.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["hello", "authenticate", "authenticated", "drain", "refresh", "refreshed", "open", "message", "end", "problem", "push", "reset"] },
+            "value": {},
+            "code": { "type": "string" },
+            "payloadLength": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
+        "reason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order"] }
+      },
+      "if": { "properties": { "expect": { "const": "refuse" } } },
+      "then": { "required": ["reason"], "not": { "required": ["frame"] } },
+      "else": { "required": ["frame"], "not": { "required": ["reason"] } }
+    }
+  }
+}

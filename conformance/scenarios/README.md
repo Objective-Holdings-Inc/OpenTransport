@@ -1,0 +1,148 @@
+# Session scenarios
+
+Machine-readable exchanges between a client and a server that prove the rules of `spec/session.md` (`OT-SES-nnn`).
+Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads them; no language rewrites them.
+
+| File | Holds |
+| --- | --- |
+| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with three hubs: `items` without a role gate and every shape, `alerts` with a role gate and a `push`, `boards` a record hub); checked with `tools/CatalogCheck file` |
+| `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
+| `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
+| `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |
+| `operations.json` | each shape's happy path, resolution, roles, validation, problems, cancellation |
+| `framing.json` | every frame refusal of section 3 and the read deadlines |
+| `hubs.json` | the client channel and `push` |
+| `record-hub.json` | the record hub (design lock D7, guard `open-update-delete`) |
+| `rest.json` | the REST projection |
+| `websocket.json` | the WebSocket binding: stream ids, `RESET` and its answer, text messages |
+| `limits.json` | the limits of section 12 (and OT-WIRE-602) |
+
+## What a scenario is
+
+A scenario is a list of steps by two peers, `client` and `server`, and by the `app`lication, the `clock` and the
+`network`. Streams are numbered: 0 is the control stream and 1, 2, 3 the operation streams in the order the client opens
+them (the WebSocket ids; on WebTransport the n-th bidirectional stream the client opens). Values are written in their
+JSON wire form (`protocol.md` 4.4) under the catalog's type for that place; the runner writes and reads them in the
+session codec, so one scenario runs with MessagePack and with JSON (`codecs` restricts it where bytes matter). Where a
+refusal scenario puts a value of another kind in a place (a number where a uuid belongs, an object without a member),
+the runner writes it token by token: an object of the catalog type as its members in position order, a JSON number as
+the shortest integer, a string as a `str`. Frames
+written as `frameHex` are bytes; on the WebSocket the runner prefixes the stream id.
+
+`start` saves the common opening: `connected` is an accepted CONNECT (or upgrade) with the token of the codec;
+`ready` adds stream 0 with the client's `HELLO` `2.1` and `AUTHENTICATE` of the scenario's `principal` (`member` when
+absent) and the server's `HELLO` `2.1` and `AUTHENTICATED`.
+
+A terminal frame (`end`, `problem`) on WebTransport is followed by FIN; a `fin` step is a FIN without one. A `reset`
+step is `RESET_STREAM` and `STOP_SENDING` on WebTransport and a `RESET` frame on the WebSocket; a `stopSending` step is
+`STOP_SENDING` on WebTransport and a `RESET` after the actor's terminal frame on the WebSocket. A step with `transports`
+runs only there. `reason` names the refusal behind a reset or a close; it is for the reader and is not on the wire.
+
+## How a runner executes them
+
+A runner tests one implementation at a time and plays the other peer from the steps:
+
+- **Server under test.** The runner opens the session and sends every `client` step. It expects every `server` step,
+  in order within a stream (frames of different streams may interleave in any order), and nothing else on that stream
+  until the scenario ends. It drives the server's application through the harness for the `app` steps of side
+  `server`.
+- **Client under test.** The runner accepts the session and sends every `server` step; it expects every `client`
+  step, and drives the client's application through the harness for the `app` steps of side `client`.
+
+A session scenario runs once on each transport it lists, except one whose unfiltered `connect` steps name both (the
+fallback), which runs once. A scenario with `subject` runs only against that side. `clock` advances the implementation's time source (every
+deadline of section 12 reads a clock the harness controls); `network` changes the path between the peers.
+
+### The harness
+
+An implementation provides a harness that the runner calls. On the server side it serves `session.catalog.json` with
+handlers that do what the `app` steps say, a maximum credential lifetime of one hour and a grace of five seconds, and
+it validates the tokens below; on the client side it exposes the generated client of the same catalog with the default
+refresh options. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
+is exact (the clock moves only on `clock` steps):
+
+| Token | Subject | Roles | `iat` | Lifetime (`exp` from issue) |
+| --- | --- | --- | --- | --- |
+| `member` | `s1` | `member` | issue | 300 s |
+| `member-renewed` | `s1` | `member` | issue | 300 s |
+| `member-promoted` | `s1` | `member`, `admin` | issue | 300 s |
+| `member-demoted` | `s1` | none | issue | 300 s |
+| `member-stale` | `s1` | `member` | issue | 60 s (earlier than the session's) |
+| `member-old-iat` | `s1` | `member` | 10 s before the session's first token | 600 s |
+| `member-expired` | `s1` | `member` | 310 s before issue | expired 10 s before issue |
+| `member-expired-in-tolerance` | `s1` | `member` | 420 s before issue | expired 120 s before issue (inside a validator's usual 5-minute tolerance) |
+| `member-zero-lifetime` | `s1` | `member` | issue | 0 s (`exp` is the moment of issue) |
+| `member-no-expiry` | `s1` | `member` | issue | none (the server's cap applies) |
+| `member-other-issuer` | `s1` from another trusted issuer | `member` | issue | 300 s |
+| `admin` | `s2` | `member`, `admin` | issue | 300 s |
+| `outsider` | `s3` | none | issue | 300 s |
+| `refused` | | | | a token the server's validation refuses |
+| `anonymous` | | | | no token: `AUTHENTICATE` carries null (OT-SES-226) |
+
+The server's validator keeps its usual clock tolerance (five minutes); the expiry it uses is the token's own
+(OT-SES-224), which `member-expired-in-tolerance` proves.
+
+| `do` | Side | Meaning |
+| --- | --- | --- |
+| `return` | server | the handler of `operation` answers `value` (a unary or client-stream response) or the `values` in order (a stream) |
+| `fail` | server | the handler raises `problem` (an application problem) |
+| `fail-validation` | server | validation of `operation` refuses the request with `errors` |
+| `throw` | server | the handler fails unexpectedly |
+| `hold` | server | the handler of `operation` waits: until it is cancelled, or until a later `return` or `fail` step for it |
+| `push` | server | the hub sends the call `operation` with `value` to the session's client (`count` times when given) |
+| `change-record` | server | another writer changes the record to `value` |
+| `delete-record` | server | another writer deletes the record |
+| `refuse-patch-in-band` | server | the record hub answers the next patch with `value` (a case of its response union) and keeps the stream |
+| `drain`, `revoke` | server | the server drains the session; the token of the session is revoked |
+| `hold-authentication` | server | the server does not answer `AUTHENTICATE` until the next step that needs it |
+| `refuse-refresh` | server | the server's refresh policy refuses the next `REFRESH` |
+| `refresh` | client | the application asks for a refresh now (`refreshAuthentication()`), with the token `principal` |
+| `expect-refreshed` | client | the client reported a refresh with the lifetime `expiresIn` (microseconds) |
+| `expect-refresh-failed` | client | the client reported a failed refresh with `problem`, and the session is still open |
+| `stop-reading`, `resume-reading` | client | the client (the runner, or the implementation under test) stops reading, and reads again. On WebTransport a stalled reader gives the client channel no flow-control credit (an initial stream data limit of 0 for the streams it opens, and no `MAX_STREAM_DATA` until it resumes), so every call the server sends stays queued (OT-SES-613) |
+| `expect-cancelled` | server | the handler of `operation` observed the cancellation |
+| `expect-not-called` | server | the handler of `operation` never ran |
+| `call` | client | the application calls `operation` with `parameters` and `request` (or `requests`, a client stream) |
+| `cancel` | client | the application cancels its call, or its deadline of `deadlineMs` passes |
+| `expect-result` | client | the call returned `value` (or the stream yielded `values`) |
+| `expect-error` | client | the call failed with `problem`, a `reset` code or a session `close` |
+| `expect-messages`, `expect-pushes` | client | the application received `values` (a stream, a record) or the pushes |
+
+The `boards` record hub of the server harness holds one record per id. `Open` with a `RecordOpen` whose `id` is set answers
+the record `change-record` last set for that id (404 `record-not-found` when there is none); with a null `id` it creates
+the record `{ "$type": "board", "id": "7c3e2b1a-0d4f-4a5b-9c8d-e7f6a5b4c3d2", "title": "", "votes": 0 }` and answers it, applies each `boardPatch` to it (a null member is not
+changed) and answers the whole record, and on `boardDelete` deletes it and answers `boardDeleted` and `END`.
+`change-record` and `delete-record` while a stream is open are another writer's change.
+
+A frame step with `count` stands for that many steps: on the streams `stream`, `stream + 1`, and so on for an `open`
+or an `end`, and on the one stream for a `push`.
+
+Response headers a step lists must be present with exactly those values; other headers are not judged. When a server
+answers a refused `OPEN` with a `PROBLEM` before it has read the client's `END`, it then sends `STOP_SENDING` with
+`cancel` (OT-SES-332; on the WebSocket a `RESET` with `cancel`): a runner accepts that after a terminal `PROBLEM` even
+where the scenario does not list it.
+
+A problem in a step lists `status` and `title`; `type` defaults to `https://opentransport.dev/problems/<title>`,
+`detail` to null and `errors` to empty. `expiresIn` of `authenticated` and `refreshed` is in microseconds; absent
+means any positive lifetime. A `refresh` frame with `replay` sends the exact token of the previous `refresh` again.
+
+## Rules without a scenario
+
+Every `OT-SES` rule is cited by a scenario except these, each for a stated reason: OT-SES-004 (the WebTransport draft is
+negotiated below this protocol; `spec/draft-matrix.md` and the scenarios of the WebTransport layer cover it);
+OT-SES-106 and OT-SES-112 (the judging order of a frame and the depth accounting of protocol objects are pinned by
+`vectors/session.json` and by `protocol.md` section 4 vectors, not by an exchange); OT-SES-231, OT-SES-351, OT-SES-352 and OT-SES-601 (what an application or a server does with no frame to show it);
+OT-SES-242 (a close code outside the table needs a numeric close step the format does not have yet); OT-SES-930 (a
+buffer cap of 16 MiB on the WebSocket needs a runner that withholds reads, planned with the first runner).
+
+## Guards of the design lock
+
+`transport-selection.json::fallback` (D1) and `record-hub.json::open-update-delete` (D7) are the guard scenarios the
+lock names.
+
+## Checking
+
+The files are checked against `scenarios.schema.json` and the catalog with `tools/CatalogCheck file
+conformance/scenarios/session.catalog.json`. A runner is not part of this repository yet; each language's runner is
+its repository's task, and each must report every scenario as passed or failed, never skipped, with an AOT column
+(`AGENTS.md` rule 10).

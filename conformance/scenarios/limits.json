@@ -1,0 +1,110 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "limits.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "message-over-operation-limit",
+      "summary": "OT-WIRE-602: a MESSAGE whose length header exceeds the operation's limit (4 MiB + 1) is refused from the header, before the payload is read: PROBLEM 413 and STOP_SENDING too-large.",
+      "rules": ["OT-SES-101", "OT-SES-950", "OT-WIRE-602"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "transports": ["webtransport"], "stream": 1, "frameHex": "1180400001" },
+        { "actor": "client", "transports": ["websocket"], "stream": 1, "frameHex": "1180400001", "repeatPayload": 4194305 },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 1, "stopSending": "too-large" }
+      ]
+    },
+    {
+      "id": "message-at-operation-limit",
+      "summary": "A MESSAGE of exactly the limit (a json string of 4,194,299 bytes, 4 MiB with its header) is read and answered: the limit is inclusive.",
+      "rules": ["OT-SES-101", "OT-WIRE-602"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/echo", "value": { "ok": true } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/echo", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1180400000db003ffffb", "repeatPayload": 4194299 },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "ok": true } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "open-frame-too-large",
+      "summary": "An OPEN longer than 16 KiB is refused from its header: reset too-large.",
+      "rules": ["OT-SES-101", "OT-SES-340", "OT-SES-950"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frameHex": "1080004001" },
+        { "actor": "server", "stream": 1, "reset": "too-large", "reason": "frame-too-large" }
+      ]
+    },
+    {
+      "id": "frame-over-ceiling",
+      "summary": "A length above the 16 MiB ceiling is refused from its header whatever the operation.",
+      "rules": ["OT-SES-101", "OT-WIRE-602"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1181000001" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 1, "stopSending": "too-large" }
+      ]
+    },
+    {
+      "id": "control-frame-too-large",
+      "summary": "A control frame longer than 16 KiB closes the session.",
+      "rules": ["OT-SES-101", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 0, "frameHex": "0580004001" },
+        { "actor": "server", "close": "protocol-violation", "reason": "frame-too-large" }
+      ]
+    },
+    {
+      "id": "response-over-client-limit",
+      "summary": "A client refuses a server MESSAGE above its message limit from the header: reset too-large.",
+      "rules": ["OT-SES-101", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frameHex": "1180400001" },
+        { "actor": "client", "stream": 1, "reset": "too-large", "reason": "frame-too-large" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "too-large" }
+      ]
+    },
+    {
+      "id": "too-many-streams",
+      "summary": "The 99th operation stream open at once is reset with refused by the protocol layer (98 operation streams; the WebTransport layer allows 100 streams including the control stream); the handler never runs.",
+      "rules": ["OT-SES-950", "OT-SES-951", "OT-SES-502"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "count": 98, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 99, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "stream": 99, "reset": "refused" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    }
+  ]
+}

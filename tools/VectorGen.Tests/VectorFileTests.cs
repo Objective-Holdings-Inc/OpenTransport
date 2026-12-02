@@ -404,4 +404,26 @@ internal sealed class VectorFileTests
     {
         await Assert.That(string.Join('\n', DiagnosticCases.Verify())).IsEqualTo(string.Empty);
     }
+
+    [Test]
+    public async Task EverySessionCaseOnDiskIsReadAsItStates()
+    {
+        var cases = Cases("session.json")
+            .Select(c => new SessionCase(
+                (string)c["id"]!,
+                (string)c["expect"]!,
+                [.. c["rules"]!.AsArray().Select(r => (string)r!)],
+                (string)c["transport"]!,
+                (string?)c["codec"],
+                (ulong?)c["stream"],
+                (long?)c["limit"],
+                c["frame"]?.ToJsonString(),
+                (string)c["hex"]!,
+                (string?)c["reason"]
+            ))
+            .ToList();
+
+        await Assert.That(cases.Count).IsGreaterThan(0);
+        await Assert.That(string.Join('\n', SessionCases.Verify(cases))).IsEqualTo(string.Empty);
+    }
 }

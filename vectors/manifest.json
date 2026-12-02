@@ -146,7 +146,7 @@
     }
   ],
   "coveredElsewhere": [
-    { "rule": "OT-WIRE-602", "where": "conformance/scenarios (planned limits scenario)", "why": "the 16 MiB body ceiling is a frame-level limit; a vector file cannot hold a body that size" },
+    { "rule": "OT-WIRE-602", "where": "conformance/scenarios/limits.json (message-over-operation-limit, message-at-operation-limit, frame-over-ceiling) and the frame-too-large cases of vectors/session.json", "why": "the 16 MiB body ceiling is a frame-level limit; a vector file cannot hold a body that size" },
     { "rule": "OT-WIRE-407", "where": "tools/SlotsCheck (the uuid language column: System.Guid and UuidValue exactly, never a string) and tools/SlotsCheck.Tests::EveryLanguageHoldsAUuidAsAStrongType; the generator test contract in docs/design/generator-requirements.md, asserted by each language's generator tests", "why": "the type a generated client exposes is a property of generated code, not of a value on the wire; the wire form is covered by OT-WIRE-404, 405 and 513" },
     { "rule": "OT-WIRE-408", "where": "tools/SlotsCheck (the language notes of list, map, ref, generic and union, and the text of the rule) and tools/SlotsCheck.Tests::GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt; the generator test contract in docs/design/generator-requirements.md, asserted by each language's generator tests", "why": "the shape of a generated DTO is a property of generated code, not of a value on the wire; the wire form does not change" },
     { "rule": "OT-WIRE-528", "where": "catalog drift guard (planned slice S3, CatalogBreakingDiff)", "why": "stability within a catalog major is a property of two catalogs, not of a value on the wire" }
@@ -157,6 +157,14 @@
       "holds": "what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids)",
       "covers": ["OT-WIRE-514", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-527"],
       "cases": 30
+    }
+  ],
+  "session": [
+    {
+      "file": "session.json",
+      "holds": "the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals",
+      "covers": ["OT-SES-100", "OT-SES-101", "OT-SES-102", "OT-SES-103", "OT-SES-104", "OT-SES-105", "OT-SES-106", "OT-SES-110", "OT-SES-111", "OT-SES-900"],
+      "cases": 81
     }
   ]
 }

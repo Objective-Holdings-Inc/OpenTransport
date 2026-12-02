@@ -1,0 +1,437 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "operations.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "unary-get",
+      "summary": "A unary GET: OPEN with the parameter, END; one MESSAGE, END.",
+      "rules": ["OT-SES-300", "OT-SES-110", "OT-SES-320", "OT-SES-321", "OT-SES-322", "OT-SES-330"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "unary-post",
+      "summary": "A unary POST: OPEN without parameters, one request MESSAGE, END; the answer.",
+      "rules": ["OT-SES-300", "OT-SES-110", "OT-SES-320", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items", "request": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "saved" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "saved" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "saved" } }
+      ]
+    },
+    {
+      "id": "unary-delete-empty-response",
+      "summary": "A DELETE answers the object without members (90 on MessagePack, {} on JSON); a response is never null.",
+      "rules": ["OT-SES-320", "OT-SES-322"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/remove/{id}", "value": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/remove/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "unary-two-parameters",
+      "summary": "The parameters object holds the parameters in path order (index, then day), each in its kind's form.",
+      "rules": ["OT-SES-110"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/at/{index}/{day}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "seventh" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/at/{index}/{day}", "parameters": { "index": 7, "day": "2026-12-02" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "seventh" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "server-stream",
+      "summary": "A server stream: one request, any number of messages in order, END.",
+      "rules": ["OT-SES-320", "OT-SES-321", "OT-SES-350"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }, { "count": 2 }, { "count": 3 }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 3 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "values": [{ "count": 1 }, { "count": 2 }, { "count": 3 }] }
+      ]
+    },
+    {
+      "id": "server-stream-empty",
+      "summary": "A server stream may end with no message.",
+      "rules": ["OT-SES-320"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "server-stream-problem-after-messages",
+      "summary": "A server stream that fails after some messages ends with a PROBLEM; the messages before it stand.",
+      "rules": ["OT-SES-320", "OT-SES-330", "OT-SES-410"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/watch/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } } }
+      ]
+    },
+    {
+      "id": "client-stream",
+      "summary": "A client stream: any number of request messages, END; one answer after the client's END.",
+      "rules": ["OT-SES-320", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/upload", "requests": [{ "count": 1 }, { "count": 2 }, { "count": 3 }] },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/upload", "value": { "count": 6 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 3 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 6 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "count": 6 } }
+      ]
+    },
+    {
+      "id": "duplex",
+      "summary": "A duplex: both directions independent; the client ends first and the server goes on, then ends.",
+      "rules": ["OT-SES-320", "OT-SES-321", "OT-SES-330", "OT-SES-333"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "hello" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "hi" }] },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "hi" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "bye" }] },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "bye" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "unknown-operation",
+      "summary": "A key that names no operation of the service is 404 unknown-operation.",
+      "rules": ["OT-SES-310", "OT-SES-400"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/nothing", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+      ]
+    },
+    {
+      "id": "rest-only-operation",
+      "summary": "An operation that lists only rest is not on the session: 404 unknown-operation.",
+      "rules": ["OT-SES-003", "OT-SES-310"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/ping", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+      ]
+    },
+    {
+      "id": "operation-key-is-exact",
+      "summary": "The key compares byte for byte: another case, a leading slash or a value in place of the placeholder is 404.",
+      "rules": ["OT-SES-301", "OT-SES-310"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/Items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "/v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "parameters": {} } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+      ]
+    },
+    {
+      "id": "open-push-operation",
+      "summary": "A push is the server's: an OPEN that names one is 405 not-allowed.",
+      "rules": ["OT-SES-310"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/notify", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 405, "title": "not-allowed" } } }
+      ]
+    },
+    {
+      "id": "wrong-type",
+      "summary": "A request value of the wrong kind (a number where the uuid is) is 400 invalid-data naming the reason; the handler never runs.",
+      "rules": ["OT-SES-314", "OT-SES-341", "OT-WIRE-002"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": 7, "text": "draft" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "wrong-type" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
+      ]
+    },
+    {
+      "id": "missing-member",
+      "summary": "A request object without one of its members is 400 invalid-data (missing-member).",
+      "rules": ["OT-SES-341", "OT-WIRE-521", "OT-WIRE-526"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "missing-member" } } }
+      ]
+    },
+    {
+      "id": "bad-parameter",
+      "summary": "A uuid parameter in uppercase is 400 invalid-data (non-canonical-text).",
+      "rules": ["OT-SES-311", "OT-WIRE-405"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["json"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0B9E3F2A-4C1D-4E8F-9A7B-1C2D3E4F5A6B" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } }
+      ]
+    },
+    {
+      "id": "forbidden",
+      "summary": "A principal without a role of the service is 403 forbidden, before the request is read.",
+      "rules": ["OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "outsider",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/echo", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "a": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/echo" }
+      ]
+    },
+    {
+      "id": "no-role-gate",
+      "summary": "A hub with an empty roles list has no role gate: the outsider may call it.",
+      "rules": ["OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "outsider",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "validation",
+      "summary": "A request that fails validation is 422 validation with a member path per error.",
+      "rules": ["OT-SES-315", "OT-SES-400"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items", "request": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "" } },
+        { "actor": "app", "side": "server", "do": "fail-validation", "operation": "v1/items", "errors": [{ "message": "The text is required.", "path": "/text" }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 422, "title": "validation", "errors": [{ "message": "The text is required.", "path": "/text" }] } } },
+        { "actor": "app", "side": "client", "do": "expect-error", "problem": { "status": 422, "title": "validation", "errors": [{ "message": "The text is required.", "path": "/text" }] } }
+      ]
+    },
+    {
+      "id": "application-problem",
+      "summary": "A handler's problem with a status the operation lists reaches the client unchanged.",
+      "rules": ["OT-SES-410", "OT-SES-411"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566" } },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/get/{id}", "problem": { "status": 404, "title": "No such item", "type": "https://app.example/problems/no-such-item" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "No such item", "type": "https://app.example/problems/no-such-item" } } },
+        { "actor": "app", "side": "client", "do": "expect-error", "problem": { "status": 404, "title": "No such item", "type": "https://app.example/problems/no-such-item" } }
+      ]
+    },
+    {
+      "id": "unlisted-application-problem",
+      "summary": "A handler's problem with a status the operation does not list becomes 500 internal-error.",
+      "rules": ["OT-SES-410"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/get/{id}", "problem": { "status": 409, "title": "Busy", "type": "https://app.example/problems/busy" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } }
+      ]
+    },
+    {
+      "id": "handler-throws",
+      "summary": "An unexpected failure is 500 internal-error with a null detail: no exception text reaches the client.",
+      "rules": ["OT-SES-402", "OT-SES-410"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "throw", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error", "detail": null } } }
+      ]
+    },
+    {
+      "id": "cancel-server-stream",
+      "summary": "A client cancel resets the stream with cancel; the handler is cancelled and no terminal frame follows (on the WebSocket the server answers the RESET).",
+      "rules": ["OT-SES-500", "OT-SES-501", "OT-SES-920"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "client-deadline",
+      "summary": "A client deadline sends nothing on the wire but a reset with cancel; the client reports a timeout itself.",
+      "rules": ["OT-SES-510", "OT-SES-500"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "cancel", "deadlineMs": 2000 },
+        { "actor": "clock", "advanceMs": 2000 },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "cancel" }
+      ]
+    },
+    {
+      "id": "problem-before-client-end",
+      "summary": "A server that answers a client stream with a PROBLEM before the client's END stops the request direction.",
+      "rules": ["OT-SES-321", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/upload", "problem": { "status": 400, "title": "Too many ticks", "type": "https://app.example/problems/too-many" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "Too many ticks", "type": "https://app.example/problems/too-many" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "retry-only-refused",
+      "summary": "A client repeats a call on its own only when the stream was refused; a lost answer of a POST is reported, not repeated.",
+      "rules": ["OT-SES-502", "OT-SES-960"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items", "request": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "reset": "refused" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "reset": "internal-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "internal-error" }
+      ]
+    },
+    {
+      "id": "client-refuses-unknown-status",
+      "summary": "A client refuses a PROBLEM whose status is outside the vocabulary (418) and reports the call failed.",
+      "rules": ["OT-SES-401", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["json"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frameHex": "13404e7b2264657461696c223a6e756c6c2c226572726f7273223a5b5d2c22737461747573223a3431382c227469746c65223a22746561706f74222c2274797065223a2261626f75743a626c616e6b227d" },
+        { "actor": "client", "stream": 1, "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    }
+  ]
+}

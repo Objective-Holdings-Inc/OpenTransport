@@ -1,0 +1,262 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "rest.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "rest-unary-get",
+      "summary": "GET <base>/<composed path> with the parameter's canonical text; 200 and the value in application/json.",
+      "rules": ["OT-SES-800", "OT-SES-801", "OT-SES-811", "OT-SES-820", "OT-SES-830", "OT-SES-833"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } } }
+      ]
+    },
+    {
+      "id": "rest-default-accept-is-json",
+      "summary": "Without Accept (or with */*) the response is JSON.",
+      "rules": ["OT-SES-811"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "*/*" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } } }
+      ]
+    },
+    {
+      "id": "rest-unary-post-msgpack",
+      "summary": "POST with a MessagePack body and Accept: the answer is 200 (every method) in application/msgpack.",
+      "rules": ["OT-SES-810", "OT-SES-811", "OT-SES-820"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "saved" } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items", "principal": "member", "headers": { "content-type": "application/msgpack", "accept": "application/msgpack" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/msgpack" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "saved" } } } }
+      ]
+    },
+    {
+      "id": "rest-two-parameters",
+      "summary": "Two path parameters, an integer and a date, as their canonical text.",
+      "rules": ["OT-SES-801"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/at/{index}/{day}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "seventh" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/at/7/2026-12-02", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "seventh" } } } }
+      ]
+    },
+    {
+      "id": "rest-non-canonical-parameter",
+      "summary": "Parameter text is judged in two steps: the percent-encoding (an encoded unreserved byte is non-canonical-text), then the kind's grammar with its section-4 reason (an uppercase uuid is non-canonical-text, a leading zero is syntax).",
+      "rules": ["OT-SES-801", "OT-SES-803", "OT-WIRE-405", "OT-WIRE-102"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0B9E3F2A-4C1D-4E8F-9A7B-1C2D3E4F5A6B", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/at/07/2026-12-02", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "syntax" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/at/7/2026%2D12%2D02", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } } }
+      ]
+    },
+    {
+      "id": "rest-server-stream",
+      "summary": "A server stream on REST: the request is one value, the 200 body is the frames of the server direction (MESSAGE... END).",
+      "rules": ["OT-SES-810", "OT-SES-811", "OT-SES-812", "OT-SES-820"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }, { "count": 2 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "message", "value": { "count": 2 } }, { "type": "end" }] } } }
+      ]
+    },
+    {
+      "id": "rest-server-stream-problem-after-200",
+      "summary": "A server stream that fails after its 200 carries the PROBLEM in the body; there is never a second status.",
+      "rules": ["OT-SES-812", "OT-SES-820", "OT-SES-411"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/msgpack", "accept": "application/vnd.opentransport.msgpack-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/watch/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.msgpack-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "problem", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } }] } } }
+      ]
+    },
+    {
+      "id": "rest-client-stream",
+      "summary": "A client stream on REST: the request body is the frames of the client direction; the answer one value.",
+      "rules": ["OT-SES-810", "OT-SES-812"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/upload", "value": { "count": 3 } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "message", "value": { "count": 2 } }, { "type": "end" }] } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "count": 3 } } } }
+      ]
+    },
+    {
+      "id": "rest-client-stream-missing-end",
+      "summary": "A frames body that ends without END is truncated: 400 invalid-data (missing-end), and the handler never answers.",
+      "rules": ["OT-SES-812", "OT-SES-331"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }] } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "missing-end" } } } }
+      ]
+    },
+    {
+      "id": "rest-not-projected",
+      "summary": "A duplex, a push and a client channel route are not projected: 405 not-allowed.",
+      "rules": ["OT-SES-800", "OT-SES-840"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/chat/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/notify", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/client", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } }
+      ]
+    },
+    {
+      "id": "rest-wrong-method",
+      "summary": "Another method on a known path is 405 with Allow naming the method.",
+      "rules": ["OT-SES-800"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } }
+      ]
+    },
+    {
+      "id": "rest-unknown-path",
+      "summary": "A path that is no route is 404 unknown-operation.",
+      "rules": ["OT-SES-800"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/nothing", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 404, "title": "unknown-operation" } } } }
+      ]
+    },
+    {
+      "id": "rest-query-refused",
+      "summary": "No query parameters: 400 query-not-allowed, and token-in-url for an access_token.",
+      "rules": ["OT-SES-802", "OT-SES-803"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b?page=2", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "query-not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b?access_token=abc" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "token-in-url" } } } }
+      ]
+    },
+    {
+      "id": "rest-no-token",
+      "summary": "Without Authorization (a cookie is no credential) the request is 401 with WWW-Authenticate: Bearer.",
+      "rules": ["OT-SES-830"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "headers": { "cookie": "session=abc" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-forbidden",
+      "summary": "The same role gate as the session: 403 forbidden.",
+      "rules": ["OT-SES-831", "OT-SES-312"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/echo", "principal": "outsider", "headers": { "content-type": "application/json" }, "body": { "value": { "a": 1 } } } },
+        { "actor": "server", "httpResponse": { "status": 403, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 403, "title": "forbidden" } } } }
+      ]
+    },
+    {
+      "id": "rest-media-types",
+      "summary": "Content-Type and Accept are exactly one of the row's media types: a parameter, another type and a GET body are refused.",
+      "rules": ["OT-SES-810", "OT-SES-811"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items", "principal": "member", "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "draft" } } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "text/html" } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": {} } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data" } } } }
+      ]
+    },
+    {
+      "id": "rest-problem-same-as-session",
+      "summary": "An application problem has the same status and members on REST as on the session, in the problem media type of the codec.",
+      "rules": ["OT-SES-411", "OT-SES-831"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/get/{id}", "problem": { "status": 404, "title": "No such item", "type": "https://app.example/problems/no-such-item" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/c3d4e5f6-a7b8-4c9d-8e0f-112233445566", "principal": "member", "headers": { "accept": "application/msgpack" } } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+msgpack" }, "body": { "problem": { "status": 404, "title": "No such item", "type": "https://app.example/problems/no-such-item" } } } }
+      ]
+    },
+    {
+      "id": "rest-cors-preflight",
+      "summary": "A CORS preflight from an allowed origin is 204 with the allowed origin, method and headers; one from another origin is 403 without CORS headers.",
+      "rules": ["OT-SES-832", "OT-SES-800"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/items", "headers": { "origin": "https://app.example", "access-control-request-method": "POST", "access-control-request-headers": "authorization,content-type" } } },
+        { "actor": "server", "httpResponse": { "status": 204, "headers": { "access-control-allow-origin": "https://app.example", "access-control-allow-methods": "POST", "access-control-allow-headers": "Authorization, Content-Type, Accept", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/items", "headers": { "origin": "https://elsewhere.example", "access-control-request-method": "POST" } } },
+        { "actor": "server", "httpResponse": { "status": 403 } }
+      ]
+    },
+    {
+      "id": "rest-judging-order",
+      "summary": "The REST judging order: an unknown path is 404 before credentials, a query before credentials, credentials (401) before media types, media types before path parameters.",
+      "rules": ["OT-SES-803"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/nothing" } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 404, "title": "unknown-operation" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0B9E3F2A-4C1D-4E8F-9A7B-1C2D3E4F5A6B", "headers": { "accept": "text/html" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0B9E3F2A-4C1D-4E8F-9A7B-1C2D3E4F5A6B", "principal": "member", "headers": { "accept": "text/html" } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } }
+      ]
+    }
+  ]
+}

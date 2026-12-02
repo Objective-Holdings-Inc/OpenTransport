@@ -25,7 +25,12 @@ when it drifts.
 | `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps (string and uuid keys), nullable | 314 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 30 |
+| `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 81 |
 <!-- vector-counts:end -->
+
+`session.json` holds the frames of the session protocol (`spec/session.md`): goldens of every frame type in both codecs,
+the varint length boundaries and the WebSocket message, and refusals with the frame reasons of OT-SES-106; its format is
+`session.schema.json`, and `tools/VectorGen` writes it from the reference frame codec (`SessionCodec.cs`).
 
 `vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
 the diagnostics file. `status` is `seed` while a file holds only the first verified cases, and `complete` when

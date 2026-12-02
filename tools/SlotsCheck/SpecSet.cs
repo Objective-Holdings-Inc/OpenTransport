@@ -30,6 +30,8 @@ internal sealed record SpecSet(
                     or "fixture.opentransport.json"
                     or "generator-diagnostics.json"
                     or "generator-diagnostics.schema.json"
+                    or "session.json"
+                    or "session.schema.json"
             )
             {
                 continue;

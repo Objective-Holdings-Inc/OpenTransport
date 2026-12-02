@@ -1,0 +1,174 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "record-hub.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "open-update-delete",
+      "summary": "Design lock D7: the record first, then the whole record after each change (the client's own patch and another writer's), then the deletion case and END.",
+      "rules": ["OT-SES-700", "OT-SES-701", "OT-SES-702", "OT-SES-704"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": "Plan B", "votes": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan B", "votes": 0 } } },
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan B", "votes": 3 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan B", "votes": 3 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardDelete" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardDeleted", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-messages", "values": [{ "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 }, { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan B", "votes": 0 }, { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan B", "votes": 3 }, { "$type": "boardDeleted", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" }] }
+      ]
+    },
+    {
+      "id": "open-create",
+      "summary": "Upsert: a RecordOpen with a null id creates a record; the server assigns its id and sends it first, then every change.",
+      "rules": ["OT-SES-700", "OT-SES-701", "OT-SES-706", "OT-SES-110"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": { "id": null } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "7c3e2b1a-0d4f-4a5b-9c8d-e7f6a5b4c3d2", "title": "", "votes": 0 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": "New", "votes": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "7c3e2b1a-0d4f-4a5b-9c8d-e7f6a5b4c3d2", "title": "New", "votes": 0 } } }
+      ]
+    },
+    {
+      "id": "open-unknown-id",
+      "summary": "Opening an id that does not exist (or that the principal may not read) is 404 record-not-found; a set id never creates.",
+      "rules": ["OT-SES-700", "OT-SES-706"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "record-not-found" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "open-forbidden",
+      "summary": "A principal without the record hub's role is 403 forbidden and sees no record.",
+      "rules": ["OT-SES-312", "OT-SES-700"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "outsider",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "stale-patch-conflict",
+      "summary": "A patch the hub refuses as a conflict ends the stream with PROBLEM 409; the client opens again and the first message resynchronises it.",
+      "rules": ["OT-SES-703", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/boards/open/{id}", "problem": { "status": 409, "title": "Board is closed", "type": "https://app.example/problems/board-closed" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": null, "votes": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 409, "title": "Board is closed", "type": "https://app.example/problems/board-closed" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } }
+      ]
+    },
+    {
+      "id": "refused-patch-kept-open",
+      "summary": "A refusal the response union declares (boardRejected) keeps the stream open, and the next patch applies.",
+      "rules": ["OT-SES-703"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "app", "side": "server", "do": "refuse-patch-in-band", "value": { "$type": "boardRejected", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "reason": "title too long" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": "A very long title", "votes": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardRejected", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "reason": "title too long" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": "Short", "votes": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Short", "votes": 0 } } }
+      ]
+    },
+    {
+      "id": "patch-validation",
+      "summary": "A patch that fails validation ends the stream with 422 and a member path.",
+      "rules": ["OT-SES-703", "OT-SES-400"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "app", "side": "server", "do": "fail-validation", "operation": "v1/boards/open/{id}", "errors": [{ "message": "Votes cannot be negative.", "path": "/votes" }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardPatch", "title": null, "votes": -1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 422, "title": "validation", "errors": [{ "message": "Votes cannot be negative.", "path": "/votes" }] } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "deleted-by-another-writer",
+      "summary": "When another writer deletes the record, the stream gets the deletion case and END.",
+      "rules": ["OT-SES-704"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "app", "side": "server", "do": "delete-record" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "boardDeleted", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "client-end-keeps-watching",
+      "summary": "A client END only says it sends no more changes: later changes still arrive.",
+      "rules": ["OT-SES-705", "OT-SES-701"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 2 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 2 } } }
+      ]
+    },
+    {
+      "id": "stop-watching",
+      "summary": "A client stops following a record by resetting the stream with cancel.",
+      "rules": ["OT-SES-705", "OT-SES-501"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/boards/open/{id}" }
+      ]
+    }
+  ]
+}

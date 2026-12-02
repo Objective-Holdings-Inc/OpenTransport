@@ -1,26 +1,27 @@
 # OpenTransport protocol
 
-Status: section 4 (wire forms) is normative text; every other section is still an outline. Each
-section becomes normative text (MUST / SHOULD) with a conformance id per MUST. The sources are the
-existing library documents; text lands with the spec-writing slice.
+Status: section 4 (wire forms) is normative text here; section 13 is normative in `catalog.md`; sections
+1, 2, 5 to 12 and 14 are normative in `session.md` (the session and RPC protocol, rule ids `OT-SES-nnn`),
+as the list below says. Section 3 is normative in `session.md` section 2.3 (the session codec) and 10.3
+(the REST media types).
 
 The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 2119 and RFC 8174
 when, and only when, they appear in capitals.
 
-1. Transports and selection (WebTransport first, WebSocket fallback, REST projection)
-2. Frame (magic, version, kind, stream id, pattern, body, limits, terminal frame)
-3. Codecs and media types
+1. Transports and selection: `session.md` section 2 (WebTransport first, WebSocket fallback section 11, REST projection section 10)
+2. Frame: `session.md` section 3 (type, varint length, payload; limits section 12; terminal frames section 5.4)
+3. Codecs and media types: `session.md` sections 2.3 and 10.3
 4. Wire forms (normative, below)
-5. Operation shapes (unary, server-stream, client-stream, duplex, push, datagram)
-6. Hubs (server interface, client binding, one client stream per connection)
-7. REST projection (hub = root path, operation = sub path, literals for non-hubs)
-8. Errors (RFC 9457 problem details on every transport)
-9. Record hubs (abstract record with a Guid id, bidirectional streamed updates)
-10. Authentication, sessions, revocation
-11. Cancellation and deadlines
-12. Limits and fairness
+5. Operation shapes: `session.md` section 5 (unary, server-stream, client-stream, duplex; `push` section 8; no datagram in protocol 1)
+6. Hubs: `session.md` section 8 (a hub per session, the client channel, `push`)
+7. REST projection: `session.md` section 10
+8. Errors: `session.md` section 6 (RFC 9457 problem details on every transport)
+9. Record hubs: `session.md` section 9
+10. Authentication, sessions, revocation: `session.md` sections 2.4 and 4.3 to 4.7 (refresh in place: 4.5)
+11. Cancellation and deadlines: `session.md` section 7
+12. Limits and fairness: `session.md` section 12
 13. Catalog (OpenTransportApi 1.0): normative in `catalog.md`, with `catalog.schema.json` and `tools/CatalogCheck`
-14. Version negotiation (wire, catalog, WebTransport draft)
+14. Version negotiation: the protocol token (`session.md` 2.3), the catalog version in the hello (`session.md` 4.2), the WebTransport draft (`draft-matrix.md`)
 
 See `draft-matrix.md` for the WebTransport-over-HTTP/3 draft capability table.
 
