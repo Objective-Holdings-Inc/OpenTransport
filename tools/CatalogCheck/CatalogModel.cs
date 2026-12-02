@@ -1,0 +1,161 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json.Nodes;
+
+namespace CatalogCheck;
+
+/// <summary>A member of an object entry, as stated.</summary>
+internal sealed record MemberDecl(int Index, string Name, string Type, int? Order, int Position);
+
+/// <summary>An object entry: its own members, its parent expression and its type parameters.</summary>
+internal sealed record ObjectDecl(
+    int Index,
+    string Name,
+    string? Parent,
+    IReadOnlyList<string> Parameters,
+    bool Abstract,
+    IReadOnlyList<MemberDecl> Members
+);
+
+/// <summary>A declared value of an enum entry.</summary>
+internal sealed record EnumValueDecl(int Index, string Name, BigInteger Value);
+
+/// <summary>An enum entry.</summary>
+internal sealed record EnumDecl(
+    int Index,
+    string Name,
+    string Underlying,
+    bool Flags,
+    IReadOnlyList<EnumValueDecl> Members
+);
+
+/// <summary>A case of a union entry.</summary>
+internal sealed record CaseDecl(int Index, string Id, string Type, int Tag);
+
+/// <summary>A union entry.</summary>
+internal sealed record UnionDecl(
+    int Index,
+    string Name,
+    IReadOnlyList<CaseDecl> Cases,
+    IReadOnlyList<MemberDecl> Members
+);
+
+/// <summary>The type entries of a schema-valid catalog.</summary>
+internal sealed class CatalogModel
+{
+    private CatalogModel(
+        IReadOnlyList<ObjectDecl> objects,
+        IReadOnlyList<EnumDecl> enums,
+        IReadOnlyList<UnionDecl> unions
+    )
+    {
+        Objects = objects;
+        Enums = enums;
+        Unions = unions;
+    }
+
+    /// <summary>The object entries, in document order.</summary>
+    public IReadOnlyList<ObjectDecl> Objects { get; }
+
+    /// <summary>The enum entries, in document order.</summary>
+    public IReadOnlyList<EnumDecl> Enums { get; }
+
+    /// <summary>The union entries, in document order.</summary>
+    public IReadOnlyList<UnionDecl> Unions { get; }
+
+    /// <summary>Reads the type entries of a catalog that conforms to the schema.</summary>
+    public static CatalogModel Read(JsonObject catalog)
+    {
+        var objects = new List<ObjectDecl>();
+        var enums = new List<EnumDecl>();
+        var unions = new List<UnionDecl>();
+        var types = catalog["types"]!.AsArray();
+        for (var i = 0; i < types.Count; i++)
+        {
+            var entry = types[i]!.AsObject();
+            var name = (string)entry["name"]!;
+            switch ((string)entry["entry"]!)
+            {
+                case "object":
+                    objects.Add(
+                        new ObjectDecl(
+                            i,
+                            name,
+                            (string?)entry["parent"],
+                            [.. (entry["parameters"]?.AsArray() ?? []).Select(p => (string)p!)],
+                            entry["abstract"] is not null,
+                            ReadMembers(entry)
+                        )
+                    );
+                    break;
+                case "enum":
+                    enums.Add(
+                        new EnumDecl(
+                            i,
+                            name,
+                            (string)entry["underlying"]!,
+                            entry["flags"] is not null,
+                            [
+                                .. entry["members"]!
+                                    .AsArray()
+                                    .Select(
+                                        (m, j) =>
+                                            new EnumValueDecl(
+                                                j,
+                                                (string)m!["name"]!,
+                                                BigInteger.Parse(
+                                                    m["value"]!.ToJsonString(),
+                                                    System
+                                                        .Globalization
+                                                        .CultureInfo
+                                                        .InvariantCulture
+                                                )
+                                            )
+                                    ),
+                            ]
+                        )
+                    );
+                    break;
+                default:
+                    unions.Add(
+                        new UnionDecl(
+                            i,
+                            name,
+                            [
+                                .. entry["cases"]!
+                                    .AsArray()
+                                    .Select(
+                                        (c, j) =>
+                                            new CaseDecl(
+                                                j,
+                                                (string)c!["id"]!,
+                                                (string)c["type"]!,
+                                                (int)c["tag"]!
+                                            )
+                                    ),
+                            ],
+                            ReadMembers(entry)
+                        )
+                    );
+                    break;
+            }
+        }
+
+        return new CatalogModel(objects, enums, unions);
+    }
+
+    private static List<MemberDecl> ReadMembers(JsonObject entry) =>
+        [
+            .. (entry["members"]?.AsArray() ?? []).Select(
+                (m, j) =>
+                    new MemberDecl(
+                        j,
+                        (string)m!["name"]!,
+                        (string)m["type"]!,
+                        (int?)m["order"],
+                        (int)m["position"]!
+                    )
+            ),
+        ];
+}

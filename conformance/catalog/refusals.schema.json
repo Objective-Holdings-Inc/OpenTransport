@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/conformance/catalog/refusals.schema.json",
+  "title": "Catalog refusal cases",
+  "description": "The format of refusals.json: catalogs that every catalog reader must refuse, each with the findings it must report.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-catalog-refusals/1" },
+    "cases": {
+      "description": "One case per refused catalog.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "case": {
+      "description": "A catalog and the findings a reader reports for it, all of them and no others.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "rules", "expect"],
+      "oneOf": [{ "required": ["catalog"] }, { "required": ["catalogText"] }],
+      "properties": {
+        "id": { "description": "A unique id: <what>.<variant>.", "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" },
+        "rules": {
+          "description": "The OT-CAT rules the case proves.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^OT-CAT-[0-9]{3}$" }
+        },
+        "expect": {
+          "description": "The findings, in the order of the path, then the code.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/finding" }
+        },
+        "catalog": { "description": "The refused catalog as a JSON value.", "type": "object" },
+        "catalogText": { "description": "The refused catalog as text, for a document that is not JSON or that repeats a key.", "type": "string" }
+      }
+    },
+    "finding": {
+      "description": "One finding: the code and the JSON pointer every reader reports; the message is the text of tools/CatalogCheck and is absent where the text comes from the JSON Schema library.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path"],
+      "properties": {
+        "code": { "description": "A code of catalog.md section 12.", "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+        "path": { "description": "The JSON pointer of the faulty element; the empty string is the document.", "type": "string" },
+        "message": { "description": "The message of tools/CatalogCheck.", "type": "string" }
+      }
+    }
+  }
+}

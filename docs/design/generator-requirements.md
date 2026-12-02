@@ -9,8 +9,8 @@ generator requirements are written down until a scenario format for generators e
 that can run at the spec level are in `tools/SlotsCheck` (the language columns of `spec/slots.json`
 and the text of the rules); the checks on generated code are tests of each generator, listed below.
 
-Each generator keeps a test suite that generates code from a fixture catalog (the fixture of
-`vectors/fixture.opentransport.json` has a uuid member, a uuid-keyed map, a list, a closed generic
+Each generator keeps a test suite that generates code from a fixture catalog (`conformance/catalog/objects.catalog.json`, the catalog form of `vectors/fixture.opentransport.json`, and
+`conformance/catalog/rich.catalog.json` have a uuid member, a uuid-keyed map, a list, a closed generic
 and a union) and asserts every line below on the generated code or on the types it builds. A line
 that fails is a defect of the generator, never a reason to relax the line.
 
@@ -66,3 +66,11 @@ Generated DTOs are immutable. The generator test suites assert it.
   of `spec/slots.json`); nothing in a generated DTO exposes a mutable value.
 - The wire form does not change: every generated DTO round-trips through the strict codecs and
   every vector of `vectors/objects.json` holds for it.
+
+## Reading a catalog (spec/catalog.md)
+
+A generator reads a catalog with a lossless integer parser, never through a double (OT-CAT-001, design lock D12).
+The required test values are `Mask64.high` (9223372036854775808) and `Mask64.all` (18446744073709551615) of
+`conformance/catalog/rich.catalog.json`, and the two values 9007199254740992 and 9007199254740993, which are one double
+apart: a Dart generator that uses `jsonDecode` for the catalog reads the wrong constants without an error. Every generator
+also reports the codes of `conformance/catalog/refusals.json` at the JSON pointers it states.

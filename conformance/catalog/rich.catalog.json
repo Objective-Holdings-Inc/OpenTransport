@@ -1,0 +1,1460 @@
+{
+  "$schema": "../../spec/catalog.schema.json",
+  "format": "1.0",
+  "info": {
+    "title": "Atlas example API",
+    "version": "3.2"
+  },
+  "types": [
+    {
+      "name": "Box",
+      "entry": "object",
+      "members": [
+        {
+          "name": "maybeValue",
+          "type": "nullable<Page<Sample>>",
+          "position": 0
+        },
+        {
+          "name": "nested",
+          "type": "Page<list<uuid>>",
+          "position": 1
+        },
+        {
+          "name": "numbers",
+          "type": "Page<int32>",
+          "position": 2
+        },
+        {
+          "name": "page",
+          "type": "Page<Sample>",
+          "position": 3
+        },
+        {
+          "name": "pairs",
+          "type": "list<Pair<string,nullable<int32>>>",
+          "position": 4
+        }
+      ],
+      "description": "Closed generics, nested and nullable."
+    },
+    {
+      "name": "Chain",
+      "entry": "object",
+      "parameters": [
+        "T"
+      ],
+      "members": [
+        {
+          "name": "next",
+          "type": "nullable<Chain<T>>",
+          "position": 0
+        },
+        {
+          "name": "value",
+          "type": "T",
+          "position": 1
+        }
+      ],
+      "description": "A template that names itself with its own parameters."
+    },
+    {
+      "name": "Circle",
+      "entry": "object",
+      "parent": "Shape",
+      "members": [
+        {
+          "name": "label",
+          "type": "nullable<string>",
+          "position": 0
+        },
+        {
+          "name": "radius",
+          "type": "int32",
+          "position": 1
+        }
+      ]
+    },
+    {
+      "name": "Containers",
+      "entry": "object",
+      "members": [
+        {
+          "name": "blobs",
+          "type": "map<bytes>",
+          "position": 0
+        },
+        {
+          "name": "grid",
+          "type": "list<list<int32>>",
+          "position": 1
+        },
+        {
+          "name": "items",
+          "type": "list<nullable<int32>>",
+          "position": 2
+        },
+        {
+          "name": "labels",
+          "type": "map<string>",
+          "position": 3
+        },
+        {
+          "name": "maybeLabels",
+          "type": "nullable<map<string>>",
+          "position": 4
+        },
+        {
+          "name": "maybeNames",
+          "type": "nullable<list<string>>",
+          "position": 5
+        },
+        {
+          "name": "names",
+          "type": "list<string>",
+          "position": 6
+        },
+        {
+          "name": "nested",
+          "type": "map<map<int64>>",
+          "position": 7
+        },
+        {
+          "name": "owners",
+          "type": "map<uuid,string>",
+          "position": 8
+        },
+        {
+          "name": "payload",
+          "type": "map<json>",
+          "position": 9
+        },
+        {
+          "name": "tagsById",
+          "type": "map<uuid,list<uuid>>",
+          "position": 10
+        }
+      ],
+      "description": "Lists and maps with string and uuid keys, nested and nullable."
+    },
+    {
+      "name": "Edge",
+      "entry": "enum",
+      "underlying": "int64",
+      "members": [
+        {
+          "name": "below",
+          "value": 9007199254740992
+        },
+        {
+          "name": "above",
+          "value": 9007199254740993
+        }
+      ],
+      "description": "Two values one double apart: a reader that parses through a double merges them."
+    },
+    {
+      "name": "Empty",
+      "entry": "object",
+      "members": [],
+      "description": "An object without members is the array 90 on MessagePack."
+    },
+    {
+      "name": "Envelope",
+      "entry": "object",
+      "parameters": [
+        "T"
+      ],
+      "abstract": true,
+      "members": [
+        {
+          "name": "payload",
+          "type": "T",
+          "position": 0
+        }
+      ],
+      "description": "An abstract template, the parent of a closed use."
+    },
+    {
+      "name": "Event",
+      "entry": "union",
+      "members": [
+        {
+          "name": "source",
+          "type": "uuid",
+          "position": 0,
+          "order": 0
+        },
+        {
+          "name": "at",
+          "type": "datetime",
+          "position": 1
+        }
+      ],
+      "cases": [
+        {
+          "id": "started",
+          "type": "Started",
+          "tag": 0
+        },
+        {
+          "id": "stopped",
+          "type": "Stopped",
+          "tag": 1
+        }
+      ],
+      "description": "A union that is the abstract base of its cases and declares members they all carry."
+    },
+    {
+      "name": "Everything",
+      "entry": "object",
+      "members": [
+        {
+          "name": "binary128Value",
+          "type": "binary128",
+          "position": 0
+        },
+        {
+          "name": "binary16Value",
+          "type": "binary16",
+          "position": 1
+        },
+        {
+          "name": "binary32Value",
+          "type": "binary32",
+          "position": 2
+        },
+        {
+          "name": "binary64Value",
+          "type": "binary64",
+          "position": 3
+        },
+        {
+          "name": "booleanValue",
+          "type": "boolean",
+          "position": 4
+        },
+        {
+          "name": "bytesValue",
+          "type": "bytes",
+          "position": 5
+        },
+        {
+          "name": "dateValue",
+          "type": "date",
+          "position": 6
+        },
+        {
+          "name": "datetimeValue",
+          "type": "datetime",
+          "position": 7
+        },
+        {
+          "name": "decimal128Value",
+          "type": "decimal128",
+          "position": 8
+        },
+        {
+          "name": "decimal32Value",
+          "type": "decimal32",
+          "position": 9
+        },
+        {
+          "name": "decimal64Value",
+          "type": "decimal64",
+          "position": 10
+        },
+        {
+          "name": "durationValue",
+          "type": "duration",
+          "position": 11
+        },
+        {
+          "name": "int128Value",
+          "type": "int128",
+          "position": 12
+        },
+        {
+          "name": "int16Value",
+          "type": "int16",
+          "position": 13
+        },
+        {
+          "name": "int32Value",
+          "type": "int32",
+          "position": 14
+        },
+        {
+          "name": "int64Value",
+          "type": "int64",
+          "position": 15
+        },
+        {
+          "name": "int8Value",
+          "type": "int8",
+          "position": 16
+        },
+        {
+          "name": "jsonList",
+          "type": "list<json>",
+          "position": 17
+        },
+        {
+          "name": "jsonValue",
+          "type": "json",
+          "position": 18
+        },
+        {
+          "name": "nullableDecimal",
+          "type": "nullable<decimal128>",
+          "position": 19
+        },
+        {
+          "name": "stringValue",
+          "type": "string",
+          "position": 20
+        },
+        {
+          "name": "timeValue",
+          "type": "time",
+          "position": 21
+        },
+        {
+          "name": "uint128Value",
+          "type": "uint128",
+          "position": 22
+        },
+        {
+          "name": "uint16Value",
+          "type": "uint16",
+          "position": 23
+        },
+        {
+          "name": "uint32Value",
+          "type": "uint32",
+          "position": 24
+        },
+        {
+          "name": "uint64Value",
+          "type": "uint64",
+          "position": 25
+        },
+        {
+          "name": "uint8Value",
+          "type": "uint8",
+          "position": 26
+        },
+        {
+          "name": "uuidValue",
+          "type": "uuid",
+          "position": 27
+        }
+      ],
+      "description": "One member of every leaf kind of the slot table."
+    },
+    {
+      "name": "Ids",
+      "entry": "object",
+      "members": [
+        {
+          "name": "byId",
+          "type": "map<uuid,Everything>",
+          "position": 0
+        },
+        {
+          "name": "many",
+          "type": "list<uuid>",
+          "position": 1
+        },
+        {
+          "name": "manyMaybe",
+          "type": "list<nullable<uuid>>",
+          "position": 2
+        },
+        {
+          "name": "maybe",
+          "type": "nullable<uuid>",
+          "position": 3
+        },
+        {
+          "name": "pairs",
+          "type": "map<uuid,uuid>",
+          "position": 4
+        },
+        {
+          "name": "rows",
+          "type": "list<map<uuid,string>>",
+          "position": 5
+        },
+        {
+          "name": "single",
+          "type": "uuid",
+          "position": 6
+        }
+      ],
+      "description": "A uuid in every position a member can hold one."
+    },
+    {
+      "name": "Letter",
+      "entry": "object",
+      "parent": "Envelope<string>",
+      "members": [
+        {
+          "name": "subject",
+          "type": "string",
+          "position": 1
+        }
+      ]
+    },
+    {
+      "name": "Level",
+      "entry": "enum",
+      "underlying": "int8",
+      "members": [
+        {
+          "name": "low",
+          "value": -1
+        },
+        {
+          "name": "normal",
+          "value": 0
+        },
+        {
+          "name": "high",
+          "value": 5
+        }
+      ],
+      "description": "A signed underlying kind."
+    },
+    {
+      "name": "Located",
+      "entry": "object",
+      "parent": "Stamp",
+      "abstract": true,
+      "members": [
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "position": 2
+        }
+      ]
+    },
+    {
+      "name": "Mask64",
+      "entry": "enum",
+      "underlying": "uint64",
+      "flags": true,
+      "members": [
+        {
+          "name": "low",
+          "value": 1
+        },
+        {
+          "name": "high",
+          "value": 9223372036854775808
+        },
+        {
+          "name": "all",
+          "value": 18446744073709551615
+        }
+      ],
+      "description": "A 64-bit mask: a lossless number parser is needed."
+    },
+    {
+      "name": "Moments",
+      "entry": "object",
+      "members": [
+        {
+          "name": "at",
+          "type": "datetime",
+          "position": 0
+        },
+        {
+          "name": "clock",
+          "type": "time",
+          "position": 1
+        },
+        {
+          "name": "day",
+          "type": "date",
+          "position": 2
+        },
+        {
+          "name": "days",
+          "type": "map<date>",
+          "position": 3
+        },
+        {
+          "name": "maybeAt",
+          "type": "nullable<datetime>",
+          "position": 4
+        },
+        {
+          "name": "span",
+          "type": "duration",
+          "position": 5
+        },
+        {
+          "name": "spans",
+          "type": "list<duration>",
+          "position": 6
+        }
+      ],
+      "description": "Dates, times and durations."
+    },
+    {
+      "name": "Money",
+      "entry": "object",
+      "members": [
+        {
+          "name": "amount",
+          "type": "decimal128",
+          "position": 0
+        },
+        {
+          "name": "amounts",
+          "type": "list<decimal128>",
+          "position": 1
+        },
+        {
+          "name": "fee",
+          "type": "decimal32",
+          "position": 2
+        },
+        {
+          "name": "maybeAmount",
+          "type": "nullable<decimal128>",
+          "position": 3
+        },
+        {
+          "name": "rate",
+          "type": "decimal64",
+          "position": 4
+        },
+        {
+          "name": "ratio",
+          "type": "binary64",
+          "position": 5
+        }
+      ],
+      "description": "Decimals and a binary float."
+    },
+    {
+      "name": "Note",
+      "entry": "object",
+      "members": [
+        {
+          "name": "author",
+          "type": "uuid",
+          "position": 0
+        },
+        {
+          "name": "level",
+          "type": "Level",
+          "position": 1
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "position": 2
+        }
+      ]
+    },
+    {
+      "name": "Page",
+      "entry": "object",
+      "parameters": [
+        "T"
+      ],
+      "members": [
+        {
+          "name": "items",
+          "type": "list<T>",
+          "position": 0
+        },
+        {
+          "name": "next",
+          "type": "nullable<string>",
+          "position": 1
+        },
+        {
+          "name": "total",
+          "type": "int32",
+          "position": 2
+        }
+      ],
+      "description": "A generic template."
+    },
+    {
+      "name": "Pair",
+      "entry": "object",
+      "parameters": [
+        "K",
+        "V"
+      ],
+      "members": [
+        {
+          "name": "first",
+          "type": "K",
+          "position": 0
+        },
+        {
+          "name": "second",
+          "type": "V",
+          "position": 1
+        }
+      ]
+    },
+    {
+      "name": "Permission",
+      "entry": "enum",
+      "underlying": "uint8",
+      "flags": true,
+      "members": [
+        {
+          "name": "none",
+          "value": 0
+        },
+        {
+          "name": "read",
+          "value": 1
+        },
+        {
+          "name": "write",
+          "value": 2
+        },
+        {
+          "name": "execute",
+          "value": 4
+        }
+      ],
+      "description": "A flags type: a mask of bits, zero legal."
+    },
+    {
+      "name": "Sample",
+      "entry": "object",
+      "parent": "Located",
+      "members": [
+        {
+          "name": "zoom",
+          "type": "nullable<int32>",
+          "position": 3,
+          "order": 1
+        },
+        {
+          "name": "note",
+          "type": "nullable<string>",
+          "position": 4
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "position": 5
+        }
+      ]
+    },
+    {
+      "name": "Shape",
+      "entry": "union",
+      "cases": [
+        {
+          "id": "circle",
+          "type": "Circle",
+          "tag": 0
+        },
+        {
+          "id": "square",
+          "type": "Square",
+          "tag": 1
+        }
+      ],
+      "description": "A union of two object types."
+    },
+    {
+      "name": "Square",
+      "entry": "object",
+      "parent": "Shape",
+      "members": [
+        {
+          "name": "side",
+          "type": "int32",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Stamp",
+      "entry": "object",
+      "abstract": true,
+      "members": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "position": 0,
+          "order": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "position": 1
+        }
+      ],
+      "description": "The root of a three-level hierarchy: a type that is named as a parent is abstract."
+    },
+    {
+      "name": "Started",
+      "entry": "object",
+      "parent": "Event",
+      "members": [
+        {
+          "name": "plan",
+          "type": "string",
+          "position": 2
+        }
+      ]
+    },
+    {
+      "name": "Stopped",
+      "entry": "object",
+      "parent": "Event",
+      "members": [
+        {
+          "name": "reason",
+          "type": "nullable<string>",
+          "position": 2
+        }
+      ]
+    },
+    {
+      "name": "Survey",
+      "entry": "object",
+      "parent": "SurveyOutput",
+      "members": [
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "position": 1
+        },
+        {
+          "name": "owner",
+          "type": "nullable<uuid>",
+          "position": 2
+        },
+        {
+          "name": "shape",
+          "type": "nullable<Shape>",
+          "position": 3
+        },
+        {
+          "name": "status",
+          "type": "SurveyStatus",
+          "position": 4
+        },
+        {
+          "name": "tags",
+          "type": "list<string>",
+          "position": 5
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "position": 6
+        }
+      ],
+      "description": "A record type: a case of the union that the record hub answers with."
+    },
+    {
+      "name": "SurveyDelete",
+      "entry": "object",
+      "parent": "SurveyInput",
+      "members": []
+    },
+    {
+      "name": "SurveyDeleted",
+      "entry": "object",
+      "parent": "SurveyOutput",
+      "members": []
+    },
+    {
+      "name": "SurveyInput",
+      "entry": "union",
+      "cases": [
+        {
+          "id": "surveyDelete",
+          "type": "SurveyDelete",
+          "tag": 0
+        },
+        {
+          "id": "surveyPatch",
+          "type": "SurveyPatch",
+          "tag": 1
+        }
+      ],
+      "description": "What a client sends on the record hub: a patch or the end of the record."
+    },
+    {
+      "name": "SurveyOutput",
+      "entry": "union",
+      "members": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "position": 0,
+          "order": 0
+        }
+      ],
+      "cases": [
+        {
+          "id": "survey",
+          "type": "Survey",
+          "tag": 0
+        },
+        {
+          "id": "surveyDeleted",
+          "type": "SurveyDeleted",
+          "tag": 1
+        }
+      ],
+      "description": "What the server sends on the record hub: the record, then every change, then the end. It is the root of the record type and declares its id."
+    },
+    {
+      "name": "SurveyPatch",
+      "entry": "object",
+      "parent": "SurveyInput",
+      "members": [
+        {
+          "name": "status",
+          "type": "nullable<SurveyStatus>",
+          "position": 0
+        },
+        {
+          "name": "title",
+          "type": "nullable<string>",
+          "position": 1
+        }
+      ],
+      "description": "A partial update: its own type, a case of what a client sends."
+    },
+    {
+      "name": "SurveyStatus",
+      "entry": "enum",
+      "underlying": "int32",
+      "members": [
+        {
+          "name": "draft",
+          "value": 0
+        },
+        {
+          "name": "active",
+          "value": 1
+        },
+        {
+          "name": "closed",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "Tick",
+      "entry": "object",
+      "members": [
+        {
+          "name": "count",
+          "type": "int64",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Tree",
+      "entry": "object",
+      "members": [
+        {
+          "name": "children",
+          "type": "Page<Tree>",
+          "position": 0
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "position": 1
+        }
+      ],
+      "description": "Recursion through a generic: the empty list is a finite value."
+    },
+    {
+      "name": "Uses",
+      "entry": "object",
+      "members": [
+        {
+          "name": "amounts",
+          "type": "map<uuid,decimal128>",
+          "position": 0
+        },
+        {
+          "name": "chain",
+          "type": "Chain<int32>",
+          "position": 1
+        },
+        {
+          "name": "clocks",
+          "type": "list<time>",
+          "position": 2
+        },
+        {
+          "name": "events",
+          "type": "list<Event>",
+          "position": 3
+        },
+        {
+          "name": "letters",
+          "type": "list<Letter>",
+          "position": 4
+        },
+        {
+          "name": "levels",
+          "type": "list<Level>",
+          "position": 5
+        },
+        {
+          "name": "mask",
+          "type": "nullable<Mask64>",
+          "position": 6
+        },
+        {
+          "name": "maybeClock",
+          "type": "nullable<time>",
+          "position": 7
+        },
+        {
+          "name": "maybeDay",
+          "type": "nullable<date>",
+          "position": 8
+        },
+        {
+          "name": "maybeSpan",
+          "type": "nullable<duration>",
+          "position": 9
+        },
+        {
+          "name": "permissions",
+          "type": "list<Permission>",
+          "position": 10
+        },
+        {
+          "name": "prices",
+          "type": "Page<decimal128>",
+          "position": 11
+        },
+        {
+          "name": "shapes",
+          "type": "map<Shape>",
+          "position": 12
+        },
+        {
+          "name": "spans",
+          "type": "map<uuid,duration>",
+          "position": 13
+        },
+        {
+          "name": "trees",
+          "type": "list<Tree>",
+          "position": 14
+        }
+      ],
+      "description": "Enums, flags, unions, dates, durations and decimals as list and map elements and as generic arguments."
+    }
+  ],
+  "services": [
+    {
+      "id": "atlas",
+      "pattern": "api",
+      "mount": "atlas/.well-known/atlas",
+      "security": {
+        "roles": [
+          "Reader",
+          "Editor"
+        ]
+      },
+      "hubs": [
+        {
+          "id": "field-notes",
+          "pattern": "notes",
+          "security": {
+            "roles": []
+          },
+          "description": "Notes: unary, streaming and duplex calls under one path.",
+          "operations": [
+            {
+              "name": "Get",
+              "pattern": "get/{id}",
+              "shape": "unary",
+              "method": "GET",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "response": "Note",
+              "problems": [
+                401,
+                404
+              ],
+              "summary": "One note by id."
+            },
+            {
+              "name": "Put",
+              "pattern": "",
+              "shape": "unary",
+              "method": "POST",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [],
+              "request": "Note",
+              "response": "Note",
+              "problems": [
+                400,
+                401,
+                409,
+                422
+              ]
+            },
+            {
+              "name": "Remove",
+              "pattern": "remove/{id}",
+              "shape": "unary",
+              "method": "DELETE",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "response": "Empty",
+              "problems": [
+                401,
+                403,
+                404
+              ]
+            },
+            {
+              "name": "Revise",
+              "pattern": "revise/{id}",
+              "shape": "unary",
+              "method": "PATCH",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "SurveyPatch",
+              "response": "Note",
+              "problems": [
+                400,
+                404,
+                409
+              ]
+            },
+            {
+              "name": "Watch",
+              "pattern": "watch/{id}",
+              "shape": "server-stream",
+              "method": "POST",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "Empty",
+              "response": "Tick",
+              "problems": [
+                401,
+                404,
+                429
+              ]
+            },
+            {
+              "name": "Upload",
+              "pattern": "upload",
+              "shape": "client-stream",
+              "method": "POST",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [],
+              "request": "Tick",
+              "response": "Empty",
+              "problems": [
+                400,
+                413
+              ]
+            },
+            {
+              "name": "Chat",
+              "pattern": "chat/{id}",
+              "shape": "duplex",
+              "method": "GET",
+              "transports": [
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "Note",
+              "response": "Note",
+              "problems": [
+                401,
+                404
+              ]
+            },
+            {
+              "name": "Notify",
+              "pattern": "notify",
+              "shape": "push",
+              "method": "GET",
+              "transports": [
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [],
+              "request": "Empty",
+              "response": "Tick",
+              "problems": [
+                401
+              ]
+            },
+            {
+              "name": "ByLevel",
+              "pattern": "level/{level}",
+              "shape": "unary",
+              "method": "GET",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "level",
+                  "type": "Level"
+                }
+              ],
+              "response": "Page<Note>",
+              "problems": [
+                400
+              ]
+            },
+            {
+              "name": "ByIndex",
+              "pattern": "at/{index}/{day}",
+              "shape": "unary",
+              "method": "GET",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "index",
+                  "type": "int32"
+                },
+                {
+                  "name": "day",
+                  "type": "date"
+                }
+              ],
+              "response": "Note",
+              "problems": [
+                404
+              ]
+            }
+          ]
+        },
+        {
+          "id": "surveys",
+          "pattern": "surveys",
+          "record": {
+            "type": "Survey",
+            "patch": "SurveyPatch"
+          },
+          "operations": [
+            {
+              "name": "Open",
+              "pattern": "open/{id}",
+              "shape": "duplex",
+              "method": "GET",
+              "transports": [
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "SurveyInput",
+              "response": "SurveyOutput",
+              "problems": [
+                401,
+                403,
+                404
+              ],
+              "summary": "Open, update and delete a record."
+            },
+            {
+              "name": "List",
+              "pattern": "list",
+              "shape": "unary",
+              "method": "POST",
+              "transports": [
+                "rest",
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [],
+              "request": "Empty",
+              "response": "Page<Survey>",
+              "problems": [
+                400,
+                401
+              ]
+            }
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "name": "Ping",
+          "pattern": "",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [],
+          "response": "string",
+          "problems": []
+        },
+        {
+          "name": "Health",
+          "pattern": "health",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [],
+          "response": "boolean",
+          "problems": [
+            503
+          ]
+        },
+        {
+          "name": "Echo",
+          "pattern": "echo",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "request": "json",
+          "response": "json",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "Everything",
+          "pattern": "everything",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "request": "Everything",
+          "response": "Everything",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "Mixed",
+          "pattern": "mixed",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [],
+          "request": "Containers",
+          "response": "Box",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "NextId",
+          "pattern": "next-id",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "uuid",
+          "problems": []
+        },
+        {
+          "name": "Measure",
+          "pattern": "measure",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "request": "Money",
+          "response": "Moments",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "Lookup",
+          "pattern": "lookup",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "request": "Ids",
+          "response": "Ids",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "Tree",
+          "pattern": "tree",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "request": "Shape",
+          "response": "Sample",
+          "problems": [
+            404
+          ]
+        },
+        {
+          "name": "Old",
+          "pattern": "old",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [],
+          "response": "string",
+          "problems": [],
+          "obsolete": "Use Health."
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "operations": [
+        {
+          "name": "Convert",
+          "pattern": "convert/{amount}",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [
+            {
+              "name": "amount",
+              "type": "int64"
+            }
+          ],
+          "response": "string",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "Flags",
+          "pattern": "flags/{mask}",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [
+            {
+              "name": "mask",
+              "type": "Permission"
+            }
+          ],
+          "response": "string",
+          "problems": [
+            400
+          ]
+        }
+      ],
+      "hubs": []
+    }
+  ]
+}

@@ -359,6 +359,282 @@ Status: **assumed**.
   needs the owner's decision on the element kinds (a set of strings, of uuids). If flipped to (b): a new row in
   `spec/slots.json`, rules and vectors, and the generator contract of OT-WIRE-408 names the set type.
 
+## P31. `format` and `info.version`: two versions, two fields (work package C0, round 2)
+
+Status: **assumed** (the owner's round-2 decision, adopted default, reversible).
+
+- **State.** The first draft used one top-level `version` for two things: the version of the document format
+  (OT-CAT-002: a reader refuses another major and a higher minor) and the API's own version (section 11, the hello of
+  D14, OpenAPI `info.version`). The first API that published a minor `"1.1"` would have been refused by every
+  reader, and an OpenAPI emitter had no API version to write. The pre-specification producer writes `"1.0"` in a
+  top-level `version` (the brief of C0 said 3; no 3 exists in the producer); there it is the API version.
+- **Decision.** `format` (top level, `"1.0"` for this specification, OT-CAT-002) is the document format and changes
+  only when `catalog.md` does. `info.version` is the API's `"<major>.<minor>"` (OT-CAT-003, OT-CAT-100). A minor API
+  version never changes `format`. The old top-level `version` is an unknown key and refused. The label collision of
+  the first draft is gone.
+- **Evidence.** `rich.catalog.json` is format `1.0` at API version `3.2` and conforms; the test
+  `AnApiVersionMovesWithoutTheFormatMoving`; refusals `unsupported-format.*`, `schema.api-version-is-not-major-minor`,
+  `schema.missing-api-version`, `schema.legacy-version-key`.
+- **If flipped.** Back to one field: the schema, the three fixtures, `CatalogChecker`, OT-CAT-002, 003 and 100 and
+  the findings (A13) change, and an API minor refuses at every reader that implements an older format minor.
+
+## P32. `serializers`, `defaultSerializer` and the per-operation `serializers` are legacy
+
+Status: **assumed** (follows design lock D10).
+
+- **State.** The pre-specification catalog declares two serializers (`msgpack`, `json` with their media types),
+  a `defaultSerializer` that must be `msgpack`, and a `serializers` list on every operation. All 267 operations of
+  the real catalog list the same two, and the validator accepts no other.
+- **Evidence.** D10: no serializer choice exists and nothing is configurable; `protocol.md` section 3 and the
+  design note fix the media types as envelope constants. A list that has one possible value carries no
+  information, and a key a catalog may set is a configuration point.
+- **Options.** (a) Absent from the format, and refused where present (OT-CAT-001). (b) Kept as constants.
+- **Recommendation and default.** (a).
+- **If flipped.** To (b): `serializers` returns to the root and to every operation as a closed constant
+  (`["msgpack","json"]`), `catalog.schema.json` and the fixtures gain it, and the producer's output stays as it
+  is.
+
+## P33. Fields the format does not carry
+
+Status: **assumed**.
+
+- **State.** The pre-specification catalog writes: `nullable` on every member, parameter and type parameter
+  (equal to the nullability of the type expression in all 2,926 members and every parameter); `initiator` on
+  every operation (always `client`; the shape `push` is the server-initiated one); `signature` on a generic;
+  `typeParams` as objects; `format` and `offset` on date and time kinds, `format` on strings; `obsolete` as a
+  boolean beside `obsoleteMessage`; a required `description` (a copy of the name in 798 of 802 types and every
+  member); an operation `displayName` (245 of 267 are free text) from which the generated method name is derived.
+- **Options.** (a) Drop each: the type expression carries nullability (`nullable<T>`); the shape decides the
+  initiator; the name and `parameters` decide a signature; a form is the slot table's (`protocol.md` 4.1: the
+  catalog names a kind and never a form); one optional `obsolete` message says both; `description` is optional;
+  an operation has an explicit `name` (an identifier). (b) Keep any of them, which gives a second place for a fact
+  and a rule that they agree (the pre-specification validator has that rule four times).
+- **Recommendation and default.** (a) (OT-CAT-020, section 7, section 10).
+- **If flipped.** Per field: a key returns to the schema, a rule says it equals what it duplicates, and every
+  fixture and refusal that has the key changes.
+
+## P34. Interfaces, `implements`, type-parameter constraints and aliases are not in the catalog
+
+Status: **assumed**.
+
+- **State.** The pre-specification catalog has `interface` entries (3), `implements` (7 types), and constraints
+  on type parameters (`number`, `class`, `enum`, a reference); all 8 generic templates constrain their one
+  parameter to an enum. An alias entry does not exist.
+- **Evidence.** None of these is a wire fact: positions and forms never depend on an interface or a bound
+  (OT-WIRE-522), D10 puts only contract types on the wire, and a second name for a type would be a second form.
+- **Options.** (a) None of them. A C# source may keep its interfaces and bounds; they are not generated into other
+  languages. (b) Interfaces and constraints as optional entries and fields, checked by the cross rules the
+  pre-specification validator has (about 25 rules).
+- **Recommendation and default.** (a).
+- **If flipped.** To (b): `interface` becomes a fourth entry kind with its own rules, `implements` and
+  `constraint` return, and generators emit interfaces and bounds in every language.
+
+## P35. A closed generic has no entry; a `parent` may be a closed generic
+
+Status: **assumed**.
+
+- **State.** A generic is a template (`parameters`) and a closed use is a type expression (`Page<int32>`).
+  OT-WIRE-522 writes a closed generic as the object it denotes with the positions of the template.
+- **Options.** (a) No entry per closed use; a generator derives one type per distinct closed expression; a
+  `parent` is a type expression, so a base may be a closed generic and D17's levels stay (a flattened base would
+  lose its level). (b) An entry per closed use, which duplicates a template once per argument list.
+- **Recommendation and default.** (a). Closing a template must not break a rule of its members (nested nullable,
+  `nullable<json>`: OT-CAT-022, 051).
+- **If flipped.** To (b): `types` gains a `closed` entry kind and every use names it; the real catalog's 18
+  uses become entries.
+- **Round 4 (NB6).** The finite-value pass memoises per closed use, skips a template whose closure was already refused, and has one work
+  budget of 100,000 closed uses for the whole catalog (`generic-instantiation-limit` once, at the pointer where it ran out). A branching chain of
+  thirty templates ends in 0.7 s and 54 MB; the tests count work units instead of time.
+- **Round 2 (B2, B8).** A template may name itself, directly or through others, only with its own parameters bare and
+  in order (regular recursion); any other recursion (`Node<T>` naming `Node<list<T>>`) is `non-regular-generic`,
+  because a generator that derives one closed type per distinct closed expression would never end (the first draft's
+  checker did not either). Every check that closes a template stops after 512 closed uses or 1,024 parts
+  (`generic-instantiation-limit`). The finite-value rule closes generics before it looks at required members, so a
+  tree whose children are a generic page is valid. If flipped to allowing growth: no checker or generator can
+  terminate on the inputs, so a bound is the only alternative.
+
+## P36. `transports`: explicit, D1 read as "client-initiated", the client channel is protocol (round 2)
+
+Status: **assumed**; **needs one owner line**.
+
+- **State.** Every operation lists its transports. The real catalog lists `rest` for 118 unary operations that are not
+  in a hub and the session pair for the 149 others; no hub operation lists `rest`. D1 says every non-duplex operation
+  is also exposed as REST. `plan.md` 3.6 and 3.7 make a hub's per-connection client channel the carrier of
+  server-to-client calls: opened once, a second open is 409, and over REST it answers 405 (each REST request gets its
+  own hub instance).
+- **Decision (option d of the review).** The catalog is strict on D1 for client-initiated operations: a unary, a
+  server-stream or a client-stream operation lists `rest`; a duplex operation never does; a hub operation lists the
+  session pair; an operation on the session pair needs the service `mount`. A server-to-client call is a `push`
+  operation of the hub (session pair, no `rest`, server-initiated). The client channel itself is protocol
+  (`protocol.md` section 6) and not an operation: `client` is a reserved hub operation pattern
+  (`reserved-pattern`). No exemption keyed on a name.
+- **For the owner.** The adopted reading is "D1 means client-initiated operations", which covers `push` (a `push` is
+  never REST-exposed). The text of D1 says "every non-duplex operation"; please confirm the reading.
+- **Evidence.** `invalid-transports.*`, `reserved-pattern.client`, `invalid-transports.push-listing-rest`; the real
+  catalog breaks D1 125 times (A4) and uses the reserved pattern once (A14).
+- **If flipped.** To an exemption by name (option b): OT-CAT-061 names an operation `Client` of shape `server-stream`
+  and the catalog carries the channel. To deriving the transports (option c): the field leaves the schema and a
+  service-level REST-only operation needs another way to be said.
+
+## P37. Problem statuses, path-parameter kinds, composed-path uniqueness
+
+Status: **assumed**.
+
+- **State.** `plan.md` 8 fixes a status vocabulary; the real catalog declares 501 and 502 once each. The
+  pre-specification spec limits parameters to the path but gives no list of types; `design.md` 6.3 says a path
+  parameter uses the slot text forms and that decimals never appear. The producer rejects two operations on one
+  composed path.
+- **Options and defaults.** (a) `problems` is a unique list from 400, 401, 403, 404, 409, 413, 422, 429, 503
+  (405 and 500 are implied); a path parameter is an integer kind, `boolean`, `string`, `uuid`, `date`, `time`,
+  `datetime` or an enum; the composed path of an operation is unique in the catalog (the session addresses an
+  operation by path alone, so `GET` and `DELETE` on one path would collide there). (b) A wider vocabulary,
+  floats and durations in a path, or uniqueness by method and path.
+- **If flipped.** The schema enum of `problems`, OT-CAT-062 and 070, the refusals `invalid-parameter-type.*`,
+  `duplicate-path` and `schema.problem-status-outside-the-vocabulary`.
+
+## P38. The record hub (`protocol.md` section 9 is still an outline) (round 2)
+
+Status: **assumed**; **owner conflict noted**.
+
+- **State.** D7 puts the abstract record with a `Guid` id and bidirectional streamed updates in scope; O4 and D19 give a
+  partial update its own patch type. `plan.md` 3.9 proposes `kind: "record"` with `recordType` and a `RecordOpen`
+  first frame (create with a null id) that the owner has not ruled on; the first draft carried that frame in `rich`.
+- **Decision.** The hub carries `record: { type, patch }`. `type` is a concrete, non-generic object type whose root
+  ancestor declares `id` of type `uuid`; `patch` is a concrete, non-generic object type that differs from `type`
+  (D19: never a partly filled record). The hub has an operation named `Open` of shape `duplex` with exactly one path
+  parameter, `id` of type `uuid` (the owner's ruling 8: `HandleAsync(id, updates)`), whose `request` is the patch type or
+  a union with a case of it and whose `response` is the record type or a union with a case of it. The frame that creates a
+  record with a null id is removed from `rich` until the owner rules on it; the rest of the frames stays for section 9.
+- **Conflict for the owner.** Ruling 8 says the id type follows the record's key type; D7 says the id is a `uuid`. The
+  catalog follows D7 (a non-nullable `uuid`); a record keyed by another type would need the rulings reconciled.
+- **Evidence.** `invalid-record-type.patch-is-the-record-type`, `invalid-record-operation.*`, `rich.catalog.json`.
+- **If flipped.** The frame types become built-in catalog types (a `RecordOpen` and a union of frames) and OT-CAT-080
+  checks `Open` against them; or the key type becomes a parameter of the hub.
+
+## P39. `push` is in the shape list, `datagram` is not
+
+Status: **assumed**.
+
+- **State.** `protocol.md` section 5 lists unary, server stream, client stream, duplex, push and datagram. The real
+  catalog has no `push` operation; the pre-specification validator accepts the shape. `plan.md` 5 says datagram is
+  "defined but optional: a peer advertises the capability" and 13 adds "a capability flag for datagram" to the catalog.
+- **Options.** (a) `push` stays (a closed list that the producer already knows, with the rules of the other
+  streams); `datagram` is a session capability negotiated at the hello, not a catalog fact. (b) Drop `push` until an
+  operation needs it. (c) Add `datagram` as a shape.
+- **Recommendation and default.** (a).
+- **If flipped.** (b): `push` leaves the schema enum and OT-CAT-060 and 061. (c): a shape and a transports rule.
+
+## P40. Two spellings of a type expression are refused
+
+Status: **assumed**.
+
+- **State.** The grammar of `vectors/README.md` and the reference parser of `tools/VectorGen` accept `map<string,V>`
+  (read as `map<V>`) and `nullable<json>`.
+- **Options.** (a) Refuse both in a catalog: `map<string,V>` is a second text for one slot (`non-canonical-type-expression`),
+  `nullable<json>` is a second form of null (`redundant-nullable`, OT-WIRE-007 gives `json` its own null). (b) Accept
+  both and normalise.
+- **Recommendation and default.** (a): one text per type, as D4 says of the wire.
+- **If flipped.** (b): two codes and four refusals go, and a generator normalises before it compares expressions.
+
+## P41. Enum values are JSON integers; `underlying` is explicit; catalog numbers are canonical integers
+
+Status: **assumed**.
+
+- **State.** The stand-in fixture writes an enum value as text (`"value": "5"`, so that 128-bit values fit), and
+  both runtimes read it so. The pre-specification catalog writes integers (883) and text (10, in one enum), with no
+  `underlying`.
+- **Options.** (a) A JSON integer, never text (D12: only text and dates are text), the underlying kind explicit
+  and one of the eight integer kinds a C# enum can have (`int8` to `int64`, `uint8` to `uint64`); every number in
+  a catalog is an integer in canonical text, and a reader needs a lossless number parser. (b) Text for every
+  value. (c) A default `underlying` of `int32`.
+- **Recommendation and default.** (a). The runtimes keep reading the stand-in until their adapters take
+  `conformance/catalog/objects.catalog.json`, which `tools/CatalogCheck` proves is the same data (follow-up issues in
+  both runtime repositories).
+- **If flipped.** To (b): `value` is a string in the schema and the 128-bit kinds could be underlying kinds.
+  To (c): `underlying` becomes optional with a stated default, which is a default value in a catalog.
+- **Round 2 (P41, N6, N14).** `-0` is refused (an integer in canonical text is `0` or `-?[1-9][0-9]*`). A reader
+  MUST parse integers losslessly, never through a double: Dart's `jsonDecode` turns an integer above 2^63 - 1 into a
+  double, so `Mask64.all` (18446744073709551615) and `Mask64.high` (9223372036854775808) are required test values of
+  every generator that reads a catalog. `CatalogCheck` proves it with `IntegersAbove2Pow53AreReadLosslessly` (2^53 and
+  2^53 + 1 are two values; 2^64 is out of range).
+
+## P42. A union is the abstract base, and a parent is abstract (round 2, B6 and B7)
+
+Status: **assumed** (the owner's round-2 decision).
+
+- **State.** The S2 generator (`OpenTransport.NET`, branch `wp/s2-generator`) builds a union as the abstract base record
+  with `[KnownType]` cases deriving from it, refuses a contract record that is neither sealed nor an abstract union base
+  (`OTS0015`), and its fixtures mark `Root` and `Mid` abstract. The first draft needed a `union` entry and an abstract
+  `object` entry that both wanted the C# name, and let a concrete type be a parent, so a slot of the base type that held a
+  subtype dropped its members.
+- **Decision.** A union entry IS the abstract base: one entry with one name, optional `members` (the first level of every
+  case) and `cases`. Every case type has the union in its parent chain, whether or not the union has members
+  (`union-case-not-derived`: `slots.json` says a C# abstract base with `[KnownType]` cases and a Dart sealed class with
+  subclasses, and S2 refuses any other case); every concrete type that has a union in its chain is one of its cases
+  (`union-subtype-not-case`); a type is a case of at most one union (`case-of-two-unions`). The record-hub frames of `rich` are
+  one union per direction with distinct case types, and `Survey`, `SurveyPatch`, `Circle` and `Square` derive from their unions
+  (round 3, NB1). A type
+  named as a `parent` is abstract (`parent-not-abstract`); a case type is concrete, so it is never a parent. A slot names
+  a union, never an abstract object (`abstract-type-used`). `rich` and `objects.catalog.json` (written by `VectorGen`) mark
+  `Stamp`, `Located`, `Root` and `Mid` abstract; the stand-in fixture needs no key (the parity check derives it).
+- **Round 4 (NB9).** S2 (`TypeWalker`) derives a case id from the case type's name with the first letter lowered, so the catalog's case id
+  MUST be exactly that (`case-id-not-type-name`, OT-CAT-040). `rich`'s `SurveyOutput` is `survey` (tag 0) and `surveyDeleted` (tag 1), which
+  is what S2 produces by hand: `Survey` and `SurveyDeleted` lowered, ranked by UTF-8 bytes. If flipped: a case-id attribute in S2.
+- **Evidence.** `parent-not-abstract.*`, `union-case-not-derived`, `invalid-position.union-base-members`, the union `Event`
+  of `rich`, `AUnionThatIsTheBaseOfItsCasesCarriesTheMembersEveryCaseStartsWith`; the real catalog has 2 subtypes with a
+  concrete parent (A15).
+- **If flipped.** To cases that need not derive (interfaces or wrappers in the generators): every generator guesses, and S2 can
+  never produce the catalog. To concrete parents: a client generator must emit non-sealed records and a slot would need a rule for the
+  subtype's members, which a positional array cannot carry.
+
+## P43. Names: case folding, reserved core names, one namespace for generated names (round 2, B9 and B13)
+
+Status: **assumed**.
+
+- **State.** Enum members `read` and `Read`, types `Foo` and `FOO`, and operations `Ping` and `PING` collapse into one
+  identifier or one file in C# and Dart. Two services with a hub `notes` produce one `NotesHubClient`; a type `NotesClient`
+  collides with the client of the service `notes`; a type `List` or `Map` shadows a core type in generated code.
+- **Decision.** Type names, the member names of one enum and the operation names of one scope are unique under ASCII case
+  folding (`name-case-collision`); the type names and the generated client names (`Pascal(id)` + `Client`, `Pascal(hub id)` +
+  `HubClient`) are one namespace (`generated-name-collision`); a closed list of 71 names is refused as a type name
+  (`reserved-type-name`, OT-CAT-091): every capitalised identifier of the C# and Dart columns of `slots.json` plus the attribute,
+  package and runtime names the generators import; a test fails when `slots.json` gains a name that is not on the list (round 3,
+  NB4). A member whose identifier is one the language defines on every object (`toString`, `hashCode`, `runtimeType`,
+  `noSuchMethod`, `copyWith`, `equals`, `getHashCode`, `getType`, `memberwiseClone`, `finalize`, `equalityContract`,
+  `deconstruct`, `printMembers`, `referenceEquals`), a member named as its type in another first-letter case (CS0542), and a Dart
+  enum member `values`, `index`, `name`, `hashCode`, `toString`, `runtimeType` or `noSuchMethod` are refused
+  (`reserved-member-name`, `member-named-as-its-type`, OT-CAT-092). **Wire member names are exempt:** they compare exactly
+  (OT-WIRE-526), a generator changes the first letter only (section 10), and the accepted diagnostics case
+  `names-by-bytes-not-by-case` holds `aB` and `ab` (`AB` and `Ab` after PascalCase). The generator diagnostics file predates
+  OT-CAT-092; its one accepted case with a member `a` in a type `A` now names the type `Sparse` (`VectorGen`; no wire byte changes),
+  and the repository check applies every rule of the catalog to every accepted case, with no exemption (round 4).
+- **Round 4 (NB7, NB8).** `Pascal(s)` and the escape rule are back in section 10: a generator changes the first letter only, and a wire
+  name that is a C# keyword is written with `@` where it is an identifier. Dart has no escape, so the reserved words of Dart (the
+  language specification, with `await` and `yield`) are refused as wire member names, enum member names and path parameter names and,
+  with the first letter lowered, as operation names; `Function`, the one built-in identifier of Dart written with a capital, is refused
+  as a type name (`reserved-word`, OT-CAT-093; both keyword lists with their sources are in `catalog.md`). A member named like a
+  type parameter of its type (`t` in `Box<T>`, CS0102), an operation named like an `Object` member, and an operation named like its own
+  generated client (CS0542) are refused (OT-CAT-092). The real catalog has 5 reserved words and 3 enum members `Name` (A16, A17).
+- **If flipped.** Generators alias or qualify instead (each its own convention, which two readers of one catalog would
+  not share); or wire names fold too, which removes `names-by-bytes-not-by-case` and changes OT-WIRE-523.
+
+## P44. Routes, methods and mounts (round 2, B3, B4 and B11)
+
+Status: **assumed**.
+
+- **Decision.** Composed paths compare as route templates (`x/{id}` and `x/{noteId}` are one route: `duplicate-path`);
+  literals compare ordinally and a path that differs only in ASCII case is refused (`path-case-collision`), because a server
+  or proxy that folds case would take them for one route; a path names a parameter once (`duplicate-path-parameter`); an
+  operation that lists `rest` and carries a request (a stream) uses `POST` or `PATCH`, never the body-less `GET` or
+  `DELETE` (`invalid-method`; the `Watch` operation of `rich` is `POST`); a mount is unique, no mount is another's `-ws`
+  route, and no mount or `-ws` route is a REST path, all compared without regard to case (`duplicate-mount`); the composed route
+  `<hub path>/client` and every route below it are reserved against every operation and every other hub root, in any case
+  (`reserved-pattern`); a `push` is declared in a hub only (`push-outside-hub`) (round 3, NB3). Round 4 (NB5): every route comparison (reserved routes, hub roots, duplicate paths, case collisions, mounts) runs through one
+  normaliser, `RouteKey` (`{name}` becomes `{}`, then case folding where the rule says so), so a path parameter in a hub or service pattern
+  cannot hide a collision; a property test prefixes every route of every refusal case with a parameter and requires the same route codes.
+- **If flipped.** Raw-text path comparison and shared mounts are the first draft; a REST stream would need a body-less
+  request form, which `protocol.md` section 7 does not have.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -392,6 +668,14 @@ the rules and vectors, and a different answer is a known edit.
 
 - **P29, uuid keys in a `map`.** May a `map` have `uuid` keys, as the `uuid` kind on each wire, ascending by the 16 bytes? Default: yes, `string` or `uuid` only (OT-WIRE-511, 513, 514). If flipped: see P29.
 - **P30, a set collection.** Is there a `set` wire kind? Default: no; generated DTOs hold `IReadOnlyList<T>` and unmodifiable lists. If flipped: a new row, rules and vectors (P30).
+
+- **P31 to P44, the catalog format (work package C0, round 2 included).** `format` `"1.0"` and `info.version` are two fields (the producer's own version is `"1.0"`, not 3); a union is the abstract base and a parent is abstract; case-folded and reserved names are refused; routes compare as templates;
+  no serializer fields; the redundant and derivable fields of the pre-specification catalog are dropped;
+  interfaces, `implements`, constraints and aliases are not catalogued; a closed generic is an expression, not an
+  entry; `transports` explicit with D1 enforced; a closed problem-status vocabulary and path-parameter kinds;
+  `record: { type, patch }` on a record hub with an `Open` duplex operation; `push` stays and `datagram` is not
+  catalogued; `map<string,V>` and `nullable<json>` are refused; enum values are JSON integers with an explicit
+  `underlying`. Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 

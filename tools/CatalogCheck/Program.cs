@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using CatalogCheck;
+
+// Checks the catalog format of spec/catalog.md.
+//   dotnet run --project tools/CatalogCheck [-- <repo root>]
+//       the repository check: the schema, every fixture, every refusal case, the generator diagnostics and
+//       the fixture of the object vectors. Exit 0 clean, 1 findings, 2 usage.
+//   dotnet run --project tools/CatalogCheck -- file <catalog.json> [--schema <path>] [--summary]
+//       the findings of one catalog (the real catalog of a product, for example). Exit 0 clean, 1 findings.
+if (args.Length > 0 && args[0] == "file")
+{
+    return CheckFile(args);
+}
+
+var root = args.Length > 0 ? args[0] : CatalogFiles.FindRoot(Directory.GetCurrentDirectory());
+if (root is null || !File.Exists(Path.Combine(root, "spec", "catalog.md")))
+{
+    Console.Error.WriteLine(
+        "usage: CatalogCheck [<repo root>] | file <catalog.json> [--schema <path>] [--summary]"
+    );
+    return 2;
+}
+
+var problems = RepositoryCheck.Run(CatalogFiles.Load(root));
+foreach (var problem in problems)
+{
+    Console.WriteLine(problem);
+}
+
+Console.WriteLine(
+    problems.Count == 0 ? "catalog-check: ok" : $"catalog-check: {problems.Count} finding(s)"
+);
+return problems.Count == 0 ? 0 : 1;
+
+static int CheckFile(string[] args)
+{
+    var path = args.Length > 1 ? args[1] : null;
+    var schemaIndex = Array.IndexOf(args, "--schema");
+    var schemaPath =
+        schemaIndex >= 0 && schemaIndex + 1 < args.Length ? args[schemaIndex + 1] : null;
+    if (schemaPath is null)
+    {
+        var found = CatalogFiles.FindRoot(Directory.GetCurrentDirectory());
+        schemaPath = found is null ? null : Path.Combine(found, "spec", "catalog.schema.json");
+    }
+
+    if (path is null || schemaPath is null || !File.Exists(path) || !File.Exists(schemaPath))
+    {
+        Console.Error.WriteLine(
+            "usage: CatalogCheck file <catalog.json> [--schema <path>] [--summary]"
+        );
+        return 2;
+    }
+
+    var findings = new CatalogChecker(File.ReadAllText(schemaPath)).Check(File.ReadAllText(path));
+    if (args.Contains("--summary"))
+    {
+        foreach (
+            var group in findings
+                .GroupBy(f => f.Code)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key, StringComparer.Ordinal)
+        )
+        {
+            Console.WriteLine($"{group.Count(), 8}  {group.Key}");
+        }
+    }
+    else
+    {
+        foreach (var finding in findings)
+        {
+            Console.WriteLine(finding);
+        }
+    }
+
+    Console.WriteLine(
+        findings.Count == 0 ? "catalog-check: ok" : $"catalog-check: {findings.Count} finding(s)"
+    );
+    return findings.Count == 0 ? 0 : 1;
+}

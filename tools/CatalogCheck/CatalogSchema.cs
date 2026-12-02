@@ -1,0 +1,349 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Json.Schema;
+
+namespace CatalogCheck;
+
+/// <summary>
+/// Validates a catalog against <c>spec/catalog.schema.json</c> and turns each fault into a catalog code
+/// (the schema definition that failed names the code), and lints the schema itself.
+/// </summary>
+internal sealed class CatalogSchema
+{
+    private const string DEFS_PREFIX = "#/$defs/";
+
+    /// <summary>The keywords whose failure is a fault of the value itself; the others only report that a child failed.</summary>
+    private static readonly HashSet<string> LeafKeywords = new(StringComparer.Ordinal)
+    {
+        "type",
+        "const",
+        "enum",
+        "pattern",
+        "minimum",
+        "minLength",
+        "maxLength",
+        "minItems",
+        "uniqueItems",
+        "required",
+    };
+
+    /// <summary>
+    /// Failed schema locations and the codes they stand for, with the message ({0} is the value); the first
+    /// match wins, every other failure is <c>schema</c>.
+    /// </summary>
+    private static readonly (string Location, string Code, string Message)[] CodeByLocation =
+    [
+        (
+            "/$defs/typeName/pattern",
+            "invalid-type-name",
+            "the type name '{0}' must match ^[A-Z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/memberName/pattern",
+            "invalid-member-name",
+            "the wire name '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"
+        ),
+        (
+            "/$defs/caseId/pattern",
+            "invalid-case-id",
+            "the case id '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"
+        ),
+        (
+            "/$defs/parameterName/pattern",
+            "invalid-name",
+            "the type parameter '{0}' must match ^[A-Z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/enumMemberName/pattern",
+            "invalid-name",
+            "the enum member name '{0}' must match ^[A-Za-z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/id/pattern",
+            "invalid-name",
+            "the id '{0}' must match ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/operationName/pattern",
+            "invalid-name",
+            "the operation name '{0}' must match ^[A-Z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/pathParameterName/pattern",
+            "invalid-name",
+            "the path parameter name '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/role/pattern",
+            "invalid-name",
+            "the role '{0}' must match ^[A-Za-z][A-Za-z0-9._-]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/objectEntry/properties/parameters/uniqueItems",
+            "duplicate-parameter",
+            "the type parameters are not unique (OT-CAT-022)"
+        ),
+        (
+            "/$defs/member/properties/order/minimum",
+            "negative-order",
+            "the order {0} is negative (OT-WIRE-523)"
+        ),
+        (
+            "/$defs/operation/properties/transports",
+            "invalid-transports",
+            "the transports are not a unique list of rest, websocket and webtransport (OT-CAT-061)"
+        ),
+    ];
+
+    private readonly JsonSchema _schema;
+
+    /// <summary>Compiles the schema text.</summary>
+    public CatalogSchema(string schemaText)
+    {
+        ArgumentNullException.ThrowIfNull(schemaText);
+        _schema = JsonSchema.FromText(
+            schemaText,
+            new BuildOptions { SchemaRegistry = new SchemaRegistry() }
+        );
+    }
+
+    /// <summary>The faults of a catalog document against the schema; empty when it conforms.</summary>
+    public IReadOnlyList<Finding> Validate(JsonElement catalog)
+    {
+        var results = _schema.Evaluate(
+            catalog,
+            new EvaluationOptions { OutputFormat = OutputFormat.List }
+        );
+        var findings = new List<Finding>();
+        if (results.IsValid)
+        {
+            return findings;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var detail in results.Details ?? [])
+        {
+            if (detail.IsValid || detail.Errors is null || IsCondition(detail))
+            {
+                continue;
+            }
+
+            var location = detail.SchemaLocation.ToString();
+            var path = detail.InstanceLocation.ToString();
+            foreach (var (keyword, message) in detail.Errors)
+            {
+                // The false schema of additionalProperties reports the key itself under an empty keyword.
+                var unknownKey = keyword.Length == 0;
+                if (!unknownKey && !LeafKeywords.Contains(keyword))
+                {
+                    continue;
+                }
+
+                var (code, text) = unknownKey
+                    ? ("schema", "this key is not allowed here (OT-CAT-001)")
+                    : Describe(catalog, location + "/" + keyword, path, message);
+                if (seen.Add($"{code}|{path}|{text}"))
+                {
+                    findings.Add(new Finding(code, path, text));
+                }
+            }
+        }
+
+        return
+        [
+            .. findings
+                .OrderBy(f => f.Path, StringComparer.Ordinal)
+                .ThenBy(f => f.Code, StringComparer.Ordinal),
+        ];
+    }
+
+    private static (string Code, string Message) Describe(
+        JsonElement catalog,
+        string schemaLocation,
+        string path,
+        string libraryMessage
+    )
+    {
+        foreach (var (location, code, message) in CodeByLocation)
+        {
+            if (schemaLocation.Contains(location, StringComparison.Ordinal))
+            {
+                return (
+                    code,
+                    message.Replace("{0}", ValueAt(catalog, path), StringComparison.Ordinal)
+                );
+            }
+        }
+
+        return ("schema", libraryMessage);
+    }
+
+    /// <summary>The text of the value at a JSON pointer, or the pointer itself when it does not resolve.</summary>
+    private static string ValueAt(JsonElement root, string pointer)
+    {
+        var current = root;
+        foreach (var segment in pointer.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var key = segment
+                .Replace("~1", "/", StringComparison.Ordinal)
+                .Replace("~0", "~", StringComparison.Ordinal);
+            if (
+                current.ValueKind == JsonValueKind.Object
+                && current.TryGetProperty(key, out var member)
+            )
+            {
+                current = member;
+            }
+            else if (
+                current.ValueKind == JsonValueKind.Array
+                && int.TryParse(key, CultureInfo.InvariantCulture, out var index)
+                && index < current.GetArrayLength()
+            )
+            {
+                current = current[index];
+            }
+            else
+            {
+                return pointer;
+            }
+        }
+
+        return current.ValueKind == JsonValueKind.String
+            ? current.GetString()!
+            : current.GetRawText();
+    }
+
+    /// <summary>Checks the schema itself: valid under the 2020-12 meta-schema, closed, resolved, described.</summary>
+    public static IReadOnlyList<string> Lint(string schemaText)
+    {
+        ArgumentNullException.ThrowIfNull(schemaText);
+        var problems = new List<string>();
+        using var document = JsonDocument.Parse(schemaText);
+        var meta = MetaSchemas.Draft202012.Evaluate(
+            document.RootElement,
+            new EvaluationOptions { OutputFormat = OutputFormat.List }
+        );
+        if (!meta.IsValid)
+        {
+            problems.Add("the schema is not valid under the JSON Schema 2020-12 meta-schema");
+            return problems;
+        }
+
+        var root = JsonNode.Parse(schemaText)!.AsObject();
+        var referenced = new HashSet<string>(StringComparer.Ordinal);
+        Walk(root, "#", root, referenced, problems);
+        foreach (var (name, _) in root["$defs"]!.AsObject().Where(d => !referenced.Contains(d.Key)))
+        {
+            problems.Add($"{DEFS_PREFIX}{name} is defined and never referenced");
+        }
+
+        return problems;
+    }
+
+    /// <summary>A node evaluated only as the condition of an if keyword is not a fault of the document.</summary>
+    private static bool IsCondition(EvaluationResults detail)
+    {
+        var path = detail.EvaluationPath.ToString();
+        return path.Contains("/if/", StringComparison.Ordinal)
+            || path.EndsWith("/if", StringComparison.Ordinal);
+    }
+
+    private static void Walk(
+        JsonNode? node,
+        string path,
+        JsonObject root,
+        HashSet<string> referenced,
+        List<string> problems
+    )
+    {
+        if (node is not JsonObject schema)
+        {
+            return;
+        }
+
+        CheckObject(schema, path, root, referenced, problems);
+        foreach (var (key, value) in schema)
+        {
+            switch (key)
+            {
+                case "properties" or "$defs":
+                    foreach (var (name, child) in value!.AsObject())
+                    {
+                        Walk(child, $"{path}/{key}/{name}", root, referenced, problems);
+                    }
+
+                    break;
+                case "items" or "then" or "else" or "additionalProperties":
+                    Walk(value, $"{path}/{key}", root, referenced, problems);
+                    break;
+                case "allOf" or "anyOf" or "oneOf":
+                    var index = 0;
+                    foreach (var child in value!.AsArray())
+                    {
+                        var number = (index++).ToString(CultureInfo.InvariantCulture);
+                        Walk(child, $"{path}/{key}/{number}", root, referenced, problems);
+                    }
+
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    private static void CheckObject(
+        JsonObject schema,
+        string path,
+        JsonObject root,
+        HashSet<string> referenced,
+        List<string> problems
+    )
+    {
+        var target = (string?)schema["$ref"];
+        if (target is not null)
+        {
+            var name = target.StartsWith(DEFS_PREFIX, StringComparison.Ordinal)
+                ? target[DEFS_PREFIX.Length..]
+                : null;
+            if (name is null || root["$defs"]!.AsObject()[name] is null)
+            {
+                problems.Add($"{path}: $ref '{target}' does not resolve to a $defs entry");
+            }
+            else
+            {
+                referenced.Add(name);
+            }
+        }
+
+        var closedShell = schema["allOf"] is not null;
+        if (
+            schema["properties"] is not null
+            && !closedShell
+            && !(schema["additionalProperties"] is JsonValue value && !value.GetValue<bool>())
+        )
+        {
+            problems.Add(
+                $"{path}: an object schema with properties must set additionalProperties to false"
+            );
+        }
+
+        var isDefinition =
+            path.StartsWith(DEFS_PREFIX, StringComparison.Ordinal)
+            && path.Count(c => c == '/') == 2;
+        var segments = path.Split('/');
+        var isProperty = segments.Length >= 2 && segments[^2] == "properties";
+        var describedByReference = target is not null && isProperty;
+        if (
+            (isDefinition || isProperty || path == "#")
+            && schema["description"] is null
+            && !describedByReference
+        )
+        {
+            problems.Add($"{path}: has no description");
+        }
+    }
+}

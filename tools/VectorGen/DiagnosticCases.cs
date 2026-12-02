@@ -147,9 +147,9 @@ internal static class DiagnosticCases
             "accept.skipped-and-partial-orders",
             Both,
             null,
-            [Obj("A", null, M("z"), M("c", 3), M("b"), M("a", 1))],
+            [Obj("Sparse", null, M("z"), M("c", 3), M("b"), M("a", 1))],
             null,
-            "A"
+            "Sparse"
         ),
         new(
             "accept.same-order-at-different-levels",

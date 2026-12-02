@@ -1,0 +1,607 @@
+# OpenTransport catalog (OpenTransportApi 1.0)
+
+Status: normative text for section 13 of `protocol.md`. The machine-readable form is
+`catalog.schema.json` (JSON Schema 2020-12); the rules a schema cannot express are checked by
+`tools/CatalogCheck`. `conformance/catalog/` holds the neutral fixtures, and
+`conformance/catalog/refusals.json` holds one refused catalog per rule.
+
+The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 2119 and RFC 8174 when,
+and only when, they appear in capitals. Every MUST carries a conformance id `OT-CAT-nnn`. A rule that a
+catalog reader refuses names one code from the closed list in section 12; the vectors of
+`refusals.json` use the same codes.
+
+## 1. What the catalog is
+
+The catalog is the one document that names every type, service, hub and operation of an API. Everything
+that is generated or checked from the API reads it: the server generators (the OpenTransport catalog and
+the OpenAPI 3.2 document come from one model, design lock D2), the C# and Dart client generators, the
+OpenAPI emitter, the schema and route writers of the merge tool, and the drift guard that compares a
+catalog with the last released one.
+
+The catalog names a kind and never describes a form (`protocol.md` 4.1). It has no serializer choice, no
+option, no naming policy and no switch (design lock D10): the form of every kind is fixed by
+`protocol.md` section 4 and `slots.json`, so two readers of one catalog can never disagree about a byte.
+
+A catalog is a JSON document in UTF-8 with no duplicate member name. Every number in it is an integer in
+canonical text (no fraction, no exponent, no leading zero); a reader refuses another number (`schema`). An
+enum value of a 64-bit underlying kind can exceed the safe-integer range of a double (`Mask64` of
+`conformance/catalog/rich.catalog.json` holds 2^63 and 2^64 - 1), so a reader MUST parse every integer
+losslessly, never through a double: Dart's `jsonDecode` turns an integer above 2^63 - 1 into a double, and a
+reader that uses it reads the wrong constants without an error. `-0` is not an integer in canonical text. A catalog is a build artefact, not a wire value, so
+its text is not canonical byte for byte; its content is.
+
+## 2. Document
+
+```json
+{
+  "format": "1.0",
+  "info": { "title": "Example API", "version": "1.0" },
+  "types": [],
+  "services": []
+}
+```
+
+| Key | Rule |
+| --- | --- |
+| `$schema` | optional string, the URI of `catalog.schema.json` |
+| `format` | required, the string `"<major>.<minor>"`: the version of this document format (OT-CAT-002) |
+| `info` | required, `{ "title": <non-empty string>, "version": "<major>.<minor>" }`; `version` is the API's own version (section 11); no other key |
+| `types` | required array of type entries (section 4); may be empty |
+| `services` | required array of services (section 8); may be empty |
+
+- **OT-CAT-001.** A catalog MUST have exactly the keys above. A reader MUST refuse any other key at any
+  level of the document, a missing required key, a value of another JSON type, a repeated key and text that
+  is not JSON (`schema`). It MUST NOT ignore, default or rename anything.
+- **OT-CAT-002.** `format` MUST be `"1.<minor>"` for a catalog of this specification, with `minor` a decimal
+  integer without a leading zero. A reader of this specification MUST refuse another major
+  (`unsupported-format`) and a minor higher than the one it implements (`unsupported-format`). `format`
+  changes only when this specification changes, never when an API changes.
+- **OT-CAT-003.** `info.version` is the API's own version, `"<major>.<minor>"` (`schema` when malformed). It is
+  the version of section 11, the one the hello of a session carries (design lock D14), and the one an OpenAPI
+  emitter writes as `info.version`. The two fields are independent: an API at `3.2` is written in format `1.0`,
+  and an API that adds an operation moves `info.version` and leaves `format` alone.
+
+The producer of a catalog that predates this specification wrote its API version in a top-level `version`
+key, `"1.0"`, with another shape (nested type expressions, `properties`, `serializers`). The key is not in
+this format, so a reader refuses it as an unknown key (`schema`, `/version`). `docs/design/catalog-findings.md`
+lists the differences; the legacy producer is replaced at the single wire cut.
+
+There is no `serializers` or `defaultSerializer` key. The two serializers are the envelope constants
+`application/msgpack` and `application/json` of `protocol.md` section 3; an operation does not list them
+and a catalog does not declare them (point P32).
+
+## 3. Names
+
+| Name | Pattern | Where |
+| --- | --- | --- |
+| type name | `^[A-Z][A-Za-z0-9]*$` | a `types[].name` |
+| type parameter | `^[A-Z][A-Za-z0-9]*$` | `parameters[]` of an object |
+| wire name | `^[a-z][A-Za-z0-9]*$` | a member `name`, a union case `id` (OT-WIRE-527) |
+| enum member name | `^[A-Za-z][A-Za-z0-9]*$` | an enum member `name`; never on a wire |
+| service id, hub id | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` | `services[].id`, `hubs[].id` |
+| operation name | `^[A-Z][A-Za-z0-9]*$` | an operation `name` |
+| parameter name | `^[a-z][A-Za-z0-9]*$` | a path parameter `name` |
+| role | `^[A-Za-z][A-Za-z0-9._-]*$` | `security.roles[]` |
+
+- **OT-CAT-010.** Every name MUST match its pattern (`invalid-type-name`, `invalid-member-name` for a wire
+  name, `invalid-case-id` for a case id, `invalid-name` for the others). Type names are unique in a
+  catalog by exact, case-sensitive comparison (`duplicate-type-name`), and two names that differ only in
+  ASCII case are refused too (`name-case-collision`): they would be one file on a case-insensitive file system
+  and one identifier after the casing rules of a target language. The same holds for the member names of one
+  enum and the operation names of one scope. Wire member names are exempt: they are compared exactly
+  (OT-WIRE-526), and a generator changes only the first letter of one (section 10), so the only case-only
+  difference a wire name can have is that first letter, which the pattern forbids; `aB` and `ab` stay two
+  members (`vectors/generator-diagnostics.json`, the accepted case `names-by-bytes-not-by-case`: `AB` and
+  `Ab` in C#). Everything else folds and collides (point P43); a type parameter MUST NOT equal a
+  type name or a kind name (`parameter-shadows-type`). The kind names and `list`, `map` and `nullable`
+  are reserved by the grammar of section 5 and no pattern above matches them.
+
+A wire name begins with a lowercase letter so that byte order is the same in UTF-8, UTF-16 and ASCII
+(OT-WIRE-527). The names a generator derives from the catalog are in section 10.
+
+## 4. Type entries
+
+`types[]` holds three entry kinds, told apart by `entry`: `object`, `enum` and `union`. Entries are
+unordered; a producer SHOULD write them ascending by the UTF-8 bytes of the name, so that a merge and a
+drift comparison see a stable file. There are no alias entries: a second name for a type would be a second
+form (design lock D10). There is no entry per closed generic (section 4.4), and none for an interface or
+a constraint (point P34).
+
+Every entry and every member MAY carry `description` (a non-empty string) and `obsolete` (a non-empty
+string, the message that names the replacement; present exactly when the thing is obsolete). Neither
+changes a wire form.
+
+### 4.1 `object`
+
+```json
+{
+  "name": "Leaf",
+  "entry": "object",
+  "parent": "Mid",
+  "members": [
+    { "name": "title", "type": "string", "position": 5 },
+    { "name": "zoom", "type": "nullable<int32>", "order": 1, "position": 3 }
+  ]
+}
+```
+
+| Key | Rule |
+| --- | --- |
+| `name`, `entry` | required; `entry` is `"object"` |
+| `parent` | optional type expression naming an abstract object type, or a union (a closed generic with arguments is allowed) |
+| `parameters` | optional non-empty array of unique type parameter names: the type is a generic template |
+| `abstract` | optional, `true` only: the type is a base and no value of it exists; required of every type that another type names as `parent` |
+| `members` | required array of the members this type declares itself, in any order; may be empty |
+
+A member is `{ name, type, position, order?, description?, obsolete? }`:
+
+- `name` is a wire name; `type` is a type expression (section 5); `position` is an integer of at least 0;
+  `order` is an integer of at least 0.
+- A member is always written: there is no optional member and no default value (OT-WIRE-551, 552). A member
+  is nullable only when its type expression is `nullable<...>`; the catalog carries no second flag and no
+  `required` flag, because every member is required.
+
+An object lists only its own members. A type with a `parent` also has the members of every ancestor, and its
+wire members are the members of the whole chain in the order of OT-WIRE-523.
+
+- **OT-CAT-020 (order and position).** The `order` of two members of one type MUST differ
+  (`duplicate-order`). A wire name MUST NOT occur twice in a chain, hiding a base member included
+  (`duplicate-member-name`). The `position` of every member MUST be the rank of its sort key among all the
+  members of the type, every level included (OT-WIRE-523, 524): the positions of the members of a chain
+  are exactly 0 to N - 1, and the members of a base type keep the positions they have in every descendant
+  (`invalid-position`). A reader of a catalog reads `position` and never computes it; it refuses a catalog
+  whose positions differ from the ranks. `order` is a sort key, not an index.
+- **OT-CAT-021 (inheritance).** `parent` MUST name a declared object type or a union with matching arity
+  (`unknown-type`, `parent-not-object`, `arity-mismatch`), and the chain MUST NOT contain a cycle
+  (`parent-cycle`). A type named as a `parent` MUST be abstract, a union being abstract by nature
+  (`parent-not-abstract`): a slot of a concrete base type that holds a subtype would be written with the
+  base's members and silently drop the subtype's, and a generated record that is neither sealed nor an
+  abstract base cannot be expressed by the generators (S2 refuses it as `not-sealed`). A value is therefore
+  always of a sealed type; polymorphism is a union. The members of an abstract type are a prefix of the
+  members of every subtype. An abstract type MUST NOT be named in a type expression, except as a `parent`
+  (`abstract-type-used`).
+- **OT-CAT-022 (generic templates).** A type with `parameters` is a template. A type parameter is a bare name
+  in the type expressions of its own members and of its own `parent` arguments, takes no arguments, and
+  stands for any type expression of its use site. Positions never depend on an argument (OT-WIRE-522).
+  Parameter names MUST be unique (`duplicate-parameter`). A template named without its arguments, or a
+  non-generic type named with arguments, is an arity mismatch (`arity-mismatch`). A template MAY name itself,
+  directly or through other templates, only with its own parameters, each bare and in order (regular
+  recursion: `Chain<T>` names `Chain<T>`). A template that names itself or a template on a path back to it
+  with other arguments (`Node<T>` naming `Node<list<T>>`) has no finite set of closed types and is refused
+  (`non-regular-generic`). A check or a generator that closes templates stops, for any input, after 512 closed
+  uses or an expression of 1,024 parts and refuses the catalog (`generic-instantiation-limit`).
+- **OT-CAT-023 (finite values).** A type MUST have at least one finite value: an object whose non-nullable
+  members, outside lists, maps and nullable slots, lead back to the object itself has none
+  (`uninhabitable-type`). A union has a value when one of its cases has. The check closes a generic: it
+  substitutes the arguments into the member types and then looks at the required members, so `Tree` with a
+  member `Page<Tree>` has the finite value whose list is empty, and `Bad` with a member `Box<Bad>`, `Box<T>`
+  holding a `T`, has none.
+
+### 4.2 `enum`
+
+```json
+{
+  "name": "Permission",
+  "entry": "enum",
+  "underlying": "uint8",
+  "flags": true,
+  "members": [
+    { "name": "read", "value": 1 },
+    { "name": "write", "value": 2 }
+  ]
+}
+```
+
+| Key | Rule |
+| --- | --- |
+| `underlying` | required, one of `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, `uint64` |
+| `flags` | optional, `true` only: the kind is `flags` (OT-WIRE-501); otherwise `enum` (OT-WIRE-500) |
+| `members` | required non-empty array of `{ name, value, description?, obsolete? }`, any order |
+
+A `value` is a JSON integer, never text, and is read losslessly (section 1): `Mask64.all` is 18446744073709551615
+and `Mask64.high` 9223372036854775808, and two values that are one double apart are two values.
+
+- **OT-CAT-030.** Member names MUST be unique, also under ASCII case folding (`duplicate-enum-name`,
+  `name-case-collision`), and values MUST be unique (`duplicate-enum-value`). Every value MUST lie in the range of `underlying` (`enum-value-range`). In a
+  `flags` enum every value MUST be at least 0 (`flags-negative-value`); the mask of OT-WIRE-501 is the OR of
+  the declared values, and a declared value of 0 is legal. The `underlying` kind is explicit: a catalog
+  holds no default.
+
+A wire value is refused when it is not a declared value (`undeclared-enum`) or has a bit outside the mask
+(`flags-mask`); that is a wire rule, not a catalog rule.
+
+### 4.3 `union`
+
+```json
+{
+  "name": "Event",
+  "entry": "union",
+  "members": [
+    { "name": "source", "type": "uuid", "order": 0, "position": 0 },
+    { "name": "at", "type": "datetime", "position": 1 }
+  ],
+  "cases": [
+    { "id": "started", "type": "Started", "tag": 0 },
+    { "id": "stopped", "type": "Stopped", "tag": 1 }
+  ]
+}
+```
+
+A union entry is the abstract base of its cases (it is the abstract base record of a C# contract): one entry
+with one name. `members` is optional and is the first level of every case, with positions and orders as for an
+object; `cases` is a required non-empty array of `{ id, type, tag }`, written ascending by `tag`. `id` is a
+wire name, `type` the name of a case type.
+
+- **OT-CAT-040.** `tag` MUST be the 0-based rank of `id` among the case ids ordered by their UTF-8 bytes
+  (OT-WIRE-530), so the tags of a union are exactly 0 to N - 1 (`union-tag`) and the cases are listed in tag
+  order (`case-order`). Case ids MUST be unique (`duplicate-case-id`) and so MUST case types
+  (`duplicate-case-type`). A case type MUST be a declared, concrete, non-generic object type
+  (`unknown-type`, `case-not-object`). The `id` of a case MUST be its case type's `name` with the first letter
+  lowered, as every C# generator derives it (`case-id-not-type-name`); the tag is the rank of that id. A union
+  MUST NOT be a case of a union: a case type names an object. Every case type MUST have the union in its
+  parent chain, whether or not the union declares `members` (`union-case-not-derived`): the union is the
+  abstract base of its cases (a C# abstract record with `[KnownType]` cases, a Dart sealed class with
+  subclasses: the `union` row of `slots.json`), and a case whose parent is an unrelated abstract object cannot
+  be that. Every concrete type that has a union in its parent chain MUST be one of its cases
+  (`union-subtype-not-case`), or a slot of the union that holds it has no tag to write. A type is a case of at
+  most one union (`case-of-two-unions`): it has one parent. A case type is concrete and therefore never a
+  `parent`.
+
+On the wire a value of a union is `[tag, members...]` on MessagePack and `{ "$type": id, ... }` on JSON
+(OT-WIRE-530). The members of the union's base level come first, then the case type's own: they are the members of
+the case type's whole chain, in the order of OT-WIRE-523.
+
+### 4.4 Generics: templates and closed uses
+
+A generic is declared once, as an `object` with `parameters`, and used by type expressions that close it:
+`Page<int32>`, `Page<list<Item>>`. No entry exists for a closed use. A generator derives one closed type
+per distinct closed expression (OT-WIRE-522: it is written as the object it denotes, its positions are the
+template's). Closing a template substitutes the arguments into the member types and MUST NOT make a
+member type invalid: after substitution there is no `nullable<nullable<T>>` (`nested-nullable`), no
+`nullable<json>` (`redundant-nullable`) and no map key other than `string` or `uuid` (`invalid-map-key`).
+There is no constraint on a type parameter (point P34).
+
+## 5. Type expressions
+
+```text
+type      = kind / list / map / nullable / named
+kind      = "int8" / "int16" / "int32" / "int64" / "int128"
+          / "uint8" / "uint16" / "uint32" / "uint64" / "uint128"
+          / "binary16" / "binary32" / "binary64" / "binary128"
+          / "decimal32" / "decimal64" / "decimal128"
+          / "boolean" / "string" / "bytes" / "uuid"
+          / "datetime" / "date" / "time" / "duration" / "json"
+list      = "list<" type ">"
+map       = "map<" type ">" / "map<uuid," type ">"
+nullable  = "nullable<" type ">"
+named     = name [ "<" type *( "," type ) ">" ]
+name      = [A-Z] *[A-Za-z0-9]
+```
+
+This is the slot-expression grammar of `vectors/README.md`, with no space anywhere. The text is the only
+form: `map<string,V>` is refused, because the key kind `string` is written by leaving the key out
+(`non-canonical-type-expression`).
+
+| Slot kind (`slots.json`) | Appears as |
+| --- | --- |
+| the 26 kinds `int8` to `int128`, `uint8` to `uint128`, `binary16` to `binary128`, `decimal32` to `decimal128`, `boolean`, `string`, `bytes`, `uuid`, `datetime`, `date`, `time`, `duration`, `json` | the kind's own name |
+| `list` | `list<T>` |
+| `map` | `map<V>` (string keys) or `map<uuid,V>` (uuid keys) |
+| `nullable` | `nullable<T>` |
+| `ref` | the name of an `object` entry that is not generic |
+| `generic` | the name of a template with its arguments: `Page<int32>` |
+| `union` | the name of a `union` entry |
+| `enum` | the name of an `enum` entry without `flags` |
+| `flags` | the name of an `enum` entry with `flags: true` |
+
+- **OT-CAT-050.** A type expression MUST parse under the grammar (`invalid-type-expression`), name only a
+  kind, a constructor, a declared type or a type parameter of the enclosing template (`unknown-type`), and
+  give the arguments the arity of the named type: `list`, `nullable` and `map` one (`map` two with a uuid
+  key), a template its parameter count, every other type none (`arity-mismatch`). A name that spells a
+  CLR-only or legacy kind is refused with its replacement (`banned-kind`): `money` and `decimal` (use
+  `decimal128`), `f16`, `f32`, `f64`, `f128` (`binary16`, `binary32`, `binary64`, `binary128`), `set` (a
+  `list`), `integer`, `number`, `int`, `long`, `short`, `byte`, `bool`, `float`, `double`, `char`,
+  `object`, `dynamic`, `Guid`, `DateTime`, `DateTimeOffset`, `TimeSpan` and `Decimal`.
+- **OT-CAT-051.** `nullable` does not nest (OT-WIRE-550: `nested-nullable`), and `nullable<json>` is refused
+  because a `json` slot holds null itself (OT-WIRE-007; `redundant-nullable`). A map key is `string`
+  (written by omission) or `uuid`; any other key, a type parameter included, is refused
+  (OT-WIRE-514; `invalid-map-key`). A `uuid` is the kind `uuid` in every position (OT-WIRE-407); a catalog
+  has no way to write a uuid as text, and a generator holds the strong type of its language.
+- **OT-CAT-052.** A type expression longer than 4,096 characters is refused (`schema`). The depth of a value
+  is bounded by OT-WIRE-600, not by the catalog.
+
+## 6. Wire facts the catalog implies
+
+These are consequences of the slot table and the wire rules; a generator MUST NOT read them from anywhere
+else.
+
+- Every member of an object is written, in position order (OT-WIRE-520, 525); a `nullable` member holds
+  null as `c0` or `null`. There is no optional member.
+- The MessagePack form of an object is an array of exactly N items, N being the number of members of the
+  whole chain; the JSON form is an object in the same order (D17, D19).
+- A closed generic and a case of a union are objects like any other. A union's tag is `tag`.
+- An enum is its integer in the form of `underlying`; `flags` is the same with a mask.
+- A `uuid` is a `Guid` in C# and a `UuidValue` in Dart wherever it occurs: member, parameter, request,
+  response, list element, map key or map value (D20, OT-WIRE-407). It is never a string. The catalog says
+  `uuid`, and nothing in it can say otherwise.
+- Every DTO a generator builds is an immutable value (D21, OT-WIRE-408). Immutability is a generator rule,
+  not a catalog field: no key of the catalog switches it.
+
+## 7. Operations
+
+An operation is one call. It lives in a service (a literal, non-hub endpoint) or in a hub of a service.
+
+```json
+{
+  "name": "GetNote",
+  "pattern": "{id}",
+  "shape": "unary",
+  "method": "GET",
+  "transports": ["rest", "websocket", "webtransport"],
+  "parameters": [ { "name": "id", "type": "uuid" } ],
+  "response": "Note",
+  "problems": [401, 404]
+}
+```
+
+| Key | Rule |
+| --- | --- |
+| `name` | required operation name; unique within its hub, or within the service's own operations |
+| `pattern` | required string, may be empty (exactly the parent path); a path pattern (section 8.1) |
+| `shape` | required: `unary`, `server-stream`, `client-stream`, `duplex` or `push` |
+| `method` | required: `GET`, `DELETE`, `POST` or `PATCH`, uppercase; no other |
+| `transports` | required non-empty array, unique, ascending: a subset of `rest`, `websocket`, `webtransport` |
+| `parameters` | required array of path parameters `{ name, type, description? }`; empty when the path has no braces |
+| `request` | optional type expression: the body of a unary POST or PATCH, the frame type the client sends on a stream |
+| `response` | required type expression: the body of a unary call, the frame type the server sends on a stream |
+| `problems` | required array of unique HTTP status integers from the vocabulary of OT-CAT-063; may be empty |
+| `summary`, `description`, `obsolete` | optional |
+
+`shape` follows `protocol.md` section 5. `push` is the server-initiated shape, and a server-to-client call of a
+hub is a `push` operation (point P36); `datagram` is not in the catalog (point P39). The per-connection client
+channel that carries those calls is protocol (`protocol.md` section 6), not an operation of the catalog.
+
+- **OT-CAT-060 (request).** A unary operation with `GET` or `DELETE` has no `request` (`request-not-allowed`).
+  A unary operation with `POST` or `PATCH` has one (`request-required`). A streaming operation (every other
+  shape) has one: the frame type (`request-required`). The `request` and `response` of a stream are frame
+  types, not HTTP bodies. An operation that lists `rest` and has a request carries a body, and `GET` and
+  `DELETE` have none: a server stream or a client stream that lists `rest` uses `POST` or `PATCH`
+  (`invalid-method`). There is no query, header or cookie parameter and no `PUT`.
+- **OT-CAT-061 (transports).** `websocket` and `webtransport` are present together or not at all (the
+  fallback of design lock D1: `invalid-transports`). `duplex` and `push` operations are not projectable to
+  REST and MUST NOT list `rest`, and need the session pair (`invalid-transports`). Every other shape MUST list
+  `rest` (D1, read as: every client-initiated non-duplex operation is also exposed as REST;
+  `invalid-transports`). A `push` is initiated by the server, so D1 does not apply to it. The composed
+  route `<hub path>/client` of every hub, and every route below it, belong to the protocol's client channel and
+  are reserved, compared without regard to case: no operation of the service or of a hub (`Client`, `client/x`,
+  `h/client` beside a hub `h`), and no other hub root, may compose to it (`reserved-pattern`). A `push` is
+  declared in a hub, because the channel that carries it is the hub's (`push-outside-hub`). An operation of a
+  hub MUST list the session pair, because a hub lives for its session connection (`invalid-transports`).
+  An operation that lists the session pair needs its service to declare a `mount` (`mount-required`).
+- **OT-CAT-062 (parameters).** The braces of the composed path (section 8.1) and the `parameters` MUST name
+  the same names in the same order (`path-parameter-mismatch`), and a name occurs once in a path
+  (`duplicate-path-parameter`): a generated method has one parameter of each name. A path parameter is never nullable and its
+  type is one of the kinds with a canonical text in a URL path (the REST projection, `protocol.md`
+  section 7): the integer kinds, `boolean`, `string`, `uuid`, `date`, `time`, `datetime` or the name of an `enum` entry
+  (`invalid-parameter-type`). Decimals, floats, `bytes`, `duration`, `json`, lists, maps and objects never
+  appear in a path.
+- **OT-CAT-063 (problems).** The vocabulary is 400, 401, 403, 404, 409, 413, 422, 429 and 503. The statuses
+  405 (a duplex call over REST) and 500 are implied and never listed. Another number is refused
+  (`schema`). Errors are RFC 9457 problem details on every transport (`protocol.md` section 8).
+- **OT-CAT-064 (types).** Every type expression of an operation obeys section 5. A `request`, `response` or
+  parameter type MUST NOT name an abstract type (`abstract-type-used`).
+
+A response is never null: an operation that returns nothing returns an object type without members, whose
+MessagePack form is `90`.
+
+## 8. Services and hubs
+
+```json
+{
+  "id": "notes",
+  "pattern": "api",
+  "mount": "notes/.well-known/example",
+  "security": { "roles": ["User"] },
+  "hubs": [],
+  "operations": []
+}
+```
+
+| Key | Rule |
+| --- | --- |
+| `id` | required service id, unique in the catalog |
+| `pattern` | optional path prefix of every operation of the service (section 8.1); absent: none |
+| `mount` | optional relative path of the service's WebTransport session; the WebSocket fallback is the same path plus `-ws`; not part of the path join |
+| `security` | optional `{ roles: [role...] }`; `roles` is unique and may be empty |
+| `hubs` | required array of hubs; may be empty |
+| `operations` | required array of the service's own, non-hub operations; may be empty |
+| `description`, `obsolete` | optional |
+
+A hub is `{ id, pattern, security?, operations, record?, description?, obsolete? }`: `id` a hub id unique in
+its service, `pattern` a required non-empty path pattern, `operations` a non-empty array.
+
+### 8.1 Path patterns and the join
+
+A path pattern is zero or more segments joined by `/`, with no leading or trailing `/`. A segment is a
+literal `[A-Za-z0-9][A-Za-z0-9._-]*` or a parameter `{name}` with `name` a parameter name. Only an
+operation's `pattern` may be empty.
+
+```text
+path(service, hub, operation) = join(service.pattern, hub.pattern, operation.pattern)
+```
+
+`join` skips an absent or empty segment and joins the rest with `/`. The result has no leading `/`, and a
+client prefixes its own base URL. This is the REST projection of design lock D1: a hub is a root path, its
+operations are sub paths, and a service's own operations are literals.
+
+- **OT-CAT-070.** Every pattern MUST be a path pattern (`invalid-pattern`) and `mount` a non-empty relative
+  path of literal segments, each of which may begin with one dot (`.well-known`), with no leading or trailing
+  `/` and no `://` (`invalid-pattern`). Ids and operation names MUST be unique in their scope
+  (`duplicate-service-id`, `duplicate-hub-id`, `duplicate-operation-name`). Composed paths are compared as route
+  templates: every `{name}` is one placeholder, so `x/{id}` and `x/{noteId}` are one route and a second
+  operation on it is refused (`duplicate-path`); literal segments compare ordinally and case-sensitively, and a
+  path that differs from another only in ASCII case is refused as well, because a server or a proxy that folds
+  case would take them for one route (`path-case-collision`). A `mount` MUST be unique in a catalog, no mount
+  may equal another mount plus `-ws`, and neither a mount nor its `-ws` route may be the composed REST path of
+  an operation, all compared without regard to case (`m/x` and `M/x` are one endpoint to a server that folds case;
+  `duplicate-mount`): two sessions on one endpoint cannot be routed.
+
+### 8.2 Security
+
+`security.roles` names the roles allowed to call. The effective roles of a hub are its own `security`, else
+its service's; absent everywhere means no role gate beyond authentication. An empty `roles` is an explicit
+"no role gate", also under a gated service. The catalog does not invent authentication flows
+(`protocol.md` section 10); enforcement belongs to the host.
+
+### 8.3 Record hubs
+
+```json
+{
+  "id": "notes",
+  "pattern": "notes",
+  "record": { "type": "Note", "patch": "NotePatch" },
+  "operations": [
+    { "name": "Open", "pattern": "open/{id}", "shape": "duplex", "method": "GET",
+      "transports": ["websocket", "webtransport"],
+      "parameters": [ { "name": "id", "type": "uuid" } ],
+      "request": "NotePatch", "response": "Note", "problems": [401, 403, 404] }
+  ]
+}
+```
+
+A record hub is the abstract record with a `uuid` id and bidirectional streamed updates (design lock D7).
+`record.type` names the record type, `record.patch` the type of a partial update, which is its own type and
+never a partly filled record (design lock D19): the two names differ. The `id` is a non-nullable `uuid`
+(D7).
+
+- **OT-CAT-080.** `record.type` MUST name a concrete object type whose root ancestor declares a member `id`
+  of type `uuid` (`invalid-record-type`), and `record.patch` a concrete object type other than the record type
+  (`invalid-record-type`). A record hub MUST have an operation named `Open` of shape `duplex`
+  (`record-operation-missing`) that takes exactly one path parameter, `id` of type `uuid`, whose `request` is
+  the patch type or a union with a case of it, and whose `response` is the record type or a union with a case
+  of it (`invalid-record-operation`). The rest of the frames (the end of a record, events) is not fixed by this
+  section (point P38); protocol section 9 does.
+
+## 9. Merging
+
+A merge tool joins the catalogs of several services into one. A merged catalog is itself a catalog and
+passes every rule above. `tools/CatalogCheck` checks one catalog; OT-CAT-090 and OT-CAT-100 compare two, so
+the merge tool and the drift guard check them.
+
+- **OT-CAT-090.** The fragments MUST have the same `format`. A type name that occurs in two fragments MUST
+  have identical content (a type shared by two services is declared once); two fragments MUST NOT declare
+  the same service id or the same composed path, unless the services are identical. Otherwise the merge
+  fails and names the entry.
+
+The merged `info.title` comes from the merge configuration. The merge writes its collections in the
+order of sections 4 and 8: types ascending by name, services ascending by id, hubs ascending by id,
+operations ascending by composed path and then by name.
+
+## 10. Names generators derive
+
+These conventions are shared by the generators so that a client of one language reads like a client of
+another; none changes a wire form.
+
+| Generated name | Derivation |
+| --- | --- |
+| DTO, enum, union base | the `name` of the entry |
+| a member | the member's wire name; a generator changes **the first letter only** (`aB` is `AB` in C#, `aB` in Dart), never another letter |
+| service client | `Pascal(service.id)` + `Client` |
+| hub client | `Pascal(hub.id)` + `HubClient` |
+| a method | the operation's `name`; a Dart generator lowers its first letter |
+
+`Pascal(s)` splits `s` at each `-`, uppercases the first letter of each part and joins the parts. A generator
+changes the first letter of a name and no other letter, with one exception: a wire name that is a keyword of C#
+is written with the `@` prefix where a generator uses it as an identifier (`@class`, `@string`); the wire name
+stays the key and the `@` is not part of it. A reserved word of Dart has no escape, so the catalog refuses it
+where it would become an identifier (OT-CAT-093). The case id of a union is the case type's `name` with the first
+letter lowered: that is the id a C# generator derives from the type (OT-CAT-040).
+
+- **OT-CAT-091 (one namespace).** The type names and the generated client names (the service clients and the
+  hub clients of the table) are one namespace in a catalog, compared under ASCII case folding: a name that
+  occurs twice is refused (`generated-name-collision`). Two services each with a hub `notes` would both
+  produce `NotesHubClient`; a type `MainClient` and a service `main` would both produce `MainClient`. A type
+  name MUST NOT be a name that generated code uses unqualified (`reserved-type-name`). The list is derived from
+  the C# and Dart `type` columns of `spec/slots.json` (every capitalised identifier in them, namespaces
+  included) plus the attribute, package and runtime names the generators import; `tools/CatalogCheck.Tests`
+  fails when `slots.json` gains a name the list lacks. The list: `Array`, `Binary128`, `Bool`, `Boolean`, `DataContract`, `DataMember`, `DateOnly`, `DateTime`, `DateTimeOffset`, `Decimal`, `Decimal128`, `Decimal32`, `Decimal64`, `Dictionary`, `Double`, `Duration`, `Dynamic`, `Enum`, `EnumMember`, `Error`, `Exception`, `Flags`, `Float128`, `Float16`, `Float32`, `Future`, `Guid`, `Half`, `IReadOnlyCollection`, `IReadOnlyDictionary`, `IReadOnlyList`, `IReadOnlySet`, `Int`, `Int128`, `Integer`, `Iterable`, `JsonNode`, `JsonValue`, `KnownType`, `List`, `LocalDate`, `LocalTime`, `Map`, `MappableClass`, `MappableEnum`, `MappableField`, `MappableValue`, `Nullable`, `Numerics`, `Object`, `OffsetDateTime`, `OpenTransport`, `OtReader`, `OtWriter`, `Serialization`, `Set`, `Stream`, `String`, `System`, `Task`, `TimeOnly`, `TimeSpan`, `Type`, `UInt128`, `Uint128`, `Uint64`, `Uint8List`, `Uri`, `Uuid`, `UuidValue`, `Void`. The format
+  refuses these collisions, so no generator has to alias or qualify (point P43).
+- **OT-CAT-092 (member identifiers).** A generated member must not clash with a member the language defines on
+  every object. A wire member name, with its first letter in the case of the target language, MUST NOT be one
+  of `equals`, `getHashCode`, `toString`, `getType`, `referenceEquals`, `memberwiseClone`, `finalize`, `equalityContract`, `deconstruct`, `printMembers`, `hashCode`, `runtimeType`, `noSuchMethod`, `copyWith` (`reserved-member-name`): these are the members of `System.Object`
+  (`Equals`, `GetHashCode`, `ToString`, `GetType`, `ReferenceEquals`, `MemberwiseClone`, `Finalize`), the members a C#
+  `record` synthesises (`EqualityContract`, `Deconstruct`, `PrintMembers`), the members of the `Object` of
+  `dart:core` (`hashCode`, `runtimeType`, `toString`, `noSuchMethod`) and the `copyWith` of `dart_mappable`
+  (design lock D21). A member MUST NOT have the name of its enclosing type in another first-letter case
+  (`member-named-as-its-type`: `foo` in `Foo` is CS0542 in C#), nor the name of a type parameter of its generic
+  type in another first-letter case (`member-named-as-type-parameter`: `t` in `Box<T>` is CS0102). An operation
+  name, with its first letter lowered, MUST NOT be one of the member names above (`reserved-member-name`:
+  `ToString`, `HashCode`, `GetType`, `NoSuchMethod` and `RuntimeType` would become methods of the generated
+  client that clash with `Object`), and MUST NOT be the name of its own generated client, `Pascal(service.id)` +
+  `Client` for an operation of a service and `Pascal(hub.id)` + `HubClient` for one of a hub
+  (`member-named-as-its-type`, CS0542). An enum member, with its first letter lowered,
+  MUST NOT be one of `values`, `index`, `name`, `hashCode`, `toString`, `runtimeType`, `noSuchMethod`, which a Dart `enum` defines itself
+  (`reserved-member-name`). The sources are the C# language specification, the Roslyn record rules and
+  `dart:core`; a language that adds a universal member adds it to these lists in a minor format version.
+- **OT-CAT-093 (reserved words).** The reserved words of Dart (the language specification, "Reserved words", with
+  `await` and `yield`, which are reserved inside the async bodies and generators of a client) are: `assert`, `await`, `break`, `case`, `catch`, `class`, `const`, `continue`, `default`, `do`, `else`, `enum`, `extends`, `false`, `final`, `finally`, `for`, `if`, `in`, `is`, `new`, `null`, `rethrow`, `return`, `super`, `switch`, `this`, `throw`, `true`, `try`, `var`, `void`, `while`, `with`, `yield`. A wire member name, an enum member
+  name or an operation name with its first letter lowered, and a path parameter name, that is one of them is
+  refused (`reserved-word`): Dart has no escape, and `dart analyze` refuses `final int in`. A type name that is a
+  built-in identifier of Dart written with a capital, which is `Function` only, is refused (`reserved-word`):
+  Dart refuses to declare a type with a built-in identifier (`built_in_identifier_in_declaration`). The other
+  built-in identifiers (`abstract`, `as`, `get`, `set`, `static` and the rest) are lower case, can be a field or
+  method name, and are no refusal. The keywords of C# (the C# language reference, "C# keywords") are not refused
+  because C# has an escape: `abstract`, `as`, `base`, `bool`, `break`, `byte`, `case`, `catch`, `char`, `checked`, `class`, `const`, `continue`, `decimal`, `default`, `delegate`, `do`, `double`, `else`, `enum`, `event`, `explicit`, `extern`, `false`, `finally`, `fixed`, `float`, `for`, `foreach`, `goto`, `if`, `implicit`, `in`, `int`, `interface`, `internal`, `is`, `lock`, `long`, `namespace`, `new`, `null`, `object`, `operator`, `out`, `override`, `params`, `private`, `protected`, `public`, `readonly`, `ref`, `return`, `sbyte`, `sealed`, `short`, `sizeof`, `stackalloc`, `static`, `string`, `struct`, `switch`, `this`, `throw`, `true`, `try`, `typeof`, `uint`, `ulong`, `unchecked`, `unsafe`, `ushort`, `using`, `virtual`, `void`, `volatile`, `while`. A wire name that is one of them is written
+  with `@` where a generator uses it as an identifier (section 10); a PascalCase name never is.
+
+## 11. Versions
+
+`info.version` is the API's own `"<major>.<minor>"`. The hello of a session carries only this version
+(design lock D14), and an OpenAPI emitter writes it as `info.version`. The format field is separate
+(OT-CAT-002): a minor API version never changes it, and no reader refuses an API version for being new.
+
+- **OT-CAT-100.** Within a major of `info.version`, the members of an existing object type (their positions, names, types and
+  nullability), the members of an existing enum or flags type, and the cases of an existing union MUST NOT
+  change (OT-WIRE-528). A minor version MAY add types, services, hubs and operations, and MAY change
+  `description`, `summary` and `obsolete`; it MUST NOT change the signature of an existing operation
+  (`shape`, `method`, `pattern`, `transports`, `parameters`, `request`, `response`, `problems`), nor remove
+  anything. Adding a member to an object, a case to a union or a value to an enum is a new major, because an
+  older reader would refuse the new value (`protocol.md` 4.12, design lock D19).
+- A change of the catalog that is not allowed in a minor changes the major. The drift guard compares a
+  catalog with the last released one and fails a build that breaks this rule within a major
+  (`CatalogBreakingDiff` of the serialization design; it is the producer's tool, not part of this
+  repository).
+
+Positions are therefore a stable contract: the last released catalog of a major is the pin, and no second
+file assigns them.
+
+## 12. Codes
+
+`schema` (a shape fault the JSON Schema reports), `unsupported-format`, `invalid-name`, `invalid-type-name`,
+`invalid-member-name`, `invalid-case-id`, `duplicate-type-name`, `parameter-shadows-type`,
+`duplicate-parameter`, `duplicate-order`, `negative-order`, `duplicate-member-name`, `invalid-position`, `unknown-type`,
+`parent-not-object`, `parent-cycle`, `abstract-type-used`, `arity-mismatch`, `uninhabitable-type`,
+`duplicate-enum-name`, `duplicate-enum-value`, `enum-value-range`, `flags-negative-value`, `union-tag`,
+`case-order`, `duplicate-case-id`, `duplicate-case-type`, `case-not-object`, `invalid-type-expression`,
+`non-canonical-type-expression`, `banned-kind`, `nested-nullable`, `redundant-nullable`, `invalid-map-key`,
+`request-not-allowed`, `request-required`, `invalid-transports`, `mount-required`,
+`path-parameter-mismatch`, `invalid-parameter-type`, `invalid-pattern`, `duplicate-service-id`,
+`duplicate-hub-id`, `duplicate-operation-name`, `duplicate-path`, `invalid-record-type`,
+`record-operation-missing`, `parent-not-abstract`, `union-case-not-derived`, `name-case-collision`,
+`reserved-type-name`, `generated-name-collision`, `non-regular-generic`, `generic-instantiation-limit`,
+`path-case-collision`, `duplicate-path-parameter`, `invalid-method`, `reserved-pattern`, `duplicate-mount`,
+`invalid-record-operation`, `union-subtype-not-case`, `case-of-two-unions`, `push-outside-hub`,
+`reserved-member-name`, `member-named-as-its-type`, `member-named-as-type-parameter`, `reserved-word`,
+`case-id-not-type-name`.
+
+The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
+`invalid-position` and `invalid-map-key` are the generator diagnostics of
+`vectors/generator-diagnostics.json`; a catalog reader and a generator report one fault under one code.
+
+## 13. Worked catalogs
+
+`conformance/catalog/minimal.catalog.json` is the smallest valid catalog. `rich.catalog.json` has every wire
+kind, inheritance, a generic, a union, enums and flags, nullable members, lists, maps with string and uuid
+keys, `json`, decimals, dates, durations and `uuid` in every position, and a service with a hub, unary,
+stream and duplex operations, a record hub and a REST-exposed operation. `objects.catalog.json` is the
+fixture of the object vectors in this format. `refusals.json` holds a refused catalog for every code.

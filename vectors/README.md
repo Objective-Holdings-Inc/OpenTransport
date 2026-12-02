@@ -33,8 +33,11 @@ it holds every case `manifest.json` plans (all of them now).
 
 The fixture catalog is a stand-in with only what the vectors need: object types (`parent`, `parameters`, members
 with `type`, optional `order` and `position`), enums (`underlying`, `flags`, members with `value`) and unions
-(`cases` with `id`, `type` and `tag`). The OpenTransportApi 1.0 catalog format replaces it when section 13 of the
-protocol is written. `position` is the rank of OT-WIRE-523 (OT-WIRE-524); a runner reads it and does not compute it.
+(`cases` with `id`, `type` and `tag`). The catalog format is `spec/catalog.md` (section 13 of the protocol), and
+`conformance/catalog/objects.catalog.json` is this fixture in that format: `tools/VectorGen` writes both, and
+`tools/CatalogCheck` fails when they describe different types (they differ only in the form the catalog needs, an enum
+value as a number instead of text). The runners still read this stand-in; they take the catalog form when their
+adapters do. `position` is the rank of OT-WIRE-523 (OT-WIRE-524); a runner reads it and does not compute it.
 
 ## Regenerate and check
 

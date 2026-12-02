@@ -453,7 +453,7 @@
       ],
       "types": [
         {
-          "name": "A",
+          "name": "Sparse",
           "members": [
             {
               "name": "z",
@@ -476,7 +476,7 @@
           ]
         }
       ],
-      "positionsOf": "A",
+      "positionsOf": "Sparse",
       "positions": [
         "a",
         "c",

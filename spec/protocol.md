@@ -19,7 +19,7 @@ when, and only when, they appear in capitals.
 10. Authentication, sessions, revocation
 11. Cancellation and deadlines
 12. Limits and fairness
-13. Catalog (OpenTransportApi 1.0)
+13. Catalog (OpenTransportApi 1.0): normative in `catalog.md`, with `catalog.schema.json` and `tools/CatalogCheck`
 14. Version negotiation (wire, catalog, WebTransport draft)
 
 See `draft-matrix.md` for the WebTransport-over-HTTP/3 draft capability table.

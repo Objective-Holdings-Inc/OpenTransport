@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -191,6 +192,136 @@ internal static class Fixture
         }
 
         return System.Text.Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    /// <summary>
+    /// The same types as <see cref="ToJson"/> in the catalog format of spec/catalog.md: a catalog document with
+    /// <c>version</c>, <c>info</c> and no services, types ascending by name bytes, members ascending by position, enum
+    /// values as JSON numbers and union cases ascending by tag. The runners still read the stand-in file; this is the
+    /// one format the generators read, and <c>tools/CatalogCheck</c> proves the two describe the same types.
+    /// </summary>
+    public static string ToCatalogJson()
+    {
+        using var stream = new System.IO.MemoryStream();
+        using (var w = CaseJson.Writer(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("$schema", "../../spec/catalog.schema.json");
+            w.WriteString("format", "1.0");
+            w.WriteStartObject("info");
+            w.WriteString("title", "Fixture of the object vectors");
+            w.WriteString("version", "1.0");
+            w.WriteEndObject();
+            w.WriteStartArray("types");
+            foreach (var type in Catalog.Types.OrderBy(t => t.Name, StringComparer.Ordinal))
+            {
+                WriteCatalogType(w, type);
+            }
+
+            w.WriteEndArray();
+            w.WriteStartArray("services");
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    private static void WriteCatalogType(Utf8JsonWriter w, TypeDef type)
+    {
+        w.WriteStartObject();
+        w.WriteString("name", type.Name);
+        switch (type)
+        {
+            case ObjectDef def:
+                w.WriteString("entry", "object");
+                if (Catalog.Types.OfType<ObjectDef>().Any(t => t.Base == def.Name))
+                {
+                    w.WriteBoolean("abstract", true); // a type named as a parent is abstract (OT-CAT-021)
+                }
+
+                // a union is the abstract base of its cases: a case that has no other base derives from it (OT-CAT-040)
+                var parent =
+                    def.Base
+                    ?? Catalog
+                        .Types.OfType<UnionDef>()
+                        .FirstOrDefault(u => u.Cases.Any(c => c.Type == def.Name))
+                        ?.Name;
+                if (parent is not null)
+                {
+                    w.WriteString("parent", parent);
+                }
+
+                if (def.Parameters.Count > 0)
+                {
+                    w.WriteStartArray("parameters");
+                    foreach (var parameter in def.Parameters)
+                    {
+                        w.WriteStringValue(parameter);
+                    }
+
+                    w.WriteEndArray();
+                }
+
+                var positions = Catalog.Positions(def);
+                w.WriteStartArray("members");
+                foreach (var member in def.Members.OrderBy(m => positions[m.Name]))
+                {
+                    w.WriteStartObject();
+                    w.WriteString("name", member.Name);
+                    w.WriteString("type", member.Type);
+                    if (member.Order is { } order)
+                    {
+                        w.WriteNumber("order", order);
+                    }
+
+                    w.WriteNumber("position", positions[member.Name]);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                break;
+            case EnumDef def:
+                w.WriteString("entry", "enum");
+                w.WriteString("underlying", def.Underlying);
+                if (def.Flags)
+                {
+                    w.WriteBoolean("flags", true);
+                }
+
+                w.WriteStartArray("members");
+                foreach (
+                    var member in def
+                        .Members.OrderBy(m => m.Value)
+                        .ThenBy(m => m.Name, StringComparer.Ordinal)
+                )
+                {
+                    w.WriteStartObject();
+                    w.WriteString("name", member.Name);
+                    w.WritePropertyName("value");
+                    w.WriteRawValue(Big.Str(member.Value));
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                break;
+            case UnionDef def:
+                w.WriteString("entry", "union");
+                w.WriteStartArray("cases");
+                foreach (var c in def.Cases.OrderBy(c => Catalog.CaseTag(def, c.Id)))
+                {
+                    w.WriteStartObject();
+                    w.WriteString("id", c.Id);
+                    w.WriteString("type", c.Type);
+                    w.WriteNumber("tag", Catalog.CaseTag(def, c.Id));
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                break;
+        }
+
+        w.WriteEndObject();
     }
 
     private static void WriteType(Utf8JsonWriter w, TypeDef type)

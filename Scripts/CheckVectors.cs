@@ -1,7 +1,8 @@
 #!/usr/bin/env dotnet
 // The local gate for the vector files while CI is paused: regenerates every vector file in memory with
 // tools/VectorGen (running the Java, Node.js and C cross-checks) and compares the result with the committed
-// files; then runs tools/SlotsCheck. Exit 0 when nothing drifted and both tools are clean, 1 otherwise.
+// files (the catalog form of the object-vector fixture included); then runs tools/SlotsCheck and tools/CatalogCheck.
+// Exit 0 when nothing drifted and every tool is clean, 1 otherwise.
 //   dotnet Scripts/CheckVectors.cs
 using System;
 using System.Diagnostics;
@@ -20,7 +21,7 @@ if (root is null)
 }
 
 var failed = false;
-foreach (var tool in new[] { "VectorGen", "SlotsCheck" })
+foreach (var tool in new[] { "VectorGen", "SlotsCheck", "CatalogCheck" })
 {
     var arguments =
         tool == "VectorGen"

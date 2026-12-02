@@ -1,0 +1,685 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace CatalogCheck;
+
+/// <summary>
+/// The rules of spec/catalog.md sections 7 and 8: paths, shapes, transports, parameters, mounts and record
+/// hubs, over the services of a schema-valid catalog.
+/// </summary>
+internal sealed partial class ServiceRules
+{
+    private static readonly string[][] TransportSets =
+    [
+        ["rest"],
+        ["rest", "websocket", "webtransport"],
+        ["websocket", "webtransport"],
+    ];
+
+    private readonly JsonObject _catalog;
+    private readonly TypeRules _types;
+    private readonly List<Finding> _findings;
+    private readonly Dictionary<string, string> _composedPaths = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _foldedPaths = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _noParameters = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _mounts = new(StringComparer.Ordinal);
+    private readonly List<(string Name, string Path)> _clientNames = [];
+    private readonly HashSet<string> _serviceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _reservedRoutes = new(StringComparer.Ordinal);
+
+    /// <summary>Creates the rules over the services of a catalog.</summary>
+    public ServiceRules(JsonObject catalog, TypeRules types, List<Finding> findings)
+    {
+        _catalog = catalog;
+        _types = types;
+        _findings = findings;
+    }
+
+    /// <summary>Runs every service rule.</summary>
+    public void Run()
+    {
+        var services = _catalog["services"]!.AsArray();
+        foreach (var service in services.Select(x => x!.AsObject()))
+        {
+            foreach (var hub in service["hubs"]!.AsArray())
+            {
+                _reservedRoutes.Add(
+                    RouteKey.Fold(
+                        Join((string?)service["pattern"], (string)hub!["pattern"]!, "client")
+                    )
+                );
+            }
+        }
+
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < services.Count; i++)
+        {
+            var service = services[i]!.AsObject();
+            var path = "/services/" + Ordinal(i);
+            var id = (string)service["id"]!;
+            if (!ids.TryAdd(id, path))
+            {
+                Add(
+                    "duplicate-service-id",
+                    path + "/id",
+                    $"the service id '{id}' is already used at {ids[id]}"
+                );
+            }
+
+            CheckService(service, path);
+        }
+
+        CheckMountsAgainstPaths();
+        CheckGeneratedNames();
+    }
+
+    /// <summary>A mount, or the mount plus -ws, must not be a REST path (OT-CAT-070).</summary>
+    private void CheckMountsAgainstPaths()
+    {
+        var folded = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (route, owner) in _composedPaths)
+        {
+            folded.TryAdd(RouteKey.Fold(route), owner);
+        }
+        foreach (var (mount, path) in _mounts)
+        {
+            foreach (var route in new[] { mount, mount + "-ws" })
+            {
+                if (folded.TryGetValue(RouteKey.Fold(route), out var restPath))
+                {
+                    Add(
+                        "duplicate-mount",
+                        path + "/mount",
+                        $"the route '{route}' of the session at '{mount}' is also the REST path of {restPath}, compared without regard to case (OT-CAT-070)"
+                    );
+                }
+            }
+        }
+    }
+
+    /// <summary>The names generators derive (section 10) share one namespace with the type names (OT-CAT-091).</summary>
+    private void CheckGeneratedNames()
+    {
+        var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in _types.DeclaredNames)
+        {
+            seen.TryAdd(name.ToLowerInvariant(), $"the type '{name}'");
+        }
+
+        foreach (var (name, path) in _clientNames)
+        {
+            if (!seen.TryAdd(name.ToLowerInvariant(), $"the client generated at {path}"))
+            {
+                Add(
+                    "generated-name-collision",
+                    path,
+                    $"the generated client name '{name}' is already the name (in any case) of {seen[name.ToLowerInvariant()]} (OT-CAT-091)"
+                );
+            }
+        }
+    }
+
+    private static string Join(params string?[] segments) =>
+        string.Join('/', segments.Where(s => !string.IsNullOrEmpty(s)));
+
+    private static string Pascal(string id) =>
+        string.Concat(id.Split('-').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+
+    private static string Ordinal(int index) => index.ToString(CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(
+        @"^([A-Za-z0-9][A-Za-z0-9._-]*|\{[a-z][A-Za-z0-9]*\})(/([A-Za-z0-9][A-Za-z0-9._-]*|\{[a-z][A-Za-z0-9]*\}))*$",
+        RegexOptions.CultureInvariant
+    )]
+    private static partial Regex PathPattern();
+
+    [GeneratedRegex(
+        @"^\.?[A-Za-z0-9][A-Za-z0-9._-]*(/\.?[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+        RegexOptions.CultureInvariant
+    )]
+    private static partial Regex MountPattern();
+
+    private void Add(string code, string path, string message) =>
+        _findings.Add(new Finding(code, path, message));
+
+    private void CheckService(JsonObject service, string path)
+    {
+        var id = (string)service["id"]!;
+        var servicePattern = (string?)service["pattern"];
+        if (servicePattern is not null && !PathPattern().IsMatch(servicePattern))
+        {
+            Add(
+                "invalid-pattern",
+                path + "/pattern",
+                $"'{servicePattern}' is not a path pattern (OT-CAT-070)"
+            );
+        }
+
+        var mount = (string?)service["mount"];
+        if (mount is not null && !MountPattern().IsMatch(mount))
+        {
+            Add(
+                "invalid-pattern",
+                path + "/mount",
+                $"'{mount}' is not a relative path of literal segments with no leading or trailing '/' (OT-CAT-070)"
+            );
+        }
+
+        if (mount is not null)
+        {
+            foreach (var route in new[] { mount, mount + "-ws" })
+            {
+                var other = _mounts.FirstOrDefault(m =>
+                    RouteKey.Fold(m.Key) == RouteKey.Fold(route)
+                    || RouteKey.Fold(m.Key + "-ws") == RouteKey.Fold(route)
+                );
+                if (other.Key is not null && other.Value != path)
+                {
+                    Add(
+                        "duplicate-mount",
+                        path + "/mount",
+                        $"the mount '{mount}' collides with the mount '{other.Key}' of {other.Value} on the route '{route}', compared without regard to case: the server cannot route two services to one endpoint (OT-CAT-070)"
+                    );
+                    break;
+                }
+            }
+
+            _mounts.TryAdd(mount, path);
+        }
+
+        if (_serviceIds.Add(id))
+        {
+            _clientNames.Add((Pascal(id) + "Client", path + "/id"));
+        }
+        var sessionOperations = 0;
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var operations = service["operations"]!.AsArray();
+        for (var j = 0; j < operations.Count; j++)
+        {
+            sessionOperations += CheckOperation(
+                operations[j]!.AsObject(),
+                $"{path}/operations/{Ordinal(j)}",
+                servicePattern,
+                null,
+                inHub: false,
+                names,
+                Pascal(id) + "Client"
+            );
+        }
+
+        var hubIds = new Dictionary<string, string>(StringComparer.Ordinal);
+        var hubs = service["hubs"]!.AsArray();
+        for (var h = 0; h < hubs.Count; h++)
+        {
+            var hub = hubs[h]!.AsObject();
+            var hubPath = $"{path}/hubs/{Ordinal(h)}";
+            var hubId = (string)hub["id"]!;
+            if (hubIds.TryAdd(hubId, hubPath))
+            {
+                _clientNames.Add((Pascal(hubId) + "HubClient", hubPath + "/id"));
+            }
+            else
+            {
+                Add(
+                    "duplicate-hub-id",
+                    hubPath + "/id",
+                    $"the hub id '{hubId}' is already used at {hubIds[hubId]}"
+                );
+            }
+
+            var hubPattern = (string)hub["pattern"]!;
+            if (_reservedRoutes.Contains(RouteKey.Fold(Join(servicePattern, hubPattern))))
+            {
+                Add(
+                    "reserved-pattern",
+                    hubPath + "/pattern",
+                    $"the hub root '{Join(servicePattern, hubPattern)}' is the route of the client channel of another hub, which is reserved (OT-CAT-061)"
+                );
+            }
+
+            if (!PathPattern().IsMatch(hubPattern))
+            {
+                Add(
+                    "invalid-pattern",
+                    hubPath + "/pattern",
+                    $"'{hubPattern}' is not a path pattern (OT-CAT-070)"
+                );
+            }
+
+            var hubNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            var hubOperations = hub["operations"]!.AsArray();
+            for (var j = 0; j < hubOperations.Count; j++)
+            {
+                sessionOperations += CheckOperation(
+                    hubOperations[j]!.AsObject(),
+                    $"{hubPath}/operations/{Ordinal(j)}",
+                    servicePattern,
+                    hubPattern,
+                    inHub: true,
+                    hubNames,
+                    Pascal(hubId) + "HubClient"
+                );
+            }
+
+            if (hub["record"] is JsonObject record)
+            {
+                CheckRecord(hub, record, hubPath);
+            }
+        }
+
+        if (sessionOperations > 0 && mount is null)
+        {
+            Add(
+                "mount-required",
+                path,
+                $"service '{id}' has {sessionOperations} operation(s) on the session transports and declares no mount (OT-CAT-061)"
+            );
+        }
+    }
+
+    /// <summary>Checks one operation and returns 1 when it is served on the session transports, else 0.</summary>
+    private int CheckOperation(
+        JsonObject operation,
+        string path,
+        string? servicePattern,
+        string? hubPattern,
+        bool inHub,
+        Dictionary<string, string> names,
+        string clientName
+    )
+    {
+        var name = (string)operation["name"]!;
+        if (names.TryGetValue(name.ToLowerInvariant(), out var sameName))
+        {
+            Add(
+                sameName == name ? "duplicate-operation-name" : "name-case-collision",
+                path + "/name",
+                sameName == name
+                    ? $"the operation name '{name}' is used twice in one scope"
+                    : $"the operation name '{name}' differs from '{sameName}' only in case: both would be one method name in generated code (OT-CAT-010)"
+            );
+        }
+        else
+        {
+            names[name.ToLowerInvariant()] = name;
+        }
+
+        CheckOperationName(name, path + "/name", clientName);
+        var pattern = (string)operation["pattern"]!;
+        if (pattern.Length > 0 && !PathPattern().IsMatch(pattern))
+        {
+            Add(
+                "invalid-pattern",
+                path + "/pattern",
+                $"'{pattern}' is not a path pattern (OT-CAT-070)"
+            );
+        }
+
+        var composed = string.Join(
+            '/',
+            new[] { servicePattern, hubPattern, pattern }.Where(s => !string.IsNullOrEmpty(s))
+        );
+        CheckComposedPath(composed, path);
+        if (!inHub && (string)operation["shape"]! == "push")
+        {
+            Add(
+                "push-outside-hub",
+                path + "/shape",
+                $"'{name}' is a push operation of a service: a push travels on the client channel of a hub, so it is declared in a hub (OT-CAT-061)"
+            );
+        }
+
+        CheckParameters(operation, path, composed);
+        CheckFrames(operation, path);
+        return CheckTransports(operation, path, inHub, name) ? 1 : 0;
+    }
+
+    /// <summary>OT-CAT-070: routes are compared as templates, ordinally, and a path that differs only in case is refused.</summary>
+    private void CheckComposedPath(string composed, string path)
+    {
+        var template = RouteKey.Normalize(composed);
+        var folded = RouteKey.Fold(composed);
+        if (
+            _reservedRoutes.Any(r =>
+                folded == r || folded.StartsWith(r + "/", StringComparison.Ordinal)
+            )
+        )
+        {
+            Add(
+                "reserved-pattern",
+                path + "/pattern",
+                $"the composed path '{composed}' is the route of a hub's client channel or below it: the channel is protocol and a server-to-client call is a push operation, compared without regard to case (OT-CAT-061)"
+            );
+        }
+
+        if (!_composedPaths.TryAdd(template, path))
+        {
+            Add(
+                "duplicate-path",
+                path + "/pattern",
+                $"the composed path '{composed}' is the route '{template}' of {_composedPaths[template]}: parameter names do not tell routes apart (OT-CAT-070)"
+            );
+        }
+        else if (!_foldedPaths.TryAdd(folded, template))
+        {
+            Add(
+                "path-case-collision",
+                path + "/pattern",
+                $"the composed path '{composed}' differs from the route '{_foldedPaths[folded]}' only in case: matching is ordinal, but a server that folds case would take them for one route (OT-CAT-070)"
+            );
+        }
+    }
+
+    /// <summary>OT-CAT-092 and 093: an operation name becomes a method of the generated client.</summary>
+    private void CheckOperationName(string name, string path, string clientName)
+    {
+        var lowered = char.ToLowerInvariant(name[0]) + name[1..];
+        if (TypeRules.DartReservedWords.Contains(lowered))
+        {
+            Add(
+                "reserved-word",
+                path,
+                $"the operation name '{name}' is, with its first letter lowered, a reserved word of Dart: the generated method would not compile (OT-CAT-093)"
+            );
+        }
+        else if (TypeRules.ReservedMemberNames.Contains(lowered))
+        {
+            Add(
+                "reserved-member-name",
+                path,
+                $"the operation name '{name}' is a member that C# or Dart defines on every object: the generated client method would clash with it (OT-CAT-092)"
+            );
+        }
+        else if (name == clientName)
+        {
+            Add(
+                "member-named-as-its-type",
+                path,
+                $"the operation name '{name}' is the name of its generated client: a C# method cannot have the name of its class (CS0542) (OT-CAT-092)"
+            );
+        }
+    }
+
+    private void CheckParameters(JsonObject operation, string path, string composed)
+    {
+        var braces = RouteKey.Names(composed).ToList();
+        var parameters = operation["parameters"]!.AsArray();
+        var names = parameters.Select(p => (string)p!["name"]!).ToList();
+        if (braces.Distinct(StringComparer.Ordinal).Count() != braces.Count)
+        {
+            Add(
+                "duplicate-path-parameter",
+                path + "/parameters",
+                $"the path '{composed}' names a parameter twice: a generated method would have two parameters of one name (OT-CAT-062)"
+            );
+        }
+        else if (!braces.SequenceEqual(names, StringComparer.Ordinal))
+        {
+            Add(
+                "path-parameter-mismatch",
+                path + "/parameters",
+                $"the path '{composed}' has the braces [{string.Join(", ", braces)}] and the parameters are [{string.Join(", ", names)}]: they must match in order (OT-CAT-062)"
+            );
+        }
+
+        for (var k = 0; k < parameters.Count; k++)
+        {
+            if (TypeRules.DartReservedWords.Contains(names[k]))
+            {
+                Add(
+                    "reserved-word",
+                    $"{path}/parameters/{Ordinal(k)}/name",
+                    $"the path parameter '{names[k]}' is a reserved word of Dart (OT-CAT-093)"
+                );
+            }
+
+            var typePath = $"{path}/parameters/{Ordinal(k)}/type";
+            var expression = _types.CheckExpression(
+                (string)parameters[k]!["type"]!,
+                typePath,
+                _noParameters
+            );
+            if (expression is null)
+            {
+                continue;
+            }
+
+            var allowed = expression switch
+            {
+                KindExpr kind => TypeExpressions.PathKinds.Contains(kind.Kind),
+                NamedExpr { Args.Count: 0 } named => _types.IsEnum(named.Name),
+                _ => false,
+            };
+            if (!allowed)
+            {
+                Add(
+                    "invalid-parameter-type",
+                    typePath,
+                    $"'{expression.Text}' has no canonical text in a URL path: use an integer kind, boolean, string, uuid, date, time, datetime or an enum (OT-CAT-062)"
+                );
+            }
+        }
+    }
+
+    private void CheckFrames(JsonObject operation, string path)
+    {
+        var shape = (string)operation["shape"]!;
+        var method = (string)operation["method"]!;
+        var request = (string?)operation["request"];
+        var unary = shape == "unary";
+        var rest = operation["transports"]!.AsArray().Any(t => (string)t! == "rest");
+        if (rest && shape is "server-stream" or "client-stream" && method is "GET" or "DELETE")
+        {
+            Add(
+                "invalid-method",
+                path + "/method",
+                $"a {shape} operation listed on rest carries a request, and {method} has no body: it uses POST or PATCH (OT-CAT-060)"
+            );
+        }
+
+        if (unary && method is "GET" or "DELETE" && request is not null)
+        {
+            Add(
+                "request-not-allowed",
+                path + "/request",
+                $"a unary {method} has no body, so it has no request (OT-CAT-060)"
+            );
+        }
+
+        if (request is null && (!unary || method is "POST" or "PATCH"))
+        {
+            Add(
+                "request-required",
+                path,
+                unary
+                    ? $"a unary {method} needs a request body type (OT-CAT-060)"
+                    : $"a {shape} operation needs the frame type the client sends (OT-CAT-060)"
+            );
+        }
+
+        if (request is not null)
+        {
+            _types.CheckExpression(request, path + "/request", _noParameters);
+        }
+
+        _types.CheckExpression((string)operation["response"]!, path + "/response", _noParameters);
+    }
+
+    private bool CheckTransports(JsonObject operation, string path, bool inHub, string name)
+    {
+        var shape = (string)operation["shape"]!;
+        var transports = operation["transports"]!.AsArray().Select(t => (string)t!).ToArray();
+        var text = $"[{string.Join(", ", transports)}]";
+        var session = transports.Contains("websocket", StringComparer.Ordinal);
+        if (!TransportSets.Any(set => set.SequenceEqual(transports, StringComparer.Ordinal)))
+        {
+            Add(
+                "invalid-transports",
+                path + "/transports",
+                $"'{name}' lists {text}: the list is [rest], [rest, websocket, webtransport] or [websocket, webtransport], in this order (OT-CAT-061)"
+            );
+            return session;
+        }
+
+        var rest = transports.Contains("rest", StringComparer.Ordinal);
+        if (shape is "duplex" or "push")
+        {
+            if (rest || !session)
+            {
+                Add(
+                    "invalid-transports",
+                    path + "/transports",
+                    $"'{name}' is a {shape} operation: it is served on the session pair only and is not projected to REST, it lists {text} (OT-CAT-061)"
+                );
+            }
+        }
+        else if (!rest)
+        {
+            Add(
+                "invalid-transports",
+                path + "/transports",
+                $"'{name}' is a {shape} operation: every client-initiated non-duplex operation is also exposed as REST (design lock D1), it lists {text} (OT-CAT-061)"
+            );
+        }
+
+        if (inHub && !session)
+        {
+            Add(
+                "invalid-transports",
+                path + "/transports",
+                $"'{name}' is in a hub: a hub lives for its session connection, so its operations are on the session pair, it lists {text} (OT-CAT-061)"
+            );
+        }
+
+        return session;
+    }
+
+    private void CheckRecord(JsonObject hub, JsonObject record, string hubPath)
+    {
+        var typeName = (string)record["type"]!;
+        var patchName = (string)record["patch"]!;
+        var recordType = _types.FindObject(typeName);
+        if (recordType is null)
+        {
+            Add(
+                "unknown-type",
+                hubPath + "/record/type",
+                $"the record type '{typeName}' is not a declared object type"
+            );
+        }
+        else if (recordType.Abstract || recordType.Parameters.Count > 0)
+        {
+            Add(
+                "invalid-record-type",
+                hubPath + "/record/type",
+                $"the record type '{typeName}' must be a concrete, non-generic object type (OT-CAT-080)"
+            );
+        }
+        else if (LacksUuidId(recordType))
+        {
+            Add(
+                "invalid-record-type",
+                hubPath + "/record/type",
+                $"the root ancestor of the record type '{typeName}' declares no member 'id' of type uuid (OT-CAT-080)"
+            );
+        }
+
+        var patchType = _types.FindObject(patchName);
+        if (patchType is null)
+        {
+            Add(
+                "unknown-type",
+                hubPath + "/record/patch",
+                $"the patch type '{patchName}' is not a declared object type"
+            );
+        }
+        else if (patchType.Abstract || patchType.Parameters.Count > 0)
+        {
+            Add(
+                "invalid-record-type",
+                hubPath + "/record/patch",
+                $"the patch type '{patchName}' must be a concrete, non-generic object type (OT-CAT-080)"
+            );
+        }
+
+        if (patchName == typeName)
+        {
+            Add(
+                "invalid-record-type",
+                hubPath + "/record/patch",
+                $"the patch type '{patchName}' is the record type: a partial update is its own type, never a partly filled record (design lock D19, OT-CAT-080)"
+            );
+        }
+
+        var open = hub["operations"]!
+            .AsArray()
+            .FirstOrDefault(o => (string)o!["name"]! == "Open" && (string)o["shape"]! == "duplex");
+        if (open is not null)
+        {
+            CheckOpen(
+                open.AsObject(),
+                hubPath + "/operations/" + Ordinal(hub["operations"]!.AsArray().IndexOf(open)),
+                typeName,
+                patchName
+            );
+        }
+        else
+        {
+            Add(
+                "record-operation-missing",
+                hubPath + "/operations",
+                $"the record hub '{(string)hub["id"]!}' has no operation named Open of shape duplex (OT-CAT-080)"
+            );
+        }
+    }
+
+    /// <summary>True when the root of the record type is known and declares no member id of type uuid.</summary>
+    private bool LacksUuidId(ObjectDecl recordType) =>
+        _types.RootOf(recordType) is { } root
+        && !root.Members.Any(m => m.Name == "id" && m.Type == "uuid");
+
+    /// <summary>OT-CAT-080: Open takes one id parameter of type uuid, receives the patch and answers the record.</summary>
+    private void CheckOpen(JsonObject open, string path, string typeName, string patchName)
+    {
+        var parameters = open["parameters"]!.AsArray();
+        if (
+            parameters.Count != 1
+            || (string)parameters[0]!["name"]! != "id"
+            || (string)parameters[0]!["type"]! != "uuid"
+        )
+        {
+            Add(
+                "invalid-record-operation",
+                path + "/parameters",
+                "Open takes exactly one path parameter, id of type uuid (OT-CAT-080)"
+            );
+        }
+
+        if (!Carries((string?)open["request"], patchName))
+        {
+            Add(
+                "invalid-record-operation",
+                path + "/request",
+                $"the request of Open is the patch type '{patchName}' or a union with a case of that type (design lock D19, OT-CAT-080)"
+            );
+        }
+
+        if (!Carries((string?)open["response"], typeName))
+        {
+            Add(
+                "invalid-record-operation",
+                path + "/response",
+                $"the response of Open is the record type '{typeName}' or a union with a case of that type (OT-CAT-080)"
+            );
+        }
+    }
+
+    /// <summary>True when the expression is the type, or a union with a case of the type.</summary>
+    private bool Carries(string? expression, string typeName) =>
+        expression == typeName
+        || (expression is not null && _types.CaseTypes(expression).Contains(typeName));
+}
