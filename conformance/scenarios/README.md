@@ -57,9 +57,11 @@ deadline of section 12 reads a clock the harness controls); `network` changes th
 
 An implementation provides a harness that the runner calls. On the server side it serves `session.catalog.json` with
 handlers that do what the `app` steps say, a maximum credential lifetime of one hour, a grace of five seconds and a
-re-judge deadline of five seconds (the unset default of OT-SES-259), and
+re-judge deadline of five seconds (the unset default of OT-SES-259), a WebTransport idle timeout of 30 s, a WebTransport
+keep-alive interval of 10 s and a WebSocket ping interval of 15 s (the unset defaults of OT-SES-021 and OT-SES-940), and
 it validates the tokens below; on the client side it exposes the generated client of the same catalog with the default
-refresh options. The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
+refresh options. The client harness, when it controls its QUIC stack, uses the same idle-timeout bounds. An `option`
+step builds that side with one option set and expects the construction refusal; it does not open a session. The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
 is exact (the clock moves only on `clock` steps):
 
 | Token | Subject | Roles | `iat` | Lifetime (`exp` from issue) |
@@ -136,7 +138,7 @@ Every `OT-SES` rule is cited by a scenario except these, each for a stated reaso
 negotiated below this protocol; `spec/draft-matrix.md` and the scenarios of the WebTransport layer cover it);
 OT-SES-106 and OT-SES-112 (the judging order of a frame and the depth accounting of protocol objects are pinned by
 `vectors/session.json` and by `protocol.md` section 4 vectors, not by an exchange); OT-SES-231, OT-SES-351, OT-SES-352 and OT-SES-601 (what an application or a server does with no frame to show it);
-OT-SES-242 (a close code outside the table needs a numeric close step the format does not have yet); OT-SES-930 (a
+OT-SES-242 (a close code outside the table, and a close that carries no code, need a close step the format does not have yet); OT-SES-930 (a
 buffer cap of 16 MiB on the WebSocket needs a runner that withholds reads, planned with the first runner).
 
 ## Guards of the design lock

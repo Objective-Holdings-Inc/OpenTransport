@@ -97,10 +97,25 @@ peer refuses every frame type and every field it does not know (OT-SES-104). The
 - **OT-SES-020.** Every stream of a session MUST be a bidirectional stream the client opens. A server MUST NOT open a
   stream, and either side MUST NOT open a unidirectional stream or send a datagram on the session. A peer that receives
   any of them MUST close the session (`protocol-violation`).
-- **OT-SES-021.** On WebTransport a server MUST send ack-eliciting traffic (a QUIC PING when it has nothing else to
-  send) at least every 10 s on a session that has no other traffic, so that a client that cannot send a PING itself (a
-  browser) keeps its session and its path open. A client whose QUIC stack it controls SHOULD do the same. Both sides use
-  an idle timeout of at least 30 s. On the WebSocket section 11.5 applies. There is no ping frame in this protocol.
+- **OT-SES-021.** Liveness on WebTransport is the QUIC layer's. There is no ping frame in this protocol and no
+  session-level liveness frame. On a session that has no other traffic, a server MUST send ack-eliciting traffic, a
+  QUIC PING, at least every `keepAliveInterval`, so that a client that cannot send a PING itself (a browser) keeps its
+  session and its path open. A QUIC PING carries no payload. `keepAliveInterval` is a server option: when it is unset
+  the interval is 10 s, 10 s is also the maximum, and the minimum is 1 s. A server MUST NOT send this traffic less
+  often than every 10 s. A configured interval below 1 s or above 10 s MUST be refused before serving: option
+  validation fails at construction with an error, and the server does not serve. A client whose QUIC stack it controls
+  SHOULD send the same traffic. The WebTransport idle timeout is the server option `idleTimeout`: when it is unset the
+  timeout is 30 s, the floor is 30 s, and the ceiling is one hour, the maximum credential lifetime of section 12. The
+  floor leaves the headroom of three intervals at the 10 s keep-alive maximum; a shorter interval does not lower the
+  floor. A configured timeout below 30 s or above one hour MUST be refused before serving, in the same way. A client
+  that controls its QUIC stack uses the same floor, default and ceiling for its own idle timeout and MUST refuse any
+  other value before it opens a session. If the peer stops acknowledging, the QUIC idle timeout closes the connection.
+  The connection ends with no session close code. That end is not a session close of OT-SES-240, and an implementation
+  MUST NOT invent a code for it. Each side reports it as `going-away` (OT-SES-242). Keep-alive traffic is transport
+  traffic below the session layer. A QUIC PING is handled by the QUIC implementation's own flood protection; this
+  protocol adds no ping-storm limit. Keep-alive traffic never counts as a `REFRESH` frame and is not activity for any
+  session deadline other than the QUIC idle timeout (OT-SES-250 to OT-SES-256, and the other deadlines of section 12).
+  On the WebSocket, section 11.5 applies.
 
 ## 3. Frames
 
@@ -359,12 +374,15 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
 
 - **OT-SES-240.** A side closes a session with one code of the table: on WebTransport as the application error code of the
   session close, on the WebSocket as the close code of the table. The reason MUST be the code's name, in ASCII, and
-  nothing else: never peer-supplied text, a token, an exception message or a path.
+  nothing else: never peer-supplied text, a token, an exception message or a path. A connection the transport ends with
+  no session close code (OT-SES-021, OT-SES-940) is not this close: there is no code and no reason, and OT-SES-242
+  reports it.
 - **OT-SES-241.** The close of a session ends every stream of it at once; no terminal frame is owed. A client reports
   each call that had not ended as failed with the close's name.
 - **OT-SES-242.** A side that receives a code the table does not hold reports the session closed as `protocol-violation`.
-  A session that ends with no code at all (a QUIC close without a session close, which a browser may send) is reported
-  as `going-away`: the client may reconnect at once, with its backoff (point P74).
+  A session that ends with no code at all is reported as `going-away`: a QUIC close without a session close (which a
+  browser may send, OT-SES-021) and a WebSocket close frame that carries no status code (OT-SES-940). The client may
+  reconnect at once, with its backoff (point P74).
 
 ## 5. Operation streams
 
@@ -732,15 +750,30 @@ the document sees every operation of the catalog.
 
 ### 11.5 Ping and close
 
-- **OT-SES-940.** The server sends a WebSocket ping at least every 15 s; both sides answer pings with pongs (RFC 6455). A
-  side that has received nothing for 30 s closes the connection.
-- **OT-SES-941.** A session close uses the WebSocket close code of section 4.7 and the code's name as the reason.
+- **OT-SES-940.** The server sends a WebSocket ping at least every `webSocketPingInterval`. That interval is a server
+  option: when it is unset the interval is 15 s, 15 s is also the maximum, and the minimum is 1 s. The server MUST NOT
+  send these pings less often than every 15 s. A configured interval below 1 s or above 15 s MUST be refused before
+  serving: option validation fails at construction with an error, and the server does not serve. Both sides answer
+  pings with pongs (RFC 6455). A ping and a pong are RFC 6455 control frames, not session frames. A control-frame
+  payload is at most 125 bytes (RFC 6455); a keep-alive ping carries no payload. That payload maximum is the frame
+  size limit of this section. This protocol adds no ping-storm limit. A ping or a pong counts as something received
+  for the timer in the next sentence. It never counts as a `REFRESH` frame or as activity for any session deadline
+  (OT-SES-250 to OT-SES-256, and the deadlines of section 12). A side that has received nothing for 30 s closes the
+  connection. The WebSocket close frame of that close carries no status code and no reason. The end is not a session
+  close of OT-SES-240: there is no code to send. Each side reports the session as `going-away` (OT-SES-242). An
+  implementation MUST NOT invent a close code for it, and MUST NOT read the local indication that no status arrived
+  (RFC 6455 code 1005, which is never on the wire) as a code the table of section 4.7 does not hold.
+- **OT-SES-941.** A session close uses the WebSocket close code of section 4.7 and the code's name as the reason. A
+  transport close that carries no status code (OT-SES-940) is not a session close.
 
 ## 12. Limits
 
 A server MAY set a limit lower than its default, never higher than the ceiling. The message limit is fixed at 4 MiB in
 protocol 1 in both directions: a server may lower it for an operation, never raise it, so a client knows the largest
-message it can meet without reading anything (a catalog field may carry per-operation limits later).
+message it can meet without reading anything (a catalog field may carry per-operation limits later). The keep-alive
+rows also name a floor. A configured value below that floor, or above the row's ceiling, is refused before serving:
+option validation fails at construction with an error, and the server does not serve. That refusal is not a session
+close code.
 
 | Limit | Default | Ceiling | At the limit |
 | --- | --- | --- | --- |
@@ -760,7 +793,10 @@ message it can meet without reading anything (a catalog field may carry per-oper
 | re-judge of one live stream after an accepted `REFRESH` | 5 s | 30 s | reset `internal-error`; no `PROBLEM` (OT-SES-259) |
 | time since the last accepted `REFRESH` | 5 s | | `PROBLEM` 429 `too-many-calls` on the control stream |
 | `REFRESH` frames in sixty seconds | 10 | | close `overloaded` (OT-SES-256) |
-| WebTransport idle timeout | 30 s | | the connection closes |
+| WebTransport idle timeout (`idleTimeout`) | 30 s | 1 h | below 30 s or above 1 h: refused before serving (OT-SES-021). At the timeout, the connection closes with no session close code |
+| WebTransport keep-alive interval (`keepAliveInterval`) | 10 s | 10 s | below 1 s or above 10 s: refused before serving (OT-SES-021) |
+| WebSocket ping interval (`webSocketPingInterval`) | 15 s | 15 s | below 1 s or above 15 s: refused before serving (OT-SES-940) |
+| time since anything was received, WebSocket | 30 s | | the side closes the connection; the close frame carries no code (OT-SES-940) |
 | nesting of a value | 64 | 64 | `protocol.md` OT-WIRE-600 |
 
 - **OT-SES-950.** A server MUST enforce every limit of the table at the stated point and with the stated refusal, before

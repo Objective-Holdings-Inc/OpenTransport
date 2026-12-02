@@ -392,7 +392,7 @@
     },
     {
       "id": "server-keep-alive",
-      "summary": "On a quiet session the server sends keep-alive traffic: a QUIC PING within 10 s on WebTransport (a browser cannot send one), a ping within 15 s on the WebSocket.",
+      "summary": "With the harness defaults (WebTransport keep-alive every 10 s, WebSocket ping every 15 s) and no other traffic, the server has sent keep-alive by that interval: a QUIC PING with no payload on WebTransport, a WebSocket ping with no payload. The traffic is below the session layer. It is not a session frame, it is not a REFRESH, and it is not activity for a session deadline other than the QUIC idle timeout.",
       "rules": ["OT-SES-021", "OT-SES-940"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
@@ -402,6 +402,28 @@
         { "actor": "server", "transports": ["webtransport"], "send": "keep-alive" },
         { "actor": "clock", "advanceMs": 5000 },
         { "actor": "server", "transports": ["websocket"], "send": "keep-alive" }
+      ]
+    },
+    {
+      "id": "idle-timeout-below-floor-refused",
+      "summary": "A WebTransport idle timeout below the 30 s floor is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "idleTimeout", "valueMs": 29999, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "keep-alive-interval-above-maximum-refused",
+      "summary": "A WebTransport keep-alive interval above the 10 s maximum is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "keepAliveInterval", "valueMs": 10001, "expect": "refused" }
       ]
     }
   ]

@@ -481,12 +481,25 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 
 ### S20. Keep-alive
 
-- **Decision** (round 2, B8). On WebTransport the server sends ack-eliciting traffic (a QUIC PING) at least every 10 s on
-  a quiet session, because a browser exposes no QUIC PING; a client that controls its QUIC stack also does; both sides
-  use an idle timeout of at least 30 s. On the WebSocket the server pings every 15 s and a peer that sees no traffic for
-  30 s closes. There is no application ping: a PING frame would cost every session bytes the transport already sends.
+- **Decision** (owner-adopted, P77). Liveness on WebTransport is the QUIC layer's. The server option `keepAliveInterval`
+  defaults to 10 s, which is also its maximum, and its minimum is 1 s. On a quiet session the server sends a QUIC PING
+  (no payload) at least that often, because a browser exposes no QUIC PING; a client that controls its QUIC stack should
+  send the same traffic. The server option `idleTimeout` defaults to 30 s, its floor is 30 s (three intervals of headroom
+  at the 10 s maximum) and its ceiling is one hour, the maximum credential lifetime of section 12. A client that controls
+  its QUIC stack uses those same idle-timeout bounds. A value outside the bounds is refused before serving: construction
+  fails with an error, and no close code is sent. If the peer stops acknowledging, the QUIC idle timeout closes the
+  connection with no session close code, and each side reports `going-away` (OT-SES-242). There is no ping frame and no
+  session-level liveness frame. On the WebSocket the server option `webSocketPingInterval` defaults to 15 s, at most 15 s
+  and at least 1 s, with the same construction refusal. A side that has received nothing for 30 s closes the transport.
+  That WebSocket close frame carries no status code and no reason, and each side reports `going-away`. Keep-alive traffic
+  is below the session layer. It never counts as a `REFRESH` or as activity for a session deadline other than the QUIC
+  idle timeout. A QUIC PING relies on the QUIC implementation's flood protection. A WebSocket ping is an RFC 6455 control
+  frame subject to that control-frame payload limit (125 bytes) and carries none. This protocol adds no ping-storm limit.
 - **Evidence.** EI-Dart native keep-alive 10 s and idle 30 s (`session.rs:58-59`), server idle 30 s
-  (`TransportLimits.cs:111-115`), WebSocket 15 s.
+  (`TransportLimits.cs:111-115`), WebSocket 15 s. The bounds, the silent-peer report and the absence of a ping-storm
+  limit are the owner rulings recorded as P77.
+- **If flipped.** A new close code, a session ping frame, or a rate limit on keep-alive traffic is a protocol change
+  (P77). A floor below 30 s, or an idle timeout past one hour, changes OT-SES-021 and the limits table.
 
 ## What the protocol does not have (later, each needs a decision first)
 

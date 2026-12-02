@@ -1094,6 +1094,35 @@ Status: **adopted default (spec follow-up, 2026-12-02, reversible)**.
 - **If flipped.** A different default or ceiling: OT-SES-259, the limits table, and
   `refresh.json::refresh-demote-deadline-expires` (the scenario advances the default of five seconds).
 
+## P77. Keep-alive bounds and a silent peer (work package P1)
+
+Status: **adopted (owner ruling, 2026-12-02, reversible)**.
+
+- **State.** OT-SES-021 required ack-eliciting traffic at least every 10 s and an idle timeout of at least 30 s, and did
+  not say what a peer that stops acknowledging means, when a mis-set option is refused, or whether keep-alive counts as
+  session activity. OT-SES-940 required a WebSocket ping at least every 15 s and a close after 30 s of silence, and named
+  no close code. Nothing bounded a ping storm.
+- **Decision.** Liveness on WebTransport is the QUIC layer's (OT-SES-021). The server sends a QUIC PING at least every
+  `keepAliveInterval` (default 10 s, maximum 10 s, minimum 1 s). `idleTimeout` defaults to 30 s, the floor is 30 s and the
+  ceiling is one hour, the maximum credential lifetime of section 12. A value outside those bounds is refused before
+  serving: construction fails with an error, not a close code. A client that controls its QUIC stack uses the same
+  idle-timeout bounds. If the peer stops acknowledging, the QUIC idle timeout closes the connection with no session close
+  code, and each side reports `going-away` (OT-SES-242). There is no new close code and no session-level liveness frame.
+  On the WebSocket, `webSocketPingInterval` keeps its rule (default 15 s, at most 15 s) and gains the same 1 s minimum,
+  refused the same way (OT-SES-940). The side that has received nothing for 30 s closes the transport. That close frame
+  carries no status code: OT-SES-940 names no section 4.7 code, OT-SES-941 applies to a session close that has one, and
+  OT-SES-242 already reports an end with no code as `going-away`. The local RFC 6455 indication 1005 is not a code on the
+  wire and is not `protocol-violation`. Keep-alive traffic is below the session layer. A QUIC PING has no payload and is
+  the QUIC implementation's to protect against floods. A WebSocket ping is an RFC 6455 control frame subject to the
+  section 11.5 payload limit (125 bytes, RFC 6455) and carries none. No new session limit counts pings. Keep-alive
+  traffic is not a `REFRESH` and is not activity for any session deadline other than the QUIC idle timeout; that sentence
+  was not in OT-SES-250 to OT-SES-256, so it is stated on the keep-alive rules that cite them.
+- **If flipped.** A silence close that sends `going-away` (WebSocket 4005, or a new code) changes OT-SES-940, OT-SES-242
+  and the limits table. A floor below 30 s, a keep-alive maximum above 10 s, or an idle ceiling other than one hour
+  changes OT-SES-021 and the same table. A ping-storm rate limit is a new row of section 12. The scenarios
+  `session.json::idle-timeout-below-floor-refused` and `session.json::keep-alive-interval-above-maximum-refused` expect
+  the construction refusal.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -1137,7 +1166,7 @@ the rules and vectors, and a different answer is a known edit.
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
-- **P56 to P76, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's. Each default is reversible as the section of its number says.
+- **P56 to P77, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77). Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 
