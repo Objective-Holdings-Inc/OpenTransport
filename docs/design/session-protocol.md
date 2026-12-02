@@ -214,8 +214,17 @@ later, and proxies must forward `/refresh`.
   principal it started with (SignalR). Because a stream can outlive many refreshes, the server re-runs the role gate, and
   for a record hub the record read check, on the streams that live on (server streams and duplexes still sending, client
   channels, record hubs) and ends a stream that no longer passes with 403; a unary or client-stream call in flight
-  finishes with the principal it started with. Hub instances, group
+  finishes with the principal it started with. The re-judge of one stream, including the terminal `PROBLEM`, is one
+  deadline (`rejudgeDeadline`, five seconds when unset, greater than zero and at most 30 seconds). The handler owns
+  the stream until it returns, so the `PROBLEM` follows that return and is not interleaved with the handler's writes.
+  If the handler returns inside the deadline, exactly one `PROBLEM` 403 follows; if the deadline passes first, the
+  stream is reset `internal-error` and no `PROBLEM` follows. A peer that never reads cannot hold the control loop
+  or session teardown (OT-SES-259, P76). Hub instances, group
   membership, client channels and record streams stay; the routing identity does not change (the subject is the same).
+- **A throwing refresh hook.** The hook after an accepted refresh is an application callback, not wire behaviour. The
+  session does not depend on it. If the server runs it after `REFRESHED` and it throws, the credential replacement
+  stands, the re-judge still runs, and the session closes `internal-error` with the code name only: no exception text,
+  and no second answer on the control stream (OT-SES-260, P73).
 - **Expiry.** At the expiry plus a grace (default five seconds, for the refresh in flight and the network), the server
   closes the session (`auth-expired`). There is no option to keep a session open past its credential (SignalR's default
   does): an expired credential on an open session is the gap this protocol exists to close (P71).
@@ -234,6 +243,9 @@ stream (an operation): a refresh would then race with the control stream's order
 
 **If flipped.** Different subject kept open: OT-SES-254 answers 403 and closes nothing. Refresh optional: a capability
 in `AUTHENTICATED`. An option to outlive expiry: OT-SES-225 becomes a server choice and a client cannot rely on the close.
+A different re-judge default or ceiling: OT-SES-259, the limits table and `refresh.json::refresh-demote-deadline-expires`.
+A throwing hook that leaves the session open: OT-SES-260 loses the close, and `refresh.json::refresh-hook-throw-closes`
+expects the session to stay up after the re-judge.
 
 **SignalR parity checklist.** One row per feature of the SignalR authentication refresh, so that none is dropped
 unnoticed. `spec/session.md` Appendix A carries the same table.
@@ -245,7 +257,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 | `MaximumAuthenticationExpiration` | `maximumCredentialLifetime`, default one hour; also gives a token without an expiry a lifetime (OT-SES-224) | same |
 | `OnAuthenticationRefresh(AuthenticationRefreshContext)` returning false (403) | the refresh policy hook, check 5 of OT-SES-252: 403 `forbidden`, the session keeps its credential (OT-SES-255) | same |
 | built-in same-user check (subject, name identifier or UPN, with the issuer) | check 3 of OT-SES-252: the subject and issuer (`sub` and `iss` for a JWT) | different (another subject also closes the session, OT-SES-254; P69) |
-| `OnAuthenticationRefreshedAsync` hub hook | `onCredentialRefreshed`, named in the informative surface of section 4.5; no rule requires it | different (an implementation surface, not a wire behaviour; P73) |
+| `OnAuthenticationRefreshedAsync` hub hook | `onCredentialRefreshed` is an application callback, not a required wire behaviour (OT-SES-260): the session does not depend on it; a throw after `REFRESHED` leaves the credential committed, the re-judge still runs, and the session then closes `internal-error` with the code name only | different (an implementation surface; a throw is an internal failure, P73) |
 | negotiate response reports the remaining lifetime | `AUTHENTICATED.expiresIn`, and `REFRESHED.expiresIn` after each refresh (OT-SES-221, 253), a relative `duration` | same |
 | `/refresh` HTTP endpoint (connection token in the query, bearer header) | the `REFRESH` frame on the control stream (OT-SES-250), on WebTransport and the WebSocket alike | different (no second route, no token in a header the browser cannot set) |
 | principal replaced in place; a running hub method keeps the old one | the same (OT-SES-253), plus the role gate and the record read check re-run on the streams that live on, which ends a stream the new principal may not hold | different (stricter: a stream can outlive many refreshes) |
@@ -258,6 +270,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 | proxies must forward `/refresh` | nothing to forward: the refresh rides the session the proxy already routes by its mount | dropped (no endpoint exists) |
 | requires protocol version 1 or later | refresh is part of protocol 1 (OT-SES-257); there is no earlier protocol | same |
 | (no counterpart) session state survives a refresh | the session's state (hub instances, group membership, client channels, record streams, caches) belongs to the session, not to its credential, so a refresh changes the principal and the expiry and nothing else (OT-SES-253) | added |
+| (no counterpart) no bound on work a refresh does to a live stream | the re-judge of one stream is bounded by `rejudgeDeadline` (default 5 s, at most 30 s, OT-SES-259); the `PROBLEM` follows the handler's return, and on expiry the stream is reset `internal-error` and no `PROBLEM` follows | added |
 
 ### S6. One frame layout on every transport
 

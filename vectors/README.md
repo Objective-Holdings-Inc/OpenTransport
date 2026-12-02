@@ -30,7 +30,12 @@ when it drifts.
 
 `session.json` holds the frames of the session protocol (`spec/session.md`): goldens of every frame type in both codecs,
 the varint length boundaries and the WebSocket message, and refusals with the frame reasons of OT-SES-106; its format is
-`session.schema.json`, and `tools/VectorGen` writes it from the reference frame codec (`SessionCodec.cs`).
+`session.schema.json`, and `tools/VectorGen` writes it from the reference frame codec (`SessionCodec.cs`). OT-SES-259
+and OT-SES-260 are not cases of that file: a deadline and an application callback are not bytes a writer produces. The
+reset code `internal-error` and the close code `internal-error` are already in the closed lists. The exchanges are
+`conformance/scenarios/refresh.json` (`refresh-demote-deadline-expires`, `refresh-hook-throw-closes`). The deadline
+scenario also orders the `PROBLEM`: it follows the handler's return, and it is absent when the deadline abandons the
+handler.
 
 `vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
 the diagnostics file. `status` is `seed` while a file holds only the first verified cases, and `complete` when

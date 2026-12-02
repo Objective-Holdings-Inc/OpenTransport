@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://opentransport.dev/vectors/session.schema.json",
   "title": "Session frame vectors",
-  "description": "The format of vectors/session.json: frames of spec/session.md, each a golden (the bytes a writer writes and a reader reads back) or a refusal (the bytes a reader refuses, with the reason).",
+  "description": "The format of vectors/session.json: frames of spec/session.md, each a golden (the bytes a writer writes and a reader reads back) or a refusal (the bytes a reader refuses, with the reason). A rule that is not a frame encoding has no case here. OT-SES-259 (the re-judge deadline, including that the PROBLEM follows the handler's return and is absent when the deadline abandons the handler) and OT-SES-260 (a throwing refresh callback) are timed exchanges and an application callback; they are conformance/scenarios/refresh.json refresh-demote-deadline-expires and refresh-hook-throw-closes. The reset code internal-error and the close code internal-error are already closed-list values, not new bytes.",
   "type": "object",
   "additionalProperties": false,
   "required": ["spec", "file", "cases"],

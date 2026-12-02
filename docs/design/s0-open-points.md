@@ -1030,17 +1030,22 @@ Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversib
 - **If flipped.** To (b): `Authenticated` gains a member (`refresh: boolean`), and a client must handle a server without
   refresh by reconnecting before expiry.
 
-## P73. The hook after an accepted refresh has no rule (work package P1)
+## P73. The hook after an accepted refresh has no wire behaviour (work package P1)
 
-Status: **assumed**.
+Status: **resolved (spec follow-up, owner-thread default 2026-12-02, reversible)**.
 
 - **State.** SignalR runs `OnAuthenticationRefreshedAsync` on the hub after each refresh. `spec/session.md` names the
-  equivalent (`onCredentialRefreshed`) only in the informative surface of section 4.5: it is server API, not wire behaviour,
-  and no scenario can observe it.
-- **Options.** (a) Informative only; each server package documents it. (b) A rule that every server offers the hook, tested
-  by the harness.
-- **Recommendation and default.** (a).
-- **If flipped.** To (b): a rule in section 4.5 and a harness step `expect-refreshed-hook`.
+  equivalent (`onCredentialRefreshed`) in the informative surface of section 4.5. The hook is server API, not a frame.
+  A throw is observable: both the credential and the re-judge have already been committed when it runs, and the server
+  then cannot go on (OT-SES-240).
+- **Options.** (a) The hook is not required, and a throw has a specified outcome (OT-SES-260). (b) A rule that every
+  server offers the hook, tested by the harness. (c) A throw leaves the session open after the re-judge.
+- **Recommendation and default.** (a). The session's observable behaviour does not depend on the callback. When a server
+  invokes it after `REFRESHED` and it throws, the credential replacement stands, the re-judge of OT-SES-253 still runs,
+  and the session closes `internal-error` with the code name only. No exception text is on the wire. The SignalR parity
+  table does not contradict this: it says the hook is not required wire behaviour, and it is silent on a throw.
+- **If flipped.** To (b): a harness step that the hook ran. To (c): OT-SES-260 loses the close, and
+  `refresh.json::refresh-hook-throw-closes` expects the session to stay up after the `PROBLEM`.
 
 ## P74. Close codes a browser does not show (work package P1, round 2)
 
@@ -1067,6 +1072,27 @@ Status: **assumed**: each is open with the default stated; none changes a byte o
 - **A mount below a base path.** Default: a session's mount is at the origin root. If flipped: OT-SES-001 allows a base path.
 - **A strict `Content-Type`.** `application/json; charset=utf-8` (which the Dart `http` package adds to string bodies) is
   refused (OT-SES-810, D16); S5b sets the header itself.
+
+## P76. The re-judge deadline (work package P1)
+
+Status: **adopted default (spec follow-up, 2026-12-02, reversible)**.
+
+- **State.** OT-SES-253 required a `PROBLEM` and named no duration. Section 14 requires every server wait to have a
+  deadline, and OT-SES-251 judges one `REFRESH` at a time, so a demote that waits on a handler or on a peer that never
+  reads holds the control loop and session teardown. A deadline at or below zero makes the `PROBLEM` unreachable. A
+  deadline a timer cannot arm faults the session run. The parity table has no SignalR counterpart: SignalR does not
+  re-judge a live stream.
+- **Recommendation and default.** The server option `rejudgeDeadline` MUST be five seconds when unset. An implementation
+  MAY configure it. A configured value MUST be greater than zero and at most 30 seconds. Thirty seconds is the ceiling
+  already used for the grace and for a started frame (OT-SES-225, OT-SES-510), so one demote cannot outlast the other
+  bounded waits of the session, and it sits far below a runtime timer's own ceiling, so every implementation can arm
+  it. The whole re-judge (cancel, the handler returning, the terminal `PROBLEM` write) shares that one deadline. A
+  stream has one writer, the handler until it returns, so the `PROBLEM` is written only after that return and is not
+  interleaved with the handler's writes. If the handler returns inside the deadline, exactly one `PROBLEM` 403
+  follows. If the deadline passes first, the stream is reset `internal-error` and abandoned, and no `PROBLEM` follows
+  (OT-SES-259, OT-SES-501).
+- **If flipped.** A different default or ceiling: OT-SES-259, the limits table, and
+  `refresh.json::refresh-demote-deadline-expires` (the scenario advances the default of five seconds).
 
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
@@ -1111,7 +1137,7 @@ the rules and vectors, and a different answer is a known edit.
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
-- **P56 to P75, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's. Each default is reversible as the section of its number says.
+- **P56 to P76, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's. Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 

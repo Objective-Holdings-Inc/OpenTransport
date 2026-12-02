@@ -520,6 +520,53 @@
         { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } }
       ]
+    },
+    {
+      "id": "refresh-demote-deadline-expires",
+      "summary": "A demote whose handler ignores cancellation does not finish within rejudgeDeadline (five seconds when unset). The reset is absent after 4999 ms and present once the remaining 1 ms has elapsed, and no PROBLEM is written, because the handler has not returned: a PROBLEM written while that handler is still outstanding fails. The control loop then accepts another REFRESH. A later call whose handler returns when cancelled is followed by exactly one PROBLEM 403, and that PROBLEM is not written before the return. Both language runtimes.",
+      "rules": ["OT-SES-259", "OT-SES-501", "OT-SES-253"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall", "operation": "v1/boards/open/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "stream": 1, "reset": "internal-error" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566", "title": "Later", "votes": 0 } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "board", "id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566", "title": "Later", "votes": 0 } } },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "expect-returned", "operation": "v1/boards/open/{id}" },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+      ]
+    },
+    {
+      "id": "refresh-hook-throw-closes",
+      "summary": "A throw from onCredentialRefreshed after REFRESHED leaves the credential committed, the re-judge still writes 403, and the session then closes internal-error with the code name only. Both language runtimes.",
+      "rules": ["OT-SES-260", "OT-SES-253", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
+        { "actor": "app", "side": "server", "do": "throw-on-refreshed" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "close": "internal-error" }
+      ]
     }
   ]
 }

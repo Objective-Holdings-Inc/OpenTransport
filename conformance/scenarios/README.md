@@ -56,9 +56,10 @@ deadline of section 12 reads a clock the harness controls); `network` changes th
 ### The harness
 
 An implementation provides a harness that the runner calls. On the server side it serves `session.catalog.json` with
-handlers that do what the `app` steps say, a maximum credential lifetime of one hour and a grace of five seconds, and
+handlers that do what the `app` steps say, a maximum credential lifetime of one hour, a grace of five seconds and a
+re-judge deadline of five seconds (the unset default of OT-SES-259), and
 it validates the tokens below; on the client side it exposes the generated client of the same catalog with the default
-refresh options. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
+refresh options. The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
 is exact (the clock moves only on `clock` steps):
 
 | Token | Subject | Roles | `iat` | Lifetime (`exp` from issue) |
@@ -89,6 +90,8 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `fail-validation` | server | validation of `operation` refuses the request with `errors` |
 | `throw` | server | the handler fails unexpectedly |
 | `hold` | server | the handler of `operation` waits: until it is cancelled, or until a later `return` or `fail` step for it |
+| `stall` | server | the handler of `operation` accepts the stream, writes nothing, and does not return when it is cancelled, until that stream is reset or a later `return` or `fail` for it. The stall ends with that stream: the next call of the operation is not stalled. A demote of a stalled call cannot write its `PROBLEM` inside `rejudgeDeadline`, because the handler has not returned; the deadline abandons the stream with reset `internal-error` and no `PROBLEM` (OT-SES-259). A `PROBLEM` written while that handler is still outstanding fails the scenario |
+| `throw-on-refreshed` | server | the server's `onCredentialRefreshed` callback throws when the next accepted refresh invokes it. The exception's text is not a wire value (OT-SES-260) |
 | `push` | server | the hub sends the call `operation` with `value` to the session's client (`count` times when given) |
 | `change-record` | server | another writer changes the record to `value` |
 | `delete-record` | server | another writer deletes the record |
@@ -101,6 +104,7 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `expect-refresh-failed` | client | the client reported a failed refresh with `problem`, and the session is still open |
 | `stop-reading`, `resume-reading` | client | the client (the runner, or the implementation under test) stops reading, and reads again. On WebTransport a stalled reader gives the client channel no flow-control credit (an initial stream data limit of 0 for the streams it opens, and no `MAX_STREAM_DATA` until it resumes), so every call the server sends stays queued (OT-SES-613) |
 | `expect-cancelled` | server | the handler of `operation` observed the cancellation |
+| `expect-returned` | server | the handler of the live call of `operation` that the re-judge just cancelled has returned. The runner reaches this step before it accepts a later frame on that stream. A `PROBLEM` written before the return fails the scenario: the re-judge `PROBLEM` follows the return and is never written while the handler still owns the stream (OT-SES-259). A call already reset was abandoned, and does not satisfy this step |
 | `expect-not-called` | server | the handler of `operation` never ran |
 | `call` | client | the application calls `operation` with `parameters` and `request` (or `requests`, a client stream) |
 | `cancel` | client | the application cancels its call, or its deadline of `deadlineMs` passes |
@@ -145,4 +149,9 @@ lock names.
 The files are checked against `scenarios.schema.json` and the catalog with `tools/CatalogCheck file
 conformance/scenarios/session.catalog.json`. A runner is not part of this repository yet; each language's runner is
 its repository's task, and each must report every scenario as passed or failed, never skipped, with an AOT column
-(`AGENTS.md` rule 10).
+(`AGENTS.md` rule 10). No scenario is limited to one language runtime. `refresh.json::refresh-demote-deadline-expires`
+and `refresh.json::refresh-hook-throw-closes` run on both runtimes, on both transports and both codecs. The deadline
+scenario advances the harness clock by 4999 ms, at which the stalled stream has no reset and no `PROBLEM`, and then
+by 1 ms, at which the server resets it `internal-error` and writes no `PROBLEM`: the handler has not returned, so a
+`PROBLEM` before that reset fails. A later call whose handler returns when cancelled is then demoted, and the
+`PROBLEM` 403 is expected only after `expect-returned`, never before it.
