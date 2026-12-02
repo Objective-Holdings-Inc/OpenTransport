@@ -144,6 +144,24 @@ internal static class TypeExpressions
         ["TimeSpan"] = "duration",
     };
 
+    /// <summary>
+    /// The nesting of an expression (OT-CAT-053): each <c>list</c>, each <c>map</c> and each closed generic adds one
+    /// level to the deepest of its arguments; <c>nullable</c>, a kind and a bare name add none. It never counts more
+    /// levels than a value of the type needs, so a fault is a type that no value can fill to its innermost slot.
+    /// </summary>
+    public static int Depth(TypeExpr expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        return expression switch
+        {
+            ListExpr list => 1 + Depth(list.Item),
+            MapExpr map => 1 + Depth(map.Value),
+            NullableExpr nullable => Depth(nullable.Inner),
+            NamedExpr { Args.Count: > 0 } named => 1 + named.Args.Max(Depth),
+            _ => 0,
+        };
+    }
+
     /// <summary>Parses <paramref name="text"/>; on a fault returns null and sets <paramref name="fault"/>.</summary>
     public static TypeExpr? TryParse(string text, out ExpressionFault? fault)
     {

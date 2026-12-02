@@ -200,7 +200,7 @@ internal static class Fixture
     /// values as JSON numbers and union cases ascending by tag. The runners still read the stand-in file; this is the
     /// one format the generators read, and <c>tools/CatalogCheck</c> proves the two describe the same types.
     /// </summary>
-    public static string ToCatalogJson()
+    public static string ToCatalogJson(IReadOnlyList<string> closedUses)
     {
         using var stream = new System.IO.MemoryStream();
         using (var w = CaseJson.Writer(stream))
@@ -221,10 +221,166 @@ internal static class Fixture
             w.WriteEndArray();
             w.WriteStartArray("services");
             w.WriteEndArray();
+            if (closedUses.Count > 0)
+            {
+                w.WriteStartArray("closedUses");
+                foreach (var use in closedUses)
+                {
+                    w.WriteStringValue(use);
+                }
+
+                w.WriteEndArray();
+            }
+
             w.WriteEndObject();
         }
 
         return System.Text.Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    /// <summary>
+    /// The closed uses of a template that the cases of a vector file name and nothing else in the fixture names or reaches
+    /// (OT-CAT-004, the minimal set): no member or parent holds it, closing a template for one of those does not make it,
+    /// and no other entry holds it or closes to it (of two that reach each other the later is dropped). Each is a root a
+    /// generator must emit codecs for, ascending by the bytes of the text.
+    /// </summary>
+    public static IReadOnlyList<string> ClosedUsesOf(IEnumerable<Case> cases)
+    {
+        var templates = Catalog
+            .Types.OfType<ObjectDef>()
+            .Where(t => t.Parameters.Count > 0)
+            .ToDictionary(t => t.Name, StringComparer.Ordinal);
+        var named = Reached(
+            Catalog.Types.OfType<ObjectDef>().SelectMany(t => Expressions(t)),
+            templates
+        );
+        var candidates = cases
+            .Where(c => c.Slot is not null)
+            .SelectMany(c => Uses(c.Type, templates))
+            .Select(u => u.Text)
+            .Distinct(StringComparer.Ordinal)
+            .Where(use => !named.Contains(use))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        var reached = candidates.ToDictionary(
+            c => c,
+            c => Reached([TypeRef.Parse(c)], templates),
+            StringComparer.Ordinal
+        );
+        return
+        [
+            .. candidates.Where(
+                (use, index) =>
+                    !candidates
+                        .Where((other, j) => j != index)
+                        .Any(other =>
+                            reached[other].Contains(use)
+                            && (candidates.IndexOf(other) < index || !reached[use].Contains(other))
+                        )
+            ),
+        ];
+    }
+
+    private static IEnumerable<TypeRef> Expressions(ObjectDef type) =>
+        type
+            .Members.Select(m => TypeRef.Parse(m.Type))
+            .Concat(type.Base is null ? [] : [TypeRef.Parse(type.Base)]);
+
+    /// <summary>The closed uses in the expressions, and those that closing each of them leads to.</summary>
+    private static HashSet<string> Reached(
+        IEnumerable<TypeRef> expressions,
+        Dictionary<string, ObjectDef> templates
+    )
+    {
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<NamedRef>();
+        void Add(TypeRef expression)
+        {
+            foreach (var use in Uses(expression, templates).Where(u => reached.Add(u.Text)))
+            {
+                pending.Push(use);
+            }
+        }
+
+        foreach (var expression in expressions)
+        {
+            Add(expression);
+        }
+
+        while (pending.Count > 0)
+        {
+            var use = pending.Pop();
+            var template = templates[use.Name];
+            var bindings = template
+                .Parameters.Zip(use.Arguments)
+                .ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+            foreach (var expression in Expressions(template))
+            {
+                Add(Substitute(expression, bindings));
+            }
+        }
+
+        return reached;
+    }
+
+    private static TypeRef Substitute(
+        TypeRef type,
+        IReadOnlyDictionary<string, TypeRef> bindings
+    ) =>
+        type switch
+        {
+            NamedRef { Arguments.Count: 0 } named
+                when bindings.TryGetValue(named.Name, out var bound) => bound,
+            NamedRef named => named with
+            {
+                Arguments = [.. named.Arguments.Select(a => Substitute(a, bindings))],
+            },
+            ListRef list => list with { Item = Substitute(list.Item, bindings) },
+            MapRef map => map with { Value = Substitute(map.Value, bindings) },
+            NullableRef nullable => nullable with { Inner = Substitute(nullable.Inner, bindings) },
+            _ => type,
+        };
+
+    private static IEnumerable<NamedRef> Uses(TypeRef type, Dictionary<string, ObjectDef> templates)
+    {
+        switch (type)
+        {
+            case NamedRef named:
+                if (named.Arguments.Count > 0 && templates.ContainsKey(named.Name))
+                {
+                    yield return named;
+                }
+
+                foreach (var use in named.Arguments.SelectMany(a => Uses(a, templates)))
+                {
+                    yield return use;
+                }
+
+                break;
+            case ListRef list:
+                foreach (var use in Uses(list.Item, templates))
+                {
+                    yield return use;
+                }
+
+                break;
+            case MapRef map:
+                foreach (var use in Uses(map.Value, templates))
+                {
+                    yield return use;
+                }
+
+                break;
+            case NullableRef nullable:
+                foreach (var use in Uses(nullable.Inner, templates))
+                {
+                    yield return use;
+                }
+
+                break;
+            default:
+                break;
+        }
     }
 
     private static void WriteCatalogType(Utf8JsonWriter w, TypeDef type)

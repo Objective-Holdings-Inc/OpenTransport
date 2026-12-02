@@ -596,7 +596,7 @@ Status: **assumed**.
   collides with the client of the service `notes`; a type `List` or `Map` shadows a core type in generated code.
 - **Decision.** Type names, the member names of one enum and the operation names of one scope are unique under ASCII case
   folding (`name-case-collision`); the type names and the generated client names (`Pascal(id)` + `Client`, `Pascal(hub id)` +
-  `HubClient`) are one namespace (`generated-name-collision`); a closed list of 71 names is refused as a type name
+  `HubClient`) are one namespace (`generated-name-collision`); a closed list of 71 names (98 since P47) is refused as a type name
   (`reserved-type-name`, OT-CAT-091): every capitalised identifier of the C# and Dart columns of `slots.json` plus the attribute,
   package and runtime names the generators import; a test fails when `slots.json` gains a name that is not on the list (round 3,
   NB4). A member whose identifier is one the language defines on every object (`toString`, `hashCode`, `runtimeType`,
@@ -634,6 +634,134 @@ Status: **assumed**.
   cannot hide a collision; a property test prefixes every route of every refusal case with a parameter and requires the same route codes.
 - **If flipped.** Raw-text path comparison and shared mounts are the first draft; a REST stream would need a body-less
   request form, which `protocol.md` section 7 does not have.
+
+## P45. Free text: characters and lengths (work package C1, from the review of the first Dart generator)
+
+Status: **assumed**.
+
+- **State.** `info.title`, `description`, `summary` and `obsolete` were any non-empty string. A generator writes them into
+  comments, so a CR in a description ended a Dart `///` comment and the rest of the line was code (the review proved it
+  with a top-level declaration and with a member that shadows a runtime class), a CR, U+2028 or U+0085 does the same in C#,
+  and a bidirectional control or a zero-width character hides code from a reviewer of the generated file. A title with a
+  line break left the header comment of every generated file.
+- **Decision.** OT-CAT-011 (`invalid-text`, at the pointer of the field): at most 4,096 UTF-16 code units for a `description`
+  and an `obsolete` message (about fifty lines of eighty, the same bound as a type expression) and 256 for `info.title`,
+  `summary` and `$schema`; no control character (Cc) but LF and TAB, so no CR, NUL, ESC or NEL; no U+2028 or U+2029; no format
+  character (Cf, the explicit list of Unicode 17.0 in `catalog.md`: soft hyphen, zero-width and directional marks, bidi
+  embeddings, overrides and isolates, the byte order mark, tag characters); no private-use code point and no noncharacter; no
+  lone surrogate. The title, the summary and `$schema` are one line, so LF is refused there. Unassigned code points are
+  allowed (their category depends on the Unicode version). A lone surrogate in a member name makes the document not JSON
+  (`schema`). The tool keeps its own table of the Cf code points and a test compares it with every code point of the runtime.
+- **Escaping.** The rule keeps catalog text inside its comment; it does not make it XML. A C# generator XML-escapes `&`, `<` and `>`
+  (and quotes in an attribute) in `///` documentation, a Dart generator writes the text as it is; `Tick` of the `rich` fixture
+  is the test input (`generator-requirements.md`).
+- **If flipped.** Allow LF in the title and summary: generators must split or collapse them. Allow U+200C and U+200D (Persian
+  text and emoji sequences need them): they leave the Cf list and the generators must keep them out of any identifier, which
+  they never write text into. Other limits: only the two numbers of the rule and their refusal cases change. Allow CR: no, a
+  generator would have to neutralise it everywhere, which is the bug the rule removes.
+
+## P46. Nesting limit of a type expression (work package C1)
+
+Status: **assumed**.
+
+- **State.** A type expression could nest as deep as its 4,096 characters allow (680 levels). Generators spell the full type
+  at every level, so the output grew faster than the nesting (the review measured 42 MiB at 200 levels and a formatter crash at
+  260), and no wire value can fill a slot below level 64 (OT-WIRE-600 to 604).
+- **Decision.** OT-CAT-053 (`type-nesting-too-deep`): at most 64 levels, counted on the text: `list`, `map` and a closed generic
+  add one level to their deepest argument, `nullable`, a kind and a bare name add none. It applies to every type expression and
+  to the member type that closing a template makes, and it never counts the object that holds a member. The count of the text is
+  the rule and no estimate of the depth of a value: a template adds a level at every use, also when it never uses its
+  parameter (`Ph<T>` with no member of type `T`, used 65 times in one another, is refused although each of its values is one
+  object deep). The reason is the output of a generator, which grows with the nesting of the text.
+- **If flipped.** Count the declared object types too (`list<Item>` is 2 levels): stricter, needs the declared types and
+  resolves recursion by the depth of the longest chain; the count then moves with every type a catalog adds. No limit: every
+  generator carries its own bound and the refusal codes differ per generator.
+
+## P47. Reserved names: lower-case core types, type parameters, the grown type-name list (work package C1)
+
+Status: **assumed**.
+
+- **State.** OT-CAT-093 refused the reserved words of Dart but not `int`, `double`, `num`, `bool` and `dynamic`, which a Dart
+  class cannot use as a member (`final int int;` is "'int' isn't a type"); OT-CAT-091 refused type names but not the names of
+  type parameters (`Box<String>` compiled to a class whose `String` is the parameter); the spec list lacked `Null` and
+  `Never`, which the tool refused; the list had none of the other `dart:core` names or the CLR names of the C# keyword types.
+- **Decision.** The five lower-case names are refused as a wire member, an enum member (first letter lowered), an operation
+  (first letter lowered) and a path parameter, under `reserved-word`, with the Dart column of `slots.json` pinned by a test.
+  A type parameter may not be a name of the OT-CAT-091 list or `Function` (`reserved-type-parameter-name`, OT-CAT-094). The list
+  grows from 73 to 98 names: `ArgumentError`, `BigInt`, `Comparable`, `FormatException`, `Iterator`, `Pattern`, `RangeError`,
+  `Record`, `StackTrace`, `StateError`, `Symbol`, `TypeError`, `UnsupportedError` (types of `dart:core` a generated library or
+  client names) and `Byte`, `Char`, `Int16`, `Int32`, `Int64`, `SByte`, `Single`, `UInt16`, `UInt32`, `UInt64`, `IntPtr`, `UIntPtr` (the CLR names of
+  the C# keyword types; `nint` and `nuint` are their aliases and cannot be type names). `identical` and `print`, the top-level
+  functions of `dart:core` that generated code may call inside a class, are reserved member names (`reserved-member-name`). The text of OT-CAT-091 now lists every name of the tool, with `Null` and `Never`, and a test fails when
+  they differ. The exports of one generator's runtime package (`WireReason`, the builder's `Field`, `Then`, ...) are not in the
+  list: they belong to that generator, which refuses them itself (S5-Q12 item 2 of the Dart generator).
+- **If flipped.** Leave `identical` and `print` to the generator (it renames or qualifies its calls): the catalog then accepts a
+  member of those names that a Dart class can declare only if every call is qualified. Put the runtime names of the Dart generator in the catalog list: the catalog then names the packages of one
+  language, and every package change is a minor format version. Narrow the list to the names the generators use today: fewer
+  refusals of real type names (`Match`, `Symbol`), and a generator that starts to use one more name breaks catalogs that were
+  valid.
+
+## P48. A closed generic never takes a collection as an argument (work package C1)
+
+Status: **assumed** (owner decision relayed with the work package).
+
+- **State.** `Page<list<uuid>>` closed a template with a collection. Generated DTOs own and freeze their collections (D21), but
+  a member typed by a type parameter is not a collection where the template is written, so a generator could not freeze it,
+  and `Page<List<UuidValue>>` was a value whose inner list was mutable.
+- **Decision.** OT-CAT-054 (`generic-argument-is-collection`): an argument is not a `list`, a `map`, `bytes` or a `nullable` of
+  those, in any closed use (member, parent, request, response, `closedUses`). The form is an object type that has the
+  collection. `json`, objects, enums, unions, closed generics and `nullable` of those are allowed. The `rich` fixture wraps its
+  list (`IdList`); the object vectors name no such use, so no vector changes. The non-regular and instantiation-limit refusal
+  cases use `Page` and `Slot` where they used `list` and `map`, with the same codes and pointers.
+- **If flipped.** A generator emits one class per closed use that has a collection argument and keeps the template private
+  (the other choice of S5-Q3), which makes the generated code grow with the closed uses.
+
+## P49. A nullable type parameter is refused (work package C1)
+
+Status: **assumed** (owner decision relayed with the work package).
+
+- **State.** `Slot<T>` with `value: nullable<T>` was valid. In C# an unconstrained `T?` is not `Nullable<T>`, so
+  `Slot<int>` could not hold a null.
+- **Decision.** OT-CAT-055 (`nullable-type-parameter`): `nullable` does not wrap a bare type parameter, anywhere in a template; the
+  argument says it is nullable (`Slot<nullable<int32>>`). `nullable<Chain<T>>` stays. Closing a template can no longer make a
+  `nullable<nullable<T>>` or `nullable<json>`, so the two refusal cases that closing produced
+  (`nested-nullable.after-closing-a-generic`, `redundant-nullable.after-closing-a-generic`) are `...in-a-generic-argument` now,
+  with the same codes and pointers and the fault written as an argument. The `Slot` of every base catalog has a `T` member.
+- **If flipped.** A generator constrains the parameter or emits a second class per nullable use; the two cases return to their
+  old form.
+
+## P50. `closedUses`: roots a catalog names that no member names (work package C1)
+
+Status: **assumed**.
+
+- **State.** The Dart generator found that a catalog says how members name closed uses but not which further closed uses a
+  library needs codecs for (`objects.catalog.json` had no member that closes `Page`, while the object vectors name
+  `Page<int32>`, `Page<string>` and `Page<Flat5>`).
+- **Decision.** An optional top-level `closedUses` (OT-CAT-004): type expressions, each a template with its arguments, ascending by
+  UTF-8 bytes, unique, 1 to 1,024 entries, absent when none. Faults keep the codes of a type expression and add
+  `invalid-closed-use`, `duplicate-closed-use`, `closed-use-order` and `redundant-closed-use`. The list is the minimal set (round 2 of
+  the review): an entry that a member, a parent, a parameter, a request or a response names or that closing reaches, or that
+  another entry names or reaches (the later of two that reach each other), is refused, so two producers of one API write one
+  catalog. `rich` lists two, `objects.catalog.json` three (derived by `VectorGen` from the slots of `objects.json`, without
+  what a member names or closing reaches, so the vectors do not change). A merge unions the lists and removes what the merged
+  catalog now names; a minor version may add entries.
+- **If flipped.** Redundant entries allowed: two producers write two catalogs of one set, and the drift guard compares the closure
+  set, not the text; the code `redundant-closed-use` goes with its cases. Unordered or repeatable entries: two readers see two lists of one set and the drift guard needs a set compare.
+  An empty array allowed: absence has two forms. No key: every generator takes its roots from a configuration of its own, which
+  is the position the Dart generator found.
+
+## P51. `obsolete` is a remark, not an attribute (work package C1)
+
+Status: **assumed**.
+
+- **State.** The catalog carries an `obsolete` message and generators had to decide what it becomes.
+- **Decision.** C#: the XML documentation of the member or type, a `<remarks>` element that names the replacement, and no
+  `[Obsolete]`; Dart: a line of the doc comment and no `@Deprecated`. Generated code is the first user of every member, so an
+  attribute would make a client that treats warnings as errors fail whenever a server marks something obsolete, and `obsolete`
+  changes no wire form. Written in `generator-requirements.md`.
+- **If flipped.** The attribute and the annotation, with the generated code suppressing the warning where it touches the
+  member; each generator test then asserts the suppression. The message is escaped like any other catalog text in C#
+  (`generator-requirements.md`).
 
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
@@ -676,6 +804,7 @@ the rules and vectors, and a different answer is a known edit.
   `record: { type, patch }` on a record hub with an `Open` duplex operation; `push` stays and `datagram` is not
   catalogued; `map<string,V>` and `nullable<json>` are refused; enum values are JSON integers with an explicit
   `underlying`. Each default is reversible as the section of its number says.
+- **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 

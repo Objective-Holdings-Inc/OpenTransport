@@ -48,6 +48,7 @@ its text is not canonical byte for byte; its content is.
 | `info` | required, `{ "title": <non-empty string>, "version": "<major>.<minor>" }`; `version` is the API's own version (section 11); no other key |
 | `types` | required array of type entries (section 4); may be empty |
 | `services` | required array of services (section 8); may be empty |
+| `closedUses` | optional non-empty array of closed generic uses (OT-CAT-004): type expressions, ascending, unique, at most 1,024 |
 
 - **OT-CAT-001.** A catalog MUST have exactly the keys above. A reader MUST refuse any other key at any
   level of the document, a missing required key, a value of another JSON type, a repeated key and text that
@@ -60,6 +61,29 @@ its text is not canonical byte for byte; its content is.
   the version of section 11, the one the hello of a session carries (design lock D14), and the one an OpenAPI
   emitter writes as `info.version`. The two fields are independent: an API at `3.2` is written in format `1.0`,
   and an API that adds an operation moves `info.version` and leaves `format` alone.
+- **OT-CAT-004 (closed uses).** The members, parents and operations of a catalog name closed generic uses
+  (`Page<int32>`), and a generator emits the codecs of each of them. A library that other code calls with a use
+  that no member or operation of this catalog names, directly or by closing a template (the catalog of a client library, a service whose callers pick
+  the argument) has no way to say so, and two generators would emit different sets. `closedUses` lists those
+  uses, so that every generator emits the codecs of exactly the closed uses the catalog names, the closed uses
+  that closing them leads to, and these. An entry MUST be a type expression (section 5) that names a declared
+  template with its arguments: a kind, a `list`, a `map`, a `nullable`, and the name of a type that is not a
+  template are not closed uses (`invalid-closed-use`). An entry is checked as any type expression is, with no type
+  parameter in scope and every fault under its own code: an undeclared name is `unknown-type`, a wrong number of
+  arguments `arity-mismatch`, an abstract template `abstract-type-used`, a nesting of more than 64 levels
+  `type-nesting-too-deep` (OT-CAT-053, also when closing the template makes a member nest that deep), and an
+  argument that is a collection `generic-argument-is-collection` (OT-CAT-054). The entries MUST be unique (`duplicate-closed-use`) and ascending by the UTF-8 bytes of their
+  text (`closed-use-order`); there are at most 1,024 of them and the key is absent, never empty (`schema`).
+  `closedUses` is the minimal set: an entry MUST NOT be a closed use that the rest of the catalog already names or
+  reaches (`redundant-closed-use`). It is named when a member, a `parent`, a parameter type, a `request` or a
+  `response` holds it, as the whole expression or inside another (`Page<int32>` in `list<Page<int32>>` or as an
+  argument); it is reached when closing a template that one of them names, or that another entry names, makes it
+  (`Outer<int32>` with a member `Page<T>` reaches `Page<int32>`); and it is named or reached by another entry when
+  that entry holds it or closes to it. Of two entries that reach each other (`Ping<int32>` and `Pong<int32>`, each
+  with a member that names the other), the later one is redundant. So two producers of one API write one
+  catalog, and a generator emits the codecs of the closed uses it finds in the catalog and of these entries, with the
+  uses their closing leads to. The key changes no wire form and no other rule: a catalog without it is valid. (Point
+  P50.)
 
 The producer of a catalog that predates this specification wrote its API version in a top-level `version`
 key, `"1.0"`, with another shape (nested type expressions, `properties`, `serializers`). The key is not in
@@ -98,6 +122,51 @@ and a catalog does not declare them (point P32).
 
 A wire name begins with a lowercase letter so that byte order is the same in UTF-8, UTF-16 and ASCII
 (OT-WIRE-527). The names a generator derives from the catalog are in section 10.
+
+### 3.1 Free text
+
+A few strings of a catalog are text for people and no name: `info.title`, `$schema`, and every `description`,
+`summary` and `obsolete` (of a type, a member, an enum member, a service, a hub, an operation and a path parameter).
+A generator writes them into comments and documentation. A character that ends a line turns the rest of a comment
+into code (C# ends a line comment at CR, LF, U+0085, U+2028 and U+2029, Dart at CR and LF), and an invisible or
+bidirectional control character hides code from the person who reviews generated files. A catalog is a build
+artefact that is merged, edited by hand and taken from other producers, so these texts are checked where they enter
+and no generator has to guess.
+
+- **OT-CAT-011 (free text).** A free text MUST have at most 4,096 UTF-16 code units (`description`, `obsolete`) or at
+  most 256 (`info.title`, `summary`, `$schema`), and it MUST NOT hold any of:
+  - a control character (category Cc, U+0000 to U+001F and U+007F to U+009F) other than U+000A (line feed) and
+    U+0009 (tab): so no CR, no NUL, no ESC and no U+0085 (next line);
+  - U+2028 or U+2029 (categories Zl and Zp);
+  - a format character (category Cf): U+00AD, U+0600 to U+0605, U+061C, U+06DD, U+070F, U+0890 to U+0891, U+08E2,
+    U+180E, U+200B to U+200F (zero-width and directional marks), U+202A to U+202E (bidirectional embeddings and
+    overrides), U+2060 to U+2064 (word joiner and invisible operators), U+2066 to U+206F (bidirectional isolates and
+    the deprecated controls), U+FEFF (byte order mark), U+FFF9 to U+FFFB, U+110BD, U+110CD, U+13430 to U+1343F,
+    U+1BCA0 to U+1BCA3, U+1D173 to U+1D17A, U+E0001 and U+E0020 to U+E007F (tag characters);
+  - a private-use code point (category Co: U+E000 to U+F8FF, U+F0000 to U+FFFFD and U+100000 to U+10FFFD) or a
+    noncharacter (U+FDD0 to U+FDEF and the last two code points of every plane, U+FFFE, U+FFFF, U+1FFFE and so on);
+  - a surrogate code unit that has no partner (a lone surrogate); a pair is one code point and is allowed.
+
+  `info.title`, `$schema` and `summary` are one line, so U+000A is refused in them too. A reader reports the first
+  fault of a field once, as `invalid-text` at the pointer of the field. A lone surrogate in any other string of the
+  catalog, a name or an id included, is refused the same way (`invalid-text` at its pointer, before any other rule is
+  read), and one in a member name is not text either: the document is not JSON for this format (`schema` at the
+  document, as for any text that is not JSON).
+  The code points are those of Unicode 17.0; a later version that adds a format character adds it here in a
+  minor format version, and a code point that is unassigned is not refused, because its category depends on the
+  Unicode version of the reader.
+
+A generator writes a text into a comment one comment line per line feed of the text, and writes a text of one line on
+one line. No character that can end or hide a comment is left, so the text cannot leave the comment, but what the
+comment is written in still decides what else a generator does. The `///` documentation of C# is XML: a C# generator
+writes `&`, `<` and `>` as `&amp;`, `&lt;` and `&gt;` (and `"` and `'` as `&quot;` and `&apos;` inside an attribute
+value), because a description such as `x</summary><remarks>y`, `<include file='...' path='*'/>` or `a < b` would
+otherwise restructure the documentation, make the compiler read a file of the build machine into it, or give CS1570
+(badly formed XML), which is an error under warnings as errors. A Dart generator writes the text as it is after `///`:
+a Dart documentation comment is no XML. `Tick` of `conformance/catalog/rich.catalog.json` has a description with
+these characters, as the input of that test. The limits are the size
+of a comment block a person reads (4,096 code units are about fifty lines of eighty) and of a header or a list entry
+(256), and they bound the size of the generated documentation by the size of the catalog (point P45).
 
 ## 4. Type entries
 
@@ -254,12 +323,21 @@ the case type's whole chain, in the order of OT-WIRE-523.
 ### 4.4 Generics: templates and closed uses
 
 A generic is declared once, as an `object` with `parameters`, and used by type expressions that close it:
-`Page<int32>`, `Page<list<Item>>`. No entry exists for a closed use. A generator derives one closed type
+`Page<int32>`, `Page<Item>`. No entry exists for a closed use. A generator derives one closed type
 per distinct closed expression (OT-WIRE-522: it is written as the object it denotes, its positions are the
 template's). Closing a template substitutes the arguments into the member types and MUST NOT make a
-member type invalid: after substitution there is no `nullable<nullable<T>>` (`nested-nullable`), no
-`nullable<json>` (`redundant-nullable`) and no map key other than `string` or `uuid` (`invalid-map-key`).
-There is no constraint on a type parameter (point P34).
+member type invalid: the closed member type nests at most 64 levels (`type-nesting-too-deep`, OT-CAT-053). The
+other faults a substitution could make cannot occur, because they are refused where they would come from: an
+argument is never a collection (OT-CAT-054), so no closed member is a collection that a type parameter chose; a
+`nullable` never wraps a type parameter (OT-CAT-055), so closing makes no `nullable<nullable<T>>` and no
+`nullable<json>`; and a map key is `string` or `uuid`, never a type parameter (OT-CAT-051). There is no
+constraint on a type parameter (point P34).
+A closed generic is an object whose members a generator freezes (design lock D21): a `list`, a `map` and `bytes` it
+holds are copied into unmodifiable values when the value is built. A member typed by a type parameter is not a
+collection when the generator writes the template, so it cannot be frozen there, and an argument that is a
+collection would put a mutable collection in the value. A collection that a generic must carry is wrapped in an
+object type (`Page<ItemIds>` with `ItemIds` an object that has the list), which the generator freezes as it freezes
+every object (point P48).
 
 ## 5. Type expressions
 
@@ -306,9 +384,38 @@ form: `map<string,V>` is refused, because the key kind `string` is written by le
   because a `json` slot holds null itself (OT-WIRE-007; `redundant-nullable`). A map key is `string`
   (written by omission) or `uuid`; any other key, a type parameter included, is refused
   (OT-WIRE-514; `invalid-map-key`). A `uuid` is the kind `uuid` in every position (OT-WIRE-407); a catalog
-  has no way to write a uuid as text, and a generator holds the strong type of its language.
-- **OT-CAT-052.** A type expression longer than 4,096 characters is refused (`schema`). The depth of a value
-  is bounded by OT-WIRE-600, not by the catalog.
+  has no way to write a uuid as text, and a generator holds the strong type of its language. A `nullable` of a type
+  parameter is refused too (OT-CAT-055).
+- **OT-CAT-052.** A type expression longer than 4,096 characters is refused (`schema`): every member type, `parent`,
+  `request`, `response`, parameter type and entry of `closedUses` is held to it by the schema.
+- **OT-CAT-053 (nesting).** A type expression MUST NOT nest deeper than 64 levels (`type-nesting-too-deep`), the depth
+  limit of a value (OT-WIRE-600 to 604: a reader refuses the 65th level of a value and a writer never writes it). The
+  nesting of an expression is counted on its text: a kind and a bare name nest 0 levels, `nullable<T>` nests as `T`
+  (a `nullable` is not a container), and `list<T>`, `map<V>`, `map<uuid,V>` and a closed generic `Name<A,...>` nest
+  1 level more than the deepest of their arguments; so `list<list<int32>>` nests 2 levels and `Page<Page<int32>>`
+  nests 2. This count of the text is the rule, and no estimate of the depth of a value: it never counts the object that holds
+  a member or the frame that holds a response, and a template adds a level at every use, also when it never uses
+  its parameter (`Ph<T>` with no member of type `T`, used as `Ph<Ph<...>>` 65 times, is refused although each value of
+  it is one object deep). The reason is the generator: it spells the full type at every level, so the output grows with
+  the nesting of the text, and for a list or a map of 65 levels no wire value can fill the innermost slot. The check applies to every type expression (member types, `parent`, `request`, `response`, parameter
+  types and `closedUses`) and to the expression that closing a template makes of a member type, so `Wrap<A>` whose
+  member is a `list<list<T>>` is refused when the closed generic `A` nests 63 levels, at the use. A value that is deeper than 64 levels
+  because its objects nest (a `Tree`) is a wire fault of OT-WIRE-600, never a catalog fault. (Point P46.)
+- **OT-CAT-054 (generic arguments).** A type argument of a closed generic MUST NOT be a collection: a `list`, a `map`,
+  `bytes`, or a `nullable` of one of them (`generic-argument-is-collection`). The rule applies to every closed
+  use, wherever it is written: a member type, a `parent`, a `request`, a `response` and an entry of `closedUses`,
+  inside a `list` or another closed use as well. A generated DTO owns its collections and freezes them (D21), and in
+  C# and in Dart a member whose type is a type parameter cannot be frozen where the template is written, so
+  `Page<list<uuid>>` would hold a mutable list that the generator never saw. `Page<IdList>` with an object type
+  `IdList` that has a `list<uuid>` member is the form (point P48). An argument that is a closed generic, an object, an
+  enum, a union, `json` or any other kind is allowed, and so is a `nullable` of those (`Page<nullable<int32>>`): the
+  generator emits the nullable of a scalar as the language does.
+- **OT-CAT-055 (nullable type parameter).** A `nullable` MUST NOT wrap a bare type parameter (`nullable-type-parameter`):
+  `nullable<T>` inside a template is refused wherever it occurs, also inside a `list`, a `map` or another closed
+  use. In C# an unconstrained `T?` is no `Nullable<T>` for a value type, so a generated `Box<int>` with a `T?` member
+  could not hold a null; a nullable argument says so itself (`Box<nullable<int32>>` makes the member of type `T` a
+  nullable). A `nullable` of a closed generic that is built from the parameter is allowed (`nullable<Chain<T>>`), and
+  so is a `nullable` of a type with a name (`nullable<Item>`) (point P49).
 
 ## 6. Wire facts the catalog implies
 
@@ -495,7 +602,9 @@ the merge tool and the drift guard check them.
 
 The merged `info.title` comes from the merge configuration. The merge writes its collections in the
 order of sections 4 and 8: types ascending by name, services ascending by id, hubs ascending by id,
-operations ascending by composed path and then by name.
+operations ascending by composed path and then by name, and `closedUses` (OT-CAT-004) as the union of the
+fragments' entries, ascending, with no entry twice and without an entry that the merged catalog now names or reaches
+(a use that was a root of one fragment may be named by a member of another); it is absent when nothing is left.
 
 ## 10. Names generators derive
 
@@ -523,16 +632,25 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   produce `NotesHubClient`; a type `MainClient` and a service `main` would both produce `MainClient`. A type
   name MUST NOT be a name that generated code uses unqualified (`reserved-type-name`). The list is derived from
   the C# and Dart `type` columns of `spec/slots.json` (every capitalised identifier in them, namespaces
-  included) plus the attribute, package and runtime names the generators import; `tools/CatalogCheck.Tests`
-  fails when `slots.json` gains a name the list lacks. The list: `Array`, `Binary128`, `Bool`, `Boolean`, `DataContract`, `DataMember`, `DateOnly`, `DateTime`, `DateTimeOffset`, `Decimal`, `Decimal128`, `Decimal32`, `Decimal64`, `Dictionary`, `Double`, `Duration`, `Dynamic`, `Enum`, `EnumMember`, `Error`, `Exception`, `Flags`, `Float128`, `Float16`, `Float32`, `Future`, `Guid`, `Half`, `IReadOnlyCollection`, `IReadOnlyDictionary`, `IReadOnlyList`, `IReadOnlySet`, `Int`, `Int128`, `Integer`, `Iterable`, `JsonNode`, `JsonValue`, `KnownType`, `List`, `LocalDate`, `LocalTime`, `Map`, `MappableClass`, `MappableEnum`, `MappableField`, `MappableValue`, `Nullable`, `Numerics`, `Object`, `OffsetDateTime`, `OpenTransport`, `OtReader`, `OtWriter`, `Serialization`, `Set`, `Stream`, `String`, `System`, `Task`, `TimeOnly`, `TimeSpan`, `Type`, `UInt128`, `Uint128`, `Uint64`, `Uint8List`, `Uri`, `Uuid`, `UuidValue`, `Void`. The format
-  refuses these collisions, so no generator has to alias or qualify (point P43).
+  included) plus the attribute, package and runtime names the generators import, the other types of `dart:core`
+  that a generated library or client names (the values `BigInt`, `Comparable`, `Iterator`, `Pattern`, `Record`,
+  `StackTrace` and `Symbol` and the errors `ArgumentError`, `FormatException`, `RangeError`, `StateError`,
+  `TypeError` and `UnsupportedError`) and the CLR names of the keyword types of C# (`Byte`, `Char`, `Int16`, `Int32`,
+  `Int64`, `IntPtr`, `SByte`, `Single`, `UInt16`, `UInt32`, `UInt64` and `UIntPtr`, which generated code can write as
+  `System.Int32`; `nint` and `nuint` are keyword aliases of the two pointer-sized ones and no type name);
+  `tools/CatalogCheck.Tests` fails when `slots.json` gains a name the list lacks and when this text and the list
+  of the tool differ. The names of a runtime package that only one generator imports (the exports of the Dart
+  runtime and of the builder it uses) are the business of that generator and are not on this list (point P47). The list: `ArgumentError`, `Array`, `BigInt`, `Binary128`, `Bool`, `Boolean`, `Byte`, `Char`, `Comparable`, `DataContract`, `DataMember`, `DateOnly`, `DateTime`, `DateTimeOffset`, `Decimal`, `Decimal128`, `Decimal32`, `Decimal64`, `Dictionary`, `Double`, `Duration`, `Dynamic`, `Enum`, `EnumMember`, `Error`, `Exception`, `Flags`, `Float128`, `Float16`, `Float32`, `FormatException`, `Future`, `Guid`, `Half`, `IReadOnlyCollection`, `IReadOnlyDictionary`, `IReadOnlyList`, `IReadOnlySet`, `Int`, `Int128`, `Int16`, `Int32`, `Int64`, `IntPtr`, `Integer`, `Iterable`, `Iterator`, `JsonNode`, `JsonValue`, `KnownType`, `List`, `LocalDate`, `LocalTime`, `Map`, `MappableClass`, `MappableEnum`, `MappableField`, `MappableValue`, `Never`, `Null`, `Nullable`, `Numerics`, `Object`, `OffsetDateTime`, `OpenTransport`, `OtReader`, `OtWriter`, `Pattern`, `RangeError`, `Record`, `SByte`, `Serialization`, `Set`, `Single`, `StackTrace`, `StateError`, `Stream`, `String`, `Symbol`, `System`, `Task`, `TimeOnly`, `TimeSpan`, `Type`, `TypeError`, `UInt128`, `UInt16`, `UInt32`, `UInt64`, `UIntPtr`, `Uint128`, `Uint64`, `Uint8List`, `UnsupportedError`, `Uri`, `Uuid`, `UuidValue`, `Void`. The format
+  refuses these collisions, so no generator has to alias or qualify (points P43 and P47). The names are also refused
+  as the name of a type parameter (OT-CAT-094).
 - **OT-CAT-092 (member identifiers).** A generated member must not clash with a member the language defines on
   every object. A wire member name, with its first letter in the case of the target language, MUST NOT be one
-  of `equals`, `getHashCode`, `toString`, `getType`, `referenceEquals`, `memberwiseClone`, `finalize`, `equalityContract`, `deconstruct`, `printMembers`, `hashCode`, `runtimeType`, `noSuchMethod`, `copyWith` (`reserved-member-name`): these are the members of `System.Object`
+  of `equals`, `getHashCode`, `toString`, `getType`, `referenceEquals`, `memberwiseClone`, `finalize`, `equalityContract`, `deconstruct`, `printMembers`, `hashCode`, `runtimeType`, `noSuchMethod`, `copyWith`, `identical`, `print` (`reserved-member-name`): these are the members of `System.Object`
   (`Equals`, `GetHashCode`, `ToString`, `GetType`, `ReferenceEquals`, `MemberwiseClone`, `Finalize`), the members a C#
   `record` synthesises (`EqualityContract`, `Deconstruct`, `PrintMembers`), the members of the `Object` of
-  `dart:core` (`hashCode`, `runtimeType`, `toString`, `noSuchMethod`) and the `copyWith` of `dart_mappable`
-  (design lock D21). A member MUST NOT have the name of its enclosing type in another first-letter case
+  `dart:core` (`hashCode`, `runtimeType`, `toString`, `noSuchMethod`), the `copyWith` of `dart_mappable`
+  (design lock D21), and the functions `identical` and `print` of `dart:core`, which generated code may call unqualified inside
+  a class, and a member of the name would hide them. A member MUST NOT have the name of its enclosing type in another first-letter case
   (`member-named-as-its-type`: `foo` in `Foo` is CS0542 in C#), nor the name of a type parameter of its generic
   type in another first-letter case (`member-named-as-type-parameter`: `t` in `Box<T>` is CS0102). An operation
   name, with its first letter lowered, MUST NOT be one of the member names above (`reserved-member-name`:
@@ -546,13 +664,24 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
 - **OT-CAT-093 (reserved words).** The reserved words of Dart (the language specification, "Reserved words", with
   `await` and `yield`, which are reserved inside the async bodies and generators of a client) are: `assert`, `await`, `break`, `case`, `catch`, `class`, `const`, `continue`, `default`, `do`, `else`, `enum`, `extends`, `false`, `final`, `finally`, `for`, `if`, `in`, `is`, `new`, `null`, `rethrow`, `return`, `super`, `switch`, `this`, `throw`, `true`, `try`, `var`, `void`, `while`, `with`, `yield`. A wire member name, an enum member
   name or an operation name with its first letter lowered, and a path parameter name, that is one of them is
-  refused (`reserved-word`): Dart has no escape, and `dart analyze` refuses `final int in`. A type name that is a
-  built-in identifier of Dart written with a capital, which is `Function` only, is refused (`reserved-word`):
+  refused (`reserved-word`): Dart has no escape, and `dart analyze` refuses `final int in`. The core types of Dart
+  that are written in lower case, `int`, `double`, `num`, `bool` and `dynamic`, are no reserved words but a member
+  of that name hides the type inside its class, where a generated field or method names it (`final int int;` is
+  "'int' isn't a type"). They are refused at the same places and under the same code. `void` and `null`, the other
+  lower-case names of types, are in the list above, and their capitalised forms are type names (`Void` and `Null` of
+  OT-CAT-091). The sources are the language specification ("Reserved words" and "Built-in identifiers") and the Dart
+  column of `spec/slots.json`: `tools/CatalogCheck.Tests` fails when a lower-case type of that column (`int`,
+  `double`, `bool`) is missing from the list. A type name that is a built-in identifier of Dart written with a capital, which is `Function` only, is refused (`reserved-word`):
   Dart refuses to declare a type with a built-in identifier (`built_in_identifier_in_declaration`). The other
   built-in identifiers (`abstract`, `as`, `get`, `set`, `static` and the rest) are lower case, can be a field or
   method name, and are no refusal. The keywords of C# (the C# language reference, "C# keywords") are not refused
   because C# has an escape: `abstract`, `as`, `base`, `bool`, `break`, `byte`, `case`, `catch`, `char`, `checked`, `class`, `const`, `continue`, `decimal`, `default`, `delegate`, `do`, `double`, `else`, `enum`, `event`, `explicit`, `extern`, `false`, `finally`, `fixed`, `float`, `for`, `foreach`, `goto`, `if`, `implicit`, `in`, `int`, `interface`, `internal`, `is`, `lock`, `long`, `namespace`, `new`, `null`, `object`, `operator`, `out`, `override`, `params`, `private`, `protected`, `public`, `readonly`, `ref`, `return`, `sbyte`, `sealed`, `short`, `sizeof`, `stackalloc`, `static`, `string`, `struct`, `switch`, `this`, `throw`, `true`, `try`, `typeof`, `uint`, `ulong`, `unchecked`, `unsafe`, `ushort`, `using`, `virtual`, `void`, `volatile`, `while`. A wire name that is one of them is written
   with `@` where a generator uses it as an identifier (section 10); a PascalCase name never is.
+- **OT-CAT-094 (type parameters).** The name of a type parameter is a type name inside its generic: a generator
+  writes `class Box<T>` and the member `T value`, and a parameter named `String` would make every `String` inside the
+  class mean the parameter (`final String label` then binds to it). A type parameter MUST NOT be one of the names of
+  the list of OT-CAT-091 or `Function` (`reserved-type-parameter-name`, at the parameter). The pattern of a parameter
+  name (OT-CAT-010) has a capital letter first, so the lower-case names of OT-CAT-093 never meet it.
 
 ## 11. Versions
 
@@ -562,7 +691,8 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
 
 - **OT-CAT-100.** Within a major of `info.version`, the members of an existing object type (their positions, names, types and
   nullability), the members of an existing enum or flags type, and the cases of an existing union MUST NOT
-  change (OT-WIRE-528). A minor version MAY add types, services, hubs and operations, and MAY change
+  change (OT-WIRE-528). A minor version MAY add types, services, hubs, operations and closed uses
+  (`closedUses`, OT-CAT-004), and MAY change
   `description`, `summary` and `obsolete`; it MUST NOT change the signature of an existing operation
   (`shape`, `method`, `pattern`, `transports`, `parameters`, `request`, `response`, `problems`), nor remove
   anything. Adding a member to an object, a case to a union or a value to an enum is a new major, because an
@@ -592,7 +722,9 @@ file assigns them.
 `path-case-collision`, `duplicate-path-parameter`, `invalid-method`, `reserved-pattern`, `duplicate-mount`,
 `invalid-record-operation`, `union-subtype-not-case`, `case-of-two-unions`, `push-outside-hub`,
 `reserved-member-name`, `member-named-as-its-type`, `member-named-as-type-parameter`, `reserved-word`,
-`case-id-not-type-name`.
+`case-id-not-type-name`, `invalid-text`, `type-nesting-too-deep`, `reserved-type-parameter-name`,
+`invalid-closed-use`, `duplicate-closed-use`, `closed-use-order`, `redundant-closed-use`,
+`generic-argument-is-collection`, `nullable-type-parameter`.
 
 The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
 `invalid-position` and `invalid-map-key` are the generator diagnostics of
@@ -603,5 +735,6 @@ The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicat
 `conformance/catalog/minimal.catalog.json` is the smallest valid catalog. `rich.catalog.json` has every wire
 kind, inheritance, a generic, a union, enums and flags, nullable members, lists, maps with string and uuid
 keys, `json`, decimals, dates, durations and `uuid` in every position, and a service with a hub, unary,
-stream and duplex operations, a record hub and a REST-exposed operation. `objects.catalog.json` is the
-fixture of the object vectors in this format. `refusals.json` holds a refused catalog for every code.
+stream and duplex operations, a record hub, a REST-exposed operation and `closedUses`. `objects.catalog.json`
+is the fixture of the object vectors in this format; its `closedUses` are the closed generic uses the object
+vectors name and no member does. `refusals.json` holds a refused catalog for every code.

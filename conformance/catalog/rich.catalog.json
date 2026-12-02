@@ -17,7 +17,7 @@
         },
         {
           "name": "nested",
-          "type": "Page<list<uuid>>",
+          "type": "Page<IdList>",
           "position": 1
         },
         {
@@ -351,6 +351,18 @@
         }
       ],
       "description": "One member of every leaf kind of the slot table."
+    },
+    {
+      "name": "IdList",
+      "entry": "object",
+      "members": [
+        {
+          "name": "ids",
+          "type": "list<uuid>",
+          "position": 0
+        }
+      ],
+      "description": "A list of ids, wrapped so that a closed generic can carry it (OT-CAT-054)."
     },
     {
       "name": "Ids",
@@ -863,7 +875,8 @@
           "type": "int64",
           "position": 0
         }
-      ]
+      ],
+      "description": "Compares a < b && c > d. The text </summary> and <include file='x' path='y'/> is text, not markup: a C# generator escapes it, a Dart generator writes it as it is."
     },
     {
       "name": "Tree",
@@ -1456,5 +1469,9 @@
       ],
       "hubs": []
     }
+  ],
+  "closedUses": [
+    "Chain<string>",
+    "Pair<string,uuid>"
   ]
 }

@@ -87,7 +87,9 @@ internal static class Generator
         }
 
         texts["vectors/fixture.opentransport.json"] = Fixture.ToJson();
-        texts["conformance/catalog/objects.catalog.json"] = Fixture.ToCatalogJson();
+        texts["conformance/catalog/objects.catalog.json"] = Fixture.ToCatalogJson(
+            Fixture.ClosedUsesOf(files["objects.json"])
+        );
         texts["vectors/generator-diagnostics.json"] = DiagnosticCases.Render();
         if (root is not null)
         {

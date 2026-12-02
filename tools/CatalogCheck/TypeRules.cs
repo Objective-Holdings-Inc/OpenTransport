@@ -40,6 +40,8 @@ internal sealed class TypeRules
     private bool _limitReported;
     private readonly int _maxWork;
     private bool _workReported;
+    private int _reachWork;
+    private bool _reachReported;
 
     /// <summary>The closed uses the finite-value pass visited: its work units, never more than <see cref="MAX_WORK"/>.</summary>
     public int WorkUnits { get; private set; }
@@ -50,6 +52,13 @@ internal sealed class TypeRules
 
     /// <summary>The most closed uses the finite-value pass visits in one catalog, all roots together (OT-CAT-022).</summary>
     public const int MAX_WORK = 100_000;
+
+    /// <summary>The most levels a type expression may nest: the depth limit of a value, OT-WIRE-600 (OT-CAT-053).</summary>
+    public const int MAX_NESTING = 64;
+
+    private static readonly IReadOnlySet<string> NoParameters = new HashSet<string>(
+        StringComparer.Ordinal
+    );
 
     /// <summary>Names that shadow a core type of C# or Dart in generated code (OT-CAT-091).</summary>
     public static readonly IReadOnlySet<string> CoreTypeNames = new HashSet<string>(
@@ -131,6 +140,51 @@ internal sealed class TypeRules
         "Nullable",
         "Null",
         "Never",
+        // the other types of dart:core a generated library or client can name: values, interfaces and the errors it throws
+        "ArgumentError",
+        "BigInt",
+        "Comparable",
+        "FormatException",
+        "Iterator",
+        "Pattern",
+        "RangeError",
+        "Record",
+        "StackTrace",
+        "StateError",
+        "Symbol",
+        "TypeError",
+        "UnsupportedError",
+        // the CLR names of the keyword types of C#, which generated code can write as System.Int32 and a type of the namespace would hide
+        "Byte",
+        "Char",
+        "Int16",
+        "Int32",
+        "Int64",
+        "IntPtr",
+        "SByte",
+        "Single",
+        "UInt16",
+        "UInt32",
+        "UInt64",
+        "UIntPtr",
+    };
+
+    /// <summary>
+    /// The core types of Dart that are written in lower case: <c>dart:core</c> declares <c>int</c>, <c>double</c>, <c>num</c>
+    /// and <c>bool</c>, and <c>dynamic</c> is a built-in type name. A member of one of these names hides the type inside
+    /// its class (<c>final int int;</c> does not compile), and Dart has no escape. The three of them the Dart column of
+    /// <c>spec/slots.json</c> names (<c>int</c>, <c>double</c>, <c>bool</c>) are the ones generated code uses; the rest are
+    /// the other lower-case types of the language (OT-CAT-093). <c>void</c> and <c>null</c> are reserved words.
+    /// </summary>
+    public static readonly IReadOnlySet<string> DartCoreTypeIdentifiers = new HashSet<string>(
+        StringComparer.Ordinal
+    )
+    {
+        "bool",
+        "double",
+        "dynamic",
+        "int",
+        "num",
     };
 
     /// <summary>
@@ -303,6 +357,9 @@ internal sealed class TypeRules
         "runtimeType",
         "noSuchMethod",
         "copyWith",
+        // top-level functions of dart:core that generated code calls unqualified inside the class: a member of the name hides them
+        "identical",
+        "print",
     };
 
     /// <summary>The members a Dart <c>enum</c> defines itself (OT-CAT-092), with the first letter lowered.</summary>
@@ -385,9 +442,241 @@ internal sealed class TypeRules
             return null;
         }
 
+        var depth = TypeExpressions.Depth(expression);
+        if (depth > MAX_NESTING)
+        {
+            _findings.Add(
+                new Finding(
+                    "type-nesting-too-deep",
+                    path,
+                    $"the type expression nests {depth.ToString(CultureInfo.InvariantCulture)} levels and the most is {MAX_NESTING.ToString(CultureInfo.InvariantCulture)}, the depth limit of a value (OT-CAT-053, OT-WIRE-600)"
+                )
+            );
+        }
+
         Resolve(expression, path, parameters, allowAbstract);
         return expression;
     }
+
+    /// <summary>
+    /// Checks the <c>closedUses</c> of a catalog (OT-CAT-004): each is a type expression that closes a declared template,
+    /// no other expression of the catalog names or reaches it, and they are ascending by the bytes of their text.
+    /// <paramref name="serviceExpressions"/> are the parameter, request and response types of the operations.
+    /// </summary>
+    public void CheckClosedUses(IReadOnlyList<string> uses, IEnumerable<string> serviceExpressions)
+    {
+        ArgumentNullException.ThrowIfNull(uses);
+        ArgumentNullException.ThrowIfNull(serviceExpressions);
+        var usable = new List<(int Index, NamedExpr Use)>();
+        for (var i = 0; i < uses.Count; i++)
+        {
+            var path = "/closedUses/" + Ordinal(i);
+            var before = _findings.Count;
+            var expression = CheckExpression(uses[i], path, NoParameters);
+            if (expression is not null && !IsUseOrReported(expression))
+            {
+                _findings.Add(
+                    new Finding(
+                        "invalid-closed-use",
+                        path,
+                        $"'{expression.Text}' does not close a template: a closed use is the name of a generic type with its arguments, such as Page<int32> (OT-CAT-004)"
+                    )
+                );
+            }
+
+            if (
+                _findings.Count == before
+                && expression is NamedExpr { Args.Count: > 0 } use
+                && IsTemplate(use.Name, use.Args.Count)
+            )
+            {
+                usable.Add((i, use));
+            }
+        }
+
+        if (
+            uses.Zip(uses.Skip(1))
+                .Any(pair => MemberOrder.CompareBytes(pair.First, pair.Second) > 0)
+        )
+        {
+            _findings.Add(
+                new Finding(
+                    "closed-use-order",
+                    "/closedUses",
+                    "the closed uses are not listed ascending by the UTF-8 bytes of their text (OT-CAT-004)"
+                )
+            );
+        }
+
+        CheckRedundantClosedUses(uses, usable, serviceExpressions);
+    }
+
+    /// <summary>
+    /// OT-CAT-004: <c>closedUses</c> is the minimal set. An entry that a member, a parent, a parameter, a request or a
+    /// response names, that closing a template for one of those reaches, or that another entry names or reaches, is
+    /// refused; of two entries that reach each other, the later one is.
+    /// </summary>
+    private void CheckRedundantClosedUses(
+        IReadOnlyList<string> uses,
+        List<(int Index, NamedExpr Use)> usable,
+        IEnumerable<string> serviceExpressions
+    )
+    {
+        if (usable.Count == 0)
+        {
+            return;
+        }
+
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        var expanded = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var o in _objects.Values)
+        {
+            var parameters = new HashSet<string>(o.Parameters, StringComparer.Ordinal);
+            foreach (var (_, expression) in TemplateExpressions(o))
+            {
+                CollectUses(expression, parameters, named, expanded);
+            }
+        }
+
+        foreach (var text in serviceExpressions)
+        {
+            if (TypeExpressions.TryParse(text, out _) is { } expression)
+            {
+                CollectUses(expression, NoParameters, named, expanded);
+            }
+        }
+
+        var reached = usable.ToDictionary(
+            u => u.Index,
+            u =>
+            {
+                var set = new HashSet<string>(StringComparer.Ordinal);
+                CollectUses(u.Use, NoParameters, set, new HashSet<string>(StringComparer.Ordinal));
+                return set;
+            }
+        );
+        foreach (var (index, use) in usable)
+        {
+            var path = "/closedUses/" + Ordinal(index);
+            if (named.Contains(use.Text))
+            {
+                _findings.Add(
+                    new Finding(
+                        "redundant-closed-use",
+                        path,
+                        $"'{use.Text}' is named by a member, a parent, a parameter, a request or a response, or reached by closing a template one of them names: closedUses lists only the closed uses nothing else names (OT-CAT-004)"
+                    )
+                );
+                continue;
+            }
+
+            var other = usable.FirstOrDefault(o =>
+                o.Index != index
+                && reached[o.Index].Contains(use.Text)
+                && (o.Index < index || !reached[index].Contains(o.Use.Text))
+            );
+            if (other.Use is not null)
+            {
+                _findings.Add(
+                    new Finding(
+                        "redundant-closed-use",
+                        path,
+                        $"'{use.Text}' is named or reached by the entry '{uses[other.Index]}': closedUses lists only the closed uses nothing else names (OT-CAT-004)"
+                    )
+                );
+            }
+        }
+    }
+
+    private bool IsTemplate(string name, int arity) =>
+        _objects.TryGetValue(name, out var obj)
+        && !_unionBases.Contains(name)
+        && obj.Parameters.Count == arity
+        && arity > 0;
+
+    /// <summary>
+    /// Adds the closed uses of <paramref name="expression"/> to <paramref name="reached"/> (every closed generic in it that
+    /// mentions none of <paramref name="parameters"/>), and those that closing each of them leads to. A use whose closure
+    /// the finite-value pass refuses, or an expression of more than <see cref="MAX_NODES"/> parts, is not closed again.
+    /// </summary>
+    private void CollectUses(
+        TypeExpr expression,
+        IReadOnlySet<string> parameters,
+        HashSet<string> reached,
+        HashSet<string> expanded
+    )
+    {
+        foreach (
+            var use in NamedUses(expression)
+                .Where(n =>
+                    n.Args.Count > 0 && IsTemplate(n.Name, n.Args.Count) && !Mentions(n, parameters)
+                )
+        )
+        {
+            reached.Add(use.Text);
+            if (expanded.Add(use.Text))
+            {
+                Expand(use, reached, expanded);
+            }
+        }
+    }
+
+    private void Expand(NamedExpr use, HashSet<string> reached, HashSet<string> expanded)
+    {
+        if (
+            _nonRegular.Contains(use.Name)
+            || _closureRefused.Contains(use.Name)
+            || Size(use) > MAX_NODES
+        )
+        {
+            return;
+        }
+
+        if (++_reachWork > _maxWork)
+        {
+            if (!_reachReported)
+            {
+                _reachReported = true;
+                _findings.Add(
+                    new Finding(
+                        "generic-instantiation-limit",
+                        "/closedUses",
+                        $"the check of closedUses has closed {_maxWork.ToString(CultureInfo.InvariantCulture)} closed uses in this catalog and stops: the closures are too many to check (OT-CAT-022)"
+                    )
+                );
+            }
+
+            return;
+        }
+
+        var template = _objects[use.Name];
+        var bindings = template
+            .Parameters.Zip(use.Args)
+            .ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+        foreach (var (_, expression) in TemplateExpressions(template))
+        {
+            CollectUses(Substitute(expression, bindings), NoParameters, reached, expanded);
+        }
+    }
+
+    private static bool Mentions(TypeExpr expression, IReadOnlySet<string> parameters) =>
+        expression is NamedExpr { Args.Count: 0 } named && parameters.Contains(named.Name)
+        || Children(expression).Any(c => Mentions(c, parameters));
+
+    /// <summary>
+    /// True when the expression names a template with arguments, or is a fault that <see cref="CheckExpression"/> has already
+    /// reported: an undeclared name, or a template named without its arguments.
+    /// </summary>
+    private bool IsUseOrReported(TypeExpr expression) =>
+        expression switch
+        {
+            NamedExpr { Args.Count: > 0 } => true,
+            NamedExpr named when !_declared.Contains(named.Name) => true,
+            NamedExpr named => _objects.TryGetValue(named.Name, out var obj)
+                && !_unionBases.Contains(named.Name)
+                && obj.Parameters.Count > 0,
+            _ => false,
+        };
 
     private static string Ordinal(int index) => index.ToString(CultureInfo.InvariantCulture);
 
@@ -569,7 +858,7 @@ internal sealed class TypeRules
                 Resolve(map.Value, path, parameters, allowAbstract: false);
                 break;
             case NullableExpr nullable:
-                CheckNullable(nullable, path);
+                CheckNullable(nullable, path, parameters);
                 Resolve(nullable.Inner, path, parameters, allowAbstract: false);
                 break;
             case NamedExpr named:
@@ -580,8 +869,19 @@ internal sealed class TypeRules
         }
     }
 
-    private void CheckNullable(NullableExpr nullable, string path)
+    private void CheckNullable(NullableExpr nullable, string path, IReadOnlySet<string> parameters)
     {
+        if (nullable.Inner is NamedExpr { Args.Count: 0 } bare && parameters.Contains(bare.Name))
+        {
+            _findings.Add(
+                new Finding(
+                    "nullable-type-parameter",
+                    path,
+                    $"'{nullable.Text}' makes a type parameter nullable: in C# `T?` on an unconstrained type parameter is not a Nullable<T> and cannot hold null for a value type, so the argument itself must say it is nullable (OT-CAT-055)"
+                )
+            );
+        }
+
         if (nullable.Inner is NullableExpr)
         {
             _findings.Add(
@@ -613,6 +913,17 @@ internal sealed class TypeRules
     {
         foreach (var argument in named.Args)
         {
+            if (IsCollection(argument))
+            {
+                _findings.Add(
+                    new Finding(
+                        "generic-argument-is-collection",
+                        path,
+                        $"'{argument.Text}' is a collection and cannot be an argument of '{named.Name}': a generated DTO owns and freezes its collections, which it cannot do for a member typed by a type parameter; wrap the collection in an object type (OT-CAT-054)"
+                    )
+                );
+            }
+
             Resolve(argument, path, parameters, allowAbstract: false);
         }
 
@@ -739,13 +1050,18 @@ internal sealed class TypeRules
             }
 
             var closed = Substitute(expression, bindings);
-            foreach (var message in ClosureFaults(closed).DistinctBy(f => f.Code + f.Message))
+            if (
+                TypeExpressions.Depth(closed) is var depth
+                && depth > MAX_NESTING
+                && TypeExpressions.Depth(expression) <= MAX_NESTING
+                && TypeExpressions.Depth(use) <= MAX_NESTING
+            )
             {
                 _findings.Add(
                     new Finding(
-                        message.Code,
+                        "type-nesting-too-deep",
                         path,
-                        $"closing '{use.Text}' makes '{template.Name}.{name}' invalid: {message.Message}"
+                        $"closing '{use.Text}' makes '{template.Name}.{name}' nest {depth.ToString(CultureInfo.InvariantCulture)} levels and the most is {MAX_NESTING.ToString(CultureInfo.InvariantCulture)} (OT-CAT-053)"
                     )
                 );
             }
@@ -763,36 +1079,16 @@ internal sealed class TypeRules
         }
     }
 
+    /// <summary>A list, a map or <c>bytes</c>, or a nullable of one (OT-CAT-054).</summary>
+    private static bool IsCollection(TypeExpr expression) =>
+        expression switch
+        {
+            ListExpr or MapExpr or KindExpr { Kind: "bytes" } => true,
+            NullableExpr nullable => IsCollection(nullable.Inner),
+            _ => false,
+        };
+
     private static int Size(TypeExpr expression) => 1 + Children(expression).Sum(Size);
-
-    private static IEnumerable<ExpressionFault> ClosureFaults(TypeExpr expression)
-    {
-        switch (expression)
-        {
-            case NullableExpr { Inner: NullableExpr } nullable:
-                yield return new ExpressionFault(
-                    "nested-nullable",
-                    $"'{nullable.Text}' nests nullable"
-                );
-                break;
-            case NullableExpr { Inner: KindExpr { Kind: "json" } } nullable:
-                yield return new ExpressionFault(
-                    "redundant-nullable",
-                    $"'{nullable.Text}' is nullable json"
-                );
-                break;
-            default:
-                break;
-        }
-
-        foreach (var child in Children(expression))
-        {
-            foreach (var fault in ClosureFaults(child))
-            {
-                yield return fault;
-            }
-        }
-    }
 
     private static IEnumerable<TypeExpr> Children(TypeExpr expression) =>
         expression switch
@@ -851,6 +1147,23 @@ internal sealed class TypeRules
                     $"the type parameter '{parameter}' has the name of a declared type"
                 )
             );
+        }
+
+        for (var k = 0; k < o.Parameters.Count; k++)
+        {
+            if (
+                CoreTypeNames.Contains(o.Parameters[k])
+                || DartBuiltInTypeNames.Contains(o.Parameters[k])
+            )
+            {
+                _findings.Add(
+                    new Finding(
+                        "reserved-type-parameter-name",
+                        $"{path}/parameters/{Ordinal(k)}",
+                        $"the type parameter '{o.Parameters[k]}' has the name of a type that generated code uses unqualified, so inside the generic it would stand for the parameter and not for that type (OT-CAT-094)"
+                    )
+                );
+            }
         }
 
         foreach (var m in o.Members)
@@ -1006,6 +1319,16 @@ internal sealed class TypeRules
                     )
                 );
             }
+            else if (DartCoreTypeIdentifiers.Contains(m.Name))
+            {
+                _findings.Add(
+                    new Finding(
+                        "reserved-word",
+                        memberPath + "/name",
+                        $"'{o.Name}.{m.Name}' has the name of a core type of Dart, which a field of that name hides inside its class: final {m.Name} {m.Name}; does not compile, and Dart has no escape (OT-CAT-093)"
+                    )
+                );
+            }
             else if (o.Parameters.Any(p => char.ToLowerInvariant(p[0]) + p[1..] == m.Name))
             {
                 _findings.Add(
@@ -1136,6 +1459,18 @@ internal sealed class TypeRules
                         "reserved-word",
                         memberPath + "/name",
                         $"'{e.Name}.{m.Name}' is, with its first letter lowered, a reserved word of Dart (OT-CAT-093)"
+                    )
+                );
+            }
+            else if (
+                DartCoreTypeIdentifiers.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..])
+            )
+            {
+                _findings.Add(
+                    new Finding(
+                        "reserved-word",
+                        memberPath + "/name",
+                        $"'{e.Name}.{m.Name}' is, with its first letter lowered, the name of a core type of Dart, which a constant of that name hides inside the enum (OT-CAT-093)"
                     )
                 );
             }

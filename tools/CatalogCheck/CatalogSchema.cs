@@ -27,6 +27,7 @@ internal sealed class CatalogSchema
         "minLength",
         "maxLength",
         "minItems",
+        "maxItems",
         "uniqueItems",
         "required",
     };
@@ -86,6 +87,11 @@ internal sealed class CatalogSchema
             "/$defs/objectEntry/properties/parameters/uniqueItems",
             "duplicate-parameter",
             "the type parameters are not unique (OT-CAT-022)"
+        ),
+        (
+            "/properties/closedUses/uniqueItems",
+            "duplicate-closed-use",
+            "the closed uses are not unique (OT-CAT-004)"
         ),
         (
             "/$defs/member/properties/order/minimum",

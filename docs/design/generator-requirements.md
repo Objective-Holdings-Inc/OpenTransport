@@ -42,8 +42,10 @@ A uuid is a strong type in every generated client. The generator test suites ass
 Generated DTOs are immutable. The generator test suites assert it.
 
 - A generated DTO has no public setter and no mutable field. In C# every property is init-only
-  (`init`), the type is a `sealed record` (a `record` where inheritance needs it), and a member the
-  catalog requires is `required`; there is no public field and no `set`. In Dart every field is
+  (`init`), the type is a `sealed record` (a `record` where inheritance needs it), and every member is
+  `required`, a nullable one included (design lock D21, OT-WIRE-551: the catalog has no optional member and a
+  value has no default, so a value cannot be built without saying each member; the catalog has no `required`
+  flag because there is nothing to flag); there is no public field and no `set`. In Dart every field is
   `final`: there is no non-final field.
 - A generated DTO has no mutable collection type: a `list` member is a read-only list or collection
   type (C#: `IReadOnlyList<T>`, or `IReadOnlyCollection<T>` where the shape needs no index) and a
@@ -74,3 +76,28 @@ The required test values are `Mask64.high` (9223372036854775808) and `Mask64.all
 `conformance/catalog/rich.catalog.json`, and the two values 9007199254740992 and 9007199254740993, which are one double
 apart: a Dart generator that uses `jsonDecode` for the catalog reads the wrong constants without an error. Every generator
 also reports the codes of `conformance/catalog/refusals.json` at the JSON pointers it states.
+
+The text of a catalog is documentation and nothing else:
+
+- `description` and `summary` become the doc comment of what they describe, one comment line per line
+  feed of the text (OT-CAT-011 leaves no other character that ends a line, and none that hides one); a
+  generator writes catalog text nowhere but into a comment. What the comment is written in decides the escaping:
+  - C# XML-escapes `&`, `<` and `>` (and `"` and `'` inside an attribute value) when it writes catalog text into
+    `///` documentation. The text is not markup, so `</summary>` cannot restructure the documentation,
+    `<include file='...' path='*'/>` cannot make the compiler read a file of the build machine, and a lone `<`
+    or `&` cannot give CS1570 (badly formed XML), which is an error under warnings as errors.
+  - Dart writes the text as it is after `///`: a Dart documentation comment is no XML.
+  - Test: `Tick` of `conformance/catalog/rich.catalog.json` has a description with `<`, `>`, `&&`, `</summary>`
+    and an `<include .../>` element. The generated code compiles with no warning, and the documentation of
+    `Tick` holds that text, as text.
+- `obsolete` is a remark and no compiler directive. C# writes the message, escaped as above, in the XML documentation
+  of the member or type (a `<remarks>` element that names the replacement) and no `[Obsolete]` attribute; Dart
+  writes it as a line of the doc comment and no `@Deprecated`. Why: the attribute makes the compiler warn at
+  every use of the thing, and the generated code is the first user (its codecs, constructors, equality and
+  mappers touch every member), so a server that marks a member obsolete would turn the build of every client
+  that treats warnings as errors red, and a catalog `obsolete` changes no wire form (`catalog.md` section 4). A
+  producer that wants the warning writes it in a hand-written part of its own type (point P51).
+- A closed generic is emitted for every closed use the members, parents, requests and responses name, for
+  every closed use that closing those leads to, and for every entry of `closedUses` (OT-CAT-004). An
+  argument of a closed use is never a collection (OT-CAT-054) and never makes a `nullable` of a type
+  parameter (OT-CAT-055), so a generator never has to freeze a member whose type is a type parameter.

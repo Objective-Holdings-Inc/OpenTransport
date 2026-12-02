@@ -386,6 +386,14 @@ internal sealed partial class ServiceRules
                 $"the operation name '{name}' is, with its first letter lowered, a reserved word of Dart: the generated method would not compile (OT-CAT-093)"
             );
         }
+        else if (TypeRules.DartCoreTypeIdentifiers.Contains(lowered))
+        {
+            Add(
+                "reserved-word",
+                path,
+                $"the operation name '{name}' is, with its first letter lowered, the name of a core type of Dart, which a method of that name hides inside the generated client (OT-CAT-093)"
+            );
+        }
         else if (TypeRules.ReservedMemberNames.Contains(lowered))
         {
             Add(
@@ -434,6 +442,14 @@ internal sealed partial class ServiceRules
                     "reserved-word",
                     $"{path}/parameters/{Ordinal(k)}/name",
                     $"the path parameter '{names[k]}' is a reserved word of Dart (OT-CAT-093)"
+                );
+            }
+            else if (TypeRules.DartCoreTypeIdentifiers.Contains(names[k]))
+            {
+                Add(
+                    "reserved-word",
+                    $"{path}/parameters/{Ordinal(k)}/name",
+                    $"the path parameter '{names[k]}' has the name of a core type of Dart, which a parameter of that name hides inside the generated method (OT-CAT-093)"
                 );
             }
 

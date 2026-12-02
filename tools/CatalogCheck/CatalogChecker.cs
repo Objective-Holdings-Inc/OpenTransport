@@ -43,15 +43,28 @@ internal sealed partial class CatalogChecker
         {
             return [new Finding("schema", string.Empty, $"not JSON: {e.Message}")];
         }
+        catch (InvalidOperationException e)
+        {
+            // the parser reads the member names to find a repeated one, and a name with an unpaired surrogate escape is not text
+            return [new Finding("schema", string.Empty, $"not JSON text: {e.Message}")];
+        }
 
         using (document)
         {
             var numbers = new List<Finding>();
             CheckNumbers(document.RootElement, string.Empty, numbers);
-            var shape = _schema.Validate(document.RootElement);
-            if (numbers.Count > 0 || shape.Count > 0)
+            var texts = new List<Finding>();
+            var readable = TextRules.Check(document.RootElement, texts);
+            IReadOnlyList<Finding> shape = readable ? _schema.Validate(document.RootElement) : [];
+            if (numbers.Count > 0 || texts.Count > 0 || shape.Count > 0)
             {
-                return [.. numbers.Concat(shape).OrderBy(f => f.Path, StringComparer.Ordinal)];
+                return
+                [
+                    .. numbers
+                        .Concat(texts)
+                        .Concat(shape)
+                        .OrderBy(f => f.Path, StringComparer.Ordinal),
+                ];
             }
         }
 
@@ -73,6 +86,10 @@ internal sealed partial class CatalogChecker
         var types = new TypeRules(CatalogModel.Read(catalog), findings);
         types.Run();
         new ServiceRules(catalog, types, findings).Run();
+        types.CheckClosedUses(
+            [.. (catalog["closedUses"]?.AsArray() ?? []).Select(u => (string)u!)],
+            ServiceExpressions(catalog)
+        );
         return
         [
             .. findings
@@ -81,6 +98,24 @@ internal sealed partial class CatalogChecker
                 .ThenBy(f => f.Message, StringComparer.Ordinal),
         ];
     }
+
+    /// <summary>The parameter, request and response types of every operation of every service and hub.</summary>
+    private static List<string> ServiceExpressions(JsonObject catalog) =>
+        [
+            .. catalog["services"]!
+                .AsArray()
+                .SelectMany(s =>
+                    s!["operations"]!
+                        .AsArray()
+                        .Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
+                )
+                .SelectMany(o =>
+                    new[] { (string?)o!["request"], (string?)o["response"] }.Concat(
+                        o["parameters"]!.AsArray().Select(p => (string?)p!["type"])
+                    )
+                )
+                .OfType<string>(),
+        ];
 
     [GeneratedRegex("^(0|-?[1-9][0-9]*)$", RegexOptions.CultureInvariant)]
     private static partial Regex CanonicalInteger();
@@ -135,7 +170,8 @@ internal sealed partial class CatalogChecker
         }
     }
 
-    private static string Escape(string key) =>
+    /// <summary>A member name as a segment of a JSON pointer.</summary>
+    internal static string Escape(string key) =>
         key.Replace("~", "~0", StringComparison.Ordinal)
             .Replace("/", "~1", StringComparison.Ordinal);
 }

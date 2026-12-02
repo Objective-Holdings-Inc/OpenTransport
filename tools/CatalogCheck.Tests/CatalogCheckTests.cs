@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
@@ -148,11 +150,11 @@ internal sealed class CatalogCheckTests
             .ToHashSet(StringComparer.Ordinal);
         var rules = RepositoryCheck.SpecRules(Repository.SpecText);
 
-        await Assert.That(codes.Count).IsEqualTo(68);
+        await Assert.That(codes.Count).IsEqualTo(77);
         await Assert
             .That(Joined(codes.Except(covered).Order(StringComparer.Ordinal)))
             .IsEqualTo(string.Empty);
-        await Assert.That(rules.Count).IsEqualTo(25);
+        await Assert.That(rules.Count).IsEqualTo(31);
     }
 
     [Test]
@@ -729,7 +731,7 @@ internal sealed class CatalogCheckTests
 
         await Assert.That(string.Join(",", codes)).IsEqualTo("generated-name-collision");
         await Assert.That(TypeRules.CoreTypeNames.Contains("List")).IsTrue();
-        await Assert.That(TypeRules.CoreTypeNames.Count).IsEqualTo(73);
+        await Assert.That(TypeRules.CoreTypeNames.Count).IsEqualTo(98);
     }
 
     private static string Catalog(IEnumerable<string> types) =>
@@ -768,8 +770,8 @@ internal sealed class CatalogCheckTests
                     name,
                     ("m0", $"Page<Pair<int32,{name}>>"),
                     ("m1", $"Page<{name}>"),
-                    ("m2", $"Page<list<{name}>>"),
-                    ("m3", $"Pair<list<{name}>,string>"),
+                    ("m2", $"Page<Page<{name}>>"),
+                    ("m3", $"Pair<Page<{name}>,string>"),
                     ("m4", $"Page<nullable<{name}>>")
                 )
             );
@@ -831,6 +833,8 @@ internal sealed class CatalogCheckTests
             "hashCode",
             "runtimeType",
             "noSuchMethod",
+            "identical",
+            "print",
         };
 
         await Assert
@@ -1022,6 +1026,744 @@ internal sealed class CatalogCheckTests
             .AsArray()
             .Select(c => $"{(string)c!["id"]!}={(int)c["tag"]!}");
         await Assert.That(string.Join(",", output)).IsEqualTo("survey=0,surveyDeleted=1");
+    }
+
+    // ---- OT-CAT-011: free text
+
+    [Test]
+    [Arguments(0x20)]
+    [Arguments(0x7E)]
+    [Arguments(0xA0)]
+    [Arguments(0xE9)]
+    [Arguments(0x2027)]
+    [Arguments(0x202F)]
+    [Arguments(0x2065)]
+    [Arguments(0x4E2D)]
+    [Arguments(0xF900)]
+    [Arguments(0xFFFC)]
+    [Arguments(0xFFFD)]
+    [Arguments(0x1F600)]
+    [Arguments(0x2F800)]
+    [Arguments(0xE0000)]
+    public async Task AFreeTextMayHoldTheseCodePoints(int codePoint)
+    {
+        var text = "a" + char.ConvertFromUtf32(codePoint) + "b";
+
+        await Assert.That(TextRules.Fault(text, 4096, singleLine: false)).IsNull();
+    }
+
+    [Test]
+    [Arguments(0x0000, "a control character")]
+    [Arguments(0x0008, "a control character")]
+    [Arguments(0x000B, "a control character")]
+    [Arguments(0x000C, "a control character")]
+    [Arguments(0x000D, "a control character")]
+    [Arguments(0x001B, "a control character")]
+    [Arguments(0x001F, "a control character")]
+    [Arguments(0x007F, "a control character")]
+    [Arguments(0x0080, "a control character")]
+    [Arguments(0x0085, "a control character")]
+    [Arguments(0x009F, "a control character")]
+    [Arguments(0x2028, "a line or paragraph separator")]
+    [Arguments(0x2029, "a line or paragraph separator")]
+    [Arguments(0xE000, "a private-use character")]
+    [Arguments(0xF8FF, "a private-use character")]
+    [Arguments(0xF0000, "a private-use character")]
+    [Arguments(0xFFFFD, "a private-use character")]
+    [Arguments(0x100000, "a private-use character")]
+    [Arguments(0x10FFFD, "a private-use character")]
+    [Arguments(0xFDD0, "a noncharacter")]
+    [Arguments(0xFDEF, "a noncharacter")]
+    [Arguments(0xFFFE, "a noncharacter")]
+    [Arguments(0xFFFF, "a noncharacter")]
+    [Arguments(0x1FFFE, "a noncharacter")]
+    [Arguments(0x10FFFF, "a noncharacter")]
+    [Arguments(0x00AD, "a format character")]
+    [Arguments(0x061C, "a format character")]
+    [Arguments(0x180E, "a format character")]
+    [Arguments(0x200B, "a format character")]
+    [Arguments(0x200C, "a format character")]
+    [Arguments(0x200D, "a format character")]
+    [Arguments(0x200E, "a format character")]
+    [Arguments(0x200F, "a format character")]
+    [Arguments(0x202A, "a format character")]
+    [Arguments(0x202E, "a format character")]
+    [Arguments(0x2060, "a format character")]
+    [Arguments(0x2064, "a format character")]
+    [Arguments(0x2066, "a format character")]
+    [Arguments(0x2069, "a format character")]
+    [Arguments(0x206F, "a format character")]
+    [Arguments(0xFEFF, "a format character")]
+    [Arguments(0xFFF9, "a format character")]
+    [Arguments(0xFFFB, "a format character")]
+    [Arguments(0x110BD, "a format character")]
+    [Arguments(0x1D173, "a format character")]
+    [Arguments(0xE0001, "a format character")]
+    [Arguments(0xE0020, "a format character")]
+    [Arguments(0xE007F, "a format character")]
+    public async Task AFreeTextRefusesTheseCodePoints(int codePoint, string reason)
+    {
+        var fault = TextRules.Fault(
+            "a" + char.ConvertFromUtf32(codePoint) + "b",
+            4096,
+            singleLine: false
+        );
+
+        await Assert.That(fault).IsNotNull();
+        await Assert.That(fault!).Contains(reason);
+        await Assert
+            .That(fault)
+            .Contains($"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} at index 1");
+    }
+
+    [Test]
+    public async Task ALineFeedAndATabAreAllowedInADescriptionAndALineFeedIsRefusedInATitle()
+    {
+        await Assert.That(TextRules.Fault("one\ntwo\tthree", 4096, singleLine: false)).IsNull();
+        await Assert.That(TextRules.Fault("one\ttwo", 256, singleLine: true)).IsNull();
+        await Assert
+            .That(TextRules.Fault("one\ntwo", 256, singleLine: true))
+            .Contains("a line feed in a field of one line");
+    }
+
+    [Test]
+    public async Task ALengthIsCountedInUtf16CodeUnitsNotInCodePoints()
+    {
+        var emoji = char.ConvertFromUtf32(0x1F600);
+
+        await Assert
+            .That(TextRules.Fault(string.Concat(Enumerable.Repeat(emoji, 2048)), 4096, false))
+            .IsNull();
+        await Assert
+            .That(TextRules.Fault(string.Concat(Enumerable.Repeat(emoji, 2049)), 4096, false))
+            .Contains("4098 UTF-16 code units");
+        await Assert.That(TextRules.Fault(new string('a', 256), 256, true)).IsNull();
+        await Assert.That(TextRules.Fault(new string('a', 257), 256, true)).IsNotNull();
+    }
+
+    [Test]
+    public async Task ALoneSurrogateIsRefusedAndASurrogatePairIsOneCodePoint()
+    {
+        await Assert.That(TextRules.Fault("a\ud800b", 4096, false)).Contains("lone surrogate");
+        await Assert.That(TextRules.Fault("a\udc00", 4096, false)).Contains("lone surrogate");
+        await Assert.That(TextRules.Fault("\ud83d", 4096, false)).Contains("lone surrogate");
+        await Assert.That(TextRules.Fault("😀", 4096, false)).IsNull();
+    }
+
+    [Test]
+    public async Task TheCodePointTablesAgreeWithTheUnicodeCategoriesOfTheRuntime()
+    {
+        var differences = new List<string>();
+        for (var codePoint = 0; codePoint <= 0x10FFFF; codePoint++)
+        {
+            if (codePoint is >= 0xD800 and <= 0xDFFF)
+            {
+                continue;
+            }
+
+            var category = CharUnicodeInfo.GetUnicodeCategory(codePoint);
+            var byCategory =
+                (
+                    codePoint is not (9 or 10)
+                    && category
+                        is UnicodeCategory.Control
+                            or UnicodeCategory.Format
+                            or UnicodeCategory.LineSeparator
+                            or UnicodeCategory.ParagraphSeparator
+                            or UnicodeCategory.PrivateUse
+                )
+                || codePoint is >= 0xFDD0 and <= 0xFDEF
+                || (codePoint & 0xFFFE) == 0xFFFE;
+            if (byCategory != (TextRules.Refusal(codePoint, singleLine: false) is not null))
+            {
+                differences.Add(
+                    $"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is {category}"
+                );
+            }
+        }
+
+        await Assert.That(Joined(differences.Take(20))).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task EveryFreeTextFieldOfTheRichCatalogIsChecked()
+    {
+        var rich = Rich();
+        var marked = Mark(rich, "$schema") + Mark(rich["info"]!, "title");
+
+        marked += MarkAll(rich);
+        var findings = Checker.Check(rich.ToJsonString());
+
+        await Assert.That(marked).IsGreaterThan(20);
+        await Assert.That(findings.Count).IsEqualTo(marked);
+        await Assert.That(findings.All(f => f.Code == "invalid-text")).IsTrue();
+    }
+
+    private static int Mark(JsonNode node, string key)
+    {
+        node.AsObject()[key] = "bad\r";
+        return 1;
+    }
+
+    private static int MarkAll(JsonNode? node)
+    {
+        var marked = 0;
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var key in o.Select(p => p.Key).ToList())
+                {
+                    if (key is "description" or "summary" or "obsolete" && o[key] is JsonValue)
+                    {
+                        o[key] = "bad\r";
+                        marked++;
+                    }
+                    else
+                    {
+                        marked += MarkAll(o[key]);
+                    }
+                }
+
+                break;
+            case JsonArray a:
+                marked += a.Sum(MarkAll);
+                break;
+            default:
+                break;
+        }
+
+        return marked;
+    }
+
+    [Test]
+    public async Task TheMessageOfAFindingNeverCarriesACharacterThatTheTextRuleRefuses()
+    {
+        var messages = Refusals["cases"]!
+            .AsArray()
+            .SelectMany(c => c!["expect"]!.AsArray())
+            .Select(e => (string?)e!["message"])
+            .OfType<string>()
+            .ToList();
+        var bad = messages.Where(m =>
+            m.EnumerateRunes().Any(r => TextRules.Refusal(r.Value, singleLine: false) is not null)
+        );
+
+        await Assert.That(messages.Count).IsGreaterThan(200);
+        await Assert.That(Joined(bad)).IsEqualTo(string.Empty);
+    }
+
+    // ---- OT-CAT-053: nesting
+
+    private static string Lists(int count, string inner) =>
+        string.Concat(Enumerable.Repeat("list<", count)) + inner + new string('>', count);
+
+    private static string Pages(int count, string inner) =>
+        string.Concat(Enumerable.Repeat("Page<", count)) + inner + new string('>', count);
+
+    [Test]
+    [Arguments("int32", 0)]
+    [Arguments("Flat", 0)]
+    [Arguments("json", 0)]
+    [Arguments("list<int32>", 1)]
+    [Arguments("nullable<int32>", 0)]
+    [Arguments("nullable<list<int32>>", 1)]
+    [Arguments("list<nullable<list<int32>>>", 2)]
+    [Arguments("map<int32>", 1)]
+    [Arguments("map<uuid,list<int32>>", 2)]
+    [Arguments("Page<int32>", 1)]
+    [Arguments("Page<Page<int32>>", 2)]
+    [Arguments("Pair<list<int32>,map<int32>>", 2)]
+    [Arguments("Pair<int32,Page<Page<int32>>>", 3)]
+    public async Task TheNestingOfATypeExpressionIsCountedOnItsText(string text, int levels)
+    {
+        var expression = TypeExpressions.TryParse(text, out var fault);
+
+        await Assert.That(fault).IsNull();
+        await Assert.That(TypeExpressions.Depth(expression!)).IsEqualTo(levels);
+    }
+
+    [Test]
+    [Arguments(1, 0)]
+    [Arguments(63, 0)]
+    [Arguments(64, 0)]
+    [Arguments(65, 1)]
+    [Arguments(300, 1)]
+    [Arguments(680, 1)]
+    public async Task AMemberTypeThatNestsMoreThanSixtyFourLevelsIsRefused(int levels, int faults)
+    {
+        var findings = Checker.Check(Catalog([Obj("Deep", ("rows", Lists(levels, "int32")))]));
+
+        await Assert
+            .That(Joined(findings.Where(f => f.Code != "type-nesting-too-deep")))
+            .IsEqualTo(string.Empty);
+        await Assert.That(findings.Count(f => f.Code == "type-nesting-too-deep")).IsEqualTo(faults);
+    }
+
+    [Test]
+    public async Task ANullableDoesNotCountAsALevelAndAClosedGenericDoes()
+    {
+        var types = new[]
+        {
+            Template("Page", "\"T\"", ("items", "list<T>")),
+            Obj("A", ("m", "nullable<" + Lists(64, "nullable<int32>") + ">")),
+            Obj("B", ("m", Pages(64, "int32"))),
+            Obj("C", ("m", Pages(65, "int32"))),
+        };
+
+        var findings = Checker.Check(Catalog(types));
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo("/types/3/members/0/type type-nesting-too-deep");
+    }
+
+    [Test]
+    [Arguments(2, 0)]
+    [Arguments(3, 1)]
+    public async Task ClosingATemplateIsRefusedWhenTheClosedMemberNestsMoreThanSixtyFourLevels(
+        int argumentLevels,
+        int faults
+    )
+    {
+        var types = new[]
+        {
+            Template("Page", "\"T\"", ("items", "list<T>")),
+            Template("Nest", "\"T\"", ("rows", Lists(62, "T"))),
+            Obj("Holder", ("m", "Nest<" + Pages(argumentLevels, "int32") + ">")),
+        };
+
+        var findings = Checker.Check(Catalog(types));
+
+        await Assert
+            .That(
+                findings.Count(f =>
+                    f.Code == "type-nesting-too-deep"
+                    && f.Path.StartsWith("/types/2", StringComparison.Ordinal)
+                )
+            )
+            .IsEqualTo(faults);
+        await Assert.That(findings.Count).IsEqualTo(faults);
+    }
+
+    // ---- OT-CAT-054 and 055: generic arguments
+
+    private static string[] GenericTypes(string holderType) =>
+        [
+            Template("Page", "\"T\"", ("items", "list<T>")),
+            Template("Pair", "\"A\",\"B\"", ("first", "A"), ("second", "B")),
+            Obj("Flat", ("a", "int32")),
+            Obj("Holder", ("value", holderType)),
+        ];
+
+    [Test]
+    [Arguments("Page<int32>")]
+    [Arguments("Page<string>")]
+    [Arguments("Page<json>")]
+    [Arguments("Page<Flat>")]
+    [Arguments("Page<nullable<int32>>")]
+    [Arguments("Page<nullable<Flat>>")]
+    [Arguments("Page<Page<int32>>")]
+    [Arguments("Pair<string,uuid>")]
+    [Arguments("list<Page<int32>>")]
+    [Arguments("nullable<Page<int32>>")]
+    public async Task AnArgumentThatIsNoCollectionIsAccepted(string type)
+    {
+        await Assert
+            .That(Joined(Checker.Check(Catalog(GenericTypes(type)))))
+            .IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Arguments("Page<list<int32>>")]
+    [Arguments("Page<map<string>>")]
+    [Arguments("Page<map<uuid,Flat>>")]
+    [Arguments("Page<bytes>")]
+    [Arguments("Page<nullable<list<int32>>>")]
+    [Arguments("Page<nullable<bytes>>")]
+    [Arguments("Page<Page<bytes>>")]
+    [Arguments("Pair<string,list<int32>>")]
+    [Arguments("list<Page<bytes>>")]
+    public async Task AnArgumentThatIsACollectionIsRefusedOnce(string type)
+    {
+        var findings = Checker.Check(Catalog(GenericTypes(type)));
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo("/types/3/members/0/type generic-argument-is-collection");
+    }
+
+    [Test]
+    public async Task EveryArgumentThatIsACollectionIsRefusedAtTheSamePointer()
+    {
+        var findings = Checker.Check(Catalog(GenericTypes("Pair<list<int32>,map<string>>")));
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo(
+                "/types/3/members/0/type generic-argument-is-collection\n/types/3/members/0/type generic-argument-is-collection"
+            );
+    }
+
+    [Test]
+    [Arguments("nullable<T>", 1)]
+    [Arguments("list<nullable<T>>", 1)]
+    [Arguments("map<nullable<T>>", 1)]
+    [Arguments("Page<nullable<T>>", 1)]
+    [Arguments("nullable<Page<T>>", 0)]
+    [Arguments("nullable<Box<T>>", 0)]
+    [Arguments("list<nullable<Page<T>>>", 0)]
+    [Arguments("nullable<int32>", 0)]
+    public async Task ANullableOfATypeParameterIsRefusedWhereItIsWritten(string member, int faults)
+    {
+        var types = new[]
+        {
+            Template("Page", "\"T\"", ("items", "list<T>")),
+            Template("Box", "\"T\"", ("value", member)),
+        };
+
+        var findings = Checker.Check(Catalog(types));
+
+        await Assert
+            .That(findings.Count(f => f.Code == "nullable-type-parameter"))
+            .IsEqualTo(faults);
+        await Assert.That(findings.Count).IsEqualTo(faults);
+    }
+
+    [Test]
+    public async Task ANullableArgumentMakesTheMemberOfTheParameterTypeNullable()
+    {
+        var types = new[]
+        {
+            Template("Box", "\"T\"", ("value", "T")),
+            Obj("Holder", ("a", "Box<nullable<int32>>"), ("b", "Box<nullable<json>>")),
+        };
+
+        var findings = Checker.Check(Catalog(types));
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo("/types/1/members/1/type redundant-nullable");
+    }
+
+    // ---- OT-CAT-093 and 094: reserved names
+
+    [Test]
+    [Arguments("int")]
+    [Arguments("double")]
+    [Arguments("num")]
+    [Arguments("bool")]
+    [Arguments("dynamic")]
+    public async Task ACoreTypeOfDartIsRefusedAsAMemberName(string name)
+    {
+        var findings = Checker.Check(Catalog([Obj("Holder", (name, "int32"))]));
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo("/types/0/members/0/name reserved-word");
+    }
+
+    [Test]
+    public async Task TheLowerCaseTypesOfTheDartColumnAreRefusedAsNames()
+    {
+        var lowerCase = SlotKinds
+            .Select(k => (string)k!["languages"]!["dart"]!["type"]!)
+            .Where(t =>
+                t.Length > 0
+                && char.IsAsciiLetterLower(t[0])
+                && !t.Contains(' ', StringComparison.Ordinal)
+            )
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        await Assert.That(lowerCase.Count).IsGreaterThan(2);
+        await Assert
+            .That(
+                Joined(
+                    lowerCase.Where(t =>
+                        !TypeRules.DartCoreTypeIdentifiers.Contains(t)
+                        && !TypeRules.DartReservedWords.Contains(t)
+                    )
+                )
+            )
+            .IsEqualTo(string.Empty);
+        await Assert.That(TypeRules.DartCoreTypeIdentifiers.Count).IsEqualTo(5);
+        foreach (var name in TypeRules.DartCoreTypeIdentifiers)
+        {
+            await Assert.That(Repository.SpecText).Contains($"`{name}`");
+        }
+    }
+
+    [Test]
+    public async Task EveryReservedTypeNameIsRefusedAsTheNameOfATypeParameter()
+    {
+        var names = TypeRules
+            .CoreTypeNames.Concat(TypeRules.DartBuiltInTypeNames)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        var wrong = new List<string>();
+        foreach (var name in names)
+        {
+            var findings = Checker.Check(
+                Catalog([Template("Holder", $"\"{name}\"", ("value", "int32"))])
+            );
+            if (
+                string.Join(",", findings.Select(f => $"{f.Path} {f.Code}"))
+                != "/types/0/parameters/0 reserved-type-parameter-name"
+            )
+            {
+                wrong.Add(name);
+            }
+        }
+
+        await Assert.That(names.Count).IsEqualTo(99);
+        await Assert.That(Joined(wrong)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Arguments("T")]
+    [Arguments("TKey")]
+    [Arguments("Item")]
+    [Arguments("Key2")]
+    public async Task AnOrdinaryTypeParameterNameIsAccepted(string name)
+    {
+        var findings = Checker.Check(Catalog([Template("Holder", $"\"{name}\"", ("value", name))]));
+
+        await Assert.That(Joined(findings)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task TheSpecListsExactlyTheReservedTypeNamesOfTheTool()
+    {
+        var spec = Repository.SpecText;
+        var start = spec.IndexOf("The list: ", StringComparison.Ordinal);
+        var end = spec.IndexOf(". The format", start, StringComparison.Ordinal);
+        var listed = Regex
+            .Matches(spec[start..end], "`([A-Za-z0-9]+)`")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+        await Assert.That(start).IsGreaterThan(0);
+        await Assert.That(end).IsGreaterThan(start);
+        await Assert
+            .That(string.Join(",", listed))
+            .IsEqualTo(string.Join(",", TypeRules.CoreTypeNames.Order(StringComparer.Ordinal)));
+        await Assert.That(listed).Contains("Null");
+        await Assert.That(listed).Contains("Never");
+    }
+
+    [Test]
+    public async Task TheRichCatalogHasADescriptionWithMarkupCharactersAsATestInputForGenerators()
+    {
+        var description = (string)Type(Rich(), "Tick")["description"]!;
+
+        await Assert.That(description).Contains("</summary>");
+        await Assert.That(description).Contains("<include file='x' path='y'/>");
+        await Assert.That(description).Contains("&&");
+        await Assert.That(Joined(Checker.Check(Rich().ToJsonString()))).IsEqualTo(string.Empty);
+        await Assert.That(Repository.SpecText).Contains("`&amp;`");
+    }
+
+    // ---- OT-CAT-004: closed uses
+
+    [Test]
+    public async Task TheObjectCatalogListsTheClosedUsesOfTheObjectVectorsThatNoMemberNames()
+    {
+        var objects = JsonNode.Parse(Repository.Catalogs["objects.catalog.json"])!.AsObject();
+        var templates = objects["types"]!
+            .AsArray()
+            .Where(t => t!["parameters"] is not null)
+            .Select(t => (string)t!["name"]!)
+            .ToHashSet(StringComparer.Ordinal);
+        var named = objects["types"]!
+            .AsArray()
+            .SelectMany(t => t!["members"]?.AsArray() ?? [])
+            .Select(m => (string?)m!["type"])
+            .OfType<string>()
+            .SelectMany(e => ClosedGenerics(e, templates))
+            .ToHashSet(StringComparer.Ordinal);
+        var vectorText = await File.ReadAllTextAsync(Path.Combine(Root, "vectors", "objects.json"))
+            .ConfigureAwait(false);
+        var vectors = JsonNode.Parse(vectorText)!["cases"]!
+            .AsArray()
+            .Select(c => (string?)c!["slot"])
+            .OfType<string>()
+            .SelectMany(e => ClosedGenerics(e, templates))
+            .Where(use => !named.Contains(use))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        var listed = objects["closedUses"]!.AsArray().Select(u => (string)u!).ToList();
+
+        await Assert
+            .That(string.Join(",", listed))
+            .IsEqualTo("Page<Flat5>,Page<int32>,Page<string>");
+        await Assert.That(string.Join(",", listed)).IsEqualTo(string.Join(",", vectors));
+    }
+
+    private static IEnumerable<string> ClosedGenerics(string text, IReadOnlySet<string> templates)
+    {
+        var expression = TypeExpressions.TryParse(text, out _);
+        return expression is null ? [] : ClosedGenerics(expression, templates);
+    }
+
+    private static IEnumerable<string> ClosedGenerics(
+        TypeExpr expression,
+        IReadOnlySet<string> templates
+    )
+    {
+        IReadOnlyList<TypeExpr> children = expression switch
+        {
+            ListExpr l => [l.Item],
+            MapExpr m => [m.Value],
+            NullableExpr n => [n.Inner],
+            NamedExpr named => named.Args,
+            _ => [],
+        };
+        IEnumerable<string> own =
+            expression is NamedExpr { Args.Count: > 0 } use && templates.Contains(use.Name)
+                ? [use.Text]
+                : [];
+        return own.Concat(children.SelectMany(c => ClosedGenerics(c, templates)));
+    }
+
+    [Test]
+    public async Task TheRichCatalogListsClosedUsesThatNothingElseNames()
+    {
+        var rich = Rich();
+        var listed = rich["closedUses"]!.AsArray().Select(u => (string)u!).ToList();
+        var templates = rich["types"]!
+            .AsArray()
+            .Where(t => t!["parameters"] is not null)
+            .Select(t => (string)t!["name"]!)
+            .ToHashSet(StringComparer.Ordinal);
+        var named = rich["types"]!
+            .AsArray()
+            .SelectMany(t => t!["members"]?.AsArray() ?? [])
+            .Select(m => (string?)m!["type"])
+            .OfType<string>()
+            .Concat(rich["services"]!.AsArray().SelectMany(Frames))
+            .SelectMany(e => ClosedGenerics(e, templates))
+            .ToHashSet(StringComparer.Ordinal);
+
+        await Assert.That(listed.Count).IsGreaterThan(0);
+        await Assert.That(Joined(listed.Where(named.Contains))).IsEqualTo(string.Empty);
+    }
+
+    private static string ClosedUsesCatalog(IEnumerable<string> uses) =>
+        Catalog([
+                Template("Pair", "\"A\",\"B\"", ("first", "A"), ("second", "B")),
+                .. Enumerable.Range(0, 32).Select(i => Obj($"Ty{i}", ("a", "int32"))),
+            ])
+            .Replace(
+                "\"services\":[]",
+                $"\"services\":[],\"closedUses\":[{string.Join(",", uses.Select(u => $"\"{u}\""))}]",
+                StringComparison.Ordinal
+            );
+
+    [Test]
+    [Arguments(1024, 0)]
+    [Arguments(1025, 1)]
+    public async Task AtMostAThousandAndTwentyFourClosedUsesAreAccepted(int count, int faults)
+    {
+        var uses = Enumerable
+            .Range(0, 33)
+            .SelectMany(i => Enumerable.Range(0, 32).Select(j => $"Pair<Ty{i % 32},Ty{j}>"))
+            .Distinct(StringComparer.Ordinal)
+            .Append("Pair<Ty0,uuid>")
+            .Append("Pair<Ty1,uuid>")
+            .Order(StringComparer.Ordinal)
+            .Take(count)
+            .ToList();
+
+        var findings = Checker.Check(ClosedUsesCatalog(uses));
+
+        await Assert.That(uses.Count).IsEqualTo(count);
+        await Assert.That(findings.Count).IsEqualTo(faults);
+        if (faults > 0)
+        {
+            await Assert.That(findings.Single().Code).IsEqualTo("schema");
+        }
+    }
+
+    private static string WithClosedUses(string catalog, params string[] uses) =>
+        catalog.Replace(
+            "\"services\":[]",
+            $"\"services\":[],\"closedUses\":[{string.Join(",", uses.Select(u => $"\"{u}\""))}]",
+            StringComparison.Ordinal
+        );
+
+    private static string[] RedundancyTypes(params (string Name, string Type)[] holder) =>
+        [
+            Template("Page", "\"T\"", ("items", "list<T>")),
+            Template("Outer", "\"T\"", ("page", "Page<T>")),
+            Template("Chain", "\"T\"", ("next", "nullable<Chain<T>>"), ("value", "T")),
+            Template("Ping", "\"T\"", ("pong", "Pong<T>")),
+            Template("Pong", "\"T\"", ("ping", "nullable<Ping<T>>")),
+            Obj("Holder", holder),
+        ];
+
+    [Test]
+    [Arguments("Page<int32>", "int32", 0)]
+    [Arguments("Page<string>", "int32", 0)]
+    [Arguments("Chain<int32>", "int32", 0)]
+    [Arguments("Ping<int32>", "int32", 0)]
+    [Arguments("Page<int32>", "Page<int32>", 1)]
+    [Arguments("Page<int32>", "list<Page<int32>>", 1)]
+    [Arguments("Page<int32>", "nullable<Page<int32>>", 1)]
+    [Arguments("Page<int32>", "Outer<int32>", 1)]
+    [Arguments("Page<int32>", "Page<Page<int32>>", 1)]
+    [Arguments("Outer<int32>", "Page<Outer<int32>>", 1)]
+    [Arguments("Chain<int32>", "Chain<int32>", 1)]
+    [Arguments("Chain<int32>", "Chain<string>", 0)]
+    public async Task AClosedUseThatAMemberNamesOrClosingReachesIsRedundant(
+        string listed,
+        string member,
+        int faults
+    )
+    {
+        var text = WithClosedUses(Catalog(RedundancyTypes(("value", member))), listed);
+
+        var findings = Checker.Check(text);
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo(faults == 0 ? string.Empty : "/closedUses/0 redundant-closed-use");
+    }
+
+    [Test]
+    [Arguments("Page<Page<int32>>", "Page<int32>", 1)]
+    [Arguments("Outer<int32>", "Page<int32>", 1)]
+    [Arguments("Ping<int32>", "Pong<int32>", 1)]
+    [Arguments("Page<int32>", "Page<string>", 0)]
+    [Arguments("Outer<int32>", "Outer<string>", 0)]
+    public async Task AClosedUseThatAnotherEntryNamesOrReachesIsRedundant(
+        string first,
+        string second,
+        int faults
+    )
+    {
+        var uses = new[] { first, second }.Order(StringComparer.Ordinal).ToArray();
+        var text = WithClosedUses(Catalog(RedundancyTypes(("value", "int32"))), uses);
+
+        var findings = Checker.Check(text);
+
+        var expected = faults == 0 ? "" : "/closedUses/1 redundant-closed-use";
+        await Assert.That(uses[0]).IsEqualTo(first);
+        await Assert.That(Joined(findings.Select(f => $"{f.Path} {f.Code}"))).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task AClosedUseThatTheRichCatalogAlreadyNamesIsRedundant()
+    {
+        var rich = Rich();
+        rich["closedUses"] = new JsonArray("Chain<int32>", "Page<Survey>", "Pair<string,uuid>");
+
+        var findings = Checker.Check(rich.ToJsonString());
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo("/closedUses/0 redundant-closed-use\n/closedUses/1 redundant-closed-use");
     }
 
     private static IEnumerable<string> Frames(JsonNode? service) =>

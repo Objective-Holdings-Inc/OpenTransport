@@ -8,7 +8,7 @@
   "required": ["format", "info", "types", "services"],
   "properties": {
     "$schema": {
-      "description": "The URI of this schema; optional, for editors.",
+      "description": "The URI of this schema; optional, for editors. Free text of one line, at most 256 UTF-16 code units (OT-CAT-011).",
       "type": "string"
     },
     "format": {
@@ -23,7 +23,7 @@
       "required": ["title", "version"],
       "properties": {
         "title": {
-          "description": "The human title of the API; the merge tool takes it from its configuration.",
+          "description": "The human title of the API; the merge tool takes it from its configuration. A line of at most 256 UTF-16 code units without a control, format, separator, private-use or noncharacter code point (OT-CAT-011, checked by tools/CatalogCheck).",
           "type": "string",
           "minLength": 1
         },
@@ -43,16 +43,24 @@
       "description": "The services: each owns hubs and literal operations. A producer writes them ascending by id.",
       "type": "array",
       "items": { "$ref": "#/$defs/service" }
+    },
+    "closedUses": {
+      "description": "The closed generic uses a generator emits codecs for beyond those the members and operations name (OT-CAT-004): each a type expression that is the name of a template with its arguments, such as Page<int32>. Ascending by the UTF-8 bytes of the text, unique, at most 1,024. Absent when there are none.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1024,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/typeExpression" }
     }
   },
   "$defs": {
     "description": {
-      "description": "Free text for people; never changes a wire form.",
+      "description": "Free text for people; never changes a wire form. At most 4,096 UTF-16 code units (256 and one line for a summary) of text that holds no control character but the line feed and the tab, no format, separator, private-use or noncharacter code point and no lone surrogate (OT-CAT-011); tools/CatalogCheck checks that, a schema cannot.",
       "type": "string",
       "minLength": 1
     },
     "obsolete": {
-      "description": "Present exactly when the thing is obsolete: the message names the replacement.",
+      "description": "Present exactly when the thing is obsolete: the message names the replacement. Free text under the rule of description (OT-CAT-011).",
       "type": "string",
       "minLength": 1
     },
@@ -102,7 +110,7 @@
       "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
     },
     "typeExpression": {
-      "description": "A type expression (OT-CAT-050): the slot-expression grammar of vectors/README.md, with no space: a kind, list<T>, map<V>, map<uuid,V>, nullable<T>, or a type name with its arguments. The grammar is checked by tools/CatalogCheck; the schema holds the character set and the length.",
+      "description": "A type expression (OT-CAT-050): the slot-expression grammar of vectors/README.md, with no space: a kind, list<T>, map<V>, map<uuid,V>, nullable<T>, or a type name with its arguments. The grammar and the nesting (at most 64 levels, OT-CAT-053) are checked by tools/CatalogCheck; the schema holds the character set and the length.",
       "type": "string",
       "minLength": 1,
       "maxLength": 4096,
