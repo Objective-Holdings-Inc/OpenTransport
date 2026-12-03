@@ -6,7 +6,15 @@ using System.Text.Json.Nodes;
 namespace CatalogCheck;
 
 /// <summary>A member of an object entry, as stated.</summary>
-internal sealed record MemberDecl(int Index, string Name, string Type, int? Order, int Position);
+internal sealed record MemberDecl(
+    int Index,
+    string Name,
+    string Type,
+    int? Order,
+    int Position,
+    bool HasClientDefault,
+    JsonNode? ClientDefault
+);
 
 /// <summary>An object entry: its own members, its parent expression and its type parameters.</summary>
 internal sealed record ObjectDecl(
@@ -145,17 +153,32 @@ internal sealed class CatalogModel
         return new CatalogModel(objects, enums, unions);
     }
 
-    private static List<MemberDecl> ReadMembers(JsonObject entry) =>
-        [
-            .. (entry["members"]?.AsArray() ?? []).Select(
-                (m, j) =>
-                    new MemberDecl(
-                        j,
-                        (string)m!["name"]!,
-                        (string)m["type"]!,
-                        (int?)m["order"],
-                        (int)m["position"]!
-                    )
-            ),
-        ];
+    private static List<MemberDecl> ReadMembers(JsonObject entry)
+    {
+        var members = entry["members"]?.AsArray();
+        var read = new List<MemberDecl>();
+        if (members is null)
+        {
+            return read;
+        }
+
+        for (var j = 0; j < members.Count; j++)
+        {
+            var member = members[j]!.AsObject();
+            var marked = member.ContainsKey("clientDefault");
+            read.Add(
+                new MemberDecl(
+                    j,
+                    (string)member["name"]!,
+                    (string)member["type"]!,
+                    (int?)member["order"],
+                    (int)member["position"]!,
+                    marked,
+                    marked ? member["clientDefault"] : null
+                )
+            );
+        }
+
+        return read;
+    }
 }

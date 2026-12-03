@@ -126,7 +126,8 @@ A wire name begins with a lowercase letter so that byte order is the same in UTF
 ### 3.1 Free text
 
 A few strings of a catalog are text for people and no name: `info.title`, `$schema`, and every `description`,
-`summary` and `obsolete` (of a type, a member, an enum member, a service, a hub, an operation and a path parameter).
+`summary` and `obsolete` (of a type, a member, an enum member, a service, a hub, an operation and a path parameter),
+and a string `clientDefault` (OT-CAT-110).
 A generator writes them into comments and documentation. A character that ends a line turns the rest of a comment
 into code (C# ends a line comment at CR, LF, U+0085, U+2028 and U+2029, Dart at CR and LF), and an invisible or
 bidirectional control character hides code from the person who reviews generated files. A catalog is a build
@@ -155,6 +156,15 @@ and no generator has to guess.
   The code points are those of Unicode 17.0; a later version that adds a format character adds it here in a
   minor format version, and a code point that is unassigned is not refused, because its category depends on the
   Unicode version of the reader.
+
+  A string `clientDefault` is free text under this rule. Its cap is 256 UTF-16 code units, the cap of a one-line
+  field (`info.title`, `summary`, `$schema`), not the 4,096 of a comment: the generator writes the value as one
+  string literal, so the comment-block cap does not fit. Every control character is refused, U+0009 and U+000A
+  included, which a `description` may hold. The other refusals of this rule apply. The finding is `invalid-text`
+  at the member's `clientDefault`. Quotes, backslashes, `$`, braces and non-ASCII text are ordinary characters
+  and are allowed; the generator escapes them when it writes the literal
+  (`docs/design/generator-requirements.md`). `Draft.literal` of
+  `conformance/catalog/client-defaults.catalog.json` is that text.
 
 A generator writes a text into a comment one comment line per line feed of the text, and writes a text of one line on
 one line. No character that can end or hide a comment is left, so the text cannot leave the comment, but what the
@@ -202,13 +212,79 @@ changes a wire form.
 | `abstract` | optional, `true` only: the type is a base and no value of it exists; required of every type that another type names as `parent` |
 | `members` | required array of the members this type declares itself, in any order; may be empty |
 
-A member is `{ name, type, position, order?, description?, obsolete? }`:
+A member is `{ name, type, position, order?, description?, obsolete?, clientDefault? }`:
 
 - `name` is a wire name; `type` is a type expression (section 5); `position` is an integer of at least 0;
   `order` is an integer of at least 0.
-- A member is always written: there is no optional member and no default value (OT-WIRE-551, 552). A member
-  is nullable only when its type expression is `nullable<...>`; the catalog carries no second flag and no
-  `required` flag, because every member is required.
+- A member is always written: there is no optional member and no default on the wire or on read
+  (OT-WIRE-551, 552). A member is nullable only when its type expression is `nullable<...>`; the catalog
+  carries no second flag and no `required` flag, because every member is required on the wire.
+- `clientDefault`, when present, is the constant a generated client uses when its caller omits the member
+  (OT-CAT-110, OT-CAT-111). The key is the marker. A member without it has no client default, and nothing
+  is inferred from the member being new: the catalog has no release notion. The value is not a default on
+  the wire and not a default a reader applies.
+- **OT-CAT-110 (client default).** `clientDefault` is a key of a member of an object or of a union. It is
+  legal only on an eligible slot of an object that is not a case of a union. A member a union declares, and
+  a member a union case declares, are refused with `client-default-ineligible` and the value is not judged
+  further: callers construct the case, not the union, and the case constructor takes a union member as
+  `required super.`, so a default on either stops before the call site. The value is one constant in that
+  member's own slot JSON form, stored bare: a JSON boolean for `boolean`; a canonical integer in the range
+  of the kind for `int8`, `int16`, `int32`, `int64`, `int128`, `uint8`, `uint16`, `uint32`, `uint64` and
+  `uint128`; the underlying integer of a plain `enum`, never the member's name and never `flags`; a JSON
+  string for `string`, the empty string included; or, for a `nullable` of one of those, that same form or
+  JSON null. A `flags` member is `client-default-ineligible` in v1: a flags combination has no public
+  constant the generated DTO can name as a default. A plain enum value MUST be one of the declared values.
+  The generator emits that member as an identifier, Dart `Type.caseName` and the C# initializer, not the
+  integer. A string value is free text under OT-CAT-011, with the 256 cap and with every control character
+  refused; a text fault is `invalid-text` at this key. The type name, the enum member name and the wire
+  member name written beside the default are identifiers (OT-CAT-010). A generator emits them as identifiers
+  and never pastes them into a literal. A lone surrogate in any of them is already `invalid-text`. No other
+  slot carries the key: not `flags`, not a `list`, a `map`, an object, a union, a closed generic, a type
+  parameter, `decimal32`, `decimal64`, `decimal128`, `binary16`, `binary32`, `binary64`, `binary128`,
+  `bytes`, `uuid`, `datetime`, `date`, `time`, `duration` or `json`, and not a `nullable` of one of those,
+  and not a member of a union or of a union case. The key is not a key of an enum member; a document that puts it
+  on one is `schema`. The catalog writer and a catalog checker both refuse a marker that is not one
+  constant of the slot, and they do not write the key: `client-default-ineligible` when the slot cannot
+  carry one, and the value is not judged further; `client-default-not-constant` when the value is a JSON
+  array or a JSON object; `client-default-missing` when the value is null and the member is not nullable,
+  which is a marker with no constant; `client-default-kind` when the JSON type is not the slot's form;
+  `client-default-range` when an integer, a plain enum's underlying integer included, is outside the
+  kind's range; `client-default-undeclared` when a plain enum integer is inside the range and is not a declared
+  value. The finding is at the member's `clientDefault`. The key changes no wire fact, and OT-WIRE-551
+  and OT-WIRE-552 stay as they are: the writer always writes the member, and when a generated client
+  caller omits it the writer writes this constant; a reader still requires the member and refuses a frame
+  that omits it. There is no optional member and no default on read. Adding a member is still a new major
+  (OT-CAT-100). The key does not relax that rule.
+- **OT-CAT-111 (request-only).** A `clientDefault` is allowed only on a type reachable from a request and
+  not reachable from a read. A type a read reaches is refused with `client-default-on-read` and not also
+  with `client-default-not-request`: a default on a type the client also reads would hide a missing
+  member. A type neither side reaches is refused with `client-default-not-request`. Reachable means a
+  declared object or union name, not a separate closed instantiation. A template is reached when any
+  closed use of it is reached, and the member is judged once on that name, so a template used as a
+  request and also as a response is `client-default-on-read`. The input roots, walked into the request
+  set, are the `request` and each entry of `parameters` of an operation whose shape is `unary`,
+  `server-stream`, `client-stream` or `duplex`, and `record.patch`. The read roots, walked into the read
+  set, are the `response` of every operation, a push included; the `request` and each entry of
+  `parameters` of a push, because the client sends nothing on a push (OT-SES-611) and that request is not
+  an input; `record.type`; and every entry of `closedUses`. The catalog has no event list. An event the
+  client reads is a response, a push payload, or a type those reach, and no name is inferred.
+  `closedUses` carries no direction, so every entry is a read root and nothing is inferred. A catalog
+  that later needs a request-only closed use adds a direction on that entry. Until then a closed use
+  does not make a type request-only. The walk is the same for both sets. A value walk of an object adds
+  its name, value-walks each member type after substituting the type arguments of that use, and
+  parent-walks its parent. A value walk of a union adds its name, value-walks its members and value-walks
+  every case. A parent walk of a union adds its name and value-walks its members, and does not walk the
+  other cases. A `clientDefault` on a union's own member, or on a case's own member, is
+  `client-default-ineligible` even when that name is request-only (OT-CAT-110). The walk still classifies
+  the name, so a case a read reaches is also `client-default-on-read`. A `list`, a `map` and a `nullable`
+  value-walk their inner type. A kind and an enum stop. An unknown name, a bare type parameter and a
+  member type that does not parse stop, and the other rules report those. A type is expanded once per
+  set as a value, and a union once more per set as a parent, so a cycle ends. The walk takes at most
+  8,192 steps in total, stops past depth 64 and stops on a type text longer than 4,096 characters. If it
+  stops and the catalog has any `clientDefault`, the checker treats every such member as reachable from a
+  read (`client-default-on-read`) and reports `generic-instantiation-limit` once at `/types`. A catalog
+  checker decides each marked member from those two sets and from nothing else: the read set, then the
+  request set, then neither.
 
 An object lists only its own members. A type with a `parent` also has the members of every ancestor, and its
 wire members are the members of the whole chain in the order of OT-WIRE-523.
@@ -424,7 +500,9 @@ These are consequences of the slot table and the wire rules; a generator MUST NO
 else.
 
 - Every member of an object is written, in position order (OT-WIRE-520, 525); a `nullable` member holds
-  null as `c0` or `null`. There is no optional member.
+  null as `c0` or `null`. There is no optional member. A `clientDefault` is not an absent member: a
+  generated client that omits it still has the member written as that constant, and a reader still
+  refuses a frame that omits the member (OT-CAT-110, OT-WIRE-551, 552).
 - The MessagePack form of an object is an array of exactly N items, N being the number of members of the
   whole chain; the JSON form is an object in the same order (D17, D19).
 - A closed generic and a case of a union are objects like any other. A union's tag is `tag`.
@@ -725,7 +803,9 @@ file assigns them.
 `reserved-member-name`, `member-named-as-its-type`, `member-named-as-type-parameter`, `reserved-word`,
 `case-id-not-type-name`, `invalid-text`, `type-nesting-too-deep`, `reserved-type-parameter-name`,
 `invalid-closed-use`, `duplicate-closed-use`, `closed-use-order`, `redundant-closed-use`,
-`generic-argument-is-collection`, `nullable-type-parameter`.
+`generic-argument-is-collection`, `nullable-type-parameter`, `client-default-ineligible`,
+`client-default-not-constant`, `client-default-missing`, `client-default-kind`, `client-default-range`,
+`client-default-undeclared`, `client-default-on-read`, `client-default-not-request`.
 
 The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
 `invalid-position` and `invalid-map-key` are the generator diagnostics of
@@ -738,4 +818,6 @@ kind, inheritance, a generic, a union, enums and flags, nullable members, lists,
 keys, `json`, decimals, dates, durations and `uuid` in every position, and a service with a hub, unary,
 stream and duplex operations, a record hub, a REST-exposed operation and `closedUses`. `objects.catalog.json`
 is the fixture of the object vectors in this format; its `closedUses` are the closed generic uses the object
-vectors name and no member does. `refusals.json` holds a refused catalog for every code.
+vectors name and no member does. `client-defaults.catalog.json` is a valid catalog whose request-only
+members carry `clientDefault` (OT-CAT-110, 111). `Draft.literal` in that catalog is the string a generator
+emits as an escaped literal. `refusals.json` holds a refused catalog for every code.

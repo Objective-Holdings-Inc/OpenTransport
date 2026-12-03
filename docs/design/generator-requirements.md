@@ -55,8 +55,10 @@ Generated DTOs are immutable. The generator test suites assert it.
   something tries to change them. A test mutates each collection member through every route the
   language offers (a cast to the mutable interface, `add`, `remove`, `clear`, an index assignment)
   and expects an exception or a compile error.
-- A generated DTO has no default value for a member (OT-WIRE-552): the constructor takes every
-  member, a nullable member included.
+- A generated client never defaults on read (OT-WIRE-552). The constructor of a response, a push, a
+  record or an event takes every member, a nullable member included. A request member is the same
+  unless the catalog gives it a `clientDefault` (the next section). The reader of every DTO, request
+  DTOs included, still refuses a missing member.
 - In Dart a DTO is an immutable class with `final` fields, a `const` constructor where the members
   allow it, and `@MappableClass` of `dart_mappable`, with the methods it generates limited to
   `copyWith`, equality, `hashCode` and `toString`. Its own `toMap`, `fromMap` and JSON methods are
@@ -68,6 +70,52 @@ Generated DTOs are immutable. The generator test suites assert it.
   of `spec/slots.json`); nothing in a generated DTO exposes a mutable value.
 - The wire form does not change: every generated DTO round-trips through the strict codecs and
   every vector of `vectors/objects.json` holds for it.
+
+## Client defaults (OT-CAT-110, OT-CAT-111)
+
+A `clientDefault` is a constructor constant of a generated client. It is not a wire default and not a
+default on read. The generator test suites assert the lines below. The fixture is
+`conformance/catalog/client-defaults.catalog.json`. The bytes a writer produces when a caller omits the
+argument are the ordinary member, so that behavior is a generator test and not a new vector. A reader
+that is given a frame without the member still refuses it: the `missing-member` cases of
+`vectors/objects.json`, including `ref.refuse.array-short-by-one` and `ref.refuse.empty-array`.
+
+- A generated client never defaults on read. Response, push, record and event DTOs keep every member
+  required. The reader of a request DTO also requires every member and does not substitute the constant
+  for a missing one.
+- Regenerating from a catalog that no longer has the key makes the member required again and drops the
+  default. Nothing is inferred from a member being new, and an initializer with no marker emits no
+  `clientDefault`.
+- Dart (S5). The field stays `final`. When the member has `clientDefault`, its type is request-only, and
+  the slot is eligible, the constructor parameter is named and is not `required`, and its default is the
+  constant. The writer still writes the member, using that default when the caller omits the argument.
+  Without the key the parameter is `required` and has no default. A flags member, a member a union
+  declares, and a member a union case declares are not eligible in v1 (OT-CAT-110): the generator does not
+  emit a default for them.
+- A plain enum default is the enum member whose value equals the catalog integer, emitted as an identifier.
+  Dart writes `Type.caseName` (`Color.blue` for `Draft.hue`). C# writes that member as the property
+  initializer (`= Color.blue`). Neither language writes the integer, and neither pastes the member name
+  into a string. The type name and the enum member name are identifiers (OT-CAT-010).
+- A string default is emitted only as an escaped string literal of the target language. It is never
+  interpolated into code (`$"..."`, an unescaped `$` in Dart, or concatenation of the catalog text into a
+  larger snippet). C# writes a regular string literal, escaping `"` and `\`, or a verbatim literal
+  (`@"..."`) with `"` doubled. Dart writes a single-quoted literal, escaping `\`, `$` and `'`, or a raw
+  string when the value needs no escape that a raw string cannot express. The fixture is `Draft.literal`
+  of `conformance/catalog/client-defaults.catalog.json`, whose value is `say "hi" \ $ {x} café`. A
+  generator test compiles that literal and checks the parameter default equals that string.
+- C# client. The property stays `required` and init-only. When the key is present the property keeps the
+  initializer (`= false`, the enum member, or the escaped string). An initializer does not satisfy
+  `required`, so a C# caller still passes the member. The key does not make the C# parameter optional. It
+  matters for the Dart generator and for the catalog; on the C# client it only keeps the initializer the
+  constant names.
+- C# server (S7). A request type that carries the marker is deserialized strictly. The server reader
+  does not substitute the constant for a missing member. Nothing observable changes on the wire.
+- Catalog writer (S2b). The .NET marker is `ClientDefaultAttribute` in the namespace
+  `OpenTransport.Serialization`, package `OpenTransport.Serialization`, written `[ClientDefault]` with no
+  arguments. The constant is the member's initializer, not an attribute argument, so there is one
+  source. The writer emits `clientDefault` only for a marked member whose initializer is one constant of
+  an eligible slot (OT-CAT-110). A marker with no such initializer is refused and emits no key. A marker on
+  a flags member, or on a member of a union or of a union case, is refused and emits no key.
 
 ## Reading a catalog (spec/catalog.md)
 
@@ -81,7 +129,9 @@ The text of a catalog is documentation and nothing else:
 
 - `description` and `summary` become the doc comment of what they describe, one comment line per line
   feed of the text (OT-CAT-011 leaves no other character that ends a line, and none that hides one); a
-  generator writes catalog text nowhere but into a comment. What the comment is written in decides the escaping:
+  generator writes documentation nowhere but into a comment. A string `clientDefault` is the one catalog
+  string written into executable code, and only as an escaped literal (the client-defaults section). What
+  the comment is written in decides the escaping:
   - C# XML-escapes `&`, `<` and `>` (and `"` and `'` inside an attribute value) when it writes catalog text into
     `///` documentation. The text is not markup, so `</summary>` cannot restructure the documentation,
     `<include file='...' path='*'/>` cannot make the compiler read a file of the build machine, and a lone `<`

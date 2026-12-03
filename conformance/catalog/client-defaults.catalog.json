@@ -1,0 +1,262 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Client defaults",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "Ack",
+      "entry": "object",
+      "members": []
+    },
+    {
+      "name": "Choice",
+      "entry": "union",
+      "members": [
+        {
+          "name": "flag",
+          "type": "boolean",
+          "position": 0
+        }
+      ],
+      "cases": [
+        {
+          "id": "picked",
+          "type": "Picked",
+          "tag": 0
+        },
+        {
+          "id": "side",
+          "type": "Side",
+          "tag": 1
+        }
+      ]
+    },
+    {
+      "name": "Color",
+      "entry": "enum",
+      "underlying": "int32",
+      "members": [
+        {
+          "name": "red",
+          "value": 0
+        },
+        {
+          "name": "blue",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "Draft",
+      "entry": "object",
+      "members": [
+        {
+          "name": "active",
+          "type": "boolean",
+          "position": 0,
+          "clientDefault": false
+        },
+        {
+          "name": "blank",
+          "type": "string",
+          "position": 1,
+          "clientDefault": ""
+        },
+        {
+          "name": "count",
+          "type": "nullable<int32>",
+          "position": 2,
+          "clientDefault": 4
+        },
+        {
+          "name": "hue",
+          "type": "Color",
+          "position": 3,
+          "clientDefault": 1
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "position": 4,
+          "clientDefault": "none"
+        },
+        {
+          "name": "level",
+          "type": "int32",
+          "position": 5,
+          "clientDefault": 7
+        },
+        {
+          "name": "literal",
+          "type": "string",
+          "position": 6,
+          "clientDefault": "say \"hi\" \\ $ {x} café"
+        },
+        {
+          "name": "note",
+          "type": "nullable<string>",
+          "position": 7,
+          "clientDefault": null
+        },
+        {
+          "name": "wide",
+          "type": "int128",
+          "position": 8,
+          "clientDefault": 0
+        }
+      ]
+    },
+    {
+      "name": "Filter",
+      "entry": "object",
+      "members": [
+        {
+          "name": "include",
+          "type": "boolean",
+          "position": 0,
+          "clientDefault": true
+        }
+      ]
+    },
+    {
+      "name": "Picked",
+      "entry": "object",
+      "parent": "Choice",
+      "members": []
+    },
+    {
+      "name": "Query",
+      "entry": "object",
+      "members": [
+        {
+          "name": "filter",
+          "type": "Filter",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "Side",
+      "entry": "object",
+      "parent": "Choice",
+      "members": [
+        {
+          "name": "extra",
+          "type": "boolean",
+          "position": 1
+        }
+      ]
+    },
+    {
+      "name": "Survey",
+      "entry": "object",
+      "members": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "order": 0,
+          "position": 0
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "position": 1
+        }
+      ]
+    },
+    {
+      "name": "SurveyPatch",
+      "entry": "object",
+      "members": [
+        {
+          "name": "note",
+          "type": "string",
+          "position": 0,
+          "clientDefault": "keep"
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "notes",
+      "mount": "notes/session",
+      "hubs": [
+        {
+          "id": "surveys",
+          "pattern": "surveys",
+          "record": {
+            "type": "Survey",
+            "patch": "SurveyPatch"
+          },
+          "operations": [
+            {
+              "name": "Open",
+              "pattern": "open/{id}",
+              "shape": "duplex",
+              "method": "GET",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "SurveyPatch",
+              "response": "Survey",
+              "problems": [404]
+            }
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "name": "Create",
+          "pattern": "create",
+          "shape": "unary",
+          "method": "POST",
+          "transports": ["rest"],
+          "parameters": [],
+          "request": "Draft",
+          "response": "Ack",
+          "problems": []
+        },
+        {
+          "name": "Search",
+          "pattern": "search",
+          "shape": "unary",
+          "method": "POST",
+          "transports": ["rest"],
+          "parameters": [],
+          "request": "Query",
+          "response": "Ack",
+          "problems": []
+        },
+        {
+          "name": "Pick",
+          "pattern": "pick",
+          "shape": "unary",
+          "method": "POST",
+          "transports": ["rest"],
+          "parameters": [],
+          "request": "Picked",
+          "response": "Ack",
+          "problems": []
+        },
+        {
+          "name": "Choose",
+          "pattern": "choose",
+          "shape": "unary",
+          "method": "POST",
+          "transports": ["rest"],
+          "parameters": [],
+          "request": "Choice",
+          "response": "Ack",
+          "problems": []
+        }
+      ]
+    }
+  ]
+}

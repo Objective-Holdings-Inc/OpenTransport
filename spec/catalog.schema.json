@@ -179,7 +179,7 @@
       }
     },
     "member": {
-      "description": "A member of an object type. It is always written: there is no optional member and no default (OT-WIRE-551, 552); it is nullable only through its type expression.",
+      "description": "A member of an object type. It is always written: there is no optional member and no default on the wire or on read (OT-WIRE-551, 552); it is nullable only through its type expression. clientDefault is a generated-client constructor constant (OT-CAT-110), not a wire default.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "type", "position"],
@@ -193,7 +193,10 @@
           "minimum": 0
         },
         "description": { "$ref": "#/$defs/description" },
-        "obsolete": { "$ref": "#/$defs/obsolete" }
+        "obsolete": { "$ref": "#/$defs/obsolete" },
+        "clientDefault": {
+          "description": "The constant a generated client uses when its caller omits this member (OT-CAT-110, OT-CAT-111). Present only on a member the contract marks, and only when that member's type is reachable from a request and not from a read. The value is the slot's own JSON form, stored bare: a boolean, a canonical integer, a string, or null for a nullable member. It is not a wire default: the writer still writes the member and a reader still requires it (OT-WIRE-551, 552)."
+        }
       }
     },
     "enumEntry": {

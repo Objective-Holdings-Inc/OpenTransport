@@ -80554,6 +80554,2031 @@
           }
         ]
       }
+    },
+    {
+      "id": "client-default-not-constant.collection",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-not-constant",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": [
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-not-constant.object",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-not-constant",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "string",
+                "position": 0,
+                "clientDefault": {}
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-not-constant.decimal",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-not-constant",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.decimal",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "decimal128",
+                "position": 0,
+                "clientDefault": 0
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.list",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "list<string>",
+                "position": 0,
+                "clientDefault": []
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.object",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "Inner",
+                "position": 0,
+                "clientDefault": {}
+              }
+            ]
+          },
+          {
+            "name": "Inner",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.uuid",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "uuid",
+                "position": 0,
+                "clientDefault": 0
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.datetime",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "datetime",
+                "position": 0,
+                "clientDefault": 0
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.binary32",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "binary32",
+                "position": 0,
+                "clientDefault": 0
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-missing.null",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-missing",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": null
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-kind.bool-string",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-kind",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": "false"
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-kind.int-bool",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-kind",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "int32",
+                "position": 0,
+                "clientDefault": true
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-kind.enum-name",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-kind",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "Color",
+                "position": 0,
+                "clientDefault": "red"
+              }
+            ]
+          },
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "blue",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-kind.nullable-int",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-kind",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "nullable<int32>",
+                "position": 0,
+                "clientDefault": true
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-range.int8",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-range",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "int8",
+                "position": 0,
+                "clientDefault": 128
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-range.uint-negative",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-range",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "uint32",
+                "position": 0,
+                "clientDefault": -1
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.flags",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "Perm",
+                "position": 0,
+                "clientDefault": 4
+              }
+            ]
+          },
+          {
+            "name": "Perm",
+            "entry": "enum",
+            "underlying": "uint8",
+            "flags": true,
+            "members": [
+              {
+                "name": "read",
+                "value": 1
+              },
+              {
+                "name": "write",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-undeclared.enum",
+      "rules": [
+        "OT-CAT-110"
+      ],
+      "expect": [
+        {
+          "code": "client-default-undeclared",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "Color",
+                "position": 0,
+                "clientDefault": 9
+              }
+            ]
+          },
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "blue",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.response",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Ack",
+                "response": "Draft",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.shared",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Draft",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.push",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Notice",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ]
+          },
+          {
+            "name": "Empty",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [
+              {
+                "id": "feed",
+                "pattern": "feed",
+                "operations": [
+                  {
+                    "name": "Changed",
+                    "pattern": "",
+                    "shape": "push",
+                    "method": "GET",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "request": "Empty",
+                    "response": "Notice",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "mount": "notes/session"
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.record",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/1/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Survey",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0,
+                "order": 0
+              },
+              {
+                "name": "open",
+                "type": "boolean",
+                "position": 1,
+                "clientDefault": false
+              }
+            ]
+          },
+          {
+            "name": "SurveyPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "name",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [
+              {
+                "id": "surveys",
+                "pattern": "surveys",
+                "record": {
+                  "type": "Survey",
+                  "patch": "SurveyPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "method": "GET",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "SurveyPatch",
+                    "response": "Survey",
+                    "problems": [
+                      404
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "mount": "notes/session"
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.closed-use",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/1/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Page",
+            "entry": "object",
+            "members": [
+              {
+                "name": "items",
+                "type": "list<T>",
+                "position": 0
+              },
+              {
+                "name": "more",
+                "type": "boolean",
+                "position": 1,
+                "clientDefault": false
+              }
+            ],
+            "parameters": [
+              "T"
+            ]
+          }
+        ],
+        "services": [],
+        "closedUses": [
+          "Page<int32>"
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.nested",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Detail",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ]
+          },
+          {
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "detail",
+                "type": "Detail",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Ack",
+                "response": "Holder",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.parent",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Base",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ],
+            "abstract": true
+          },
+          {
+            "name": "Child",
+            "entry": "object",
+            "members": [],
+            "parent": "Base"
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Ack",
+                "response": "Child",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-on-read.union-case",
+      "rules": [
+        "OT-CAT-110",
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        },
+        {
+          "code": "client-default-on-read",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Marked",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ],
+            "parent": "Choice"
+          },
+          {
+            "name": "Other",
+            "entry": "object",
+            "members": [
+              {
+                "name": "extra",
+                "type": "int32",
+                "position": 0
+              }
+            ],
+            "parent": "Choice"
+          },
+          {
+            "name": "Choice",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "marked",
+                "type": "Marked",
+                "tag": 0
+              },
+              {
+                "id": "other",
+                "type": "Other",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Ack",
+                "response": "Choice",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-not-request.unused",
+      "rules": [
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-not-request",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "client-default-not-request.sibling",
+      "rules": [
+        "OT-CAT-110",
+        "OT-CAT-111"
+      ],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        },
+        {
+          "code": "client-default-not-request",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Client defaults",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Other",
+            "entry": "object",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": true
+              }
+            ],
+            "parent": "Choice"
+          },
+          {
+            "name": "Picked",
+            "entry": "object",
+            "members": [],
+            "parent": "Choice"
+          },
+          {
+            "name": "Choice",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "other",
+                "type": "Other",
+                "tag": 0
+              },
+              {
+                "id": "picked",
+                "type": "Picked",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "name": "Ack",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "request": "Picked",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-text.client-default-control",
+      "rules": ["OT-CAT-011"],
+      "expect": [
+        {
+          "code": "invalid-text",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": { "title": "Client defaults", "version": "1.0" },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "label",
+                "type": "string",
+                "position": 0,
+                "clientDefault": "a\nb"
+              }
+            ]
+          },
+          { "name": "Ack", "entry": "object", "members": [] }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": ["rest"],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-text.client-default-length",
+      "rules": ["OT-CAT-011"],
+      "expect": [
+        {
+          "code": "invalid-text",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": { "title": "Client defaults", "version": "1.0" },
+        "types": [
+          {
+            "name": "Draft",
+            "entry": "object",
+            "members": [
+              {
+                "name": "label",
+                "type": "string",
+                "position": 0,
+                "clientDefault": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ]
+          },
+          { "name": "Ack", "entry": "object", "members": [] }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": ["rest"],
+                "parameters": [],
+                "request": "Draft",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-text.client-default-surrogate",
+      "rules": ["OT-CAT-011"],
+      "expect": [
+        {
+          "code": "invalid-text",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalogText": "{\"format\":\"1.0\",\"info\":{\"title\":\"Client defaults\",\"version\":\"1.0\"},\"types\":[{\"name\":\"Draft\",\"entry\":\"object\",\"members\":[{\"name\":\"label\",\"type\":\"string\",\"position\":0,\"clientDefault\":\"a\\ud800b\"}]},{\"name\":\"Ack\",\"entry\":\"object\",\"members\":[]}],\"services\":[{\"id\":\"notes\",\"hubs\":[],\"operations\":[{\"name\":\"Create\",\"pattern\":\"create\",\"shape\":\"unary\",\"method\":\"POST\",\"transports\":[\"rest\"],\"parameters\":[],\"request\":\"Draft\",\"response\":\"Ack\",\"problems\":[]}]}]}"
+    },
+    {
+      "id": "client-default-ineligible.union",
+      "rules": ["OT-CAT-110"],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": { "title": "Client defaults", "version": "1.0" },
+        "types": [
+          {
+            "name": "Choice",
+            "entry": "union",
+            "members": [
+              {
+                "name": "flag",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": false
+              }
+            ],
+            "cases": [
+              { "id": "picked", "type": "Picked", "tag": 0 },
+              { "id": "side", "type": "Side", "tag": 1 }
+            ]
+          },
+          {
+            "name": "Picked",
+            "entry": "object",
+            "parent": "Choice",
+            "members": []
+          },
+          {
+            "name": "Side",
+            "entry": "object",
+            "parent": "Choice",
+            "members": []
+          },
+          { "name": "Ack", "entry": "object", "members": [] }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": ["rest"],
+                "parameters": [],
+                "request": "Choice",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "client-default-ineligible.union-case",
+      "rules": ["OT-CAT-110"],
+      "expect": [
+        {
+          "code": "client-default-ineligible",
+          "path": "/types/0/members/0/clientDefault"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": { "title": "Client defaults", "version": "1.0" },
+        "types": [
+          {
+            "name": "Side",
+            "entry": "object",
+            "parent": "Choice",
+            "members": [
+              {
+                "name": "extra",
+                "type": "boolean",
+                "position": 0,
+                "clientDefault": true
+              }
+            ]
+          },
+          {
+            "name": "Choice",
+            "entry": "union",
+            "members": [],
+            "cases": [
+              { "id": "picked", "type": "Picked", "tag": 0 },
+              { "id": "side", "type": "Side", "tag": 1 }
+            ]
+          },
+          {
+            "name": "Picked",
+            "entry": "object",
+            "parent": "Choice",
+            "members": []
+          },
+          { "name": "Ack", "entry": "object", "members": [] }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Create",
+                "pattern": "create",
+                "shape": "unary",
+                "method": "POST",
+                "transports": ["rest"],
+                "parameters": [],
+                "request": "Side",
+                "response": "Ack",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -61,8 +61,16 @@ internal static class TextRules
         return Walk(root, string.Empty, null, findings);
     }
 
-    /// <summary>The fault of a free text, or null when it conforms; <paramref name="singleLine"/> also refuses a line feed.</summary>
-    public static string? Fault(string text, int maxLength, bool singleLine)
+    /// <summary>
+    /// The fault of a free text, or null when it conforms. <paramref name="singleLine"/> also refuses a line feed.
+    /// <paramref name="refuseEveryControl"/> refuses tab and line feed too, which a string <c>clientDefault</c> does.
+    /// </summary>
+    public static string? Fault(
+        string text,
+        int maxLength,
+        bool singleLine,
+        bool refuseEveryControl = false
+    )
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length > maxLength)
@@ -81,7 +89,7 @@ internal static class TextRules
                 return $"has a lone surrogate at index {index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-011)";
             }
 
-            if (Refusal(rune.Value, singleLine) is { } reason)
+            if (Refusal(rune.Value, singleLine, refuseEveryControl) is { } reason)
             {
                 return $"has U+{rune.Value.ToString("X4", CultureInfo.InvariantCulture)} at index {index.ToString(CultureInfo.InvariantCulture)}, {reason} (OT-CAT-011)";
             }
@@ -93,11 +101,17 @@ internal static class TextRules
     }
 
     /// <summary>Why a code point may not occur in a free text, or null when it may.</summary>
-    public static string? Refusal(int codePoint, bool singleLine) =>
+    public static string? Refusal(
+        int codePoint,
+        bool singleLine,
+        bool refuseEveryControl = false
+    ) =>
         codePoint switch
         {
-            0x09 => null,
-            0x0A => singleLine ? "a line feed in a field of one line" : null,
+            0x09 => refuseEveryControl ? "a control character" : null,
+            0x0A => refuseEveryControl ? "a control character"
+            : singleLine ? "a line feed in a field of one line"
+            : null,
             < 0x20 or (>= 0x7F and <= 0x9F) => "a control character",
             0x2028 or 0x2029 => "a line or paragraph separator",
             (>= 0xE000 and <= 0xF8FF)
@@ -186,15 +200,20 @@ internal static class TextRules
             return false;
         }
 
-        (int Max, bool SingleLine)? limit = key switch
+        (int Max, bool SingleLine, bool RefuseEveryControl)? limit = key switch
         {
-            "description" or "obsolete" => (MAX_DESCRIPTION_LENGTH, false),
-            "summary" => (MAX_TITLE_LENGTH, true),
-            "title" when path == "/info/title" => (MAX_TITLE_LENGTH, true),
-            "$schema" when path == "/$schema" => (MAX_TITLE_LENGTH, true),
+            "description" or "obsolete" => (MAX_DESCRIPTION_LENGTH, false, false),
+            "summary" => (MAX_TITLE_LENGTH, true, false),
+            "title" when path == "/info/title" => (MAX_TITLE_LENGTH, true, false),
+            "$schema" when path == "/$schema" => (MAX_TITLE_LENGTH, true, false),
+            // A string clientDefault is one literal. The cap is the one-line cap, and every control is refused.
+            "clientDefault" => (MAX_TITLE_LENGTH, true, true),
             _ => null,
         };
-        if (limit is { } rule && Fault(text, rule.Max, rule.SingleLine) is { } fault)
+        if (
+            limit is { } rule
+            && Fault(text, rule.Max, rule.SingleLine, rule.RefuseEveryControl) is { } fault
+        )
         {
             findings.Add(new Finding("invalid-text", path, fault));
         }

@@ -101,11 +101,13 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    public async Task TheFixturesAreTheMinimalTheRichAndTheObjectVectorsCatalog()
+    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsAndTheClientDefaultsCatalog()
     {
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
-            .IsEqualTo("minimal.catalog.json,objects.catalog.json,rich.catalog.json");
+            .IsEqualTo(
+                "client-defaults.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json"
+            );
     }
 
     [Test]
@@ -150,11 +152,11 @@ internal sealed class CatalogCheckTests
             .ToHashSet(StringComparer.Ordinal);
         var rules = RepositoryCheck.SpecRules(Repository.SpecText);
 
-        await Assert.That(codes.Count).IsEqualTo(77);
+        await Assert.That(codes.Count).IsEqualTo(85);
         await Assert
             .That(Joined(codes.Except(covered).Order(StringComparer.Ordinal)))
             .IsEqualTo(string.Empty);
-        await Assert.That(rules.Count).IsEqualTo(31);
+        await Assert.That(rules.Count).IsEqualTo(33);
     }
 
     [Test]
@@ -1124,6 +1126,10 @@ internal sealed class CatalogCheckTests
         await Assert
             .That(TextRules.Fault("one\ntwo", 256, singleLine: true))
             .Contains("a line feed in a field of one line");
+        await Assert
+            .That(TextRules.Fault("one\ttwo", 256, singleLine: true, refuseEveryControl: true))
+            .Contains("a control character");
+        await Assert.That(TextRules.Fault("say \"hi\" \\ $ {x} café", 256, true, true)).IsNull();
     }
 
     [Test]

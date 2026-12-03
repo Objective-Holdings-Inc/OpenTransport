@@ -90,6 +90,7 @@ internal sealed partial class CatalogChecker
             [.. (catalog["closedUses"]?.AsArray() ?? []).Select(u => (string)u!)],
             ServiceExpressions(catalog)
         );
+        ClientDefaultRules.Check(catalog, findings);
         return
         [
             .. findings

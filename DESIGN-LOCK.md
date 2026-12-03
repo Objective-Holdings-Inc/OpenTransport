@@ -1,6 +1,6 @@
 ---
-lockVersion: 11
-date: 2026-12-01
+lockVersion: 12
+date: 2026-12-02
 owner: James Hancock
 built: false
 ---
@@ -196,7 +196,7 @@ that name.
 
 ### D21. Generated DTOs are immutable
 
-- Decision: every DTO a generator builds from the catalog, the slot table or an OpenAPI document (an object, a closed generic, a case of a union) is an immutable value in every language that can express it (OT-WIRE-408). C#: a `sealed record` (a `record` where inheritance needs it) with init-only properties or positional parameters, `required` where the spec requires a member, collections typed `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `IReadOnlyDictionary<K, V>` or `IReadOnlySet<T>` as the shape needs, over an immutable or read-only backing, no public setter, no mutable field and no default value. Dart: immutable classes with `final` fields and `const` constructors where possible, `@MappableClass` of `dart_mappable` generating `copyWith`, equality, `hashCode` and `toString` (as `swagger_parser` does), with the generated methods limited so that `toMap`, `fromMap` and JSON of `dart_mappable` are not a second serialization form (the wire stays the strict OpenTransport codecs, D10), and collections as unmodifiable lists, sets and maps that throw on mutation. The generator test suites assert that a generated DTO has no public setter, no mutable collection type and no non-final Dart field (`docs/design/generator-requirements.md`). The runtimes' own value types (`UuidValue`, `System.Guid`, the wrappers) are immutable too.
+- Decision: every DTO a generator builds from the catalog, the slot table or an OpenAPI document (an object, a closed generic, a case of a union) is an immutable value in every language that can express it (OT-WIRE-408). C#: a `sealed record` (a `record` where inheritance needs it) with init-only properties or positional parameters, `required` where the spec requires a member, collections typed `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `IReadOnlyDictionary<K, V>` or `IReadOnlySet<T>` as the shape needs, over an immutable or read-only backing, no public setter and no mutable field. There is no default value on the wire and none when a member is read (OT-WIRE-552). A generated client constructor may omit a member only where the catalog gives that member a clientDefault and the member's type is reachable only from requests (OT-CAT-110, OT-CAT-111); the writer still writes the member, and a reader still refuses a frame that omits it. The C# client keeps the member required and init-only and keeps the initializer; the Dart client takes the member as a named parameter with that default. Dart: immutable classes with `final` fields and `const` constructors where possible, `@MappableClass` of `dart_mappable` generating `copyWith`, equality, `hashCode` and `toString` (as `swagger_parser` does), with the generated methods limited so that `toMap`, `fromMap` and JSON of `dart_mappable` are not a second serialization form (the wire stays the strict OpenTransport codecs, D10), and collections as unmodifiable lists, sets and maps that throw on mutation. The generator test suites assert that a generated DTO has no public setter, no mutable collection type and no non-final Dart field (`docs/design/generator-requirements.md`). The runtimes' own value types (`UuidValue`, `System.Guid`, the wrappers) are immutable too.
 - Owner words: "All DTOs in all languages that can should be records: on C# IReadOnlyCollection<> (IReadOnlyList/IReadOnlyDictionary as the shape needs) and init-only fields. The same is true for Dart, and in Dart you need to use generators: dart_mappable for copyWith etc., just like swagger_parser. DTOs are always immutable." (relayed by the Orchestrator, 2026-12-01; owner words as relayed)
 - Date: 2026-12-01
 - Ports: the generators of `OpenTransport.NET` (S2) and `OpenTransport.Dart`, and the adopters' generators
@@ -280,3 +280,10 @@ that name.
 - Owner instruction: the sentences quoted under D21 (relayed by the Orchestrator, 2026-12-01).
 - Change: new decision D21 and rule OT-WIRE-408; the language notes of `list`, `map`, `ref`, `generic` and `union` in `spec/slots.json` name the immutable shapes; the generator test contract is `docs/design/generator-requirements.md`. The wire form does not change, so no vector changes. A C# `IReadOnlySet<T>` has no wire kind (point P30).
 - Evidence: `tools/SlotsCheck.Tests::GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt`.
+
+### C13. A client constructor default does not change the wire
+
+- Date: 2026-12-02
+- Owner instruction: "A client-side named-parameter default for members the contract author marks as appended, on request types only, with one strict wire form untouched." (relayed by the Orchestrator, 2026-12-02; owner words as relayed)
+- Change: D21 amended. `clientDefault` (OT-CAT-110, OT-CAT-111) is a generated-client constructor constant on a request-only type. The writer still writes the member. A reader still refuses a missing member (OT-WIRE-551, 552). No vector changes. The decisions taken inside that ruling are point P78.
+- Evidence: `conformance/catalog/client-defaults.catalog.json`; `conformance/catalog/refusals.json` (the `client-default-*` cases); `tools/CatalogCheck`.

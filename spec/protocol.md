@@ -380,7 +380,11 @@ members of one cohort, and they are distinct data.
   member is typed as the language's read-only list or collection type, and a `map` member as its
   read-only dictionary type, each over a backing that throws when something tries to change it; the
   `languages` column of the slot table names these types. A generated member has no default value
-  (OT-WIRE-552). The wire form does not change, and a generated DTO is read and written by the
+  on the wire and none when it is read (OT-WIRE-552). A generated client constructor may omit a
+  member only when the catalog gives that member a `clientDefault` and the member's type is
+  request-only (OT-CAT-110, OT-CAT-111); the writer still writes the member, and a reader still
+  refuses a frame that omits it. A generated client never defaults on read. The wire form does
+  not change, and a generated DTO is read and written by the
   strict codecs of this section and by no other serializer (design lock D10): a library's own
   mapping or JSON methods on the generated type are not generated. The generator's tests MUST
   assert all of this (`docs/design/generator-requirements.md`).
