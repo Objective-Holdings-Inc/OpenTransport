@@ -15,7 +15,10 @@ Status: **pre-alpha, private**. Nothing is published.
 | `catalog/` | the OpenTransportApi catalog specification, JSON Schema and examples |
 | `vectors/` | golden wire vectors (bytes and values) and refusal vectors every codec must pass |
 | `conformance/` | scenario files, recorded peer handshakes (`captures/`) and the cross-language runner |
-| `tools/` | tools used to produce evidence (such as the draft capture server) |
+| `src/OpenTransport.Validation` | packable, WASM-safe validator for catalogs, OpenAPI 3.2 and merged documents |
+| `src/OpenTransport.Validation.Testing` | `SpecAssert` and the `OpenTransportValidateSpec` MSBuild target |
+| `tools/` | CatalogCheck (thin console), ValidatorWeb (static Blazor WASM host), draft capture and other evidence tools |
+| `docs/validation.md` | how adopters embed the validator in tests and in a build |
 | `docs/adr/` | decisions shared by every language repo |
 | `DESIGN-LOCK.md` | decisions that change only with the owner's say-so |
 

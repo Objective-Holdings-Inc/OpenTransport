@@ -11,5 +11,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CatalogCheck\CatalogCheck.csproj" />
+    <ProjectReference Include="..\..\src\OpenTransport.Validation\OpenTransport.Validation.csproj" />
   </ItemGroup>
 </Project>

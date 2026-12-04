@@ -1,0 +1,35 @@
+<Project>
+  <!--
+    OpenTransportValidateSpecFiles   items: catalog, OpenAPI 3.2, or merged JSON documents to validate.
+                                     Paths are relative to the project directory (the same hermetic rule
+                                     as OpenTransportCatalogOutput): a path that normalizes outside the
+                                     project directory fails the build.
+    OpenTransportValidateSpecTaskAssembly
+                                     optional: the task DLL when this targets file is imported from a
+                                     ProjectReference instead of the NuGet package.
+  -->
+  <PropertyGroup>
+    <_OpenTransportValidateSpecTaskAssembly
+      Condition="'$(OpenTransportValidateSpecTaskAssembly)' != ''"
+      >$(OpenTransportValidateSpecTaskAssembly)</_OpenTransportValidateSpecTaskAssembly>
+    <_OpenTransportValidateSpecTaskAssembly
+      Condition="'$(_OpenTransportValidateSpecTaskAssembly)' == ''"
+      >$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\tasks\net11.0\OpenTransport.Validation.Testing.dll'))</_OpenTransportValidateSpecTaskAssembly>
+  </PropertyGroup>
+
+  <UsingTask
+    TaskName="OpenTransport.Validation.Testing.ValidateSpecTask"
+    AssemblyFile="$(_OpenTransportValidateSpecTaskAssembly)"
+  />
+
+  <Target
+    Name="OpenTransportValidateSpec"
+    AfterTargets="Build"
+    Condition="'@(OpenTransportValidateSpecFiles)' != '' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true'"
+  >
+    <ValidateSpecTask
+      ProjectDirectory="$(MSBuildProjectDirectory)"
+      Files="@(OpenTransportValidateSpecFiles)"
+    />
+  </Target>
+</Project>

@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenTransport.Validation/OpenTransport.Validation.csproj" />
+    <Project Path="src/OpenTransport.Validation.Testing/OpenTransport.Validation.Testing.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CatalogCheck/CatalogCheck.csproj" />
+    <Project Path="tools/CatalogCheck.Tests/CatalogCheck.Tests.csproj" />
+    <Project Path="tools/OpenTransport.Validation.Tests/OpenTransport.Validation.Tests.csproj" />
+    <Project Path="tools/ValidatorWeb/ValidatorWeb.csproj" />
+    <Project Path="tools/ValidatorWeb.Tests/ValidatorWeb.Tests.csproj" />
+    <Project Path="tools/SlotsCheck/SlotsCheck.csproj" />
+    <Project Path="tools/SlotsCheck.Tests/SlotsCheck.Tests.csproj" />
+    <Project Path="tools/VectorGen/VectorGen.csproj" />
+    <Project Path="tools/VectorGen.Tests/VectorGen.Tests.csproj" />
+    <Project Path="tools/DraftCapture/DraftCapture.csproj" />
+    <Project Path="tools/DraftCapture.Tests/DraftCapture.Tests.csproj" />
+    <Project Path="tools/CaptureWindow/CaptureWindow.csproj" />
+  </Folder>
+</Solution>

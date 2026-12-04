@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>
 /// OT-CAT-011: the free text of a catalog (<c>info.title</c>, <c>$schema</c>, and every <c>description</c>,

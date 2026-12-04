@@ -1,43 +1,81 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>
 /// Checks one catalog document: JSON well-formedness, the schema, then the cross rules of
 /// spec/catalog.md that a schema cannot express. Every fault is a <see cref="Finding"/> with a code of the
 /// closed list of section 12.
 /// </summary>
-internal sealed partial class CatalogChecker
+public sealed partial class CatalogChecker
 {
     private const string SUPPORTED_MAJOR = "1";
     private const int SUPPORTED_MINOR = 0;
-    private const int MAX_DEPTH = 256;
 
-    private static readonly JsonDocumentOptions DocumentOptions = new()
-    {
-        AllowDuplicateProperties = false,
-        MaxDepth = MAX_DEPTH,
-    };
+    /// <summary>JSON parser maximum depth of the catalog specification.</summary>
+    public const int DefaultMaxJsonDepth = 256;
 
     private readonly CatalogSchema _schema;
+    private readonly ValidationOptions _options;
+    private readonly JsonDocumentOptions _documentOptions;
 
     /// <summary>Creates a checker over the schema text of <c>spec/catalog.schema.json</c>.</summary>
-    public CatalogChecker(string schemaText) => _schema = new CatalogSchema(schemaText);
+    public CatalogChecker(string schemaText)
+        : this(schemaText, ValidationOptions.Default) { }
+
+    /// <summary>Creates a checker over the packed catalog schema.</summary>
+    public CatalogChecker()
+        : this(EmbeddedSchemas.Catalog, ValidationOptions.Default) { }
+
+    /// <summary>Creates a checker over the packed catalog schema with the given limits.</summary>
+    public CatalogChecker(ValidationOptions options)
+        : this(EmbeddedSchemas.Catalog, options) { }
+
+    /// <summary>Creates a checker over the schema text with the given limits.</summary>
+    public CatalogChecker(string schemaText, ValidationOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(schemaText);
+        ArgumentNullException.ThrowIfNull(options);
+        _schema = new CatalogSchema(schemaText);
+        _options = options;
+        _documentOptions = new JsonDocumentOptions
+        {
+            AllowDuplicateProperties = false,
+            MaxDepth = options.MaxJsonDepth > 0 ? options.MaxJsonDepth : DefaultMaxJsonDepth,
+        };
+    }
 
     /// <summary>The faults of a catalog document, empty when it conforms.</summary>
     public IReadOnlyList<Finding> Check(string catalogText)
     {
         ArgumentNullException.ThrowIfNull(catalogText);
+        if (
+            _options.MaxDocumentBytes > 0
+            && Encoding.UTF8.GetByteCount(catalogText) > _options.MaxDocumentBytes
+        )
+        {
+            return
+            [
+                new Finding(
+                    "schema",
+                    string.Empty,
+                    $"the document is {Encoding.UTF8.GetByteCount(catalogText).ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
+                ),
+            ];
+        }
+
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(catalogText, DocumentOptions);
+            document = JsonDocument.Parse(catalogText, _documentOptions);
         }
         catch (JsonException e)
         {
@@ -68,7 +106,7 @@ internal sealed partial class CatalogChecker
             }
         }
 
-        var catalog = JsonNode.Parse(catalogText, documentOptions: DocumentOptions)!.AsObject();
+        var catalog = JsonNode.Parse(catalogText, documentOptions: _documentOptions)!.AsObject();
         var version = (string)catalog["format"]!;
         if (!IsSupported(version))
         {
@@ -83,7 +121,7 @@ internal sealed partial class CatalogChecker
         }
 
         var findings = new List<Finding>();
-        var types = new TypeRules(CatalogModel.Read(catalog), findings);
+        var types = new TypeRules(CatalogModel.Read(catalog), findings, _options.MaxWork);
         types.Run();
         new ServiceRules(catalog, types, findings).Run();
         types.CheckClosedUses(
@@ -169,6 +207,33 @@ internal sealed partial class CatalogChecker
             default:
                 break;
         }
+    }
+
+    /// <summary>The faults of a catalog document given as UTF-8 bytes.</summary>
+    public IReadOnlyList<Finding> Check(ReadOnlySpan<byte> utf8)
+    {
+        if (_options.MaxDocumentBytes > 0 && utf8.Length > _options.MaxDocumentBytes)
+        {
+            return
+            [
+                new Finding(
+                    "schema",
+                    string.Empty,
+                    $"the document is {utf8.Length.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
+                ),
+            ];
+        }
+
+        return Check(Encoding.UTF8.GetString(utf8));
+    }
+
+    /// <summary>The faults of a catalog document read from a stream. The stream is consumed.</summary>
+    public IReadOnlyList<Finding> Check(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return Check(buffer.ToArray().AsSpan());
     }
 
     /// <summary>A member name as a segment of a JSON pointer.</summary>

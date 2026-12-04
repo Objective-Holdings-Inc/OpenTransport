@@ -3,7 +3,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>A member of an object entry, as stated.</summary>
 internal sealed record MemberDecl(

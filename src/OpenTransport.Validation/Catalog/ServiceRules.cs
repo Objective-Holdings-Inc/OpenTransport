@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>
 /// The rules of spec/catalog.md sections 7 and 8: paths, shapes, transports, parameters, mounts and record

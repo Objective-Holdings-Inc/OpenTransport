@@ -1,0 +1,74 @@
+:root {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: #111;
+  background: #f6f4ef;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 52rem;
+  margin: 1.5rem auto;
+  padding: 0 1rem 3rem;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.85rem 0;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+textarea,
+input[type="text"],
+#url {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+  padding: 0.4rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+.error {
+  color: #8b1e1e;
+}
+
+.findings {
+  margin-top: 1rem;
+}
+
+.finding {
+  border: 1px solid #ccc;
+  padding: 0.6rem 0.8rem;
+  margin: 0.4rem 0;
+  background: #fff;
+}
+
+.finding code {
+  margin-right: 0.5rem;
+}
+
+#blazor-error-ui {
+  display: none;
+}
+
+#status[data-valid="true"] {
+  color: #0b5d1e;
+}
+
+#status[data-valid="false"] {
+  color: #8b1e1e;
+}

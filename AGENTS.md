@@ -48,7 +48,7 @@ Commits with this address are not attributed to a GitHub profile; that is intend
 ```text
 dotnet tool restore
 dotnet csharpier format .
-dotnet build            # once tools/ has a solution
+dotnet build OpenTransport.slnx
 dotnet test
 dotnet Scripts/BannedTerms.cs
 ```

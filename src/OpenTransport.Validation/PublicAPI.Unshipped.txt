@@ -1,0 +1,78 @@
+#nullable enable
+OpenTransport.Validation.CatalogChecker
+OpenTransport.Validation.CatalogChecker.CatalogChecker() -> void
+OpenTransport.Validation.CatalogChecker.CatalogChecker(OpenTransport.Validation.ValidationOptions! options) -> void
+OpenTransport.Validation.CatalogChecker.CatalogChecker(string! schemaText) -> void
+OpenTransport.Validation.CatalogChecker.CatalogChecker(string! schemaText, OpenTransport.Validation.ValidationOptions! options) -> void
+OpenTransport.Validation.CatalogChecker.Check(System.IO.Stream! stream) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+OpenTransport.Validation.CatalogChecker.Check(System.ReadOnlySpan<byte> utf8) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+OpenTransport.Validation.CatalogChecker.Check(string! catalogText) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+const OpenTransport.Validation.CatalogChecker.DefaultMaxJsonDepth = 256 -> int
+OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.DocumentKind.Catalog = 1 -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.DocumentKind.Merged = 3 -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.DocumentKind.OpenApi32 = 2 -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.DocumentKind.Unknown = 0 -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.Finding
+OpenTransport.Validation.Finding.Code.get -> string!
+OpenTransport.Validation.Finding.Column.get -> int?
+OpenTransport.Validation.Finding.Column.init -> void
+OpenTransport.Validation.Finding.Equals(OpenTransport.Validation.Finding? other) -> bool
+OpenTransport.Validation.Finding.Finding(string! code, string! path, string! message) -> void
+OpenTransport.Validation.Finding.Line.get -> int?
+OpenTransport.Validation.Finding.Line.init -> void
+OpenTransport.Validation.Finding.Message.get -> string!
+OpenTransport.Validation.Finding.Path.get -> string!
+OpenTransport.Validation.Finding.RuleId.get -> string?
+OpenTransport.Validation.Finding.Severity.get -> OpenTransport.Validation.FindingSeverity
+OpenTransport.Validation.Finding.Severity.init -> void
+OpenTransport.Validation.Finding.WithLocation(int line, int column) -> OpenTransport.Validation.Finding!
+override OpenTransport.Validation.Finding.Equals(object? obj) -> bool
+override OpenTransport.Validation.Finding.GetHashCode() -> int
+override OpenTransport.Validation.Finding.ToString() -> string!
+OpenTransport.Validation.FindingSeverity
+OpenTransport.Validation.FindingSeverity.Error = 0 -> OpenTransport.Validation.FindingSeverity
+OpenTransport.Validation.FindingSeverity.Warning = 1 -> OpenTransport.Validation.FindingSeverity
+OpenTransport.Validation.MergedDocumentRules
+static OpenTransport.Validation.MergedDocumentRules.CheckCatalogDrift(string! previous, string! current) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+static OpenTransport.Validation.MergedDocumentRules.CheckCatalogMerge(System.Collections.Generic.IReadOnlyList<string!>! fragments) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+static OpenTransport.Validation.MergedDocumentRules.CheckMergedOpenApi(string! text) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+OpenTransport.Validation.SpecValidator
+OpenTransport.Validation.SpecValidator.SpecValidator() -> void
+OpenTransport.Validation.SpecValidator.SpecValidator(OpenTransport.Validation.ValidationOptions! options) -> void
+OpenTransport.Validation.SpecValidator.Validate(System.IO.Stream! stream) -> OpenTransport.Validation.ValidationResult!
+OpenTransport.Validation.SpecValidator.Validate(System.ReadOnlySpan<byte> utf8) -> OpenTransport.Validation.ValidationResult!
+OpenTransport.Validation.SpecValidator.Validate(string! text) -> OpenTransport.Validation.ValidationResult!
+static OpenTransport.Validation.SpecValidator.Detect(string! text) -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.ValidationOptions
+OpenTransport.Validation.ValidationOptions.IncludeLineColumn.get -> bool
+OpenTransport.Validation.ValidationOptions.IncludeLineColumn.init -> void
+OpenTransport.Validation.ValidationOptions.Kind.get -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.ValidationOptions.Kind.init -> void
+OpenTransport.Validation.ValidationOptions.MaxDescriptionLength.get -> int
+OpenTransport.Validation.ValidationOptions.MaxDescriptionLength.init -> void
+OpenTransport.Validation.ValidationOptions.MaxDocumentBytes.get -> int
+OpenTransport.Validation.ValidationOptions.MaxDocumentBytes.init -> void
+OpenTransport.Validation.ValidationOptions.MaxInstantiations.get -> int
+OpenTransport.Validation.ValidationOptions.MaxInstantiations.init -> void
+OpenTransport.Validation.ValidationOptions.MaxJsonDepth.get -> int
+OpenTransport.Validation.ValidationOptions.MaxJsonDepth.init -> void
+OpenTransport.Validation.ValidationOptions.MaxNesting.get -> int
+OpenTransport.Validation.ValidationOptions.MaxNesting.init -> void
+OpenTransport.Validation.ValidationOptions.MaxNodes.get -> int
+OpenTransport.Validation.ValidationOptions.MaxNodes.init -> void
+OpenTransport.Validation.ValidationOptions.MaxReachabilityDepth.get -> int
+OpenTransport.Validation.ValidationOptions.MaxReachabilityDepth.init -> void
+OpenTransport.Validation.ValidationOptions.MaxReachabilitySteps.get -> int
+OpenTransport.Validation.ValidationOptions.MaxReachabilitySteps.init -> void
+OpenTransport.Validation.ValidationOptions.MaxTitleLength.get -> int
+OpenTransport.Validation.ValidationOptions.MaxTitleLength.init -> void
+OpenTransport.Validation.ValidationOptions.MaxWork.get -> int
+OpenTransport.Validation.ValidationOptions.MaxWork.init -> void
+OpenTransport.Validation.ValidationOptions.ValidationOptions() -> void
+static OpenTransport.Validation.ValidationOptions.Default.get -> OpenTransport.Validation.ValidationOptions!
+OpenTransport.Validation.ValidationResult
+OpenTransport.Validation.ValidationResult.Findings.get -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+OpenTransport.Validation.ValidationResult.IsValid.get -> bool
+OpenTransport.Validation.ValidationResult.Kind.get -> OpenTransport.Validation.DocumentKind
+OpenTransport.Validation.ValidationResult.ValidationResult(OpenTransport.Validation.DocumentKind kind, System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>! findings) -> void

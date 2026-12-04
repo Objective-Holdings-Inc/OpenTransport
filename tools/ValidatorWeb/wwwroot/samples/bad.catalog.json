@@ -1,0 +1,22 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Bad",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "Note",
+      "entry": "object",
+      "members": [
+        {
+          "name": "id",
+          "type": "int32",
+          "position": 0,
+          "order": -1
+        }
+      ]
+    }
+  ],
+  "services": []
+}

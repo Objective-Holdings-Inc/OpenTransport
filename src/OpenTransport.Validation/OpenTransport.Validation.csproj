@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenTransport.Validation</RootNamespace>
+    <PackageId>OpenTransport.Validation</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>
+      WASM-safe validator for OpenTransport catalog 1.0, OpenAPI 3.2, and merged documents. Input is a
+      string, UTF-8 bytes or a stream; output is a deterministic list of findings with JSON pointers and
+      OT-CAT / OT-OAS ids.
+    </Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
+    <PackageReference
+      Include="Microsoft.CodeAnalysis.PublicApiAnalyzers"
+      Version="5.6.0"
+      PrivateAssets="all"
+    />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
+    <InternalsVisibleTo Include="CatalogCheck" />
+    <InternalsVisibleTo Include="CatalogCheck.Tests" />
+    <InternalsVisibleTo Include="OpenTransport.Validation.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <EmbeddedResource
+      Include="Schemas\catalog.schema.json"
+      LogicalName="OpenTransport.Validation.Schemas.catalog.schema.json"
+    />
+    <EmbeddedResource
+      Include="Schemas\openapi-3.2.schema.json"
+      LogicalName="OpenTransport.Validation.Schemas.openapi-3.2.schema.json"
+    />
+  </ItemGroup>
+</Project>

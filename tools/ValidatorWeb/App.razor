@@ -1,0 +1,86 @@
+<PageTitle>OpenTransport validator</PageTitle>
+
+<main class="page">
+    <h1>OpenTransport validator</h1>
+    <p>
+        Catalog format 1.0, OpenAPI 3.2, or a merged document. The check runs in this browser; a
+        pasted or picked file does not leave the machine.
+    </p>
+
+    <label class="block">
+        File
+        <InputFile id="file" OnChange="LoadFile" accept="application/json,.json" />
+    </label>
+
+    <label class="block">
+        URL
+        <span class="row">
+            <input id="url" @bind="_url" @bind:event="oninput" placeholder="https://…" />
+            <button id="load-url" type="button" @onclick="LoadUrl">Load URL</button>
+        </span>
+    </label>
+
+    <label class="block">
+        Document
+        <textarea id="document" @bind="_text" @bind:event="oninput" rows="18" spellcheck="false"></textarea>
+    </label>
+
+    <p class="row">
+        <button id="validate" type="button" @onclick="Validate">Validate</button>
+        @if (_downloadHref is not null)
+        {
+            <a id="download" href="@_downloadHref" download="findings.json">Download findings</a>
+        }
+    </p>
+
+    @if (_error is not null)
+    {
+        <p id="error" class="error">@_error</p>
+    }
+
+    @if (_result is not null)
+    {
+        <div
+            id="status"
+            data-kind="@_result.Kind"
+            data-valid="@(_result.IsValid ? "true" : "false")"
+            data-count="@_result.Findings.Count">
+            Kind: @_result.Kind.
+            @if (_result.IsValid)
+            {
+                <span>Valid.</span>
+            }
+            else
+            {
+                <span>@_result.Findings.Count finding(s).</span>
+            }
+        </div>
+
+        @foreach (var group in _result.Findings.GroupBy(static f => f.Severity))
+        {
+            <section class="findings" data-severity="@group.Key">
+                <h2>@group.Key</h2>
+                @foreach (var finding in group)
+                {
+                    <article
+                        class="finding"
+                        data-code="@finding.Code"
+                        data-path="@finding.Path"
+                        data-rule="@(finding.RuleId ?? "")">
+                        <code>@finding.Path</code>
+                        <strong>@finding.Code</strong>
+                        @if (finding.RuleId is { } rule)
+                        {
+                            <span>@rule</span>
+                        }
+                        @if (finding.Line is { } line)
+                        {
+                            <span>@line:@finding.Column</span>
+                        }
+                        <p>@finding.Message</p>
+                    </article>
+                }
+            </section>
+        }
+    }
+</main>

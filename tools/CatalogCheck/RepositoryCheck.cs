@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Json.Schema;
+using OpenTransport.Validation;
 
 namespace CatalogCheck;
 

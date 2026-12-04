@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CatalogCheck;
+using OpenTransport.Validation;
 
 // Checks the catalog format of spec/catalog.md.
 //   dotnet run --project tools/CatalogCheck [-- <repo root>]
 //       the repository check: the schema, every fixture, every refusal case, the generator diagnostics and
 //       the fixture of the object vectors. Exit 0 clean, 1 findings, 2 usage.
 //   dotnet run --project tools/CatalogCheck -- file <catalog.json> [--schema <path>] [--summary]
-//       the findings of one catalog (the real catalog of a product, for example). Exit 0 clean, 1 findings.
+//       the findings of one catalog. --schema is optional: the packed schema is used when it is omitted.
 if (args.Length > 0 && args[0] == "file")
 {
     return CheckFile(args);
@@ -41,13 +42,7 @@ static int CheckFile(string[] args)
     var schemaIndex = Array.IndexOf(args, "--schema");
     var schemaPath =
         schemaIndex >= 0 && schemaIndex + 1 < args.Length ? args[schemaIndex + 1] : null;
-    if (schemaPath is null)
-    {
-        var found = CatalogFiles.FindRoot(Directory.GetCurrentDirectory());
-        schemaPath = found is null ? null : Path.Combine(found, "spec", "catalog.schema.json");
-    }
-
-    if (path is null || schemaPath is null || !File.Exists(path) || !File.Exists(schemaPath))
+    if (path is null || !File.Exists(path))
     {
         Console.Error.WriteLine(
             "usage: CatalogCheck file <catalog.json> [--schema <path>] [--summary]"
@@ -55,7 +50,16 @@ static int CheckFile(string[] args)
         return 2;
     }
 
-    var findings = new CatalogChecker(File.ReadAllText(schemaPath)).Check(File.ReadAllText(path));
+    if (schemaPath is not null && !File.Exists(schemaPath))
+    {
+        Console.Error.WriteLine("schema file was not found: " + schemaPath);
+        return 2;
+    }
+
+    var checker = schemaPath is null
+        ? new CatalogChecker()
+        : new CatalogChecker(File.ReadAllText(schemaPath));
+    var findings = checker.Check(File.ReadAllText(path));
     if (args.Contains("--summary"))
     {
         foreach (

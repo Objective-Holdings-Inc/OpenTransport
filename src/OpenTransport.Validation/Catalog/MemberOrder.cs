@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>The member order of OT-WIRE-523 and the union tag order of OT-WIRE-530.</summary>
 internal static class MemberOrder

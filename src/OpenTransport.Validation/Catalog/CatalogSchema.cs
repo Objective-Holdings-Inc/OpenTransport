@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>
 /// Validates a catalog against <c>spec/catalog.schema.json</c> and turns each fault into a catalog code

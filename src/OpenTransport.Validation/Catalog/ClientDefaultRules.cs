@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>
 /// OT-CAT-110 and OT-CAT-111. <c>clientDefault</c> is a constant on a member whose type is reachable from a

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace CatalogCheck;
+namespace OpenTransport.Validation;
 
 /// <summary>A parsed type expression (spec/catalog.md section 5).</summary>
 internal abstract record TypeExpr

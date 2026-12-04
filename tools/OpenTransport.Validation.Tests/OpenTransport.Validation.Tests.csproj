@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>OpenTransport.Validation.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.76.45" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OpenTransport.Validation\OpenTransport.Validation.csproj" />
+    <ProjectReference Include="..\..\src\OpenTransport.Validation.Testing\OpenTransport.Validation.Testing.csproj" />
+  </ItemGroup>
+</Project>

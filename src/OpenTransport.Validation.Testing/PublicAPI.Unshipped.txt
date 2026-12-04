@@ -1,0 +1,23 @@
+#nullable enable
+OpenTransport.Validation.Testing.SpecAssert
+static OpenTransport.Validation.Testing.SpecAssert.IsValid(System.IO.Stream! stream) -> void
+static OpenTransport.Validation.Testing.SpecAssert.IsValid(System.IO.Stream! stream, OpenTransport.Validation.ValidationOptions! options) -> void
+static OpenTransport.Validation.Testing.SpecAssert.IsValid(System.ReadOnlySpan<byte> utf8) -> void
+static OpenTransport.Validation.Testing.SpecAssert.IsValid(System.ReadOnlySpan<byte> utf8, OpenTransport.Validation.ValidationOptions! options) -> void
+static OpenTransport.Validation.Testing.SpecAssert.IsValid(string! pathOrJson) -> void
+static OpenTransport.Validation.Testing.SpecAssert.IsValid(string! pathOrJson, OpenTransport.Validation.ValidationOptions! options) -> void
+OpenTransport.Validation.Testing.SpecValidationException
+OpenTransport.Validation.Testing.SpecValidationException.Document.get -> string!
+OpenTransport.Validation.Testing.SpecValidationException.Findings.get -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
+OpenTransport.Validation.Testing.SpecValidationException.SpecValidationException() -> void
+OpenTransport.Validation.Testing.SpecValidationException.SpecValidationException(string! document, System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>! findings) -> void
+OpenTransport.Validation.Testing.SpecValidationException.SpecValidationException(string! message) -> void
+OpenTransport.Validation.Testing.SpecValidationException.SpecValidationException(string! message, System.Exception! innerException) -> void
+static OpenTransport.Validation.Testing.SpecValidationException.Format(string! document, System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>! findings) -> string!
+OpenTransport.Validation.Testing.ValidateSpecTask
+OpenTransport.Validation.Testing.ValidateSpecTask.Files.get -> Microsoft.Build.Framework.ITaskItem![]?
+OpenTransport.Validation.Testing.ValidateSpecTask.Files.set -> void
+OpenTransport.Validation.Testing.ValidateSpecTask.ProjectDirectory.get -> string!
+OpenTransport.Validation.Testing.ValidateSpecTask.ProjectDirectory.set -> void
+OpenTransport.Validation.Testing.ValidateSpecTask.ValidateSpecTask() -> void
+override OpenTransport.Validation.Testing.ValidateSpecTask.Execute() -> bool

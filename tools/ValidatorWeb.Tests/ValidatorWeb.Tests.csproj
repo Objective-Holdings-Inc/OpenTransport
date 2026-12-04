@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>ValidatorWeb.Tests</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1515;CA2007</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />
+    <PackageReference Include="TUnit" Version="1.76.45" />
+    <ProjectReference Include="..\ValidatorWeb\ValidatorWeb.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <PrivateAssets>all</PrivateAssets>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <UndefineProperties>RuntimeIdentifier;SelfContained</UndefineProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <Target Name="PublishValidatorWeb" AfterTargets="Build">
+    <MSBuild
+      Projects="..\ValidatorWeb\ValidatorWeb.csproj"
+      Targets="Publish"
+      Properties="Configuration=$(Configuration);PublishDir=$(MSBuildThisFileDirectory)bin\$(Configuration)\$(TargetFramework)\site\"
+    />
+  </Target>
+</Project>
