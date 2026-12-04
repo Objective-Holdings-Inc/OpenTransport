@@ -567,6 +567,40 @@
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
         { "actor": "server", "close": "internal-error" }
       ]
+    },
+    {
+      "id": "refresh-validation-deadline-expires",
+      "summary": "A REFRESH whose validator does not return, and does not observe cancellation, does not finish within refreshValidationDeadline (10 seconds when unset). The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, no control PROBLEM. The principal stays the one from AUTHENTICATE: completing the validator after the close does not replace it and does not write REFRESHED. A policy hook that blocks is the same close. Both language runtimes, both transports.",
+      "rules": ["OT-SES-261", "OT-SES-240", "OT-SES-255"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall-validation" },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "refresh-validation-refusal-keeps-session",
+      "summary": "A judged refusal from the validator (401 unauthenticated) is that step's PROBLEM: the session stays open, the principal is unchanged, and a later call still works. Both language runtimes, both transports.",
+      "rules": ["OT-SES-261", "OT-SES-252", "OT-SES-255"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "unchanged" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "unchanged" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
     }
   ]
 }

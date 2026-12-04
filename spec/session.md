@@ -1,7 +1,7 @@
 # OpenTransport session and RPC protocol (protocol 1)
 
 Status: normative text for sections 1, 2, 5 to 12 and 14 of `protocol.md`. The decisions, their evidence and the
-alternatives are in `docs/design/session-protocol.md`; the points that wait on the owner are P56 to P72 of
+alternatives are in `docs/design/session-protocol.md`; the points that wait on the owner are P56 to P79 of
 `docs/design/s0-open-points.md`, and each states the default this text adopts. The conformance scenarios are in
 `conformance/scenarios/`, the frame vectors in `vectors/session.json`.
 
@@ -291,6 +291,8 @@ server keeps for it (hub instances, group membership, client channels, record st
      check 4 decides alone), so that a session renews only through tokens issued anew and one long-lived token cannot
      be replayed every cap period. Audience and issuer are the validation's; scopes and roles are the role gate's
      (OT-SES-253) and the policy's.
+
+  The waits of steps 2 and 5 are bounded (OT-SES-261).
 - **OT-SES-253.** An accepted `REFRESH` MUST replace the session's principal and its expiry in one step, and `REFRESHED`
   carries the new `expiresIn`. From then on every new operation stream, and every client message a record hub
   authorizes (OT-SES-702), is authorized with the new principal. A `unary` or `client-stream` call already running keeps
@@ -339,13 +341,37 @@ server keeps for it (hub instances, group membership, client channels, record st
   throws, the credential replacement stands, the re-judge of OT-SES-253 still runs, and the server then MUST close the
   session (`internal-error`). The close reason is the code's name only (OT-SES-240): the exception's text is not on the
   wire, and the server MUST NOT write a `PROBLEM` on the control stream for it (a second answer, OT-SES-251).
+- **OT-SES-261.** A server MUST bound the credential validation of OT-SES-252 step 2 and the refresh policy hook of
+  step 5 of one `REFRESH` by one deadline, the server option `refreshValidationDeadline`. When the option is unset the
+  deadline MUST be 10 seconds, the handshake budget of OT-SES-222 (step 2 validates a refresh token as `AUTHENTICATE`
+  does). An implementation MAY allow the option to be configured. A configured value MUST be greater than zero and at
+  most 30 seconds. A server MUST refuse any other value before it serves a session. The deadline starts when step 2
+  starts and covers both waits of that `REFRESH`. The checks that do not call out (step 1, steps 3 and 4, and the flood
+  count of OT-SES-256) are not part of this wait. This rule applies on every session transport.
+  If step 2 or step 5 returns inside the deadline, the server judges that result as OT-SES-252 requires. A judged refusal is
+  that step's `PROBLEM`, and the session, its principal and its expiry stay as they were (OT-SES-255). An acceptance
+  continues with the later steps.
+  If the deadline passes first, or the validator or the policy hook throws, the server MUST discard the result,
+  including a result that completes later, MUST NOT replace the principal or the expiry, and MUST close the session
+  (`internal-error`). It MUST NOT write a `PROBLEM` on the control stream for that outcome. The close reason is the
+  code's name only (OT-SES-240): no exception text and no token. A session that is already closing owes neither that
+  close nor a `PROBLEM` (OT-SES-241).
+  This deadline is not OT-SES-222. That rule closes `handshake-timeout` only when `HELLO` or `AUTHENTICATE` has not
+  arrived in 10 seconds. A `REFRESH` frame has arrived, so an expiry here is `internal-error`, the same outcome as a
+  validator that throws. The 10 second default is that budget because OT-SES-252 step 2 validates a refresh token as
+  `AUTHENTICATE` does.
+  This deadline is not OT-SES-259. The re-judge deadline bounds work on one live stream after a refresh has been
+  accepted. This deadline bounds work on the control loop before acceptance. It uses the same 30 second ceiling so one
+  refresh cannot outlast the other bounded waits of the session (the grace, a started frame, and one re-judge). A hook
+  that blocks, or a validator that ignores cancellation, MUST NOT hold the control loop past the deadline.
 
 The client surface mirrors the authentication refresh of SignalR, so that a developer who knows one knows the other
 (informative): an option `enableAutoRefresh` (default true) and `refreshBeforeExpiration` (default five minutes); a
 token provider called for each refresh, with a flag that forces a new token (after a 409); a method `refreshAuthentication()` that answers the new lifetime; events
 `authenticationRefreshed` and `authenticationRefreshFailed`. The server surface: `maximumCredentialLifetime` (default one
 hour), `expiryGrace` (default five seconds, at most 30 s), `rejudgeDeadline` (default five seconds, at most 30 s,
-OT-SES-259), a refresh policy hook given the previous principal, the new principal, the
+OT-SES-259), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), a refresh policy hook given
+the previous principal, the new principal, the
 new expiry and the session (the equivalent of `OnAuthenticationRefresh`), and a hook after an accepted refresh that hubs
 can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredentialRefreshed`, OT-SES-260).
 
@@ -369,7 +395,7 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
 | 5 | `going-away` | 4005 | the server drains or stops (section 4.6) |
 | 6 | `handshake-timeout` | 4006 | `HELLO` or `AUTHENTICATE` did not arrive in time (OT-SES-222) |
 | 7 | `overloaded` | 4007 | the session exceeded a resource cap of section 12, or sent too many `REFRESH` frames (OT-SES-256) |
-| 8 | `internal-error` | 4008 | the server cannot go on, including a throwing application callback after `REFRESHED` (OT-SES-260) |
+| 8 | `internal-error` | 4008 | the server cannot go on, including a throwing application callback after `REFRESHED` (OT-SES-260) and a refresh validation or policy hook that misses its deadline or throws (OT-SES-261) |
 | 9 | `subject-changed` | 4009 | a `REFRESH` named another subject (OT-SES-254) |
 
 - **OT-SES-240.** A side closes a session with one code of the table: on WebTransport as the application error code of the
@@ -791,6 +817,7 @@ close code.
 | credential lifetime (from the moment the server accepted the token) | 1 h | | the expiry of OT-SES-224 |
 | grace after the credential's expiry | 5 s | 30 s | close `auth-expired` (OT-SES-225) |
 | re-judge of one live stream after an accepted `REFRESH` | 5 s | 30 s | reset `internal-error`; no `PROBLEM` (OT-SES-259) |
+| validation of one `REFRESH`, and the refresh policy hook | 10 s | 30 s | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-261) |
 | time since the last accepted `REFRESH` | 5 s | | `PROBLEM` 429 `too-many-calls` on the control stream |
 | `REFRESH` frames in sixty seconds | 10 | | close `overloaded` (OT-SES-256) |
 | WebTransport idle timeout (`idleTimeout`) | 30 s | 1 h | below 30 s or above 1 h: refused before serving (OT-SES-021). At the timeout, the connection closes with no session close code |
@@ -839,7 +866,11 @@ close code.
   streams that live on after a refresh (OT-SES-253), so a renewed principal with fewer rights loses what it may no
   longer hold. The re-judge is bounded (OT-SES-259): the `PROBLEM` is written only after the cancelled handler has
   returned, and a handler that does not return, or a peer that never reads, cannot hold the control loop or session
-  teardown. A throw from the application callback after `REFRESHED` does not
+  teardown. The validation of a `REFRESH` and the refresh policy hook are bounded (OT-SES-261): a validator that does
+  not return, or a hook that blocks or throws, cannot hold the control loop past `refreshValidationDeadline`; the
+  server discards a late result, does not replace the principal, and closes `internal-error` with the code name only
+  and no control `PROBLEM`. A judged refusal stays that step's `PROBLEM` and the session stays open (OT-SES-255). A
+  throw from the application callback after `REFRESHED` does not
   undo the credential and does not put the exception on the wire: the re-judge still runs and the session closes
   `internal-error` (OT-SES-260). The expiry is the token's own, never stretched by a validator's tolerance (OT-SES-224). The relative
   lifetimes make the schedule independent of the peers' clocks; the grace only covers the refresh in flight and is small.
@@ -921,3 +952,4 @@ section 4.5, so that a reader who knows one knows the other; `docs/design/sessio
 | requires protocol version 1 or later | refresh is part of protocol 1 (OT-SES-257); there is no earlier protocol | same |
 | (no counterpart) session state survives a refresh | the session's state (hub instances, group membership, client channels, record streams, caches) belongs to the session, not to its credential, so a refresh changes the principal and the expiry and nothing else (OT-SES-253) | added |
 | (no counterpart) no bound on work a refresh does to a live stream | the re-judge of one stream is bounded by `rejudgeDeadline` (default 5 s, at most 30 s, OT-SES-259); the `PROBLEM` follows the handler's return, and on expiry the stream is reset `internal-error` and no `PROBLEM` follows | added |
+| (no counterpart) no bound on validation of a refresh or the policy hook | the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (default 10 s, at most 30 s, OT-SES-261); on expiry or a throw the session closes `internal-error`, the result is discarded, the principal is unchanged, and no control `PROBLEM` is written; a judged refusal stays that step's `PROBLEM` (OT-SES-255) | added |

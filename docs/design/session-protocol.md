@@ -2,7 +2,7 @@
 
 Status: design note for `spec/session.md`. Every decision below is written as normative text there, with a rule id
 `OT-SES-nnn`, and is tested by a scenario in `conformance/scenarios/`. Points that need the owner are in
-`docs/design/s0-open-points.md` (P56 to P72), each with the default this specification adopts.
+`docs/design/s0-open-points.md` (P56 to P79), each with the default this specification adopts.
 
 ## The problem
 
@@ -225,6 +225,14 @@ later, and proxies must forward `/refresh`.
   session does not depend on it. If the server runs it after `REFRESHED` and it throws, the credential replacement
   stands, the re-judge still runs, and the session closes `internal-error` with the code name only: no exception text,
   and no second answer on the control stream (OT-SES-260, P73).
+- **Refresh validation deadline.** The credential validation of a `REFRESH` (step 2) and the refresh policy hook
+  (step 5) share one deadline, the server option `refreshValidationDeadline` (10 seconds when unset, greater than zero
+  and at most 30 seconds). A judged refusal is that step's `PROBLEM` and the session stays open (OT-SES-255). If the
+  deadline passes first, or the validator or the hook throws, the server discards the result, including a late
+  completion, does not replace the principal, writes no control `PROBLEM`, and closes `internal-error` with the code
+  name only. This is not the handshake timeout of OT-SES-222 (a `REFRESH` has arrived) and not the re-judge deadline of
+  OT-SES-259 (that bounds work after acceptance). A validator that ignores cancellation, or a blocking hook, MUST NOT
+  hold the control loop past the deadline (OT-SES-261, P79). This applies on every session transport.
 - **Expiry.** At the expiry plus a grace (default five seconds, for the refresh in flight and the network), the server
   closes the session (`auth-expired`). There is no option to keep a session open past its credential (SignalR's default
   does): an expired credential on an open session is the gap this protocol exists to close (P71).
@@ -246,6 +254,9 @@ in `AUTHENTICATED`. An option to outlive expiry: OT-SES-225 becomes a server cho
 A different re-judge default or ceiling: OT-SES-259, the limits table and `refresh.json::refresh-demote-deadline-expires`.
 A throwing hook that leaves the session open: OT-SES-260 loses the close, and `refresh.json::refresh-hook-throw-closes`
 expects the session to stay up after the re-judge.
+A different refresh-validation default or ceiling: OT-SES-261, the limits table and
+`refresh.json::refresh-validation-deadline-expires`. A 500 `PROBLEM` that leaves the session open: a late success could
+store a principal after a newer `REFRESH` had been judged (OT-SES-251).
 
 **SignalR parity checklist.** One row per feature of the SignalR authentication refresh, so that none is dropped
 unnoticed. `spec/session.md` Appendix A carries the same table.
@@ -271,6 +282,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 | requires protocol version 1 or later | refresh is part of protocol 1 (OT-SES-257); there is no earlier protocol | same |
 | (no counterpart) session state survives a refresh | the session's state (hub instances, group membership, client channels, record streams, caches) belongs to the session, not to its credential, so a refresh changes the principal and the expiry and nothing else (OT-SES-253) | added |
 | (no counterpart) no bound on work a refresh does to a live stream | the re-judge of one stream is bounded by `rejudgeDeadline` (default 5 s, at most 30 s, OT-SES-259); the `PROBLEM` follows the handler's return, and on expiry the stream is reset `internal-error` and no `PROBLEM` follows | added |
+| (no counterpart) no bound on validation of a refresh or the policy hook | the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (default 10 s, at most 30 s, OT-SES-261); on expiry or a throw the session closes `internal-error`, the result is discarded, the principal is unchanged, and no control `PROBLEM` is written; a judged refusal stays that step's `PROBLEM` (OT-SES-255) | added |
 
 ### S6. One frame layout on every transport
 

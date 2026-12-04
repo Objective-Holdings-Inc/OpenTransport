@@ -284,7 +284,7 @@
       }
     },
     "appStep": {
-      "description": "What the application of the implementation under test does, or must observe (README: the harness API). expect-returned is a barrier on that live call: the runner accepts no frame of its stream after the cancel until the handler has returned, and a re-judge PROBLEM written earlier fails the scenario (OT-SES-259). A call already reset is abandoned, not returned.",
+      "description": "What the application of the implementation under test does, or must observe (README: the harness API). expect-returned is a barrier on that live call: the runner accepts no frame of its stream after the cancel until the handler has returned, and a re-judge PROBLEM written earlier fails the scenario (OT-SES-259). A call already reset is abandoned, not returned. stall-validation is a credential validator that does not return for the next REFRESH and does not observe cancellation (OT-SES-261).",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "do"],
@@ -295,7 +295,7 @@
         "do": {
           "enum": [
             "return", "fail", "throw", "fail-validation", "hold", "stall", "push", "change-record", "delete-record", "refuse-patch-in-band",
-            "drain", "revoke", "hold-authentication", "refuse-refresh", "throw-on-refreshed", "stop-reading", "resume-reading", "expect-cancelled", "expect-returned", "expect-not-called",
+            "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-on-refreshed", "stop-reading", "resume-reading", "expect-cancelled", "expect-returned", "expect-not-called",
             "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
             "expect-refreshed", "expect-refresh-failed"
           ]
