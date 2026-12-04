@@ -83,8 +83,43 @@ public sealed class SpecValidator
     {
         ArgumentNullException.ThrowIfNull(stream);
         using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return Validate(buffer.ToArray().AsSpan());
+        if (_options.MaxDocumentBytes > 0)
+        {
+            // read at most one byte past the limit: enough to know the document is too large
+            var chunk = new byte[Math.Min(81_920, _options.MaxDocumentBytes + 1)];
+            int read;
+            while (
+                (
+                    read = stream.Read(
+                        chunk,
+                        0,
+                        (int)Math.Min(chunk.Length, _options.MaxDocumentBytes + 1L - buffer.Length)
+                    )
+                ) > 0
+            )
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > _options.MaxDocumentBytes)
+                {
+                    return new ValidationResult(
+                        DocumentKind.Unknown,
+                        [
+                            new Finding(
+                                "schema",
+                                string.Empty,
+                                $"the document is more than {_options.MaxDocumentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+                            ),
+                        ]
+                    );
+                }
+            }
+        }
+        else
+        {
+            stream.CopyTo(buffer);
+        }
+
+        return Validate(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length));
     }
 
     /// <summary>

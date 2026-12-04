@@ -70,4 +70,49 @@ internal sealed class ValidatorWebTests
             .IsGreaterThan(0);
         await Assert.That(await page.Locator("#download").IsVisibleAsync()).IsTrue();
     }
+
+    [Test]
+    public async Task AnOversizeDocumentIsRefusedFromPasteAndFromUrl()
+    {
+        const int cap = 16 * 1024 * 1024;
+        var oversize = Path.Combine(Site, "samples", "oversize.json");
+        await File.WriteAllTextAsync(oversize, "{\"pad\":\"" + new string('a', cap) + "\"}");
+        try
+        {
+            await using var site = StaticSite.Start(Site);
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync(
+                new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }
+            );
+            var page = await browser.NewPageAsync();
+            page.SetDefaultTimeout(120_000);
+            await page.GotoAsync(
+                site.Origin + "/",
+                new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded }
+            );
+            await page.WaitForSelectorAsync("#validate");
+
+            await page.Locator("#url").FillAsync(site.Origin + "/samples/oversize.json");
+            await page.Locator("#load-url").ClickAsync();
+            await page.WaitForSelectorAsync("#error");
+            await Assert
+                .That(await page.Locator("#error").InnerTextAsync())
+                .Contains(cap.ToString(CultureInfo.InvariantCulture));
+
+            await page.Locator("#document")
+                .EvaluateAsync(
+                    "(el, n) => { el.value = 'a'.repeat(n + 1); el.dispatchEvent(new Event('input', { bubbles: true })); }",
+                    cap
+                );
+            await page.Locator("#validate").ClickAsync();
+            await page.WaitForSelectorAsync("#status[data-valid='false']");
+            await Assert
+                .That(await page.Locator(".finding[data-code='schema']").InnerTextAsync())
+                .Contains("the limit is " + cap.ToString(CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            File.Delete(oversize);
+        }
+    }
 }

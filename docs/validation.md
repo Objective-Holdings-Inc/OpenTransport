@@ -12,6 +12,10 @@ file, paste JSON, or load a URL (when CORS allows). Publish it as static files:
 dotnet publish tools/ValidatorWeb -c Release
 ```
 
+The page refuses a document larger than 16 MiB from the file input, a paste or a URL alike. A
+`ValidationOptions.MaxDocumentBytes` above 0 also bounds `SpecValidator.Validate(Stream)`: it reads
+at most one byte past the limit before refusing. The default of 0 applies no limit.
+
 ## SpecAssert (any test framework)
 
 There is no TUnit, xunit or NUnit dependency. The method throws

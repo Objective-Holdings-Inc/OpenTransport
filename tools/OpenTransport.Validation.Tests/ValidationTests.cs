@@ -250,6 +250,30 @@ internal sealed class ValidationTests
     }
 
     [Test]
+    public async Task ASizeLimitRefusesAStreamBeforeCopyingItWhole()
+    {
+        const int limit = 1024;
+        using var stream = new EndlessStream(64 * 1024 * 1024);
+        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = limit }).Validate(
+            stream
+        );
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Findings[0].Message).Contains("the limit is 1024");
+        await Assert.That(stream.BytesRead).IsLessThanOrEqualTo(limit + 1);
+    }
+
+    [Test]
+    public async Task ASizeLimitAcceptsAStreamExactlyAtTheLimit()
+    {
+        var bytes = Encoding.UTF8.GetBytes(Rich);
+        using var stream = new MemoryStream(bytes);
+        var result = new SpecValidator(
+            new ValidationOptions { MaxDocumentBytes = bytes.Length }
+        ).Validate(stream);
+        await Assert.That(result.IsValid).IsTrue();
+    }
+
+    [Test]
     public async Task JsonSchemaNetEvaluatesThePackedOpenApiSchema()
     {
         var findings = new OpenApiValidator().Check(MinimalOpenApi);
@@ -319,4 +343,43 @@ internal sealed class ValidationTests
             Directory.Delete(folder, recursive: true);
         }
     }
+}
+
+/// <summary>A forward-only stream of spaces of a fixed length that counts the bytes handed out.</summary>
+internal sealed class EndlessStream(long length) : Stream
+{
+    private long _position;
+
+    public long BytesRead => _position;
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => _position;
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        var n = (int)Math.Min(count, length - _position);
+        buffer.AsSpan(offset, n).Fill((byte)' ');
+        _position += n;
+        return n;
+    }
+
+    public override void Flush() { }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) =>
+        throw new NotSupportedException();
 }
