@@ -62,3 +62,11 @@ you started, stopped and left running in your report.
 
 Spec releases are tags on `production` with a tarball attached to the GitHub Release. `beta` is
 always promoted to `production`; nothing goes straight to `production`.
+
+## Agent skills (process config — not coding MUSTS)
+
+Matt Pocock–style process skills live under `docs/agents/` (`README.md` index). Specs and tickets
+are GitHub issues (`issue-tracker.md`). After grilling, `/to-spec` publishes the issue and
+`/to-tickets` creates tickets; title work `#N`. PR review: skills `ot-review-quality` and
+`ot-review-security` (internal; never watch GitHub Actions; never assign `@copilot`, never
+comment `@copilot`). Not a substitute for the coding MUSTS above.
