@@ -1158,6 +1158,34 @@ Status: **adopted (owner ruling, 2026-12-04, reversible)**.
   `PROBLEM` that leaves the session open: the control loop continues, and a late success could store after a newer
   `REFRESH`.
 
+## P80. A fault in the validation of `AUTHENTICATE` (work package P1)
+
+Status: **assumed** (default awaiting the owner, 2026-12-04, reversible).
+
+- **State.** OT-SES-221 covered a refused token only. OT-SES-222 closes `handshake-timeout` when `HELLO` or `AUTHENTICATE`
+  has not arrived. OT-SES-261 bounds the validation of a `REFRESH`. Nothing said which close a validator of
+  `AUTHENTICATE` gets when it does not return or throws, so a server could close `handshake-timeout`, `internal-error` or
+  `protocol-violation` for the same fault, and a client could not tell a refused credential from a server fault. The
+  reference server already shares the handshake budget between the frames and the validation, closes `internal-error`
+  when a validator expires or faults, and bounds a validator that blocks its caller as well.
+- **Proposed default.** The credential validation of `AUTHENTICATE` is bounded by the handshake budget of OT-SES-222:
+  10 s after the session was established, not 10 s after the frame, and with no option. A validator that blocks its
+  caller or ignores cancellation does not hold the handshake past it. If the validation returns inside the deadline, a
+  valid token is `AUTHENTICATED` and a refused token is OT-SES-221 (the `PROBLEM` and `unauthenticated`); a result at the
+  instant the deadline passes may be judged either way. If the deadline passes first, or the validation ends without a
+  result for a reason other than the session closing, the server discards the result (including a late one), never sets
+  the principal or the expiry, sends no `AUTHENTICATED` and no `PROBLEM`, and closes `internal-error` with the code
+  name only (OT-SES-240). This is not `handshake-timeout`, because the frame arrived (OT-SES-227). The code table row 8
+  and the limits table carry it.
+- **Not decided here.** A cap on handshakes pending across sessions. Section 14 leaves the caps on pending sessions and
+  streams to the WebTransport layer, and this point does not add one.
+- **If flipped.** `handshake-timeout` for the expiry: OT-SES-227, the code table row 6, the limits table and the scenario
+  `session.json::handshake-validation-deadline-expires` change, and a client can no longer tell a silent peer from a
+  slow validator. A `PROBLEM` 500 before the close: OT-SES-227 and the two fault scenarios gain that frame, and the
+  rule of OT-SES-402 is the only barrier to leaking the exception. A deadline counted from the frame:
+  `session.json::handshake-validation-deadline-is-the-handshake-budget` changes, and a client that sends `AUTHENTICATE`
+  late holds the session open for 10 s more.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -1201,7 +1229,7 @@ the rules and vectors, and a different answer is a known edit.
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
-- **P56 to P79, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77 and P79).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79). Each default is reversible as the section of its number says.
+- **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77 and P79; P80 is a default awaiting the owner).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
 
 ### Answered by the owner
 

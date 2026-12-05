@@ -58,7 +58,8 @@ deadline of section 12 reads a clock the harness controls); `network` changes th
 An implementation provides a harness that the runner calls. On the server side it serves `session.catalog.json` with
 handlers that do what the `app` steps say, a maximum credential lifetime of one hour, a grace of five seconds, a
 re-judge deadline of five seconds (the unset default of OT-SES-259) and a refresh-validation deadline of 10 seconds
-(the unset default of OT-SES-261), a WebTransport idle timeout of 30 s, a WebTransport
+(the unset default of OT-SES-261), a handshake budget of 10 seconds (OT-SES-222; OT-SES-227 applies it to the validation of
+`AUTHENTICATE`), a WebTransport idle timeout of 30 s, a WebTransport
 keep-alive interval of 10 s and a WebSocket ping interval of 15 s (the unset defaults of OT-SES-021 and OT-SES-940), and
 it validates the tokens below; on the client side it exposes the generated client of the same catalog with the default
 refresh options. The client harness, when it controls its QUIC stack, uses the same idle-timeout bounds. An `option`
@@ -102,7 +103,8 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `drain`, `revoke` | server | the server drains the session; the token of the session is revoked |
 | `hold-authentication` | server | the server does not answer `AUTHENTICATE` until the next step that needs it |
 | `refuse-refresh` | server | the server's refresh policy refuses the next `REFRESH` |
-| `stall-validation` | server | the server's credential validator does not return for the next `REFRESH`, and does not observe cancellation, until the session closes. Completing it after the close does not replace the principal and does not write `REFRESHED` (OT-SES-261). The stall is that `REFRESH` only |
+| `stall-validation` | server | the server's credential validator does not return for the next validation, the next `AUTHENTICATE` or the next `REFRESH` that reaches it, and does not observe cancellation, until the session closes. Completing it after the close does not set or replace the principal and does not write `AUTHENTICATED` or `REFRESHED` (OT-SES-227, OT-SES-261): that is an obligation of the harness, since no scenario step releases the stalled validator (the refresh scenario has the same limit), and the runner can observe only that nothing follows the close. The stall is that one validation only |
+| `throw-validation` | server | the server's credential validator throws for the next validation, the next `AUTHENTICATE` or the next `REFRESH` that reaches it. The exception's text is not a wire value (OT-SES-227, OT-SES-261). That validation only. It also covers a `REFRESH`, for symmetry with `stall-validation`, although no scenario uses it for one yet |
 | `refresh` | client | the application asks for a refresh now (`refreshAuthentication()`), with the token `principal` |
 | `expect-refreshed` | client | the client reported a refresh with the lifetime `expiresIn` (microseconds) |
 | `expect-refresh-failed` | client | the client reported a failed refresh with `problem`, and the session is still open |
@@ -164,3 +166,10 @@ run the same way. The validation-deadline scenario advances the harness clock by
 no close and no control `PROBLEM`, and then by 1 ms, at which the server closes `internal-error` with the code name
 only: a `PROBLEM` or a `REFRESHED` before that close fails, and completing the stalled validator after the close must
 not replace the principal.
+`session.json::handshake-validation-deadline-expires`, `session.json::handshake-validation-deadline-is-the-handshake-budget`
+and `session.json::handshake-validation-throw-closes` run the same way for `AUTHENTICATE`. The first advances the
+harness clock by 9999 ms, at which the session has no close, and then by 1 ms, at which the server closes
+`internal-error`: a `PROBLEM`, an `AUTHENTICATED` or a `handshake-timeout` fails, and completing the stalled validator
+after the close must not set the principal. The second sends `AUTHENTICATE` after 4000 ms and expects the same close
+at 10 000 ms in all, never 10 s after the frame. The third expects the close at once, with no `PROBLEM`. A refused
+token is `session.json::authenticate-refused`: the `PROBLEM` 401 and then `unauthenticated`.

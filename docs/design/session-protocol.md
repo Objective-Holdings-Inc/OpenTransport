@@ -2,7 +2,7 @@
 
 Status: design note for `spec/session.md`. Every decision below is written as normative text there, with a rule id
 `OT-SES-nnn`, and is tested by a scenario in `conformance/scenarios/`. Points that need the owner are in
-`docs/design/s0-open-points.md` (P56 to P79), each with the default this specification adopts.
+`docs/design/s0-open-points.md` (P56 to P80), each with the default this specification adopts.
 
 ## The problem
 
@@ -126,7 +126,10 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   A CONNECT or upgrade that carries an `Authorization` header, a credential in the query string, or a cookie the server
   would read as a credential is refused. The client renews the credential in place with `REFRESH` (S5a); without a
   renewal the session ends at the credential's expiry (`auth-expired`). REST carries the token in
-  `Authorization: Bearer`, per request.
+  `Authorization: Bearer`, per request. A validator that does not return by the 10 s handshake budget of OT-SES-222
+  (counted from the session being established), or that throws, closes the session `internal-error` with the code name
+  only and no `PROBLEM`; its late result is dropped (OT-SES-227, P80). A refused token stays the `PROBLEM` and
+  `unauthenticated`.
 - **Evidence.** Browsers cannot set headers on a WebTransport CONNECT or a WebSocket upgrade, and the WebTransport
   fetch omits cookies, so EI authenticates browsers in-band (`SessionAuthenticateRequest.cs:13`,
   `SessionAuthentication.cs:41-47,161,200-206`: a 16 KiB frame, an 8 KiB token, `{expiresAt}` back, within

@@ -1,7 +1,7 @@
 # OpenTransport session and RPC protocol (protocol 1)
 
 Status: normative text for sections 1, 2, 5 to 12 and 14 of `protocol.md`. The decisions, their evidence and the
-alternatives are in `docs/design/session-protocol.md`; the points that wait on the owner are P56 to P79 of
+alternatives are in `docs/design/session-protocol.md`; the points that wait on the owner are P56 to P80 of
 `docs/design/s0-open-points.md`, and each states the default this text adopts. The conformance scenarios are in
 `conformance/scenarios/`, the frame vectors in `vectors/session.json`.
 
@@ -260,6 +260,23 @@ positions are the order of D17 (no `Order`, so ascending by name).
   operation. An anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`); it ends
   at its expiry, and a client that obtains a token opens a new session. A server that serves no anonymous operation MAY
   refuse an anonymous `AUTHENTICATE` as it refuses a bad token (OT-SES-221).
+- **OT-SES-227 (a fault in the validation of `AUTHENTICATE`).** The handshake budget is the 10 s of OT-SES-222, counted
+  from the moment the session was established. A server MUST bound the credential validation of `AUTHENTICATE` by it:
+  the deadline is the end of the handshake budget, the instant by which `HELLO` and `AUTHENTICATE` must have arrived,
+  and not 10 s after `AUTHENTICATE` arrived. There is no option for it. A validator that blocks its caller, or that
+  ignores cancellation, MUST NOT hold the handshake past the deadline. If the validation returns inside the deadline,
+  the server judges it as OT-SES-221 requires: a valid token is `AUTHENTICATED`, and a refused token is the `PROBLEM`
+  and the close `unauthenticated`. A result that arrives at the instant the deadline passes may be judged either way.
+  If the deadline passes first, or the validation ends without a result for any reason other than the session closing
+  (it throws, or it is cancelled), the server MUST discard the result, including a result that completes later, MUST NOT
+  set the session's principal or its expiry, MUST NOT send `AUTHENTICATED`, and MUST close the session
+  (`internal-error`). It MUST NOT write a `PROBLEM` on the control stream for that outcome. The close reason is the
+  code's name only (OT-SES-240). A session that is already closing owes neither that close nor a `PROBLEM`
+  (OT-SES-241). This close is not `handshake-timeout`: that code is for a `HELLO` or an `AUTHENTICATE` that has not
+  arrived (OT-SES-222), and here the frame has arrived. A refused token is a judged answer and stays OT-SES-221, so a
+  client tells a refusal (a `PROBLEM`, then `unauthenticated`) from a server fault (`internal-error` and nothing before
+  it). A validator SHOULD return a refusal, not throw, for a token it cannot read: a throw is an application fault and
+  is `internal-error` by this rule.
 
 ### 4.4 Readiness
 
@@ -395,7 +412,7 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
 | 5 | `going-away` | 4005 | the server drains or stops (section 4.6) |
 | 6 | `handshake-timeout` | 4006 | `HELLO` or `AUTHENTICATE` did not arrive in time (OT-SES-222) |
 | 7 | `overloaded` | 4007 | the session exceeded a resource cap of section 12, or sent too many `REFRESH` frames (OT-SES-256) |
-| 8 | `internal-error` | 4008 | the server cannot go on, including a throwing application callback after `REFRESHED` (OT-SES-260) and a refresh validation or policy hook that misses its deadline or throws (OT-SES-261) |
+| 8 | `internal-error` | 4008 | the server cannot go on, including a throwing application callback after `REFRESHED` (OT-SES-260), a validation of `AUTHENTICATE` that misses its deadline or throws (OT-SES-227) and a refresh validation or policy hook that misses its deadline or throws (OT-SES-261) |
 | 9 | `subject-changed` | 4009 | a `REFRESH` named another subject (OT-SES-254) |
 
 - **OT-SES-240.** A side closes a session with one code of the table: on WebTransport as the application error code of the
@@ -812,6 +829,7 @@ close code.
 | bytes buffered per session, received and queued to send | 16 MiB | | close `overloaded` |
 | calls queued in a client channel | 1,024 calls or 4 MiB | | `PROBLEM` 503 `client-too-slow` (OT-SES-613) |
 | `HELLO` and `AUTHENTICATE` after the session is established | 10 s | | close `handshake-timeout` |
+| validation of `AUTHENTICATE`, counted from establishment, as the row above | 10 s | | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-227) |
 | `OPEN` after a stream opened | 10 s | | reset `timeout` |
 | a started frame | 30 s | | reset `timeout` |
 | credential lifetime (from the moment the server accepted the token) | 1 h | | the expiry of OT-SES-224 |
@@ -852,9 +870,11 @@ close code.
 - **Authentication.** No credential travels in a URL, a header of a session request or a cookie (OT-SES-013): a URL is
   logged by proxies and servers, and a cookie of a WebSocket upgrade is sent by the browser to any page that opens one
   (cross-site WebSocket hijacking). A session authenticates inside TLS before any call; a refused or late
-  authentication closes it (OT-SES-221, 222); it ends at its credential's expiry or revocation unless renewed
-  (OT-SES-225). A bearer token is replayable by whoever holds it: its lifetime is the defence, and a server MUST NOT
-  accept `HELLO`, `AUTHENTICATE`, `REFRESH` or any stream in QUIC 0-RTT data, which an attacker can replay.
+  authentication closes it (OT-SES-221, 222); a validator that does not return, or that throws, closes it
+  `internal-error` with the code name only and no `PROBLEM`, and its late result is discarded (OT-SES-227); it ends at
+  its credential's expiry or revocation unless renewed (OT-SES-225). A bearer token is replayable by whoever holds it:
+  its lifetime is the defence, and a server MUST NOT accept `HELLO`, `AUTHENTICATE`, `REFRESH` or any stream in QUIC
+  0-RTT data, which an attacker can replay.
 - **Refresh.** A refresh renews a session only for the same subject (OT-SES-252); another subject closes the session
   (OT-SES-254), so a stolen session cannot be carried over to, or taken over by, another person's token. A refresh must
   move the expiry forward and, by the default policy, carry a later `iat`, so an old or replayed token cannot shorten or

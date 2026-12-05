@@ -192,8 +192,8 @@
     },
     {
       "id": "authenticate-refused",
-      "summary": "A refused token: a PROBLEM 401 on the control stream, then the close unauthenticated.",
-      "rules": ["OT-SES-221", "OT-SES-240"],
+      "summary": "A refused token: a PROBLEM 401 on the control stream, then the close unauthenticated. A judged refusal, not a validator fault (OT-SES-227: that is internal-error with no PROBLEM).",
+      "rules": ["OT-SES-221", "OT-SES-227", "OT-SES-240"],
       "transports": ["webtransport", "websocket"],
       "start": "connected",
       "steps": [
@@ -216,6 +216,56 @@
         { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
         { "actor": "clock", "advanceMs": 10000 },
         { "actor": "server", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "handshake-validation-deadline-expires",
+      "summary": "AUTHENTICATE arrives at once, and the credential validator does not return, and does not observe cancellation. The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, not handshake-timeout, and no PROBLEM and no AUTHENTICATED. Completing the validator after the close sets no principal. Both language runtimes, both transports.",
+      "rules": ["OT-SES-227", "OT-SES-222", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall-validation" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "handshake-validation-deadline-is-the-handshake-budget",
+      "summary": "AUTHENTICATE arrives 4000 ms after the session was established and its validator does not return. The deadline is 10 s after the session was established, not 10 s after the frame: the close is absent after 5999 more milliseconds and present once the remaining 1 ms has elapsed. Both language runtimes, both transports.",
+      "rules": ["OT-SES-227", "OT-SES-222"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall-validation" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 4000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 5999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "handshake-validation-throw-closes",
+      "summary": "The credential validator throws for AUTHENTICATE. The server closes internal-error with the code name only, without a PROBLEM and without AUTHENTICATED, at once and not at the deadline. A refused token is not this: authenticate-refused expects the PROBLEM 401 and the close unauthenticated. Both language runtimes, both transports.",
+      "rules": ["OT-SES-227", "OT-SES-221", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "throw-validation" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "close": "internal-error" }
       ]
     },
     {
