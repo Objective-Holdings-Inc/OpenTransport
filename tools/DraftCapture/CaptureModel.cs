@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.Tasks;
 
 namespace DraftCapture;
 
@@ -89,6 +91,21 @@ internal sealed class ReadyInfo
     public required string CertSha256Base64 { get; init; }
     public required string SpkiSha256Base64 { get; init; }
     public required string CertPemPath { get; init; }
+
+    /// <summary>
+    /// Writes the file under a pending name and renames it, so a reader that sees <paramref name="path"/> always sees
+    /// all of it (the capture window reads the bound ports from it the moment it appears).
+    /// </summary>
+    public async Task WriteAsync(string path)
+    {
+        var pending = path + ".pending";
+        await File.WriteAllTextAsync(
+                pending,
+                JsonSerializer.Serialize(this, CaptureJsonContext.Create().ReadyInfo)
+            )
+            .ConfigureAwait(false);
+        File.Move(pending, path, overwrite: true);
+    }
 }
 
 [JsonSerializable(typeof(ConnectionCapture))]

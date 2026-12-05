@@ -55,6 +55,29 @@ The certificate is a throwaway ECDSA P-256 certificate valid for 13 days, genera
 a browser can trust it through `serverCertificateHashes` or `--ignore-certificate-errors-spki-list`.
 Only the public certificate is written out.
 
+### Isolation: two checkouts on one machine
+
+- **Ports.** Every port defaults to 0, the operating system picks it, and the tool prints and writes
+  what it bound (the ready file, and the `quic-udp=` and `page-tcp=` console line). A port flag pins a
+  port for a person who needs a stable one. The ready file is renamed into place, so a reader that sees
+  it sees all of it.
+- **Certificate identity.** The subject and the first name are `ot-capture-<guid>.invalid`, new in every
+  run, so two runs never present the same identity or the same hash. The certificate also lists
+  `localhost`, `127.0.0.1`, `::1` and every `--san` value, because a browser page on the same machine
+  connects to a loopback name. The tool prints the subject and the names the certificate holds. A
+  loopback subject name is acceptable only on a self-signed development certificate with these
+  properties: generated per run, never a committed file, and trusted by its SHA-256, not by name.
+- **Paths.** The certificate files (`capture-cert.pem`, `capture-cert.key`) go into the directory given
+  to `--write-cert`, and captures into `--out`. Nothing is written to a machine-wide location. Give each
+  run its own directories; two runs that share one overwrite each other's files.
+- **Capture window.** `tools/CaptureWindow` follows the same rule: its QUIC, page and control ports
+  default to 0. The control address is printed at start (`control <uri>/window`), `/window` lists every
+  run with the ports it bound, and `/current` gives the ports and URL of the run that is ready.
+  The capture ports change from run to run: a client reads them from `/current` for each run.
+- **Recorded evidence is not rewritten.** The captures under `conformance/captures/` name the ports
+  (for example 4443) and the host their runs used. They are evidence of those runs, not a default of
+  any tool.
+
 ## Capturing a client
 
 Browser, same machine (the page URL needs the QUIC port and the certificate hash from the ready file):
@@ -104,7 +127,8 @@ there).
 
 Prepare the server host:
 
-1. Pick two free ports and open them: UDP for QUIC, TCP for the page.
+1. Leave the ports at 0 and read the bound ones from the ready file, or pick two free ports and open
+   them (UDP for QUIC, TCP for the page) when the Mac needs a stable address.
 2. Start the server with the host's name or LAN address in the certificate and a fixed page address:
    `--san <host-name-or-ip> --quic-port <udp> --http-port <tcp> --page-address 0.0.0.0 --page-https`
    `--label <client> --client-version <version> --exit-after-report`.

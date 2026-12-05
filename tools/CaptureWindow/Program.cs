@@ -1,28 +1,17 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Net;
-using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
-// Runs one DraftCapture server per (client, profile) pair, one after the other, on fixed ports and one fixed
-// certificate, and exposes a small control API on the LAN address so a client on another machine can learn what to
-// connect to and say when it is done. It binds only the capture ports and the control port, on one address.
+// Runs one DraftCapture server per (client, profile) pair, one after the other, on one certificate, and exposes a
+// small control API on the LAN address so a client on another machine can learn what to connect to and say when it
+// is done. It binds only the capture ports and the control port, on one address. Every port defaults to 0: the
+// operating system picks it, so two windows on one machine never collide, and the window prints and serves what was
+// bound. A client reads the capture ports from /current for the run that is ready; they differ from run to run.
 //
-//   GET  /window            window description: certificate hash, ports, every run and its state
-//   GET  /current           the run that is ready now (state "ready"), or {"state":"waiting"}
+//   GET  /window            window description: control URL, certificate hash, every run, its state and its bound ports
+//   GET  /current           the run that is ready now (state "ready", with its bound ports and URL), or {"state":"waiting"}
 //   GET  /cert.pem          the PUBLIC certificate (the private key never leaves this host)
 //   POST /done/{label}      the client has finished connecting for that run
 //   GET  /captures          names of the capture files written so far
@@ -43,138 +32,12 @@ foreach (var client in options.Clients)
     }
 }
 
-var builder = WebApplication.CreateSlimBuilder();
-builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.WebHost.ConfigureKestrel(kestrel =>
-    kestrel.Listen(
-        options.Address,
-        options.ControlPort,
-        listen =>
-        {
-            if (options.ControlHttps)
-            {
-                // A browser page needs a secure context to use WebTransport, so the control API and the page
-                // are served over HTTPS with the same fixed certificate the capture server uses.
-                using var pem = X509Certificate2.CreateFromPemFile(
-                    options.CertificatePath,
-                    options.KeyPath
-                );
-                listen.UseHttps(
-                    X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null)
-                );
-            }
-        }
-    )
-);
-var app = builder.Build();
 var gate = new Lock();
-
-app.MapGet(
-    "/window",
-    () =>
-    {
-        lock (gate)
-        {
-            return Results.Json(
-                new
-                {
-                    address = options.Address.ToString(),
-                    quicUdpPort = options.QuicPort,
-                    pageTcpPort = options.PagePort,
-                    certSha256Hex = certificateHash.Hex,
-                    certSha256Base64 = certificateHash.Base64,
-                    runs = runs.Select(r => new
-                    {
-                        r.Label,
-                        r.Client,
-                        profile = r.Profile.Name,
-                        state = r.State.ToString().ToUpperInvariant(),
-                        result = r.ClientResult,
-                    }),
-                }
-            );
-        }
-    }
-);
-app.MapGet(
-    "/current",
-    () =>
-    {
-        lock (gate)
-        {
-            var current = runs.FirstOrDefault(r => r.State == RunStateKind.Ready);
-            return current is null
-                ? Results.Json(new { state = "waiting" })
-                : Results.Json(
-                    new
-                    {
-                        state = "ready",
-                        label = current.Label,
-                        client = current.Client,
-                        profile = current.Profile.Name,
-                        address = options.Address.ToString(),
-                        quicUdpPort = options.QuicPort,
-                        pageTcpPort = options.PagePort,
-                        certSha256Hex = certificateHash.Hex,
-                        certSha256Base64 = certificateHash.Base64,
-                        url = $"https://{options.Address}:{options.QuicPort}/capture",
-                    }
-                );
-        }
-    }
-);
-app.MapGet("/safari", () => Results.Content(SafariPage.Html, "text/html"));
-app.MapGet("/cert.pem", () => Results.Text(certificatePem, "application/x-pem-file"));
-app.MapPost(
-    "/done/{label}",
-    async (string label, HttpRequest request) =>
-    {
-        using var reader = new StreamReader(request.Body);
-        var text = await reader.ReadToEndAsync().ConfigureAwait(false);
-        lock (gate)
-        {
-            var run = runs.FirstOrDefault(r => r.Label == label);
-            if (run is null)
-            {
-                return Results.NotFound();
-            }
-
-            run.ClientResult = text.Length > 200 ? text[..200] : text;
-            run.Done.TrySetResult();
-            return Results.NoContent();
-        }
-    }
-);
-app.MapGet(
-    "/captures",
-    () =>
-        Results.Json(
-            Directory
-                .EnumerateFiles(options.OutDirectory, "*.json")
-                .Select(Path.GetFileName)
-                .Order(StringComparer.Ordinal)
-        )
-);
-app.MapGet(
-    "/captures/{name}",
-    (string name) =>
-    {
-        // Only a plain file name of a JSON file in the output directory is served.
-        if (name != Path.GetFileName(name) || !name.EndsWith(".json", StringComparison.Ordinal))
-        {
-            return Results.NotFound();
-        }
-
-        var path = Path.Combine(options.OutDirectory, name);
-        return File.Exists(path)
-            ? Results.File(Path.GetFullPath(path), "application/json")
-            : Results.NotFound();
-    }
-);
+var app = ControlApi.Build(options, runs, certificatePem, certificateHash, gate);
 
 await app.StartAsync().ConfigureAwait(false);
 Console.WriteLine(
-    $"control http://{options.Address}:{options.ControlPort}/window ; {runs.Count} runs"
+    $"control {new Uri(ControlApi.BoundAddress(app), "/window")} ; {runs.Count} runs"
 );
 
 using var windowLimit = new CancellationTokenSource(options.WindowTimeout);

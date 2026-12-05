@@ -16,5 +16,6 @@
     <Project Path="tools/DraftCapture/DraftCapture.csproj" />
     <Project Path="tools/DraftCapture.Tests/DraftCapture.Tests.csproj" />
     <Project Path="tools/CaptureWindow/CaptureWindow.csproj" />
+    <Project Path="tools/CaptureWindow.Tests/CaptureWindow.Tests.csproj" />
   </Folder>
 </Solution>

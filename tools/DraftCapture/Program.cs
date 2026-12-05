@@ -87,6 +87,9 @@ if (options.WriteCertDirectory is not null)
     Console.WriteLine($"certificate={certificatePath}");
     Console.WriteLine($"key={keyPath}");
     Console.WriteLine(
+        $"subject={created.Certificate.Subject} names={string.Join(',', created.Names)}"
+    );
+    Console.WriteLine(
         $"sha256={Convert.ToHexString(created.GetSha256()).ToLowerInvariant()} (copy only the certificate, never the key)"
     );
     return 0;
@@ -160,16 +163,15 @@ var ready = new ReadyInfo
     SpkiSha256Base64 = Convert.ToBase64String(certificate.GetSpkiSha256()),
     CertPemPath = certPemPath,
 };
-await File.WriteAllTextAsync(
-        options.ReadyFile,
-        JsonSerializer.Serialize(ready, CaptureJsonContext.Create().ReadyInfo)
-    )
-    .ConfigureAwait(false);
+await ready.WriteAsync(options.ReadyFile).ConfigureAwait(false);
 Console.WriteLine(
     string.Create(
         CultureInfo.InvariantCulture,
         $"profile={selected.Name} quic-udp={ready.QuicPort} page-tcp={ready.HttpPort} label={options.Label}"
     )
+);
+Console.WriteLine(
+    $"certificate subject={certificate.Certificate.Subject} names={string.Join(',', certificate.Names)} sha256={ready.CertSha256Hex}"
 );
 
 using var shutdown = new CancellationTokenSource();

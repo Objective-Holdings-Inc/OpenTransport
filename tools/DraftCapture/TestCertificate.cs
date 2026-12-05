@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -11,6 +12,12 @@ namespace DraftCapture;
 /// A throwaway self-signed ECDSA P-256 certificate valid for 13 days, the shape browsers accept for
 /// <c>serverCertificateHashes</c>. Generated in memory on every run; only the public part is written out.
 /// </summary>
+/// <remarks>
+/// The subject and the first name are unique to the run (<c>ot-capture-&lt;guid&gt;.invalid</c>), so two runs on one
+/// machine, in two checkouts, never present the same identity. The loopback names <c>localhost</c>, <c>127.0.0.1</c>
+/// and <c>::1</c> stay in the name list because a same-machine browser page connects to them; they are dev-only names
+/// of a certificate that is generated per run and never committed, and trust still rests on its SHA-256.
+/// </remarks>
 internal sealed class TestCertificate : IDisposable
 {
     private TestCertificate(X509Certificate2 certificate)
@@ -20,6 +27,27 @@ internal sealed class TestCertificate : IDisposable
 
     public X509Certificate2 Certificate { get; }
 
+    /// <summary>
+    /// Every name the certificate holds, the run's unique name first, as the certificate itself lists them.
+    /// </summary>
+    public IReadOnlyList<string> Names
+    {
+        get
+        {
+            var raw =
+                Certificate.Extensions["2.5.29.17"]
+                ?? throw new InvalidOperationException(
+                    "The certificate has no subject alternative name."
+                );
+            var extension = new X509SubjectAlternativeNameExtension(raw.RawData, raw.Critical);
+            return
+            [
+                .. extension.EnumerateDnsNames(),
+                .. extension.EnumerateIPAddresses().Select(a => a.ToString()),
+            ];
+        }
+    }
+
     public byte[] GetSha256() => Certificate.GetCertHash(HashAlgorithmName.SHA256);
 
     public byte[] GetSpkiSha256() =>
@@ -28,8 +56,10 @@ internal sealed class TestCertificate : IDisposable
     public static TestCertificate Create(TimeProvider time, IEnumerable<string> extraNames)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256);
+        var runName = "ot-capture-" + Guid.NewGuid().ToString("N") + ".invalid";
+        var request = new CertificateRequest("CN=" + runName, key, HashAlgorithmName.SHA256);
         var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName(runName);
         names.AddDnsName("localhost");
         names.AddIpAddress(IPAddress.Loopback);
         names.AddIpAddress(IPAddress.IPv6Loopback);

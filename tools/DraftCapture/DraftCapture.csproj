@@ -8,5 +8,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DraftCapture.Tests" />
+    <InternalsVisibleTo Include="CaptureWindow.Tests" />
   </ItemGroup>
 </Project>

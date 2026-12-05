@@ -5,4 +5,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>CaptureWindow</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CaptureWindow.Tests" />
+  </ItemGroup>
 </Project>

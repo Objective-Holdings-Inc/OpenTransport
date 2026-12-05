@@ -6,6 +6,7 @@ using System.IO;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -21,12 +22,30 @@ internal enum RunStateKind
 
 internal sealed record ProfileSpec(string Name, string Argument, string Value);
 
+/// <summary>The ports one DraftCapture run bound, as it wrote them to its ready file.</summary>
+internal readonly record struct RunPorts(int Quic, int Page)
+{
+    /// <summary>Reads both ports; a ready file that lacks one is a fault, never a zero.</summary>
+    public static RunPorts Read(string readyFile)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(readyFile));
+        var root = document.RootElement;
+        return new RunPorts(
+            root.GetProperty("quicPort").GetInt32(),
+            root.GetProperty("httpPort").GetInt32()
+        );
+    }
+}
+
 internal sealed class RunState(string label, string client, ProfileSpec profile)
 {
     public string Label { get; } = label;
     public string Client { get; } = client;
     public ProfileSpec Profile { get; } = profile;
     public RunStateKind State { get; set; }
+
+    /// <summary>The ports the run's server bound; null until the run is ready.</summary>
+    public RunPorts? Ports { get; set; }
     public string? ClientResult { get; set; }
     public TaskCompletionSource Done { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -41,9 +60,12 @@ internal sealed class WindowOptions
     public required string CertificatePath { get; init; }
     public required string KeyPath { get; init; }
     public required string OutDirectory { get; init; }
-    public int QuicPort { get; init; } = 4443;
-    public int PagePort { get; init; } = 8443;
-    public int ControlPort { get; init; } = 8442;
+
+    // Port 0: the operating system picks a free port and the window reports it. Two windows on one machine, in two
+    // checkouts, never collide. A flag pins a port for a person who needs a stable one on a LAN.
+    public int QuicPort { get; init; }
+    public int PagePort { get; init; }
+    public int ControlPort { get; init; }
     public bool ControlHttps { get; init; }
     public string LabelPrefix { get; init; } = "mac";
     public IReadOnlyList<string> Clients { get; init; } = ["rust", "dart"];
@@ -123,9 +145,9 @@ internal sealed class WindowOptions
             CertificatePath = Required("--cert"),
             KeyPath = Required("--key"),
             OutDirectory = Required("--out"),
-            QuicPort = Int("--quic-port", 4443),
-            PagePort = Int("--page-port", 8443),
-            ControlPort = Int("--control-port", 8442),
+            QuicPort = Int("--quic-port", 0),
+            PagePort = Int("--page-port", 0),
+            ControlPort = Int("--control-port", 0),
             ControlHttps = values.GetValueOrDefault("--control-https", "false") == "true",
             LabelPrefix = values.GetValueOrDefault("--label-prefix", "mac"),
             Profiles = values.TryGetValue("--profiles-only", out var only)
@@ -223,8 +245,19 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
                 return;
             }
 
-            SetState(gate, RunStateKind.Ready);
-            Console.WriteLine($"ready {run.Label}");
+            var ports = RunPorts.Read(readyFile);
+            lock (gate)
+            {
+                run.Ports = ports;
+                run.State = RunStateKind.Ready;
+            }
+
+            Console.WriteLine(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"ready {run.Label} quic-udp={ports.Quic} page-tcp={ports.Page} url=https://{options.Address}:{ports.Quic}/capture"
+                )
+            );
             var exited = child.WaitForExitAsync(runLimit.Token);
             await Task.WhenAny(run.Done.Task, exited).ConfigureAwait(false);
             SetState(
