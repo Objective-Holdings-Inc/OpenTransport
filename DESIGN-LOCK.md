@@ -1,7 +1,7 @@
 ---
 lockVersion: 12
 date: 2026-12-02
-owner: James Hancock
+owner: the repository owner
 built: false
 ---
 
@@ -44,7 +44,7 @@ that name.
 ### D4. One strict wire form
 
 - Decision: every type has exactly one wire form on every wire; readers refuse every other form; numbers are numeric, enums are integers, decimals and GUIDs and dates use the forms in `spec/protocol.md` section 4.
-- Owner words: "every type has exactly one strict wire form, the same in and out, on every wire ... readers refuse every other form" (James Hancock, 2026-11-15)
+- Owner words: "every type has exactly one strict wire form, the same in and out, on every wire ... readers refuse every other form" (the owner, 2026-11-15)
 - Date: 2026-11-15
 - Ports: none
 - Guard: `vectors/wire.json::refusal-vectors`
