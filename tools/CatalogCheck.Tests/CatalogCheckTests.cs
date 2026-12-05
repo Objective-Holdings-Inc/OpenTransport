@@ -103,12 +103,60 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsAndTheClientDefaultsCatalog()
+    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsAndTheDuplexHubCatalog()
     {
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "client-defaults.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json"
+                "client-defaults.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json"
+            );
+    }
+
+    [Test]
+    public async Task TheDuplexHubFixtureHasOneServiceOneHubAndOneDuplexOperationForTheUserRole()
+    {
+        var catalog = JsonNode.Parse(Repository.Catalogs["duplex-hub.catalog.json"])!.AsObject();
+        var services = catalog["services"]!.AsArray();
+        var service = services.Single()!.AsObject();
+        var hub = service["hubs"]!.AsArray().Single()!.AsObject();
+        var operation = hub["operations"]!.AsArray().Single()!.AsObject();
+
+        await Assert.That((string)service["pattern"]!).IsEqualTo("v1");
+        await Assert.That((string)hub["pattern"]!).IsEqualTo("connectors");
+        await Assert.That(service["operations"]!.AsArray().Count).IsEqualTo(0);
+        await Assert.That(hub["record"]).IsNull();
+        await Assert.That((string)operation["shape"]!).IsEqualTo("duplex");
+        await Assert
+            .That(string.Join(",", operation["transports"]!.AsArray().Select(t => (string)t!)))
+            .IsEqualTo("websocket,webtransport");
+        await Assert
+            .That(string.Join(",", hub["security"]!["roles"]!.AsArray().Select(r => (string)r!)))
+            .IsEqualTo("User");
+        await Assert.That((string)operation["request"]!).IsEqualTo((string)operation["response"]!);
+    }
+
+    [Test]
+    public async Task TheDuplexHubFixtureStatesInItsServiceThatItStandsInForAProducersCatalog()
+    {
+        var catalog = JsonNode.Parse(Repository.Catalogs["duplex-hub.catalog.json"])!.AsObject();
+
+        var description = (string)catalog["services"]![0]!["description"]!;
+
+        await Assert.That(description).Contains("Stands in for a catalog that a producer emits");
+    }
+
+    [Test]
+    public async Task TheServicesOfTheDuplexHubFixtureAloneNameTheTypesTheyLack()
+    {
+        var catalog = JsonNode.Parse(Repository.Catalogs["duplex-hub.catalog.json"])!.AsObject();
+        catalog["types"] = new JsonArray();
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Path} {f.Code}")))
+            .IsEqualTo(
+                "/services/0/hubs/0/operations/0/request unknown-type\n/services/0/hubs/0/operations/0/response unknown-type"
             );
     }
 

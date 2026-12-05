@@ -820,4 +820,6 @@ stream and duplex operations, a record hub, a REST-exposed operation and `closed
 is the fixture of the object vectors in this format; its `closedUses` are the closed generic uses the object
 vectors name and no member does. `client-defaults.catalog.json` is a valid catalog whose request-only
 members carry `clientDefault` (OT-CAT-110, 111). `Draft.literal` in that catalog is the string a generator
-emits as an escaped literal. `refusals.json` holds a refused catalog for every code.
+emits as an escaped literal. `duplex-hub.catalog.json` is a valid catalog of one service with one hub of one
+`duplex` operation whose request and response are one union.
+`refusals.json` holds a refused catalog for every code.
