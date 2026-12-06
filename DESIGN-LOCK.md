@@ -1,6 +1,6 @@
 ---
-lockVersion: 12
-date: 2026-12-02
+lockVersion: 13
+date: 2026-12-06
 owner: the repository owner
 built: false
 ---
@@ -8,8 +8,8 @@ built: false
 # OpenTransport design lock
 
 Decisions here change only with the owner's say-so. A change needs `lockVersion + 1`, a new
-change record with the owner's quoted instruction, and the guard tests kept. The bump is made once, at
-publication, for the list under "Pending lockVersion bump" at the end of this file. `built: false`
+change record with the owner's quoted instruction, and the guard tests kept. The bump of C16 was made
+once, at publication, for every change accepted since lockVersion 12. `built: false`
 means no guard exists yet; each guard is the test the implementation must create with exactly
 that name.
 
@@ -303,13 +303,15 @@ that name.
 - Change: D15 amended; the D15 quotation of `protocol.md` section 4, OT-WIRE-701 and the Dart note of `int64` in `spec/slots.json` say that dart2js is unsupported for 1.0, that no conformance run targets it, and, in a non-normative note of OT-WIRE-701, that a Dart library's own guard is its way of meeting the unchanged MUST of OT-WIRE-701 and is tested in that library's repository. The wire and the vectors do not change.
 - Evidence: `vectors/ieee.json::dart-wasm-and-native-runner` (the guard of D15, unchanged).
 
-## Pending lockVersion bump
+### C16. lockVersion 13, at publication
 
-The owner decided on 2026-12-06 that `lockVersion` moves once, at publication, with every change accepted since lockVersion 12. These changes are recorded above and are in the text and the decisions, but `lockVersion` is still 12. The one bump, to the next number, covers (add each later accepted change here):
-
-- C14, the anonymous operation marker (issue #80, point P58): the catalog format 1.0 gains the optional key `security` on an operation.
-- C15, D15 amended: dart2js is unsupported for 1.0; the browser target is dart2wasm only.
-- P79 and OT-SES-261, the refresh validation deadline (commit 8d33672, #28; owner adopted): a session rule, no decision of this lock changes.
-- P81, the C# `System.Decimal` note of the `decimal128` slot and three `convert` goldens (commit ac15fd8; confirmed by the owner decision of 2026-12-06): the slot table changes, no decision, rule or wire form does; its own text says no lockVersion, and it is listed so that one bump covers the slot-table pin.
-
-Not in the list: OT-SES-227 and P80 (commit a4ef71b, #62 and #63) wait for the owner's answer on P80; the duplex hub fixture (#60), the validation library, WASM host and banned-package gate (#29, #50, #86) and the capture tools (dc9def5) are tools and fixtures, not decisions of this lock.
+- Date: 2026-12-06
+- Owner instruction: owner decision, 2026-12-06 (relayed by the Orchestrator): `lockVersion` moves once, at publication, with every change accepted since lockVersion 12 (C13).
+- Change: `lockVersion` 12 to 13. The bump covers C14 and C15 and the accepted changes below that have no record of their own; their text, rules and vectors are already in the specification, and this record changes none of them:
+  - P79, rule OT-SES-261, the refresh validation deadline (owner ruling 2026-12-04, commit 8d33672, #28): a session rule and a row of the limits table; no decision of this lock changes. Scenarios: `conformance/scenarios/refresh.json::refresh-validation-deadline-expires` and `::refresh-validation-refusal-keeps-session` (timed exchanges, so no frame vector).
+  - P80, rule OT-SES-227, a fault in the validation of `AUTHENTICATE` (owner decision 2026-12-06, commit a4ef71b, #62 and #63): the validation is bounded by the handshake budget of OT-SES-222, 10 s counted from the establishment of the session, with no option; a validator that does not return by then, throws or blocks its caller closes the session `internal-error` with no `PROBLEM`, and its result, a late one included, is discarded. A session rule; no decision of this lock changes. Scenarios: `conformance/scenarios/session.json::handshake-validation-deadline-expires`, `::handshake-validation-deadline-is-the-handshake-budget`, `::handshake-validation-throw-closes` and `::authenticate-refused` (a judged refusal, not a fault), with the harness action `throw-validation` of `conformance/scenarios/scenarios.schema.json` (timed exchanges, so no frame vector).
+  - P81, a C# `System.Decimal` in a `decimal128` slot under the `fixed96` convert (owner selection 2026-12-05, confirmed by the owner decision of 2026-12-06; commit ac15fd8): a note in the C# column of `decimal128` in `spec/slots.json`; no new kind, rule or wire form. Vectors: the `convert` goldens `decimal128.golden.to-fixed96-min-value`, `decimal128.golden.from-fixed96-min-value` and `decimal128.golden.from-fixed96-cohort-kept` of `vectors/decimal-arith.json`.
+  - The pattern paragraph of `spec/catalog.md` section 3 (commit 3585cb4, #91): every pattern is matched as a JSON Schema 2020-12 `pattern` (ECMA-262), so a value that ends in a line feed does not match and `[0-9]` is the ten ASCII digits only, and a reader whose regular-expression engine reads otherwise MUST still give these answers. No owner instruction names this paragraph: it is a consequence of the owner decision of 2026-12-06 on issue #87 to replace the schema engine and of the one-strict-form rule (D4, D16), and it is listed here because it changes what a conformant validator refuses: a reader on an engine whose `$` matches before a final line feed, or whose digit class takes other digits, accepted these catalogs before and refuses them now. Vectors: 16 refusal cases of `conformance/catalog/refusals.json`, the 15 `*ends-in-a-line-feed` cases and `schema.format-with-a-non-ascii-digit`.
+- Not covered: the duplex hub fixture (#60) adds no rule. The validation library, WASM host, document-size cap and banned-package gate (#29, #50, #86), the capture tools and the no-host-or-port test (dc9def5) and the replacement of the schema engine by Corvus.Text.Json (#91) are tools, fixtures and tests, not decisions of this lock; apart from the pattern paragraph above, the engine replacement changes no normative text. The genericised names of 80f9ef4 are editorial.
+- After 13: a change the owner makes later has its own change record and moves `lockVersion` past 13.
+- Evidence: the vectors named above; `tools/CatalogCheck.Tests`; `tools/SlotsCheck.Tests`.
