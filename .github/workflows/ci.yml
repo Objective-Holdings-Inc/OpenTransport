@@ -36,6 +36,10 @@ jobs:
             echo "$bad" >&2
             exit 1
           fi
+      - name: Banned packages self-test
+        run: dotnet Scripts/BannedTerms.cs self-test
+      - name: Banned packages
+        run: dotnet Scripts/BannedTerms.cs packages
       - name: Banned terms
         if: ${{ matrix.os == 'ubuntu-latest' && vars.BANNED_TERMS != '' }}
         env:

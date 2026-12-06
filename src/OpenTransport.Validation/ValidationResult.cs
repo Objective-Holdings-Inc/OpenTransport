@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenTransport.Validation;
 
@@ -18,6 +19,6 @@ public sealed class ValidationResult
     /// <summary>The faults, empty when the document conforms. Ordered by path, then code, then message.</summary>
     public IReadOnlyList<Finding> Findings { get; }
 
-    /// <summary>True when there are no findings.</summary>
-    public bool IsValid => Findings.Count == 0;
+    /// <summary>True when no finding is an error. A <see cref="FindingSeverity.Warning"/> does not fail the document.</summary>
+    public bool IsValid => !Findings.Any(static f => f.Severity == FindingSeverity.Error);
 }

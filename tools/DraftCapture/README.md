@@ -60,7 +60,8 @@ Only the public certificate is written out.
 - **Ports.** Every port defaults to 0, the operating system picks it, and the tool prints and writes
   what it bound (the ready file, and the `quic-udp=` and `page-tcp=` console line). A port flag pins a
   port for a person who needs a stable one. The ready file is renamed into place, so a reader that sees
-  it sees all of it.
+  it sees all of it. The tool deletes an earlier ready file at the same path when it starts, so a file
+  that exists is always from this run.
 - **Certificate identity.** The subject and the first name are `ot-capture-<guid>.invalid`, new in every
   run, so two runs never present the same identity or the same hash. The certificate also lists
   `localhost`, `127.0.0.1`, `::1` and every `--san` value, because a browser page on the same machine

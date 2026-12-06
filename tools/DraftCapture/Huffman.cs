@@ -7,7 +7,7 @@ namespace DraftCapture;
 /// <summary>The HPACK/QPACK Huffman code (RFC 7541 Appendix B), decode only.</summary>
 internal static class Huffman
 {
-    private const int EndOfString = 256;
+    private const int END_OF_STRING = 256;
 
     private sealed class Node
     {
@@ -21,7 +21,7 @@ internal static class Huffman
     private static Node BuildTree()
     {
         var root = new Node();
-        for (var symbol = 0; symbol <= EndOfString; symbol++)
+        for (var symbol = 0; symbol <= END_OF_STRING; symbol++)
         {
             var code = QpackTables.HuffmanCodes[symbol];
             var length = QpackTables.HuffmanLengths[symbol];
@@ -66,7 +66,7 @@ internal static class Huffman
                     continue;
                 }
 
-                if (node.Symbol == EndOfString)
+                if (node.Symbol == END_OF_STRING)
                 {
                     throw new InvalidDataException("Huffman input contains the EOS symbol.");
                 }

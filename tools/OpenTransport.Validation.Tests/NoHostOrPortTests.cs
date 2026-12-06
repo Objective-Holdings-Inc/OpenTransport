@@ -137,7 +137,7 @@ internal sealed class NoHostOrPortTests
     }
 
     [Test]
-    public async Task NoNormativeOrDesignTextRequiresLocalhostOrAFixedPort()
+    public async Task NoNormativeOrDesignTextGivesALoopbackUrlOrAUrlWithAFixedPort()
     {
         var root = FindRoot();
         var files = Directory
@@ -156,12 +156,15 @@ internal sealed class NoHostOrPortTests
             var text = await File.ReadAllTextAsync(path).ConfigureAwait(false);
             var name = Path.GetRelativePath(root, path);
 
+            // prose may name or forbid localhost; a URL that gives a loopback host is what a reader could copy
             await Assert
-                .That(text.Contains("localhost", StringComparison.OrdinalIgnoreCase))
-                .IsFalse()
-                .Because(name);
-            await Assert
-                .That(text.Contains("127.0.0.1", StringComparison.Ordinal))
+                .That(
+                    System.Text.RegularExpressions.Regex.IsMatch(
+                        text,
+                        @"://(localhost|127\.0\.0\.1)",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                    )
+                )
                 .IsFalse()
                 .Because(name);
             await Assert

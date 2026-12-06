@@ -12,11 +12,11 @@ internal sealed class DraftProfileTests
         DraftProfiles.Build(maxSessions: 1, initialMaxStreams: 100, initialMaxData: 1 << 20);
 
     [Test]
-    [Arguments("draft02", Http3.SettingsEnableWebTransportDraft02)]
-    [Arguments("draft07", Http3.SettingsWebTransportMaxSessionsDraft07)]
-    [Arguments("draft13", Http3.SettingsWtMaxSessionsDraft13)]
-    [Arguments("draft15", Http3.SettingsWtEnabledDraft15)]
-    [Arguments("draft17", Http3.SettingsWtEnabledDraft17)]
+    [Arguments("draft02", Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02)]
+    [Arguments("draft07", Http3.SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07)]
+    [Arguments("draft13", Http3.SETTINGS_WT_MAX_SESSIONS_DRAFT13)]
+    [Arguments("draft15", Http3.SETTINGS_WT_ENABLED_DRAFT15)]
+    [Arguments("draft17", Http3.SETTINGS_WT_ENABLED_DRAFT17)]
     public async Task EachSingleDraftProfileAdvertisesItsOwnCodepointAndNoOtherDraftsCodepoint(
         string name,
         long ownCodepoint
@@ -24,11 +24,11 @@ internal sealed class DraftProfileTests
     {
         long[] draftCodepoints =
         [
-            Http3.SettingsEnableWebTransportDraft02,
-            Http3.SettingsWebTransportMaxSessionsDraft07,
-            Http3.SettingsWtMaxSessionsDraft13,
-            Http3.SettingsWtEnabledDraft15,
-            Http3.SettingsWtEnabledDraft17,
+            Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02,
+            Http3.SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07,
+            Http3.SETTINGS_WT_MAX_SESSIONS_DRAFT13,
+            Http3.SETTINGS_WT_ENABLED_DRAFT15,
+            Http3.SETTINGS_WT_ENABLED_DRAFT17,
         ];
         var ids = _profiles.Single(p => p.Name == name).Settings.Select(s => s.Id).ToArray();
 
@@ -54,13 +54,13 @@ internal sealed class DraftProfileTests
     {
         var ids = _profiles.Single(p => p.Name == "all").Settings.Select(s => s.Id).ToArray();
 
-        await Assert.That(ids).Contains(Http3.SettingsEnableWebTransportDraft02);
-        await Assert.That(ids).Contains(Http3.SettingsWebTransportMaxSessionsDraft07);
-        await Assert.That(ids).Contains(Http3.SettingsWtMaxSessionsDraft13);
-        await Assert.That(ids).Contains(Http3.SettingsWtEnabledDraft15);
-        await Assert.That(ids).Contains(Http3.SettingsWtEnabledDraft17);
-        await Assert.That(ids).Contains(Http3.SettingsH3Datagram);
-        await Assert.That(ids).Contains(Http3.SettingsH3DatagramDraft);
+        await Assert.That(ids).Contains(Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02);
+        await Assert.That(ids).Contains(Http3.SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07);
+        await Assert.That(ids).Contains(Http3.SETTINGS_WT_MAX_SESSIONS_DRAFT13);
+        await Assert.That(ids).Contains(Http3.SETTINGS_WT_ENABLED_DRAFT15);
+        await Assert.That(ids).Contains(Http3.SETTINGS_WT_ENABLED_DRAFT17);
+        await Assert.That(ids).Contains(Http3.SETTINGS_H3_DATAGRAM);
+        await Assert.That(ids).Contains(Http3.SETTINGS_H3_DATAGRAM_DRAFT);
     }
 
     [Test]

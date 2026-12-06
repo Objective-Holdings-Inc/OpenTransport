@@ -3,7 +3,7 @@ namespace DraftCapture;
 /// <summary>The page a browser loads to drive one WebTransport session and report what it saw.</summary>
 internal static class CapturePage
 {
-    public const string Html = """
+    public const string HTML = """
         <!doctype html>
         <html lang="en">
         <head><meta charset="utf-8"><title>Draft capture</title></head>

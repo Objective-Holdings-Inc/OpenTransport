@@ -33,7 +33,7 @@ internal sealed class VarintTests
     [Arguments(16_384L, 4)]
     [Arguments(1_073_741_823L, 4)]
     [Arguments(1_073_741_824L, 8)]
-    [Arguments(Varint.MaxValue, 8)]
+    [Arguments(Varint.MAX_VALUE, 8)]
     public async Task WritesTheShortestFormAndRoundTrips(long value, int expectedLength)
     {
         Span<byte> buffer = stackalloc byte[8];
@@ -64,7 +64,7 @@ internal sealed class VarintTests
     public async Task RefusesValuesOutsideTheSixtyTwoBitRange()
     {
         await Assert
-            .That(() => Varint.GetLength(Varint.MaxValue + 1))
+            .That(() => Varint.GetLength(Varint.MAX_VALUE + 1))
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Varint.GetLength(-1)).Throws<ArgumentOutOfRangeException>();
     }

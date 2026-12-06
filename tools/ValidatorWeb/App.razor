@@ -22,11 +22,11 @@
 
     <label class="block">
         Document
-        <textarea id="document" @bind="_text" @bind:event="oninput" rows="18" spellcheck="false"></textarea>
+        <textarea id="document" rows="18" spellcheck="false"></textarea>
     </label>
 
     <p class="row">
-        <button id="validate" type="button" @onclick="Validate">Validate</button>
+        <button id="validate" type="button" @onclick="ValidateBox">Validate</button>
         @if (_downloadHref is not null)
         {
             <a id="download" href="@_downloadHref" download="findings.json">Download findings</a>

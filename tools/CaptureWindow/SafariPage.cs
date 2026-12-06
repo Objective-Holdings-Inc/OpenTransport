@@ -1,7 +1,7 @@
 /// <summary>The hands-off page a browser opens once: it walks every run of the window and reports PASS or FAIL.</summary>
 internal static class SafariPage
 {
-    internal const string Html = """
+    internal const string HTML = """
         <!doctype html>
         <html lang="en">
         <head>

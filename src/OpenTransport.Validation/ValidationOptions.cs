@@ -1,3 +1,5 @@
+using System;
+
 namespace OpenTransport.Validation;
 
 /// <summary>
@@ -16,8 +18,15 @@ public sealed class ValidationOptions
     /// </summary>
     public int MaxDocumentBytes { get; init; }
 
-    /// <summary>JSON parser maximum depth. Spec default 256.</summary>
-    public int MaxJsonDepth { get; init; } = 256;
+    /// <summary>
+    /// JSON parser maximum depth. Spec default 256. A value above 1,024 is lowered to 1,024, because the checks walk
+    /// the document recursively and a deeper limit would let a document overflow the stack.
+    /// </summary>
+    public int MaxJsonDepth
+    {
+        get;
+        init => field = Math.Min(value, DocumentGate.MAX_SUPPORTED_DEPTH);
+    } = 256;
 
     /// <summary>Type-expression nesting (OT-CAT-053, OT-WIRE-600). Spec default 64.</summary>
     public int MaxNesting { get; init; } = 64;

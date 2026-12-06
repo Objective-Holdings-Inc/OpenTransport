@@ -41,24 +41,15 @@ internal sealed partial class OpenApiValidator
     public IReadOnlyList<Finding> Check(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        JsonDocument document;
-        try
+        if (
+            DocumentGate.Check(text, _documentOptions.MaxDepth, DocumentGateMode.Strict) is
+            { } fault
+        )
         {
-            document = JsonDocument.Parse(text, _documentOptions);
-        }
-        catch (JsonException e)
-        {
-            return [new Finding("schema", string.Empty, $"not JSON: {e.Message} (OT-OAS-001)")];
-        }
-        catch (InvalidOperationException e)
-        {
-            return
-            [
-                new Finding("schema", string.Empty, $"not JSON text: {e.Message} (OT-OAS-001)"),
-            ];
+            return [new Finding("schema", string.Empty, fault + " (OT-OAS-001)")];
         }
 
-        using (document)
+        using (var document = JsonDocument.Parse(text, _documentOptions))
         {
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
@@ -74,9 +65,11 @@ internal sealed partial class OpenApiValidator
 
             var findings = new List<Finding>();
             findings.AddRange(SchemaFindings(document.RootElement));
-            var openapi = document.RootElement.TryGetProperty("openapi", out var version)
-                ? version.GetString()
-                : null;
+            var openapi =
+                document.RootElement.TryGetProperty("openapi", out var version)
+                && version.ValueKind == JsonValueKind.String
+                    ? version.GetString()
+                    : null;
             if (openapi is null || !OpenApi32().IsMatch(openapi))
             {
                 findings.Add(
@@ -152,12 +145,11 @@ internal sealed partial class OpenApiValidator
         var seen = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (pointer, operation) in Operations(document))
         {
-            if (operation["operationId"] is not JsonValue idValue)
+            if (MergedDocumentRules.StringOf(operation["operationId"]) is not { } id)
             {
                 continue;
             }
 
-            var id = idValue.GetValue<string>();
             var at = pointer + "/operationId";
             if (!seen.TryAdd(id, at))
             {
@@ -230,9 +222,8 @@ internal sealed partial class OpenApiValidator
         switch (node)
         {
             case JsonObject obj:
-                if (obj["$ref"] is JsonValue reference)
+                if (MergedDocumentRules.StringOf(obj["$ref"]) is { } target)
                 {
-                    var target = reference.GetValue<string>();
                     if (target.StartsWith('#') && Resolve(root, target) is null)
                     {
                         findings.Add(
@@ -367,12 +358,11 @@ internal sealed partial class OpenApiValidator
         {
             if (
                 parameter is JsonObject obj
-                && obj["in"] is JsonValue loc
-                && loc.GetValue<string>() == "path"
-                && obj["name"] is JsonValue name
+                && MergedDocumentRules.StringOf(obj["in"]) == "path"
+                && MergedDocumentRules.StringOf(obj["name"]) is { } name
             )
             {
-                names.Add(name.GetValue<string>());
+                names.Add(name);
             }
         }
     }

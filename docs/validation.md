@@ -16,6 +16,26 @@ The page refuses a document larger than 16 MiB from the file input, a paste or a
 `ValidationOptions.MaxDocumentBytes` above 0 also bounds `SpecValidator.Validate(Stream)`: it reads
 at most one byte past the limit before refusing. The default of 0 applies no limit.
 
+`ValidationResult.IsValid` is true when no finding has error severity. A finding of
+`FindingSeverity.Warning` is advice and does not fail the document; no rule emits one yet.
+
+## Merging and drift
+
+`MergedDocumentRules` holds the rules that compare documents. Each returns findings and never
+throws on a document that is not JSON or not an object: the finding has code `schema`, an empty
+path, and names the document (`fragment 1`, `previous`, `current`).
+
+| API                                                  | Rule                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------- |
+| `CheckCatalogMerge(IReadOnlyList<string>)`           | OT-CAT-090: the catalog fragments of one merge agree          |
+| `CheckCatalogDrift(string previous, string current)` | OT-CAT-100: nothing is removed or changed within a major      |
+| `CheckMergedOpenApi(string)`                         | OT-OAS-003, OT-OAS-020, OT-OAS-021 on one merged OpenAPI file |
+
+`ValidationOptions.Kind = DocumentKind.Merged` validates one document. For an OpenAPI document it
+runs the OpenAPI rules and `CheckMergedOpenApi`. For a catalog it runs the catalog rules: the
+output of a catalog merge is a catalog, and OT-CAT-090 compares fragments, so it needs
+`CheckCatalogMerge` with the fragments themselves.
+
 ## SpecAssert (any test framework)
 
 There is no TUnit, xunit or NUnit dependency. The method throws

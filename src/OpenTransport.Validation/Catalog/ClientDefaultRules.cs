@@ -13,9 +13,9 @@ namespace OpenTransport.Validation;
 /// </summary>
 internal static class ClientDefaultRules
 {
-    private const int MaxSteps = 8192;
-    private const int MaxDepth = 64;
-    private const int MaxText = 4096;
+    private const int MAX_STEPS = 8192;
+    private const int MAX_DEPTH = 64;
+    private const int MAX_TEXT = 4096;
 
     private static readonly HashSet<string> IntegerKinds = new(StringComparer.Ordinal)
     {
@@ -578,14 +578,14 @@ internal static class ClientDefaultRules
                 return;
             }
 
-            if (depth > MaxDepth || expression.Text.Length > MaxText)
+            if (depth > MAX_DEPTH || expression.Text.Length > MAX_TEXT)
             {
                 Limited = true;
                 return;
             }
 
             _steps++;
-            if (_steps > MaxSteps)
+            if (_steps > MAX_STEPS)
             {
                 Limited = true;
                 return;

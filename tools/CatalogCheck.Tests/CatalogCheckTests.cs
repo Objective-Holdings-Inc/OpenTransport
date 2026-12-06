@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -1716,6 +1717,458 @@ internal sealed class CatalogCheckTests
                 $"\"services\":[],\"closedUses\":[{string.Join(",", uses.Select(u => $"\"{u}\""))}]",
                 StringComparison.Ordinal
             );
+
+    // a number no double and no decimal holds, in an array the schema checks for unique items
+    private const string HUGE_NUMBER_CATALOG =
+        """{"format":"1.0","info":{"title":"Notes","version":"1.0"},"types":[{"name":"Note","entry":"object","members":[{"name":"id","type":"uuid","position":0}]}],"services":[{"id":"notes","hubs":[],"operations":[{"name":"Get","pattern":"get/{id}","shape":"unary","method":"GET","transports":["rest"],"parameters":[{"name":"id","type":"uuid"}],"response":"Note","problems":[1e999999,404]}]}]}""";
+
+    public static IEnumerable<string> BadDocuments() =>
+        [
+            "huge-number-in-a-uniqueItems-array",
+            "position-past-int32",
+            "union-tag-past-int32",
+            "two-templates-with-one-name",
+            "lone-surrogate-member-name",
+            "invalid-utf8",
+            "too-deep",
+        ];
+
+    [Test]
+    [MethodDataSource(nameof(BadDocuments))]
+    public async Task TheFileModeRefusesABadDocumentWithAFindingNotACrash(string kind)
+    {
+        var rich = await File.ReadAllBytesAsync(
+                Path.Combine(Root, "conformance", "catalog", "rich.catalog.json")
+            )
+            .ConfigureAwait(false);
+        var text = Encoding.UTF8.GetString(rich);
+        var bytes = kind switch
+        {
+            "huge-number-in-a-uniqueItems-array" => Encoding.UTF8.GetBytes(HUGE_NUMBER_CATALOG),
+            "position-past-int32" => Encoding.UTF8.GetBytes(PositionDocument("2147483648")),
+            "union-tag-past-int32" => Encoding.UTF8.GetBytes(UnionTagDocument("2147483648")),
+            "two-templates-with-one-name" => Encoding.UTF8.GetBytes(
+                Catalog([
+                    Template("Page", "\"T\"", ("items", "list<T>")),
+                    Template("Page", "\"T\"", ("n", "int32")),
+                ])
+            ),
+            "lone-surrogate-member-name" => Encoding.UTF8.GetBytes(
+                text.Replace("\"name\": \"maybeValue\"", "\"\\ud800\": 1", StringComparison.Ordinal)
+            ),
+            "invalid-utf8" =>
+            [
+                .. Encoding.UTF8.GetBytes("{\"a\":\""),
+                0xED,
+                0xA0,
+                0x80,
+                .. "\"}"u8,
+            ],
+            _ => Encoding.UTF8.GetBytes(new string('[', 300) + new string(']', 300)),
+        };
+        var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-file-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "bad.catalog.json");
+            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+            var tool = Path.Combine(AppContext.BaseDirectory, "CatalogCheck.dll");
+            using var process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo("dotnet")
+                {
+                    ArgumentList = { tool, "file", path },
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                }
+            )!;
+            var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+            var error = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+
+            await Assert.That(process.ExitCode).IsEqualTo(1).Because(kind);
+            await Assert.That(error).IsEqualTo(string.Empty).Because(kind);
+            await Assert.That(output).Contains("catalog-check: ").Because(kind);
+            await Assert.That(output).DoesNotContain(directory.FullName).Because(kind);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static string WideDefault(string kind, string value) =>
+        Regex.Replace(
+            Repository.Catalogs["client-defaults.catalog.json"],
+            """("name": "wide",\s*"type": )"int128"(,\s*"position": 8,\s*"clientDefault": )0""",
+            "${1}\"" + kind + "\"${2}" + value,
+            RegexOptions.None,
+            TimeSpan.FromSeconds(5)
+        );
+
+    [Test]
+    [Arguments("int128", "170141183460469231731687303715884105727", "")]
+    [Arguments("int128", "-170141183460469231731687303715884105728", "")]
+    [Arguments("int128", "79228162514264337593543950336", "")]
+    [Arguments("int128", "170141183460469231731687303715884105728", "client-default-range")]
+    [Arguments("int128", "-170141183460469231731687303715884105729", "client-default-range")]
+    [Arguments("uint128", "340282366920938463463374607431768211455", "")]
+    [Arguments("uint128", "340282366920938463463374607431768211456", "client-default-range")]
+    [Arguments("uint128", "-1", "client-default-range")]
+    public async Task AnInt128OrUint128ClientDefaultIsJudgedByTheRangeOfItsKindNotRefusedAsANumber(
+        string kind,
+        string value,
+        string expected
+    )
+    {
+        var text = WideDefault(kind, value);
+        var findings = Checker.Check(text);
+        var viaValidator = new SpecValidator(
+            new ValidationOptions { IncludeLineColumn = false }
+        ).Validate(text);
+
+        await Assert
+            .That(string.Join("\n", viaValidator.Findings.Select(f => f.Code + "@" + f.Path)))
+            .IsEqualTo(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)));
+        await Assert
+            .That(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)))
+            .IsEqualTo(
+                expected.Length == 0 ? string.Empty : expected + "@/types/3/members/8/clientDefault"
+            )
+            .Because(kind + " " + value);
+    }
+
+    private static string PositionDocument(string value) =>
+        Catalog([Obj("T", ("a", "int32"))])
+            .Replace("\"position\":0", "\"position\":" + value, StringComparison.Ordinal);
+
+    // a member with an explicit order: its position is its rank, so the document is valid whatever the order is
+    private static string OrderDocument(string value) =>
+        Catalog([Obj("T", ("a", "int32"))])
+            .Replace(
+                "\"position\":0",
+                "\"position\":0,\"order\":" + value,
+                StringComparison.Ordinal
+            );
+
+    private static string UnionTagDocument(string value) =>
+        Catalog([
+            """{"name":"Circle","entry":"object","parent":"Shape","members":[]}""",
+            """{"name":"Shape","entry":"union","cases":[{"id":"circle","type":"Circle","tag":"""
+                + value
+                + """},{"id":"square","type":"Square","tag":1}]}""",
+            """{"name":"Square","entry":"object","parent":"Shape","members":[]}""",
+        ]);
+
+    [Test]
+    [Arguments("position", "2147483647", "invalid-position")]
+    [Arguments("position", "2147483648", "invalid-position")]
+    [Arguments("position", "18446744073709551616", "invalid-position")]
+    [Arguments("tag", "2147483647", "union-tag")]
+    [Arguments("tag", "2147483648", "union-tag")]
+    [Arguments("tag", "18446744073709551616", "union-tag")]
+    [Arguments("order", "2147483647", "")]
+    [Arguments("order", "2147483648", "")]
+    [Arguments("order", "18446744073709551616", "")]
+    public async Task AnIntegerPastInt32InPositionOrderOrTagIsJudgedByTheRulesNotACrashOnEveryEntryPoint(
+        string key,
+        string value,
+        string expected
+    )
+    {
+        var text = key switch
+        {
+            "position" => PositionDocument(value),
+            "order" => OrderDocument(value),
+            _ => UnionTagDocument(value),
+        };
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var catalogOnly = new SpecValidator(new ValidationOptions { Kind = DocumentKind.Catalog });
+        var merged = new SpecValidator(new ValidationOptions { Kind = DocumentKind.Merged });
+        var results = new Dictionary<string, IReadOnlyList<Finding>>
+        {
+            ["CatalogChecker(string)"] = Checker.Check(text),
+            ["CatalogChecker(bytes)"] = Checker.Check(bytes.AsSpan()),
+            ["CatalogChecker(stream)"] = Checker.Check(new MemoryStream(bytes)),
+            ["SpecValidator(string)"] = new SpecValidator().Validate(text).Findings,
+            ["SpecValidator(bytes)"] = new SpecValidator().Validate(bytes.AsSpan()).Findings,
+            ["SpecValidator(stream)"] = new SpecValidator()
+                .Validate(new MemoryStream(bytes))
+                .Findings,
+            ["SpecValidator(Catalog)"] = catalogOnly.Validate(text).Findings,
+            ["SpecValidator(Merged)"] = merged.Validate(text).Findings,
+        };
+
+        foreach (var (entry, findings) in results)
+        {
+            if (expected.Length == 0)
+            {
+                await Assert.That(findings.Select(f => f.Code)).IsEmpty().Because(entry);
+            }
+            else
+            {
+                await Assert.That(findings.Select(f => f.Code)).Contains(expected).Because(entry);
+            }
+        }
+    }
+
+    private const string BIG = "79228162514264337593543950336";
+
+    private static string TwoWide(string key) =>
+        "[{\"" + key + "\":" + BIG + "},{\"" + key + "\":" + BIG + "}]";
+
+    [Test]
+    [Arguments("closedUses", "\"closedUses\":{0}", "clientDefault")]
+    [Arguments("an escaped key", "\"closedUses\":{0}", "cl\\u0069entDefault")]
+    [Arguments("roles", "\"security\":{{\"roles\":{0}}}", "clientDefault")]
+    public async Task AWideIntegerWhereEqualObjectsAreComparedIsRefusedAtTheDocumentNotACrash(
+        string where,
+        string template,
+        string key
+    )
+    {
+        var text =
+            "{\"format\":\"1.0\",\"info\":{\"title\":\"t\",\"version\":\"1.0\"},\"types\":[],\"services\":[],"
+            + string.Format(CultureInfo.InvariantCulture, template, TwoWide(key))
+            + "}";
+
+        var fromText = Checker.Check(text);
+        var fromBytes = Checker.Check(Encoding.UTF8.GetBytes(text).AsSpan());
+        var viaValidator = new SpecValidator().Validate(text).Findings;
+        var merge = MergedDocumentRules.CheckCatalogMerge([text]);
+
+        foreach (var findings in new[] { fromText, fromBytes, viaValidator, merge })
+        {
+            await Assert.That(findings.Count).IsEqualTo(1).Because(where);
+            await Assert.That(findings[0].Code).IsEqualTo("schema").Because(where);
+            await Assert.That(findings[0].Path).IsEqualTo(string.Empty).Because(where);
+        }
+    }
+
+    [Test]
+    public async Task AWideIntegerNestedInAClientDefaultOrInAnotherMemberKeyIsRefused()
+    {
+        var nested = Catalog([
+            Obj("T", ("m", "int128"))
+                .Replace(
+                    "\"position\":0",
+                    "\"position\":0,\"clientDefault\":{\"clientDefault\":" + BIG + "}",
+                    StringComparison.Ordinal
+                ),
+        ]);
+
+        var findings = Checker.Check(nested);
+
+        await Assert.That(findings.Count).IsEqualTo(1);
+        await Assert.That(findings[0].Path).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task AnEscapedClientDefaultKeyAtTheMemberIsTheSameKeyAndIsJudgedByRange()
+    {
+        var max = "170141183460469231731687303715884105727";
+        var text = WideDefault("int128", max)
+            .Replace(
+                "\"clientDefault\": " + max,
+                "\"cl\\u0069entDefault\": " + max,
+                StringComparison.Ordinal
+            );
+
+        await Assert.That(Checker.Check(text)).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("int128", "170141183460469231731687303715884105727")]
+    [Arguments("uint128", "340282366920938463463374607431768211455")]
+    public async Task MergingAndComparingACatalogWithAWideClientDefaultIsAccepted(
+        string kind,
+        string value
+    )
+    {
+        var text = WideDefault(kind, value);
+
+        await Assert.That(Checker.Check(text)).IsEmpty();
+        await Assert.That(MergedDocumentRules.CheckCatalogMerge([text, text])).IsEmpty();
+        await Assert.That(MergedDocumentRules.CheckCatalogDrift(text, text)).IsEmpty();
+    }
+
+    [Test]
+    public async Task NoNumberComparingKeywordAppliesWhereTheGateLetsAWideIntegerThrough()
+    {
+        // the gate lets an integer past a decimal through only as /types/N/members/M/clientDefault; the schema keywords
+        // that read a number as a decimal (uniqueItems, const, enum, multipleOf, the bounds) must never reach that value
+        var root = JsonNode.Parse(Repository.SchemaText)!.AsObject();
+        string[] numberKeywords =
+        [
+            "uniqueItems",
+            "const",
+            "enum",
+            "multipleOf",
+            "minimum",
+            "maximum",
+            "exclusiveMinimum",
+            "exclusiveMaximum",
+        ];
+
+        List<JsonObject> Applying(JsonObject schema, int depth = 0)
+        {
+            var all = new List<JsonObject> { schema };
+            if (depth > 16)
+            {
+                return all;
+            }
+
+            if (schema["$ref"] is JsonValue reference)
+            {
+                var name = reference.GetValue<string>()["#/$defs/".Length..];
+                all.AddRange(Applying(root["$defs"]![name]!.AsObject(), depth + 1));
+            }
+
+            foreach (var keyword in new[] { "allOf", "anyOf", "oneOf" })
+            {
+                foreach (var branch in (schema[keyword] as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    all.AddRange(Applying(branch, depth + 1));
+                }
+            }
+
+            foreach (var keyword in new[] { "if", "then", "else" })
+            {
+                if (schema[keyword] is JsonObject branch)
+                {
+                    all.AddRange(Applying(branch, depth + 1));
+                }
+            }
+
+            return all;
+        }
+
+        List<JsonObject> Property(List<JsonObject> at, string name) =>
+            [
+                .. at.SelectMany(s =>
+                    s["properties"]?[name] is JsonObject child ? Applying(child) : []
+                ),
+            ];
+        List<JsonObject> Items(List<JsonObject> at) =>
+            [.. at.SelectMany(s => s["items"] is JsonObject child ? Applying(child) : [])];
+        bool HasKeyword(JsonNode? node) =>
+            node switch
+            {
+                JsonObject o => o.Any(p => numberKeywords.Contains(p.Key) || HasKeyword(p.Value)),
+                JsonArray a => a.Any(HasKeyword),
+                _ => false,
+            };
+
+        var rootLevel = Applying(root);
+        var types = Property(rootLevel, "types");
+        var typeEntries = Items(types);
+        var members = Property(typeEntries, "members");
+        var memberObjects = Items(members);
+        var clientDefault = Property(memberObjects, "clientDefault");
+
+        // the containers of the value must not compare their items or themselves as numbers
+        var containers = rootLevel
+            .Concat(types)
+            .Concat(typeEntries)
+            .Concat(members)
+            .Concat(memberObjects);
+        var violations = containers
+            .Where(s =>
+                s["uniqueItems"]?.GetValue<bool>() == true
+                || s["const"] is not null
+                || s["enum"] is not null
+            )
+            .Select(s => s.ToJsonString())
+            .Concat(clientDefault.Where(HasKeyword).Select(s => s.ToJsonString()))
+            .ToList();
+
+        // a keyword that applies a schema to the value through a path this guard does not follow would hide a violation
+        string[] notWalked =
+        [
+            "not",
+            "patternProperties",
+            "dependentSchemas",
+            "dependencies",
+            "contains",
+            "prefixItems",
+            "additionalItems",
+            "unevaluatedItems",
+            "unevaluatedProperties",
+            "propertyNames",
+            "$dynamicRef",
+            "$recursiveRef",
+        ];
+        violations.AddRange(
+            containers
+                .Concat(clientDefault)
+                .Where(s => notWalked.Any(s.ContainsKey) || s["additionalProperties"] is JsonObject)
+                .Select(s => "a keyword this guard does not walk: " + s.ToJsonString())
+        );
+
+        await Assert.That(clientDefault.Count).IsGreaterThan(0);
+        await Assert.That(memberObjects.Count).IsGreaterThan(0);
+        await Assert.That(string.Join("\n", violations)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Arguments("Page", "list<T>", "int32")]
+    [Arguments("Slot", "T", "string")]
+    public async Task TwoTemplatesWithOneNameAreADuplicateTypeNameNotACrash(
+        string name,
+        string firstMember,
+        string secondMember
+    )
+    {
+        var text = Catalog([
+            Template(name, "\"T\"", ("items", firstMember)),
+            Template(name, "\"T\"", ("n", secondMember)),
+        ]);
+
+        var fromText = Checker.Check(text);
+        var fromBytes = Checker.Check(Encoding.UTF8.GetBytes(text).AsSpan());
+
+        await Assert.That(fromText.Select(f => f.Code)).Contains("duplicate-type-name");
+        await Assert.That(fromBytes.Select(f => f.Code)).Contains("duplicate-type-name");
+    }
+
+    [Test]
+    public async Task ATemplateThatRepeatsAParameterNameIsAFindingNotACrashWhenItIsUsed()
+    {
+        var text = Catalog([
+            Template("Pair", "\"A\",\"A\"", ("first", "A")),
+            Obj("Use", ("p", "Pair<int32,string>")),
+        ]);
+
+        var findings = Checker.Check(text);
+
+        await Assert.That(findings.Select(f => f.Code)).Contains("duplicate-parameter");
+    }
+
+    private static string NestedNullable(int depth) =>
+        string.Concat(Enumerable.Repeat("nullable<", depth)) + "int32" + new string('>', depth);
+
+    [Test]
+    public async Task AChainOfNestedNullablesIsOneFindingAtItsSiteNotOnePerLevel()
+    {
+        var findings = Checker.Check(Catalog([Obj("Box", ("v", NestedNullable(30)))]));
+
+        var nested = findings.Where(f => f.Code == "nested-nullable").ToList();
+        await Assert.That(nested.Count).IsEqualTo(1);
+        await Assert.That(nested[0].Path).IsEqualTo("/types/0/members/0/type");
+        await Assert.That(nested[0].Message).StartsWith("'" + NestedNullable(30) + "'");
+        await Assert.That(findings.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task EachSiteOfANestedNullableChainReportsOnce()
+    {
+        var members = Enumerable
+            .Range(0, 200)
+            .Select(i => ($"m{i}", $"list<{NestedNullable(30)}>"))
+            .ToArray();
+
+        var findings = Checker.Check(Catalog([Obj("Box", members)]));
+
+        await Assert.That(findings.Count(f => f.Code == "nested-nullable")).IsEqualTo(200);
+    }
 
     [Test]
     [Arguments(1024, 0)]

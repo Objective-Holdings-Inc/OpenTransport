@@ -35,6 +35,26 @@ ports or paths; reflection; copies of third-party text or code without attributi
 11. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):
    no review bot, no Copilot review. A spec, vector or scenario change must update every
    language column or file the gap as an issue.
+12. **No commercial or community-licensed test dependencies** in any Objective-Holdings repo; the
+   gate (`Scripts/BannedTerms.cs`) fails when a project references a banned package.
+
+## Working discipline
+
+This repository works in the spirit of [Andrej Karpathy's public observations](https://x.com/karpathy/status/2015883857489522876)
+on how coding agents go wrong, and states its own rules here. They are not negotiable. When a request
+can be read two ways, say what you assume, or ask, before you write code. Keep the code to what the
+problem needs and add nothing for a case nobody asked about. Touch only what the task needs and match
+the code around it; report unrelated problems instead of fixing them. Turn the task into a check you
+can run (a failing test for a bug) and repeat until it passes. Rules 4 and 5 above and NO HACKS stay in
+force beside these.
+
+## Review
+
+Internal and agent-driven: a quality review (`ot-review-quality`) and a security review
+(`ot-review-security`, on a different and stronger model) per PR; ledgers are posted as COMMENT
+reviews. No GitHub review bot, no Copilot review. Round 1 is a full review, round 2 re-checks the
+fixes, after that only blockers hold a merge and everything else becomes an issue. A change merges
+after green CI and an APPROVE ledger.
 
 ## Git identity (before the first commit in any new clone)
 

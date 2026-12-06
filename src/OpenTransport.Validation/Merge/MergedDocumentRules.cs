@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace OpenTransport.Validation;
@@ -21,26 +22,16 @@ public static class MergedDocumentRules
     {
         ArgumentNullException.ThrowIfNull(text);
         var findings = new List<Finding>();
-        JsonObject document;
-        try
+        var document = ParseObject(text, DocumentGateMode.Strict, out var fault);
+        if (document is null)
         {
-            document = JsonNode.Parse(text)!.AsObject();
-        }
-        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException)
-        {
-            return [new Finding("schema", string.Empty, $"not JSON: {e.Message} (OT-OAS-001)")];
+            return [NotAnObject("the document", fault, "OT-OAS-001")];
         }
 
         CheckDuplicateDtoShapes(document, findings);
         CheckRefs(document, findings);
         CheckDanglingSections(document, findings);
-        return
-        [
-            .. findings
-                .OrderBy(f => f.Path, StringComparer.Ordinal)
-                .ThenBy(f => f.Code, StringComparer.Ordinal)
-                .ThenBy(f => f.Message, StringComparer.Ordinal),
-        ];
+        return Sorted(findings);
     }
 
     /// <summary>
@@ -58,15 +49,33 @@ public static class MergedDocumentRules
 
         var findings = new List<Finding>();
         var parsed = new List<JsonObject>();
-        foreach (var fragment in fragments)
+        for (var i = 0; i < fragments.Count; i++)
         {
-            parsed.Add(JsonNode.Parse(fragment)!.AsObject());
+            var fragment = ParseObject(fragments[i], CATALOG_FRAGMENT, out var fault);
+            if (fragment is null)
+            {
+                findings.Add(
+                    NotAnObject(
+                        $"fragment {i.ToString(CultureInfo.InvariantCulture)}",
+                        fault,
+                        "OT-CAT-090"
+                    )
+                );
+                continue;
+            }
+
+            parsed.Add(fragment);
         }
 
-        var format = (string?)parsed[0]["format"];
+        if (findings.Count > 0)
+        {
+            return Sorted(findings);
+        }
+
+        var format = StringOf(parsed[0]["format"]);
         for (var i = 1; i < parsed.Count; i++)
         {
-            var other = (string?)parsed[i]["format"];
+            var other = StringOf(parsed[i]["format"]);
             if (other != format)
             {
                 findings.Add(
@@ -82,8 +91,7 @@ public static class MergedDocumentRules
         var types = new Dictionary<string, (int Index, string Json)>(StringComparer.Ordinal);
         for (var i = 0; i < parsed.Count; i++)
         {
-            var array = parsed[i]["types"]?.AsArray();
-            if (array is null)
+            if (parsed[i]["types"] is not JsonArray array)
             {
                 continue;
             }
@@ -95,7 +103,7 @@ public static class MergedDocumentRules
                     continue;
                 }
 
-                var name = (string?)type["name"];
+                var name = StringOf(type["name"]);
                 if (name is null)
                 {
                     continue;
@@ -123,8 +131,7 @@ public static class MergedDocumentRules
         var paths = new Dictionary<string, (int Index, string Service)>(StringComparer.Ordinal);
         for (var i = 0; i < parsed.Count; i++)
         {
-            var array = parsed[i]["services"]?.AsArray();
-            if (array is null)
+            if (parsed[i]["services"] is not JsonArray array)
             {
                 continue;
             }
@@ -136,7 +143,7 @@ public static class MergedDocumentRules
                     continue;
                 }
 
-                var id = (string?)service["id"];
+                var id = StringOf(service["id"]);
                 if (id is null)
                 {
                     continue;
@@ -178,13 +185,7 @@ public static class MergedDocumentRules
             }
         }
 
-        return
-        [
-            .. findings
-                .OrderBy(f => f.Path, StringComparer.Ordinal)
-                .ThenBy(f => f.Code, StringComparer.Ordinal)
-                .ThenBy(f => f.Message, StringComparer.Ordinal),
-        ];
+        return Sorted(findings);
     }
 
     /// <summary>
@@ -195,11 +196,26 @@ public static class MergedDocumentRules
     {
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(current);
-        var older = JsonNode.Parse(previous)!.AsObject();
-        var newer = JsonNode.Parse(current)!.AsObject();
         var findings = new List<Finding>();
-        var oldMajor = Major((string?)older["info"]?["version"]);
-        var newMajor = Major((string?)newer["info"]?["version"]);
+        var older = ParseObject(previous, CATALOG_FRAGMENT, out var previousFault);
+        if (older is null)
+        {
+            findings.Add(NotAnObject("previous", previousFault, "OT-CAT-100"));
+        }
+
+        var newer = ParseObject(current, CATALOG_FRAGMENT, out var currentFault);
+        if (newer is null)
+        {
+            findings.Add(NotAnObject("current", currentFault, "OT-CAT-100"));
+        }
+
+        if (older is null || newer is null)
+        {
+            return Sorted(findings);
+        }
+
+        var oldMajor = Major(StringOf((older["info"] as JsonObject)?["version"]));
+        var newMajor = Major(StringOf((newer["info"] as JsonObject)?["version"]));
         if (oldMajor is null || newMajor is null || oldMajor != newMajor)
         {
             return findings;
@@ -207,18 +223,15 @@ public static class MergedDocumentRules
 
         CheckTypesNotRemovedOrChanged(older, newer, findings);
         CheckServicesNotRemovedOrChanged(older, newer, findings);
-        return
-        [
-            .. findings
-                .OrderBy(f => f.Path, StringComparer.Ordinal)
-                .ThenBy(f => f.Code, StringComparer.Ordinal)
-                .ThenBy(f => f.Message, StringComparer.Ordinal),
-        ];
+        return Sorted(findings);
     }
 
     private static void CheckDuplicateDtoShapes(JsonObject document, List<Finding> findings)
     {
-        if (document["components"]?["schemas"] is not JsonObject schemas)
+        if (
+            document["components"] is not JsonObject components
+            || components["schemas"] is not JsonObject schemas
+        )
         {
             return;
         }
@@ -229,9 +242,9 @@ public static class MergedDocumentRules
             var pointer = "/components/schemas/" + CatalogChecker.Escape(name);
             var shape = ShapeOf(schema);
             var key = name;
-            if (schema is JsonObject obj && obj["title"] is JsonValue title)
+            if (schema is JsonObject obj && StringOf(obj["title"]) is { } title)
             {
-                key = title.GetValue<string>();
+                key = title;
             }
 
             if (byName.TryGetValue(key, out var previous) && previous.Shape != shape)
@@ -261,9 +274,8 @@ public static class MergedDocumentRules
         switch (node)
         {
             case JsonObject obj:
-                if (obj["$ref"] is JsonValue reference)
+                if (StringOf(obj["$ref"]) is { } target)
                 {
-                    var target = reference.GetValue<string>();
                     if (target.StartsWith('#') && Resolve(root, target) is null)
                     {
                         findings.Add(
@@ -389,19 +401,75 @@ public static class MergedDocumentRules
         copy.Remove("example");
         copy.Remove("examples");
         copy.Remove("externalDocs");
-        return copy.ToJsonString();
+        return Canonical(copy)!.ToJsonString();
     }
+
+    /// <summary>A copy with the properties of every object in ordinal key order, so member order is not shape.</summary>
+    private static JsonNode? Canonical(JsonNode? node) =>
+        node switch
+        {
+            JsonObject obj => new JsonObject(
+                obj.OrderBy(p => p.Key, StringComparer.Ordinal)
+                    .Select(p => KeyValuePair.Create(p.Key, Canonical(p.Value)))
+            ),
+            JsonArray array => new JsonArray(array.Select(Canonical).ToArray()),
+            JsonValue value => value.DeepClone(),
+            _ => null,
+        };
+
+    internal static string? StringOf(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>
+    /// A catalog that is compared, not judged: a client default may be an integer past a decimal, but these rules
+    /// never read a lone surrogate as text, so one is refused here.
+    /// </summary>
+    private const DocumentGateMode CATALOG_FRAGMENT = DocumentGateMode.WideClientDefault;
+
+    private static JsonObject? ParseObject(string text, DocumentGateMode mode, out string fault)
+    {
+        // these rules compare documents and never read a lone surrogate as text, so one is refused here too
+        var refusal = DocumentGate.Check(text, DocumentGate.DEFAULT_MAX_DEPTH, mode);
+        if (refusal is not null)
+        {
+            fault = refusal;
+            return null;
+        }
+
+        var node = JsonNode.Parse(
+            text,
+            nodeOptions: null,
+            new JsonDocumentOptions
+            {
+                AllowDuplicateProperties = false,
+                MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
+            }
+        );
+        fault = node is null ? "the document is null" : "the document is not a JSON object";
+        return node as JsonObject;
+    }
+
+    private static Finding NotAnObject(string subject, string fault, string rule) =>
+        new("schema", string.Empty, $"{subject} is not a JSON object: {fault} ({rule})");
+
+    private static IReadOnlyList<Finding> Sorted(List<Finding> findings) =>
+        [
+            .. findings
+                .OrderBy(f => f.Path, StringComparer.Ordinal)
+                .ThenBy(f => f.Code, StringComparer.Ordinal)
+                .ThenBy(f => f.Message, StringComparer.Ordinal),
+        ];
 
     private static IEnumerable<string> ComposedPaths(JsonObject service)
     {
-        var servicePattern = (string?)service["pattern"];
+        var servicePattern = StringOf(service["pattern"]);
         if (service["operations"] is JsonArray operations)
         {
             foreach (var operation in operations)
             {
                 if (operation is JsonObject op)
                 {
-                    yield return Join(servicePattern, (string?)op["pattern"]);
+                    yield return Join(servicePattern, StringOf(op["pattern"]));
                 }
             }
         }
@@ -415,7 +483,7 @@ public static class MergedDocumentRules
                     continue;
                 }
 
-                var hubPattern = Join(servicePattern, (string?)h["pattern"]);
+                var hubPattern = Join(servicePattern, StringOf(h["pattern"]));
                 if (h["operations"] is not JsonArray hops)
                 {
                     continue;
@@ -425,7 +493,7 @@ public static class MergedDocumentRules
                 {
                     if (operation is JsonObject op)
                     {
-                        yield return Join(hubPattern, (string?)op["pattern"]);
+                        yield return Join(hubPattern, StringOf(op["pattern"]));
                     }
                 }
             }
@@ -526,7 +594,7 @@ public static class MergedDocumentRules
 
         foreach (var entry in array)
         {
-            if (entry is JsonObject obj && (string?)obj["name"] is { } name)
+            if (entry is JsonObject obj && StringOf(obj["name"]) is { } name)
             {
                 map.TryAdd(name, obj);
             }
@@ -545,7 +613,7 @@ public static class MergedDocumentRules
 
         foreach (var entry in array)
         {
-            if (entry is JsonObject obj && (string?)obj[key] is { } id)
+            if (entry is JsonObject obj && StringOf(obj[key]) is { } id)
             {
                 map.TryAdd(id, obj);
             }

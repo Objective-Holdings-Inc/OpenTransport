@@ -24,7 +24,7 @@ internal sealed class ValidationTests
         Path.Combine(Root, "spec", "catalog.schema.json")
     );
 
-    private const string MinimalOpenApi = """
+    private const string MINIMAL_OPEN_API = """
         {
           "openapi": "3.2.0",
           "info": { "title": "Ping", "version": "1.0.0" },
@@ -118,10 +118,10 @@ internal sealed class ValidationTests
     [Test]
     public async Task SpecValidatorDetectsOpenApi32()
     {
-        await Assert.That(SpecValidator.Detect(MinimalOpenApi)).IsEqualTo(DocumentKind.OpenApi32);
+        await Assert.That(SpecValidator.Detect(MINIMAL_OPEN_API)).IsEqualTo(DocumentKind.OpenApi32);
         var result = new SpecValidator(
             new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(MinimalOpenApi);
+        ).Validate(MINIMAL_OPEN_API);
         await Assert.That(result.Kind).IsEqualTo(DocumentKind.OpenApi32);
         await Assert.That(result.IsValid).IsTrue();
     }
@@ -239,6 +239,216 @@ internal sealed class ValidationTests
             .IsEqualTo("OT-CAT-100");
     }
 
+    private const string MINIMAL_CATALOG =
+        """{"format":"1.0","info":{"title":"A","version":"1.0"},"types":[],"services":[]}""";
+
+    [Test]
+    [Arguments("""{"format":"1.0","info":""")]
+    [Arguments("[]")]
+    [Arguments("null")]
+    [Arguments("")]
+    [Arguments("""{"format":"1.0","format":"1.0"}""")]
+    [Arguments("""{"\ud800":1}""")]
+    public async Task CatalogMergeRefusesAFragmentThatIsNotAJsonObjectWithAFinding(string fragment)
+    {
+        var findings = MergedDocumentRules.CheckCatalogMerge([MINIMAL_CATALOG, fragment]);
+
+        await Assert.That(findings.Count).IsEqualTo(1);
+        await Assert.That(findings[0].Code).IsEqualTo("schema");
+        await Assert.That(findings[0].Message).Contains("fragment 1");
+        await Assert.That(findings[0].RuleId).IsEqualTo("OT-CAT-090");
+    }
+
+    [Test]
+    public async Task CatalogMergeRefusesFragmentsWithWronglyTypedFieldsWithoutThrowing()
+    {
+        var findings = MergedDocumentRules.CheckCatalogMerge([
+            """{"format":1,"types":{"name":"x"},"services":[{"id":5}]}""",
+            """{"format":"1.0","types":[{"name":7}],"services":{"id":"s"}}""",
+        ]);
+
+        await Assert.That(findings.Any(f => f.Code == "merge-format")).IsTrue();
+    }
+
+    [Test]
+    [Arguments("""{"info":{"version":"1.0"},"types":""", MINIMAL_CATALOG, "previous")]
+    [Arguments(MINIMAL_CATALOG, """{"info":{"version":""", "current")]
+    [Arguments("[]", MINIMAL_CATALOG, "previous")]
+    public async Task CatalogDriftRefusesADocumentThatIsNotAJsonObjectWithAFinding(
+        string previous,
+        string current,
+        string which
+    )
+    {
+        var findings = MergedDocumentRules.CheckCatalogDrift(previous, current);
+
+        await Assert.That(findings.Count).IsEqualTo(1);
+        await Assert.That(findings[0].Code).IsEqualTo("schema");
+        await Assert.That(findings[0].Message).Contains(which);
+        await Assert.That(findings[0].RuleId).IsEqualTo("OT-CAT-100");
+    }
+
+    [Test]
+    public async Task CatalogDriftToleratesWronglyTypedFieldsWithoutThrowing()
+    {
+        var findings = MergedDocumentRules.CheckCatalogDrift(
+            """{"info":[],"types":[{"name":3}],"services":[{"id":4}]}""",
+            """{"info":{"version":2},"types":{},"services":5}"""
+        );
+
+        await Assert.That(findings.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task MergedOpenApiToleratesAWronglyTypedRefAndTitleWithoutThrowing()
+    {
+        var json = """
+            {
+              "openapi": "3.2.0",
+              "info": { "title": "Merged", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "A": { "title": 5, "$ref": 6 }
+                }
+              }
+            }
+            """;
+
+        var findings = MergedDocumentRules.CheckMergedOpenApi(json);
+
+        await Assert.That(findings.Any(f => f.Code == "unresolved-ref")).IsFalse();
+    }
+
+    [Test]
+    [Arguments("null")]
+    [Arguments("[]")]
+    [Arguments("""{"a":1,"a":2}""")]
+    [Arguments("""{"openapi":"3.2.0","components":{"schemas":{"A":{"x":1,"x":2}}}}""")]
+    public async Task MergedOpenApiRefusesAnUnparsableDocumentWithAFindingOnEveryEntryPoint(
+        string text
+    )
+    {
+        var direct = MergedDocumentRules.CheckMergedOpenApi(text);
+        var merged = new SpecValidator(
+            new ValidationOptions { Kind = DocumentKind.Merged, IncludeLineColumn = false }
+        ).Validate(text);
+
+        await Assert.That(direct.Count).IsEqualTo(1);
+        await Assert.That(direct[0].Code).IsEqualTo("schema");
+        await Assert.That(direct[0].RuleId).IsEqualTo("OT-OAS-001");
+        await Assert.That(merged.IsValid).IsFalse();
+    }
+
+    [Test]
+    [Arguments("""{"openapi":5,"info":{"title":"x","version":"1"},"paths":{}}""")]
+    [Arguments(
+        """{"openapi":"3.2.0","info":{"title":"x","version":"1"},"paths":{"/a":{"get":{"operationId":5,"responses":{"200":{"description":"ok"}}}}}}"""
+    )]
+    [Arguments(
+        """{"openapi":"3.2.0","info":{"title":"x","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"$ref":5}}}}}}"""
+    )]
+    [Arguments(
+        """{"openapi":"3.2.0","info":{"title":"x","version":"1"},"paths":{"/a/{id}":{"get":{"parameters":[{"in":5,"name":"id"},{"in":"path","name":6}],"responses":{"200":{"description":"ok"}}}}}}"""
+    )]
+    public async Task AWronglyTypedOpenApiFieldIsAFindingOnEveryEntryPointNeverAThrow(string text)
+    {
+        var plain = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(
+            text
+        );
+        var merged = new SpecValidator(
+            new ValidationOptions { Kind = DocumentKind.Merged, IncludeLineColumn = false }
+        ).Validate(text);
+
+        await Assert.That(plain.IsValid).IsFalse();
+        await Assert.That(merged.IsValid).IsFalse();
+    }
+
+    [Test]
+    [Arguments("{\"\\ud800\":1}")]
+    public async Task ADocumentWithAnUnpairedSurrogateKeyIsAFindingNotAThrow(string text)
+    {
+        var result = new SpecValidator().Validate(text);
+
+        await Assert.That(result.IsValid).IsFalse();
+    }
+
+    [Test]
+    public async Task AMergedKindCatalogIsCheckedWithTheCatalogRules()
+    {
+        // the output of a catalog merge is a catalog; OT-CAT-090 compares fragments, so it has its own entry point
+        var validator = new SpecValidator(
+            new ValidationOptions { Kind = DocumentKind.Merged, IncludeLineColumn = false }
+        );
+        var broken = MINIMAL_CATALOG.Replace(
+            "\"types\":[]",
+            "\"types\":[{\"name\":\"Note\"}]",
+            StringComparison.Ordinal
+        );
+
+        await Assert.That(validator.Validate(MINIMAL_CATALOG).IsValid).IsTrue();
+        await Assert.That(validator.Validate(broken).IsValid).IsFalse();
+    }
+
+    [Test]
+    public async Task AWarningDoesNotFailIsValidAndAnErrorDoes()
+    {
+        var warning = new Finding("advice", "/info", "consider a longer title")
+        {
+            Severity = FindingSeverity.Warning,
+        };
+        var error = new Finding("schema", string.Empty, "broken");
+
+        await Assert.That(new ValidationResult(DocumentKind.Catalog, [warning]).IsValid).IsTrue();
+        await Assert
+            .That(new ValidationResult(DocumentKind.Catalog, [warning, error]).IsValid)
+            .IsFalse();
+        await Assert.That(new ValidationResult(DocumentKind.Catalog, []).IsValid).IsTrue();
+    }
+
+    [Test]
+    public async Task TwoComponentsWithTheSameMembersInADifferentOrderAreTheSameShape()
+    {
+        var json = """
+            {
+              "openapi": "3.2.0",
+              "info": { "title": "Merged", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "Note": {
+                    "title": "Note",
+                    "type": "object",
+                    "properties": { "id": { "type": "string" }, "text": { "type": "string" } }
+                  },
+                  "Note2": {
+                    "title": "Note",
+                    "properties": { "text": { "type": "string" }, "id": { "type": "string" } },
+                    "type": "object"
+                  }
+                }
+              }
+            }
+            """;
+
+        var findings = MergedDocumentRules.CheckMergedOpenApi(json);
+
+        await Assert.That(findings.Any(f => f.Code == "duplicate-dto-shape")).IsFalse();
+    }
+
+    [Test]
+    public async Task ASizeLimitOfIntMaxValueDoesNotOverflowTheBoundedStreamRead()
+    {
+        var bytes = Encoding.UTF8.GetBytes(Rich);
+        using var stream = new MemoryStream(bytes);
+
+        var result = new SpecValidator(
+            new ValidationOptions { MaxDocumentBytes = int.MaxValue }
+        ).Validate(stream);
+
+        await Assert.That(result.IsValid).IsTrue();
+    }
+
     [Test]
     public async Task ASizeLimitRefusesADocumentThatExceedsIt()
     {
@@ -276,7 +486,7 @@ internal sealed class ValidationTests
     [Test]
     public async Task JsonSchemaNetEvaluatesThePackedOpenApiSchema()
     {
-        var findings = new OpenApiValidator().Check(MinimalOpenApi);
+        var findings = new OpenApiValidator().Check(MINIMAL_OPEN_API);
         await Assert
             .That(string.Join("\n", findings.Select(f => f.ToString())))
             .IsEqualTo(string.Empty);

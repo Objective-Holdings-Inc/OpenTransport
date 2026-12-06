@@ -59,7 +59,7 @@ static int CheckFile(string[] args)
     var checker = schemaPath is null
         ? new CatalogChecker()
         : new CatalogChecker(File.ReadAllText(schemaPath));
-    var findings = checker.Check(File.ReadAllText(path));
+    var findings = checker.Check(File.ReadAllBytes(path));
     if (args.Contains("--summary"))
     {
         foreach (

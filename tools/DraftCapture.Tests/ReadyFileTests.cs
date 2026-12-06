@@ -11,8 +11,10 @@ namespace DraftCapture.Tests;
 internal sealed class ReadyFileTests
 {
     [Test]
-    public async Task TheReadyFileAppearsWholeAndLeavesNoPendingFileBehind()
+    public async Task TheReadyFileHoldsTheBoundPortsAndNoPendingFileRemains()
     {
+        // This checks the file after the write finished. That the file appears whole (renamed into place, never
+        // half written) cannot be proven by a test: a reader would have to land inside the rename.
         var directory = Directory.CreateTempSubdirectory("ot-draftcapture-");
         try
         {

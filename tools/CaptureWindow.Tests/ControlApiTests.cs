@@ -26,13 +26,13 @@ internal sealed class ControlApiTests
             OutDirectory = Environment.CurrentDirectory,
         };
 
-    private static WebApplication Build(IReadOnlyList<RunState> runs) =>
+    private static WebApplication Build(IReadOnlyList<RunState> runs, Lock? gate = null) =>
         ControlApi.Build(
             LoopbackOptions(),
             runs,
             "unused certificate text",
             new CertificateHash("00", "AA=="),
-            new Lock()
+            gate ?? new Lock()
         );
 
     private static async Task<JsonElement> GetAsync(HttpClient client, Uri address, string path)
@@ -92,7 +92,8 @@ internal sealed class ControlApiTests
     public async Task ARunReportsThePortsItsServerBoundOnceItIsReady()
     {
         var run = new RunState("a", "rust", _profile);
-        var app = Build([run]);
+        var gate = new Lock();
+        var app = Build([run], gate);
         await app.StartAsync().ConfigureAwait(false);
         try
         {
@@ -110,8 +111,11 @@ internal sealed class ControlApiTests
             var waiting = await GetAsync(client, address, "/current").ConfigureAwait(false);
             await Assert.That(waiting.GetProperty("state").GetString()).IsEqualTo("waiting");
 
-            run.Ports = new RunPorts(Quic: 50321, Page: 50322);
-            run.State = RunStateKind.Ready;
+            lock (gate)
+            {
+                run.Ports = new RunPorts(Quic: 50321, Page: 50322);
+                run.State = RunStateKind.Ready;
+            }
 
             var after = await GetAsync(client, address, "/window").ConfigureAwait(false);
             await Assert

@@ -17,9 +17,10 @@ internal static class MemberOrder
     /// class declares, root first. Returns each member as (level, index in its level), ascending by the key
     /// (level, members with an order first, order, name bytes).
     /// </summary>
-    public static IReadOnlyList<(int Level, int Index)> Rank(
-        IReadOnlyList<IReadOnlyList<(string Name, int? Order)>> levels
-    ) =>
+    public static IReadOnlyList<(int Level, int Index)> Rank<TOrder>(
+        IReadOnlyList<IReadOnlyList<(string Name, TOrder? Order)>> levels
+    )
+        where TOrder : struct =>
         [
             .. levels
                 .SelectMany(
@@ -27,8 +28,8 @@ internal static class MemberOrder
                         members.Select((m, index) => (Level: level, Index: index, Member: m))
                 )
                 .OrderBy(x => x.Level)
-                .ThenBy(x => x.Member.Order is null ? 1 : 0)
-                .ThenBy(x => x.Member.Order ?? 0)
+                .ThenBy(x => x.Member.Order.HasValue ? 0 : 1)
+                .ThenBy(x => x.Member.Order.GetValueOrDefault())
                 .ThenBy(x => x.Member.Name, Comparer<string>.Create(CompareBytes))
                 .Select(x => (x.Level, x.Index)),
         ];

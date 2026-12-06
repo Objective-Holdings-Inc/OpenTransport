@@ -105,6 +105,9 @@ using var certificate = options.CertificatePath is not null
     : TestCertificate.Create(TimeProvider.System, options.SubjectAlternativeNames);
 Directory.CreateDirectory(options.OutDirectory);
 
+// a reader that looks for the ready file before this run wrote it must not find an earlier run's ports
+File.Delete(options.ReadyFile);
+
 var captureServer = new CaptureServer(
     options,
     certificate,
@@ -132,7 +135,7 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     )
 );
 var app = builder.Build();
-app.MapGet("/", () => Results.Content(CapturePage.Html, "text/html"));
+app.MapGet("/", () => Results.Content(CapturePage.HTML, "text/html"));
 app.MapPost(
     "/report",
     async (HttpRequest request) =>

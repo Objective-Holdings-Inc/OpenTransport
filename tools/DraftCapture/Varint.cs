@@ -6,12 +6,12 @@ namespace DraftCapture;
 /// <summary>QUIC variable-length integers (RFC 9000 section 16), also used for HTTP/3 frames and settings.</summary>
 internal static class Varint
 {
-    public const long MaxValue = (1L << 62) - 1;
+    public const long MAX_VALUE = (1L << 62) - 1;
 
     public static int GetLength(long value) =>
         value switch
         {
-            < 0 or > MaxValue => throw new ArgumentOutOfRangeException(nameof(value)),
+            < 0 or > MAX_VALUE => throw new ArgumentOutOfRangeException(nameof(value)),
             <= 63 => 1,
             <= 16_383 => 2,
             <= 1_073_741_823 => 4,

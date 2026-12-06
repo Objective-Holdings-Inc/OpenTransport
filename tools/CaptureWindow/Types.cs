@@ -25,15 +25,37 @@ internal sealed record ProfileSpec(string Name, string Argument, string Value);
 /// <summary>The ports one DraftCapture run bound, as it wrote them to its ready file.</summary>
 internal readonly record struct RunPorts(int Quic, int Page)
 {
-    /// <summary>Reads both ports; a ready file that lacks one is a fault, never a zero.</summary>
-    public static RunPorts Read(string readyFile)
+    /// <summary>
+    /// Reads both ports. A ready file that is not JSON, or lacks a port, or holds a port that is not a number, is a
+    /// fault with its reason, never a zero.
+    /// </summary>
+    public static bool TryRead(string readyFile, out RunPorts ports, out string fault)
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(readyFile));
-        var root = document.RootElement;
-        return new RunPorts(
-            root.GetProperty("quicPort").GetInt32(),
-            root.GetProperty("httpPort").GetInt32()
-        );
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(readyFile));
+            var root = document.RootElement;
+            ports = new RunPorts(
+                root.GetProperty("quicPort").GetInt32(),
+                root.GetProperty("httpPort").GetInt32()
+            );
+            fault = string.Empty;
+            return true;
+        }
+        catch (Exception e)
+            when (e
+                    is JsonException
+                        or KeyNotFoundException
+                        or InvalidOperationException
+                        or FormatException
+                        or IOException
+                        or UnauthorizedAccessException
+            )
+        {
+            ports = default;
+            fault = e.Message;
+            return false;
+        }
     }
 }
 
@@ -245,7 +267,13 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
                 return;
             }
 
-            var ports = RunPorts.Read(readyFile);
+            if (!RunPorts.TryRead(readyFile, out var ports, out var fault))
+            {
+                Console.WriteLine($"failed {run.Label}: the ready file cannot be read: {fault}");
+                SetState(gate, RunStateKind.Failed);
+                return;
+            }
+
             lock (gate)
             {
                 run.Ports = ports;

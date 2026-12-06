@@ -57,7 +57,7 @@ internal static class SpecFileValidator
                 continue;
             }
 
-            var result = new SpecValidator().Validate(File.ReadAllText(full));
+            var result = new SpecValidator().Validate(File.ReadAllBytes(full));
             foreach (var finding in result.Findings)
             {
                 results.Add((item, finding));

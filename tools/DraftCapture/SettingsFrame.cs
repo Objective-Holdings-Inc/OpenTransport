@@ -66,8 +66,8 @@ internal static class SettingsFrame
     public static byte[] BuildControlStreamPreamble(IEnumerable<Setting> settings)
     {
         var bytes = new List<byte>();
-        Varint.Write(bytes, Http3.ControlStreamType);
-        bytes.AddRange(BuildFrame(Http3.SettingsFrame, BuildPayload(settings)));
+        Varint.Write(bytes, Http3.CONTROL_STREAM_TYPE);
+        bytes.AddRange(BuildFrame(Http3.SETTINGS_FRAME, BuildPayload(settings)));
         return [.. bytes];
     }
 

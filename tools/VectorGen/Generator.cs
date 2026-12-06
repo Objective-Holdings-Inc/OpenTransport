@@ -9,9 +9,9 @@ namespace VectorGen;
 /// <summary>Builds every vector file, runs the cross-checks and renders the files.</summary>
 internal static class Generator
 {
-    private const string CountsStart = "<!-- vector-counts:start -->";
-    private const string CountsEnd = "<!-- vector-counts:end -->";
-    private const string FixtureHolds =
+    private const string COUNTS_START = "<!-- vector-counts:start -->";
+    private const string COUNTS_END = "<!-- vector-counts:end -->";
+    private const string FIXTURE_HOLDS =
         "the fixture catalog the objects vectors use (types, orders, positions, enums, union cases)";
 
     public static readonly string[] FileNames =
@@ -183,8 +183,8 @@ internal static class Generator
     )
     {
         var text = File.ReadAllText(Path.Combine(root, "vectors", "README.md"));
-        var start = text.IndexOf(CountsStart, StringComparison.Ordinal);
-        var end = text.IndexOf(CountsEnd, StringComparison.Ordinal);
+        var start = text.IndexOf(COUNTS_START, StringComparison.Ordinal);
+        var end = text.IndexOf(COUNTS_END, StringComparison.Ordinal);
         if (start < 0 || end < start)
         {
             return null;
@@ -198,7 +198,7 @@ internal static class Generator
             lines.Add($"| `{name}` | {(string)file["holds"]!} | {files[name].Count} |");
         }
 
-        lines.Add($"| `fixture.opentransport.json` | {FixtureHolds} | n/a |");
+        lines.Add($"| `fixture.opentransport.json` | {FIXTURE_HOLDS} | n/a |");
         var diagnostics = manifest["diagnostics"]!.AsArray().Select(d => d!.AsObject()).Single();
         var count = JsonNode.Parse(diagnosticsText)!["cases"]!.AsArray().Count;
         lines.Add(
@@ -208,7 +208,7 @@ internal static class Generator
         lines.Add(
             $"| `{(string)session["file"]!}` | {(string)session["holds"]!} | {sessionCount} |"
         );
-        return text[..(start + CountsStart.Length)]
+        return text[..(start + COUNTS_START.Length)]
             + "\n"
             + string.Join('\n', lines)
             + "\n"

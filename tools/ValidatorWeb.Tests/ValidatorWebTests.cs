@@ -26,7 +26,7 @@ internal sealed class ValidatorWebTests
             );
         }
 
-        await using var site = StaticSite.Start(Site);
+        await using var site = await StaticSite.StartAsync(Site);
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }
@@ -74,45 +74,230 @@ internal sealed class ValidatorWebTests
     [Test]
     public async Task AnOversizeDocumentIsRefusedFromPasteAndFromUrl()
     {
-        const int cap = 16 * 1024 * 1024;
-        var oversize = Path.Combine(Site, "samples", "oversize.json");
-        await File.WriteAllTextAsync(oversize, "{\"pad\":\"" + new string('a', cap) + "\"}");
-        try
+        await using var oversize = await OversizeSample.CreateAsync(Site);
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + oversize.Name);
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#error");
+        await Assert
+            .That(await page.Locator("#error").InnerTextAsync())
+            .Contains(OversizeSample.CAP.ToString(CultureInfo.InvariantCulture));
+
+        await page.Locator("#document")
+            .EvaluateAsync(
+                "(el, n) => { el.value = 'a'.repeat(n + 1); el.dispatchEvent(new Event('input', { bubbles: true })); }",
+                OversizeSample.CAP
+            );
+        await page.Locator("#validate").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='false']");
+        await Assert
+            .That(await page.Locator(".finding[data-code='schema']").InnerTextAsync())
+            .Contains("the limit is " + OversizeSample.CAP.ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Test]
+    public async Task AnOversizeUrlWithNoContentLengthIsRefusedByTheBoundedRead()
+    {
+        await using var oversize = await OversizeSample.CreateAsync(Site);
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+        IResponse? chunked = null;
+        page.Response += (_, response) =>
         {
-            await using var site = StaticSite.Start(Site);
-            using var playwright = await Playwright.CreateAsync();
-            await using var browser = await playwright.Chromium.LaunchAsync(
-                new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }
-            );
-            var page = await browser.NewPageAsync();
-            page.SetDefaultTimeout(120_000);
-            await page.GotoAsync(
-                site.Origin + "/",
-                new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded }
-            );
-            await page.WaitForSelectorAsync("#validate");
+            if (
+                response.Url.EndsWith("/chunked/samples/" + oversize.Name, StringComparison.Ordinal)
+            )
+            {
+                chunked = response;
+            }
+        };
 
-            await page.Locator("#url").FillAsync(site.Origin + "/samples/oversize.json");
-            await page.Locator("#load-url").ClickAsync();
-            await page.WaitForSelectorAsync("#error");
-            await Assert
-                .That(await page.Locator("#error").InnerTextAsync())
-                .Contains(cap.ToString(CultureInfo.InvariantCulture));
+        await page.Locator("#url").FillAsync(site.Origin + "/chunked/samples/" + oversize.Name);
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#error");
 
-            await page.Locator("#document")
-                .EvaluateAsync(
-                    "(el, n) => { el.value = 'a'.repeat(n + 1); el.dispatchEvent(new Event('input', { bubbles: true })); }",
-                    cap
-                );
-            await page.Locator("#validate").ClickAsync();
-            await page.WaitForSelectorAsync("#status[data-valid='false']");
-            await Assert
-                .That(await page.Locator(".finding[data-code='schema']").InnerTextAsync())
-                .Contains("the limit is " + cap.ToString(CultureInfo.InvariantCulture));
+        await Assert
+            .That(await page.Locator("#error").InnerTextAsync())
+            .Contains(OversizeSample.CAP.ToString(CultureInfo.InvariantCulture));
+        await Assert.That(chunked).IsNotNull();
+        var headers = await chunked!.AllHeadersAsync();
+        await Assert.That(headers.ContainsKey("content-length")).IsFalse();
+        await Assert.That(headers["transfer-encoding"]).IsEqualTo("chunked");
+    }
+
+    [Test]
+    public async Task ASizeRefusalFromUrlOrFileClearsThePreviousValidResult()
+    {
+        await using var oversize = await OversizeSample.CreateAsync(Site);
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json");
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='true']");
+
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + oversize.Name);
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#error");
+        await Assert.That(await page.Locator("#status").CountAsync()).IsEqualTo(0);
+        await Assert.That(await page.Locator("#download").CountAsync()).IsEqualTo(0);
+
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json");
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='true']");
+
+        await page.Locator("#file")
+            .SetInputFilesAsync(
+                new FilePayload
+                {
+                    Name = "big.json",
+                    MimeType = "application/json",
+                    Buffer = new byte[OversizeSample.CAP + 1],
+                }
+            );
+        await page.WaitForSelectorAsync("#error");
+        await Assert.That(await page.Locator("#status").CountAsync()).IsEqualTo(0);
+        await Assert.That(await page.Locator("#download").CountAsync()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task AnEmptyUrlRefusalClearsThePreviousValidResult()
+    {
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json");
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='true']");
+
+        await page.Locator("#url").FillAsync(string.Empty);
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#error");
+
+        await Assert.That(await page.Locator("#error").InnerTextAsync()).IsEqualTo("enter a URL");
+        await Assert.That(await page.Locator("#status").CountAsync()).IsEqualTo(0);
+        await Assert.That(await page.Locator("#download").CountAsync()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ALoneSurrogateInTheTextBoxIsAFindingAndTheOldResultIsNotLeftBesideIt()
+    {
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json");
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='true']");
+
+        // an assignment keeps the lone surrogate; the input event tells the page the text changed
+        await page.Locator("#document")
+            .EvaluateAsync(
+                "el => { el.value = '{\"a\":\"' + String.fromCharCode(0xD800) + '\"}'; el.dispatchEvent(new Event('input', { bubbles: true })); }"
+            );
+        await page.WaitForSelectorAsync(
+            "#status",
+            new PageWaitForSelectorOptions { State = WaitForSelectorState.Detached }
+        );
+        await page.Locator("#validate").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='false']");
+
+        await Assert
+            .That(await page.Locator(".finding[data-code='schema']").InnerTextAsync())
+            .Contains("unpaired surrogate");
+    }
+
+    [Test]
+    public async Task AUrlThatServesBytesThatAreNotUtf8IsAFindingNotAReplacedText()
+    {
+        await using var bad = await OversizeSample.CreateBytesAsync(
+            Site,
+            [.. "{\"a\":\""u8, 0xED, 0xA0, 0x80, .. "\"}"u8]
+        );
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + bad.Name);
+        await page.Locator("#load-url").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='false']");
+
+        await Assert
+            .That(await page.Locator(".finding[data-code='schema']").CountAsync())
+            .IsEqualTo(1);
+
+        // the box now holds a decoded copy (the bad bytes shown as U+FFFD); Validate must still judge the bytes
+        await page.Locator("#validate").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='false']");
+        await Assert
+            .That(await page.Locator(".finding[data-code='schema']").CountAsync())
+            .IsEqualTo(1);
+    }
+
+    private static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
+        playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }
+        );
+
+    private static async Task<IPage> OpenValidatorAsync(IBrowser browser, StaticSite site)
+    {
+        var page = await browser.NewPageAsync();
+        page.SetDefaultTimeout(120_000);
+        await page.GotoAsync(
+            site.Origin + "/",
+            new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded }
+        );
+        await page.WaitForSelectorAsync("#validate");
+        return page;
+    }
+
+    /// <summary>A published sample one byte over the 16 MiB cap, removed again on dispose.</summary>
+    private sealed class OversizeSample : IAsyncDisposable
+    {
+        public const int CAP = 16 * 1024 * 1024;
+
+        private readonly string _path;
+
+        private OversizeSample(string name, string path)
+        {
+            Name = name;
+            _path = path;
         }
-        finally
+
+        /// <summary>The file name under <c>samples/</c>; unique, because the tests run in parallel.</summary>
+        public string Name { get; }
+
+        public static async Task<OversizeSample> CreateBytesAsync(string site, byte[] content)
         {
-            File.Delete(oversize);
+            var name = "bytes-" + Guid.NewGuid().ToString("N") + ".json";
+            var path = Path.Combine(site, "samples", name);
+            await File.WriteAllBytesAsync(path, content);
+            return new OversizeSample(name, path);
+        }
+
+        public static async Task<OversizeSample> CreateAsync(string site)
+        {
+            var name = "oversize-" + Guid.NewGuid().ToString("N") + ".json";
+            var path = Path.Combine(site, "samples", name);
+            await File.WriteAllTextAsync(path, "{\"pad\":\"" + new string('a', CAP) + "\"}");
+            return new OversizeSample(name, path);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            File.Delete(_path);
+            return ValueTask.CompletedTask;
         }
     }
 }

@@ -23,29 +23,23 @@ public static class SpecAssert
     {
         ArgumentNullException.ThrowIfNull(pathOrJson);
         ArgumentNullException.ThrowIfNull(options);
-        string text;
-        string label;
         if (LooksLikeDocument(pathOrJson))
         {
-            text = pathOrJson;
-            label = "document";
+            Check(new SpecValidator(options).Validate(pathOrJson), "document");
+            return;
         }
-        else
+
+        var full = Path.GetFullPath(pathOrJson);
+        if (!File.Exists(full))
         {
-            var full = Path.GetFullPath(pathOrJson);
-            if (!File.Exists(full))
-            {
-                throw new FileNotFoundException(
-                    "spec file '" + pathOrJson + "' was not found",
-                    pathOrJson
-                );
-            }
-
-            text = File.ReadAllText(full);
-            label = pathOrJson;
+            throw new FileNotFoundException(
+                "spec file '" + pathOrJson + "' was not found",
+                pathOrJson
+            );
         }
 
-        Check(text, label, options);
+        // the bytes of the file, so a file that is not valid UTF-8 is refused instead of read with replacement characters
+        Check(new SpecValidator(options).Validate(File.ReadAllBytes(full)), pathOrJson);
     }
 
     /// <summary>Validates a stream. The stream is consumed.</summary>
@@ -79,9 +73,8 @@ public static class SpecAssert
         }
     }
 
-    private static void Check(string text, string label, ValidationOptions options)
+    private static void Check(ValidationResult result, string label)
     {
-        var result = new SpecValidator(options).Validate(text);
         if (!result.IsValid)
         {
             throw new SpecValidationException(label, result.Findings);

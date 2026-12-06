@@ -72,22 +72,22 @@ public sealed partial class CatalogChecker
             ];
         }
 
-        JsonDocument document;
-        try
+        // an unpaired surrogate in a string value is the catalog's own rule (invalid-text, OT-CAT-011), not a refusal here
+        if (
+            DocumentGate.Check(catalogText, _documentOptions.MaxDepth, DocumentGateMode.Catalog) is
+            { } fault
+        )
         {
-            document = JsonDocument.Parse(catalogText, _documentOptions);
-        }
-        catch (JsonException e)
-        {
-            return [new Finding("schema", string.Empty, $"not JSON: {e.Message}")];
-        }
-        catch (InvalidOperationException e)
-        {
-            // the parser reads the member names to find a repeated one, and a name with an unpaired surrogate escape is not text
-            return [new Finding("schema", string.Empty, $"not JSON text: {e.Message}")];
+            return [new Finding("schema", string.Empty, fault)];
         }
 
-        using (document)
+        return CheckWellFormed(catalogText);
+    }
+
+    /// <summary>The checks after <see cref="DocumentGate"/> has passed the text.</summary>
+    internal IReadOnlyList<Finding> CheckWellFormed(string catalogText)
+    {
+        using (var document = JsonDocument.Parse(catalogText, _documentOptions))
         {
             var numbers = new List<Finding>();
             CheckNumbers(document.RootElement, string.Empty, numbers);
@@ -224,7 +224,15 @@ public sealed partial class CatalogChecker
             ];
         }
 
-        return Check(Encoding.UTF8.GetString(utf8));
+        if (
+            DocumentGate.Check(utf8, _documentOptions.MaxDepth, DocumentGateMode.Catalog) is
+            { } fault
+        )
+        {
+            return [new Finding("schema", string.Empty, fault)];
+        }
+
+        return CheckWellFormed(Encoding.UTF8.GetString(utf8));
     }
 
     /// <summary>The faults of a catalog document read from a stream. The stream is consumed.</summary>

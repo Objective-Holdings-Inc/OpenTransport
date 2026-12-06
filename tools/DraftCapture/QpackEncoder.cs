@@ -7,19 +7,19 @@ namespace DraftCapture;
 /// <summary>Encodes a response field section with static references and plain (non-Huffman) literals only.</summary>
 internal static class QpackEncoder
 {
-    private const int StaticStatus200 = 25;
+    private const int STATIC_STATUS200 = 25;
 
     public static byte[] EncodeResponse(int status, IEnumerable<HeaderField> extraFields)
     {
         var bytes = new List<byte> { 0x00, 0x00 };
         if (status == 200)
         {
-            WritePrefixedInteger(bytes, 0xC0, 6, StaticStatus200);
+            WritePrefixedInteger(bytes, 0xC0, 6, STATIC_STATUS200);
         }
         else
         {
             // Literal with static name reference to :status (index 25).
-            WritePrefixedInteger(bytes, 0x50, 4, StaticStatus200);
+            WritePrefixedInteger(bytes, 0x50, 4, STATIC_STATUS200);
             WriteString(
                 bytes,
                 0x00,

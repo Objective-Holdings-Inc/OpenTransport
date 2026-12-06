@@ -11,17 +11,14 @@ namespace OpenTransport.Validation;
 internal static class JsonTextLocator
 {
     /// <summary>Attaches line and column to each finding that has a mapped pointer.</summary>
-    public static IReadOnlyList<Finding> Locate(string text, IReadOnlyList<Finding> findings)
+    /// <remarks>The text has passed <see cref="DocumentGate"/> at <paramref name="maxDepth"/>, so the reader walks all of it.</remarks>
+    public static IReadOnlyList<Finding> Locate(
+        string text,
+        IReadOnlyList<Finding> findings,
+        int maxDepth = DocumentGate.DEFAULT_MAX_DEPTH
+    )
     {
-        Dictionary<string, (int Line, int Column)> map;
-        try
-        {
-            map = Map(text);
-        }
-        catch (JsonException)
-        {
-            return findings;
-        }
+        var map = Map(text, maxDepth);
 
         var located = new Finding[findings.Count];
         for (var i = 0; i < findings.Count; i++)
@@ -36,7 +33,10 @@ internal static class JsonTextLocator
     }
 
     /// <summary>Line and column of each pointer that occurs as a value or a property in the document.</summary>
-    public static Dictionary<string, (int Line, int Column)> Map(string text)
+    public static Dictionary<string, (int Line, int Column)> Map(
+        string text,
+        int maxDepth = DocumentGate.DEFAULT_MAX_DEPTH
+    )
     {
         var bytes = Encoding.UTF8.GetBytes(text);
         var lines = LineStarts(bytes);
@@ -44,7 +44,7 @@ internal static class JsonTextLocator
         {
             [string.Empty] = FromOffset(0, lines),
         };
-        var reader = new Utf8JsonReader(bytes);
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { MaxDepth = maxDepth });
         var frames = new List<Frame>();
         while (reader.Read())
         {

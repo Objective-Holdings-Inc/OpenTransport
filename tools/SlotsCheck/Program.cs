@@ -1,18 +1,23 @@
 using System;
 using System.IO;
+using System.Linq;
 using SlotsCheck;
 
 // Validates spec/slots.json, the vector files and the manifest against their schemas and checks
 // their internal consistency (see SlotChecks). Exit 0 clean, 1 findings, 2 usage.
 //   dotnet run --project tools/SlotsCheck [-- <repo root>]
-var root = args.Length > 0 ? args[0] : SpecSet.FindRoot(Directory.GetCurrentDirectory());
+//   dotnet run --project tools/SlotsCheck -- guards [<repo root>]
+//       checks that every Guard entry of DESIGN-LOCK.md resolves to an existing file or test (GuardPaths).
+var guards = args.Length > 0 && args[0] == "guards";
+var rootArgument = args.Skip(guards ? 1 : 0).FirstOrDefault();
+var root = rootArgument ?? SpecSet.FindRoot(Directory.GetCurrentDirectory());
 if (root is null || !File.Exists(Path.Combine(root, "spec", "slots.json")))
 {
     Console.Error.WriteLine("usage: SlotsCheck [<repo root>] (no spec/slots.json found)");
     return 2;
 }
 
-var findings = SlotChecks.Run(SpecSet.Load(root));
+var findings = guards ? GuardPaths.Check(root) : SlotChecks.Run(SpecSet.Load(root));
 foreach (var finding in findings)
 {
     Console.WriteLine(finding);

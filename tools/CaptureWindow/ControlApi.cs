@@ -117,7 +117,7 @@ internal static class ControlApi
                 }
             }
         );
-        app.MapGet("/safari", () => Results.Content(SafariPage.Html, "text/html"));
+        app.MapGet("/safari", () => Results.Content(SafariPage.HTML, "text/html"));
         app.MapGet("/cert.pem", () => Results.Text(certificatePem, "application/x-pem-file"));
         app.MapPost(
             "/done/{label}",

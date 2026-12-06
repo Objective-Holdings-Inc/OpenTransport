@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
@@ -10,8 +11,8 @@ internal sealed record MemberDecl(
     int Index,
     string Name,
     string Type,
-    int? Order,
-    int Position,
+    BigInteger? Order,
+    BigInteger Position,
     bool HasClientDefault,
     JsonNode? ClientDefault
 );
@@ -39,7 +40,7 @@ internal sealed record EnumDecl(
 );
 
 /// <summary>A case of a union entry.</summary>
-internal sealed record CaseDecl(int Index, string Id, string Type, int Tag);
+internal sealed record CaseDecl(int Index, string Id, string Type, BigInteger Tag);
 
 /// <summary>A union entry.</summary>
 internal sealed record UnionDecl(
@@ -139,7 +140,7 @@ internal sealed class CatalogModel
                                                 j,
                                                 (string)c!["id"]!,
                                                 (string)c["type"]!,
-                                                (int)c["tag"]!
+                                                ReadInteger(c["tag"]!)
                                             )
                                     ),
                             ],
@@ -152,6 +153,14 @@ internal sealed class CatalogModel
 
         return new CatalogModel(objects, enums, unions);
     }
+
+    /// <summary>
+    /// A number of the catalog read as it was written: the schema says integer and at least 0 and says no more, so
+    /// it may be wider than any machine integer, and a rank or a tag that is not the one the rules compute is a
+    /// finding of its own (invalid-position, invalid-tag), never a failed cast.
+    /// </summary>
+    private static BigInteger ReadInteger(JsonNode node) =>
+        BigInteger.Parse(node.ToJsonString(), CultureInfo.InvariantCulture);
 
     private static List<MemberDecl> ReadMembers(JsonObject entry)
     {
@@ -171,8 +180,8 @@ internal sealed class CatalogModel
                     j,
                     (string)member["name"]!,
                     (string)member["type"]!,
-                    (int?)member["order"],
-                    (int)member["position"]!,
+                    member["order"] is { } order ? ReadInteger(order) : null,
+                    ReadInteger(member["position"]!),
                     marked,
                     marked ? member["clientDefault"] : null
                 )

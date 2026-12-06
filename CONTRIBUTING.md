@@ -8,5 +8,15 @@
 4. Public API changes update `PublicAPI.Unshipped.txt` in the same change.
 5. Behaviour that two languages must share starts as a change to the `OpenTransport` spec repo.
 6. Reviews are done by maintainers and their review agents; there is no automated review bot.
-   A change merges after CI is green and the review ledger approves it.
+   Round 1 is a full review, round 2 re-checks the fixes, after that only blockers hold a merge and
+   everything else becomes an issue. A change merges after CI is green and the review ledger
+   approves it.
 7. Licence: MIT. By contributing you agree your contribution is MIT-licensed.
+8. No commercial or community-licensed test dependencies in any Objective-Holdings repo. The gate
+   fails when any tracked project, props, targets, lock file or `#:package` directive references a
+   banned package (`FluentAssertions` and every id that starts with it). Check it locally, with no
+   secret: `dotnet Scripts/BannedTerms.cs packages` (exit 0 clean, 1 hit with `file:line`, 2 error), and
+   prove the matcher with `dotnet Scripts/BannedTerms.cs self-test`. CI runs both on every push.
+9. The banned-terms check needs the private pattern: `OT_BANNED_TERMS` is a regular expression, the
+   repository variable `BANNED_TERMS` in CI. `dotnet Scripts/BannedTerms.cs` runs the package check
+   first, then the terms, and exits 2 when the pattern is not set.

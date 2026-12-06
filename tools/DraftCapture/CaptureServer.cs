@@ -18,8 +18,8 @@ namespace DraftCapture;
 /// </summary>
 internal sealed class CaptureServer : IAsyncDisposable
 {
-    private const int MaxFramePayload = 64 * 1024;
-    private const int FirstBytesLimit = 32;
+    private const int MAX_FRAME_PAYLOAD = 64 * 1024;
+    private const int FIRST_BYTES_LIMIT = 32;
 
     private readonly CaptureOptions _options;
     private readonly TestCertificate _certificate;
@@ -83,8 +83,8 @@ internal sealed class CaptureServer : IAsyncDisposable
                         ValueTask.FromResult(
                             new QuicServerConnectionOptions
                             {
-                                DefaultStreamErrorCode = Http3.H3RequestCancelled,
-                                DefaultCloseErrorCode = Http3.H3NoError,
+                                DefaultStreamErrorCode = Http3.H3_REQUEST_CANCELLED,
+                                DefaultCloseErrorCode = Http3.H3_NO_ERROR,
                                 MaxInboundBidirectionalStreams = 100,
                                 MaxInboundUnidirectionalStreams = 100,
                                 IdleTimeout = TimeSpan.FromSeconds(20),
@@ -284,7 +284,9 @@ internal sealed class CaptureServer : IAsyncDisposable
             )
             .ConfigureAwait(false);
 
-        foreach (var type in new[] { Http3.QpackEncoderStreamType, Http3.QpackDecoderStreamType })
+        foreach (
+            var type in new[] { Http3.QPACK_ENCODER_STREAM_TYPE, Http3.QPACK_DECODER_STREAM_TYPE }
+        )
         {
             var qpack = await connection
                 .OpenOutboundStreamAsync(QuicStreamType.Unidirectional, cancellationToken)
@@ -328,7 +330,7 @@ internal sealed class CaptureServer : IAsyncDisposable
                 await HandleUniStreamAsync(first.Value, reader, record, capture, cancellationToken)
                     .ConfigureAwait(false);
             }
-            else if (first.Value == Http3.WebTransportBidiSignal)
+            else if (first.Value == Http3.WEB_TRANSPORT_BIDI_SIGNAL)
             {
                 record.Kind = "wt-bidi";
                 record.SessionId = await reader
@@ -372,20 +374,20 @@ internal sealed class CaptureServer : IAsyncDisposable
     {
         switch (streamType)
         {
-            case Http3.ControlStreamType:
+            case Http3.CONTROL_STREAM_TYPE:
                 record.Kind = "control";
                 await ReadControlStreamAsync(reader, record, capture, cancellationToken)
                     .ConfigureAwait(false);
                 break;
-            case Http3.QpackEncoderStreamType:
+            case Http3.QPACK_ENCODER_STREAM_TYPE:
                 record.Kind = "qpack-encoder";
                 await DrainAsync(reader, record, cancellationToken).ConfigureAwait(false);
                 break;
-            case Http3.QpackDecoderStreamType:
+            case Http3.QPACK_DECODER_STREAM_TYPE:
                 record.Kind = "qpack-decoder";
                 await DrainAsync(reader, record, cancellationToken).ConfigureAwait(false);
                 break;
-            case Http3.WebTransportUniStreamType:
+            case Http3.WEB_TRANSPORT_UNI_STREAM_TYPE:
                 record.Kind = "wt-uni";
                 record.SessionId = await reader
                     .ReadVarIntAsync(cancellationToken)
@@ -414,10 +416,10 @@ internal sealed class CaptureServer : IAsyncDisposable
             var length =
                 await reader.ReadVarIntAsync(cancellationToken).ConfigureAwait(false)
                 ?? throw new EndOfStreamException("Control stream frame has no length.");
-            if (length > MaxFramePayload)
+            if (length > MAX_FRAME_PAYLOAD)
             {
                 throw new InvalidDataException(
-                    $"Control frame 0x{type:x} is {length} bytes; limit {MaxFramePayload}."
+                    $"Control frame 0x{type:x} is {length} bytes; limit {MAX_FRAME_PAYLOAD}."
                 );
             }
 
@@ -425,7 +427,7 @@ internal sealed class CaptureServer : IAsyncDisposable
                 .ReadExactAsync((int)length, cancellationToken)
                 .ConfigureAwait(false);
             record.FrameTypes.Add(Hex(type));
-            if (type != Http3.SettingsFrame)
+            if (type != Http3.SETTINGS_FRAME)
             {
                 continue;
             }
@@ -473,10 +475,10 @@ internal sealed class CaptureServer : IAsyncDisposable
             var length =
                 await reader.ReadVarIntAsync(cancellationToken).ConfigureAwait(false)
                 ?? throw new EndOfStreamException("Request stream frame has no length.");
-            if (length > MaxFramePayload)
+            if (length > MAX_FRAME_PAYLOAD)
             {
                 throw new InvalidDataException(
-                    $"Frame 0x{type:x} is {length} bytes; limit {MaxFramePayload}."
+                    $"Frame 0x{type:x} is {length} bytes; limit {MAX_FRAME_PAYLOAD}."
                 );
             }
 
@@ -484,13 +486,13 @@ internal sealed class CaptureServer : IAsyncDisposable
                 .ReadExactAsync((int)length, cancellationToken)
                 .ConfigureAwait(false);
             record.FrameTypes.Add(Hex(type));
-            if (type == Http3.HeadersFrame && !sawHeaders)
+            if (type == Http3.HEADERS_FRAME && !sawHeaders)
             {
                 sawHeaders = true;
                 await AnswerRequestAsync(stream, payload, capture, cancellationToken)
                     .ConfigureAwait(false);
             }
-            else if (type == Http3.DataFrame)
+            else if (type == Http3.DATA_FRAME)
             {
                 RecordCapsules(payload, record);
             }
@@ -553,10 +555,10 @@ internal sealed class CaptureServer : IAsyncDisposable
         {
             if (
                 _options.Draft02ResponseHeader
-                && fields.Any(f => f.Name == Http3.Draft02RequestHeader)
+                && fields.Any(f => f.Name == Http3.DRAFT02_REQUEST_HEADER)
             )
             {
-                extra.Add(new HeaderField(Http3.Draft02ResponseHeader, "draft02"));
+                extra.Add(new HeaderField(Http3.DRAFT02_RESPONSE_HEADER, "draft02"));
             }
 
             var offered = fields.FirstOrDefault(f => f.Name == "wt-available-protocols");
@@ -571,7 +573,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         }
 
         var section = QpackEncoder.EncodeResponse(status, extra);
-        var frame = SettingsFrame.BuildFrame(Http3.HeadersFrame, section);
+        var frame = SettingsFrame.BuildFrame(Http3.HEADERS_FRAME, section);
         await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
         Record(
             capture,
@@ -616,7 +618,7 @@ internal sealed class CaptureServer : IAsyncDisposable
     )
     {
         var bytes = await reader
-            .ReadSomeAsync(FirstBytesLimit, cancellationToken)
+            .ReadSomeAsync(FIRST_BYTES_LIMIT, cancellationToken)
             .ConfigureAwait(false);
         record.FirstBytesHex = Convert.ToHexString(bytes).ToLowerInvariant();
         if (bytes.Length == 0)

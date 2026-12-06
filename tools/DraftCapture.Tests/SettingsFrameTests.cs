@@ -19,18 +19,18 @@ internal sealed class SettingsFrameTests
         await Assert.That(settings.Count).IsEqualTo(7);
         await Assert
             .That(settings[0])
-            .IsEqualTo(new Setting(Http3.SettingsQpackMaxTableCapacity, 65_536));
+            .IsEqualTo(new Setting(Http3.SETTINGS_QPACK_MAX_TABLE_CAPACITY, 65_536));
         await Assert
             .That(settings[1])
-            .IsEqualTo(new Setting(Http3.SettingsMaxFieldSectionSize, 16_384));
+            .IsEqualTo(new Setting(Http3.SETTINGS_MAX_FIELD_SECTION_SIZE, 16_384));
         await Assert
             .That(settings[2])
-            .IsEqualTo(new Setting(Http3.SettingsQpackBlockedStreams, 100));
-        await Assert.That(settings[3]).IsEqualTo(new Setting(Http3.SettingsH3Datagram, 1));
-        await Assert.That(settings[4]).IsEqualTo(new Setting(Http3.SettingsH3DatagramDraft, 1));
+            .IsEqualTo(new Setting(Http3.SETTINGS_QPACK_BLOCKED_STREAMS, 100));
+        await Assert.That(settings[3]).IsEqualTo(new Setting(Http3.SETTINGS_H3_DATAGRAM, 1));
+        await Assert.That(settings[4]).IsEqualTo(new Setting(Http3.SETTINGS_H3_DATAGRAM_DRAFT, 1));
         await Assert
             .That(settings[5])
-            .IsEqualTo(new Setting(Http3.SettingsEnableWebTransportDraft02, 1));
+            .IsEqualTo(new Setting(Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02, 1));
         await Assert.That(Http3.IsGrease(settings[6].Id)).IsTrue();
         await Assert.That(Http3.GetSettingName(settings[6].Id)).Contains("GREASE");
     }
@@ -43,18 +43,18 @@ internal sealed class SettingsFrameTests
         await Assert.That(settings.Count).IsEqualTo(6);
         await Assert
             .That(settings[0])
-            .IsEqualTo(new Setting(Http3.SettingsQpackMaxTableCapacity, 65_536));
+            .IsEqualTo(new Setting(Http3.SETTINGS_QPACK_MAX_TABLE_CAPACITY, 65_536));
         await Assert
             .That(settings[1])
-            .IsEqualTo(new Setting(Http3.SettingsQpackBlockedStreams, 20));
+            .IsEqualTo(new Setting(Http3.SETTINGS_QPACK_BLOCKED_STREAMS, 20));
         await Assert
             .That(settings[2])
-            .IsEqualTo(new Setting(Http3.SettingsEnableWebTransportDraft02, 1));
-        await Assert.That(settings[3]).IsEqualTo(new Setting(Http3.SettingsH3DatagramDraft, 1));
-        await Assert.That(settings[4]).IsEqualTo(new Setting(Http3.SettingsH3Datagram, 1));
+            .IsEqualTo(new Setting(Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02, 1));
+        await Assert.That(settings[3]).IsEqualTo(new Setting(Http3.SETTINGS_H3_DATAGRAM_DRAFT, 1));
+        await Assert.That(settings[4]).IsEqualTo(new Setting(Http3.SETTINGS_H3_DATAGRAM, 1));
         await Assert
             .That(settings[5])
-            .IsEqualTo(new Setting(Http3.SettingsEnableConnectProtocol, 1));
+            .IsEqualTo(new Setting(Http3.SETTINGS_ENABLE_CONNECT_PROTOCOL, 1));
     }
 
     [Test]
@@ -67,18 +67,20 @@ internal sealed class SettingsFrameTests
         await Assert.That(settings.Count).IsEqualTo(6);
         await Assert
             .That(settings[0])
-            .IsEqualTo(new Setting(Http3.SettingsEnableWebTransportDraft02, 1));
-        await Assert.That(settings[1]).IsEqualTo(new Setting(Http3.SettingsH3Datagram, 1));
+            .IsEqualTo(new Setting(Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02, 1));
+        await Assert.That(settings[1]).IsEqualTo(new Setting(Http3.SETTINGS_H3_DATAGRAM, 1));
         await Assert
             .That(settings[2])
-            .IsEqualTo(new Setting(Http3.SettingsQpackMaxTableCapacity, 0));
+            .IsEqualTo(new Setting(Http3.SETTINGS_QPACK_MAX_TABLE_CAPACITY, 0));
         await Assert
             .That(settings[3])
-            .IsEqualTo(new Setting(Http3.SettingsWebTransportMaxSessionsDraft07, 1));
+            .IsEqualTo(new Setting(Http3.SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07, 1));
         await Assert
             .That(settings[4])
-            .IsEqualTo(new Setting(Http3.SettingsEnableConnectProtocol, 1));
-        await Assert.That(settings[5]).IsEqualTo(new Setting(Http3.SettingsQpackBlockedStreams, 0));
+            .IsEqualTo(new Setting(Http3.SETTINGS_ENABLE_CONNECT_PROTOCOL, 1));
+        await Assert
+            .That(settings[5])
+            .IsEqualTo(new Setting(Http3.SETTINGS_QPACK_BLOCKED_STREAMS, 0));
     }
 
     [Test]
@@ -98,7 +100,7 @@ internal sealed class SettingsFrameTests
         var unknown = new List<Setting>
         {
             new(0x1234, 7),
-            new(Http3.SettingsH3Datagram, 1),
+            new(Http3.SETTINGS_H3_DATAGRAM, 1),
             new(0x3fff_ffff_ffff, 99),
         };
 
@@ -112,7 +114,7 @@ internal sealed class SettingsFrameTests
     public async Task BuildsAControlStreamOpeningWithTheStreamTypeFirst()
     {
         var bytes = SettingsFrame.BuildControlStreamPreamble([
-            new Setting(Http3.SettingsH3Datagram, 1),
+            new Setting(Http3.SETTINGS_H3_DATAGRAM, 1),
         ]);
 
         // stream type 0x00, frame type 0x04, length 2, id 0x33, value 1
@@ -133,7 +135,7 @@ internal sealed class SettingsFrameTests
     [Test]
     public async Task ReadsOneFrameAndReportsThePartialOne()
     {
-        var frame = SettingsFrame.BuildFrame(Http3.SettingsFrame, Convert.FromHexString("3301"));
+        var frame = SettingsFrame.BuildFrame(Http3.SETTINGS_FRAME, Convert.FromHexString("3301"));
 
         var (whole, type, payloadHex, consumed) = ReadWhole(frame);
         var partial = SettingsFrame.TryReadFrame(
@@ -144,7 +146,7 @@ internal sealed class SettingsFrameTests
         );
 
         await Assert.That(whole).IsTrue();
-        await Assert.That(type).IsEqualTo(Http3.SettingsFrame);
+        await Assert.That(type).IsEqualTo(Http3.SETTINGS_FRAME);
         await Assert.That(payloadHex).IsEqualTo("3301");
         await Assert.That(consumed).IsEqualTo(frame.Length);
         await Assert.That(partial).IsFalse();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -9,7 +10,9 @@ namespace OpenTransport.Validation;
 
 /// <summary>
 /// Classifies a JSON document as an OpenTransport catalog or an OpenAPI 3.2 document and runs the matching
-/// rules. Input is a string, UTF-8 bytes or a stream; output is a deterministic list of findings.
+/// rules. Input is a string, UTF-8 bytes or a stream; output is a deterministic list of findings. Every input
+/// first passes one strict well-formedness check (<see cref="DocumentGate"/>); a document that fails it is one
+/// <c>schema</c> finding and nothing throws.
 /// </summary>
 public sealed class SpecValidator
 {
@@ -39,44 +42,31 @@ public sealed class SpecValidator
             && Encoding.UTF8.GetByteCount(text) > _options.MaxDocumentBytes
         )
         {
-            return new ValidationResult(
-                DocumentKind.Unknown,
-                [
-                    new Finding(
-                        "schema",
-                        string.Empty,
-                        $"the document is {Encoding.UTF8.GetByteCount(text).ToString(System.Globalization.CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-                    ),
-                ]
-            );
+            return TooLarge(Encoding.UTF8.GetByteCount(text));
         }
 
-        var kind = _options.Kind == DocumentKind.Unknown ? Detect(text) : _options.Kind;
-        IReadOnlyList<Finding> findings = kind switch
-        {
-            DocumentKind.Catalog => _catalog.Check(text),
-            DocumentKind.OpenApi32 => _openApi.Check(text),
-            DocumentKind.Merged => Merge(text),
-            _ =>
-            [
-                new Finding(
-                    "unknown-document",
-                    string.Empty,
-                    "the document is not an OpenTransport catalog (format 1.x) and not OpenAPI 3.2"
-                ),
-            ],
-        };
-        if (_options.IncludeLineColumn && findings.Count > 0)
-        {
-            findings = JsonTextLocator.Locate(text, findings);
-        }
-
-        return new ValidationResult(kind, findings);
+        // an unpaired surrogate in a string value is the catalog's own rule, so this gate lets it through
+        return
+            DocumentGate.Check(text, DocumentGate.DepthOf(_options), DocumentGateMode.Catalog)
+                is { } fault
+            ? Refused(fault)
+            : ValidateWellFormed(text);
     }
 
     /// <summary>Validates UTF-8 bytes.</summary>
-    public ValidationResult Validate(ReadOnlySpan<byte> utf8) =>
-        Validate(Encoding.UTF8.GetString(utf8));
+    public ValidationResult Validate(ReadOnlySpan<byte> utf8)
+    {
+        if (_options.MaxDocumentBytes > 0 && utf8.Length > _options.MaxDocumentBytes)
+        {
+            return TooLarge(utf8.Length);
+        }
+
+        return
+            DocumentGate.Check(utf8, DocumentGate.DepthOf(_options), DocumentGateMode.Catalog)
+                is { } fault
+            ? Refused(fault)
+            : ValidateWellFormed(Encoding.UTF8.GetString(utf8));
+    }
 
     /// <summary>Validates a stream. The stream is consumed.</summary>
     public ValidationResult Validate(Stream stream)
@@ -86,7 +76,7 @@ public sealed class SpecValidator
         if (_options.MaxDocumentBytes > 0)
         {
             // read at most one byte past the limit: enough to know the document is too large
-            var chunk = new byte[Math.Min(81_920, _options.MaxDocumentBytes + 1)];
+            var chunk = new byte[(int)Math.Min(81_920, _options.MaxDocumentBytes + 1L)];
             int read;
             while (
                 (
@@ -101,15 +91,8 @@ public sealed class SpecValidator
                 buffer.Write(chunk, 0, read);
                 if (buffer.Length > _options.MaxDocumentBytes)
                 {
-                    return new ValidationResult(
-                        DocumentKind.Unknown,
-                        [
-                            new Finding(
-                                "schema",
-                                string.Empty,
-                                $"the document is more than {_options.MaxDocumentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-                            ),
-                        ]
+                    return Refused(
+                        $"the document is more than {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
                     );
                 }
             }
@@ -119,67 +102,112 @@ public sealed class SpecValidator
             stream.CopyTo(buffer);
         }
 
-        return Validate(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length));
+        return Validate(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
     }
 
     /// <summary>
     /// Classifies the document: a catalog has <c>format</c> of 1.x; OpenAPI 3.2 has <c>openapi</c> matching
     /// 3.2.x; a merged OpenAPI document is still OpenAPI 3.2 unless <see cref="ValidationOptions.Kind"/> is
-    /// <see cref="DocumentKind.Merged"/>.
+    /// <see cref="DocumentKind.Merged"/>. A text that is not well-formed JSON is <see cref="DocumentKind.Unknown"/>.
     /// </summary>
     public static DocumentKind Detect(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(
-                text,
-                new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 256 }
-            );
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException)
-        {
-            return DocumentKind.Unknown;
-        }
-
-        using (document)
-        {
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return DocumentKind.Unknown;
-            }
-
-            if (
-                document.RootElement.TryGetProperty("format", out var format)
-                && format.ValueKind == JsonValueKind.String
-                && format.GetString() is { } version
-                && version.StartsWith("1.", StringComparison.Ordinal)
-            )
-            {
-                return DocumentKind.Catalog;
-            }
-
-            if (
-                document.RootElement.TryGetProperty("openapi", out var openapi)
-                && openapi.ValueKind == JsonValueKind.String
-                && openapi.GetString() is { } spec
-                && spec.StartsWith("3.2.", StringComparison.Ordinal)
-            )
-            {
-                return DocumentKind.OpenApi32;
-            }
-
-            return DocumentKind.Unknown;
-        }
+        return
+            DocumentGate.Check(text, DocumentGate.DEFAULT_MAX_DEPTH, DocumentGateMode.Catalog)
+                is null
+            ? DetectWellFormed(text, DocumentGate.DEFAULT_MAX_DEPTH)
+            : DocumentKind.Unknown;
     }
 
-    private IReadOnlyList<Finding> Merge(string text)
+    private static ValidationResult Refused(string fault) =>
+        new(DocumentKind.Unknown, [new Finding("schema", string.Empty, fault)]);
+
+    private ValidationResult TooLarge(int bytes) =>
+        Refused(
+            $"the document is {bytes.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
+        );
+
+    private ValidationResult ValidateWellFormed(string text)
     {
-        var kind = Detect(text);
-        if (kind == DocumentKind.Catalog)
+        var depth = DocumentGate.DepthOf(_options);
+        var kind =
+            _options.Kind == DocumentKind.Unknown ? DetectWellFormed(text, depth) : _options.Kind;
+        IReadOnlyList<Finding> findings = kind switch
         {
-            return _catalog.Check(text);
+            DocumentKind.Catalog => _catalog.CheckWellFormed(text),
+            DocumentKind.OpenApi32 => _openApi.Check(text),
+            DocumentKind.Merged => Merge(text, depth),
+            _ =>
+            [
+                new Finding(
+                    "unknown-document",
+                    string.Empty,
+                    "the document is not an OpenTransport catalog (format 1.x) and not OpenAPI 3.2"
+                ),
+            ],
+        };
+        if (_options.IncludeLineColumn && findings.Count > 0)
+        {
+            findings = JsonTextLocator.Locate(text, findings, depth);
+        }
+
+        return new ValidationResult(kind, findings);
+    }
+
+    // the text has passed the gate, so it parses; a string that holds an unpaired surrogate escape is no version
+    private static DocumentKind DetectWellFormed(string text, int maxDepth)
+    {
+        using var document = JsonDocument.Parse(
+            text,
+            new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = maxDepth }
+        );
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            return DocumentKind.Unknown;
+        }
+
+        if (
+            document.RootElement.TryGetProperty("format", out var format)
+            && ReadableString(format) is { } version
+            && version.StartsWith("1.", StringComparison.Ordinal)
+        )
+        {
+            return DocumentKind.Catalog;
+        }
+
+        if (
+            document.RootElement.TryGetProperty("openapi", out var openapi)
+            && ReadableString(openapi) is { } spec
+            && spec.StartsWith("3.2.", StringComparison.Ordinal)
+        )
+        {
+            return DocumentKind.OpenApi32;
+        }
+
+        return DocumentKind.Unknown;
+    }
+
+    private static string? ReadableString(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var raw = element.GetRawText();
+        return
+            raw.Contains('\\', StringComparison.Ordinal)
+            && DocumentGate.HasUnpairedSurrogateEscape(Encoding.UTF8.GetBytes(raw))
+            ? null
+            : element.GetString();
+    }
+
+    private IReadOnlyList<Finding> Merge(string text, int depth)
+    {
+        if (DetectWellFormed(text, depth) == DocumentKind.Catalog)
+        {
+            return _catalog.CheckWellFormed(text);
         }
 
         var openApi = _openApi.Check(text);

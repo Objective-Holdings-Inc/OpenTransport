@@ -650,9 +650,7 @@ internal sealed class TypeRules
         }
 
         var template = _objects[use.Name];
-        var bindings = template
-            .Parameters.Zip(use.Args)
-            .ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+        var bindings = BindingsOf(template, use);
         foreach (var (_, expression) in TemplateExpressions(template))
         {
             CollectUses(Substitute(expression, bindings), NoParameters, reached, expanded);
@@ -761,10 +759,27 @@ internal sealed class TypeRules
     private static ObjectDecl UnionBase(UnionDecl u) =>
         new(u.Index, u.Name, null, [], true, u.Members);
 
+    /// <summary>
+    /// The arguments of a use bound to the parameters of its template. A parameter name that is repeated is
+    /// reported by the duplicate-parameter rule; the first binding of a name is the one used here.
+    /// </summary>
+    private static Dictionary<string, TypeExpr> BindingsOf(ObjectDecl template, NamedExpr use)
+    {
+        var bindings = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        foreach (var (name, argument) in template.Parameters.Zip(use.Args))
+        {
+            bindings.TryAdd(name, argument);
+        }
+
+        return bindings;
+    }
+
     private void CheckRegularGenerics()
     {
+        // a name that is declared twice is reported by the duplicate-name rule; the first declaration is the template here
         var templates = _model
             .Objects.Where(o => o.Parameters.Count > 0)
+            .DistinctBy(o => o.Name, StringComparer.Ordinal)
             .ToDictionary(o => o.Name, StringComparer.Ordinal);
         var uses = templates.Values.ToDictionary(
             t => t.Name,
@@ -846,7 +861,8 @@ internal sealed class TypeRules
         TypeExpr expression,
         string path,
         IReadOnlySet<string> parameters,
-        bool allowAbstract
+        bool allowAbstract,
+        bool insideNullable = false
     )
     {
         switch (expression)
@@ -858,8 +874,14 @@ internal sealed class TypeRules
                 Resolve(map.Value, path, parameters, allowAbstract: false);
                 break;
             case NullableExpr nullable:
-                CheckNullable(nullable, path, parameters);
-                Resolve(nullable.Inner, path, parameters, allowAbstract: false);
+                CheckNullable(nullable, path, parameters, insideNullable);
+                Resolve(
+                    nullable.Inner,
+                    path,
+                    parameters,
+                    allowAbstract: false,
+                    insideNullable: true
+                );
                 break;
             case NamedExpr named:
                 ResolveNamed(named, path, parameters, allowAbstract);
@@ -869,7 +891,12 @@ internal sealed class TypeRules
         }
     }
 
-    private void CheckNullable(NullableExpr nullable, string path, IReadOnlySet<string> parameters)
+    private void CheckNullable(
+        NullableExpr nullable,
+        string path,
+        IReadOnlySet<string> parameters,
+        bool insideNullable
+    )
     {
         if (nullable.Inner is NamedExpr { Args.Count: 0 } bare && parameters.Contains(bare.Name))
         {
@@ -884,13 +911,17 @@ internal sealed class TypeRules
 
         if (nullable.Inner is NullableExpr)
         {
-            _findings.Add(
-                new Finding(
-                    "nested-nullable",
-                    path,
-                    $"'{nullable.Text}' nests nullable: a nullable of a nullable does not exist (OT-WIRE-550)"
-                )
-            );
+            // a chain of nullables is one fault at its site, reported at the outermost level, not once per level
+            if (!insideNullable)
+            {
+                _findings.Add(
+                    new Finding(
+                        "nested-nullable",
+                        path,
+                        $"'{nullable.Text}' nests nullable: a nullable of a nullable does not exist (OT-WIRE-550)"
+                    )
+                );
+            }
         }
         else if (nullable.Inner is KindExpr { Kind: "json" })
         {
@@ -1032,9 +1063,7 @@ internal sealed class TypeRules
             return;
         }
 
-        var bindings = template
-            .Parameters.Zip(use.Args)
-            .ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+        var bindings = BindingsOf(template, use);
         var texts = template.Members.Select(m => (m.Name, m.Type)).ToList();
         if (template.Parent is not null)
         {
@@ -1294,7 +1323,7 @@ internal sealed class TypeRules
     private void CheckOwnMembers(ObjectDecl o, string path)
     {
         var names = new Dictionary<string, int>(StringComparer.Ordinal);
-        var orders = new Dictionary<int, string>();
+        var orders = new Dictionary<BigInteger, string>();
         foreach (var m in o.Members)
         {
             var memberPath = $"{path}/members/{Ordinal(m.Index)}";
@@ -1405,7 +1434,8 @@ internal sealed class TypeRules
 
         var ranked = MemberOrder.Rank([
             .. chain.Select(level =>
-                (IReadOnlyList<(string, int?)>)[.. level.Members.Select(m => (m.Name, m.Order))]
+                (IReadOnlyList<(string, BigInteger?)>)
+                    [.. level.Members.Select(m => (m.Name, m.Order))]
             ),
         ]);
         var ownLevel = chain.Count - 1;
@@ -1771,9 +1801,7 @@ internal sealed class TypeRules
                 continue;
             }
 
-            var bindings = obj
-                .Parameters.Zip(use.Args)
-                .ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+            var bindings = BindingsOf(obj, use);
             var needs = new List<NamedExpr>();
             foreach (var (member, expression) in TemplateExpressions(obj))
             {
