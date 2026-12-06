@@ -1,0 +1,1057 @@
+client-defaults.catalog.json mutation 0
+  invalid-position /types/8/members/1/position
+duplex-hub.catalog.json mutation 1
+  union-case-not-derived /types/7/cases/2/type
+minimal.catalog.json mutation 2
+  schema 
+objects.catalog.json mutation 3
+  schema 
+rich.catalog.json mutation 4
+  schema /types/36/members/1
+client-defaults.catalog.json mutation 5
+  schema 
+duplex-hub.catalog.json mutation 6
+  schema 
+minimal.catalog.json mutation 7
+  schema 
+objects.catalog.json mutation 8
+  schema 
+rich.catalog.json mutation 9
+  invalid-transports /services/0/operations/5/transports
+client-defaults.catalog.json mutation 10
+  schema 
+duplex-hub.catalog.json mutation 11
+  schema 
+minimal.catalog.json mutation 12
+  schema 
+objects.catalog.json mutation 13
+  schema /types/20/members/14
+  schema /types/4/members/0
+rich.catalog.json mutation 14
+  schema 
+client-defaults.catalog.json mutation 15
+  schema /types/8/members/0/type
+duplex-hub.catalog.json mutation 16
+  schema /types/9/members/1
+minimal.catalog.json mutation 17
+  schema 
+objects.catalog.json mutation 18
+  schema 
+rich.catalog.json mutation 19
+  invalid-transports /services/0/hubs/0/operations/0/transports
+  schema /services/0/hubs/1
+  schema /types/8/members/12
+client-defaults.catalog.json mutation 20
+  schema 
+duplex-hub.catalog.json mutation 21
+  schema 
+minimal.catalog.json mutation 22
+  schema 
+objects.catalog.json mutation 23
+  schema 
+rich.catalog.json mutation 24
+  schema /services/0/operations/7
+client-defaults.catalog.json mutation 25
+  schema 
+duplex-hub.catalog.json mutation 26
+  schema 
+minimal.catalog.json mutation 27
+  schema 
+objects.catalog.json mutation 28
+  schema 
+rich.catalog.json mutation 29
+  schema 
+client-defaults.catalog.json mutation 30
+  schema 
+duplex-hub.catalog.json mutation 31
+  schema 
+minimal.catalog.json mutation 32
+  schema 
+  schema /info/version
+  schema /info/version
+objects.catalog.json mutation 33
+  schema 
+rich.catalog.json mutation 34
+  schema /����$schema
+client-defaults.catalog.json mutation 35
+  schema 
+duplex-hub.catalog.json mutation 36
+  schema /services/0/hubs/0/security
+minimal.catalog.json mutation 37
+  schema 
+objects.catalog.json mutation 38
+  schema 
+rich.catalog.json mutation 39
+  schema /types/36/members/6
+client-defaults.catalog.json mutation 40
+  schema 
+duplex-hub.catalog.json mutation 41
+  invalid-type-name /types/7/cases/0/type
+minimal.catalog.json mutation 42
+  schema 
+objects.catalog.json mutation 43
+  schema /types/0/members/0
+  schema /types/7/members/2
+rich.catalog.json mutation 44
+  invalid-position /types/2/members/1/position
+client-defaults.catalog.json mutation 45
+  schema 
+duplex-hub.catalog.json mutation 46
+  schema 
+minimal.catalog.json mutation 47
+  schema 
+objects.catalog.json mutation 48
+  schema 
+rich.catalog.json mutation 49
+  schema /����$schema
+client-defaults.catalog.json mutation 50
+  schema 
+duplex-hub.catalog.json mutation 51
+  schema 
+minimal.catalog.json mutation 52
+  schema 
+objects.catalog.json mutation 53
+  schema 
+rich.catalog.json mutation 54
+  schema /����$schema
+client-defaults.catalog.json mutation 55
+  schema 
+duplex-hub.catalog.json mutation 56
+  schema 
+minimal.catalog.json mutation 57
+  schema 
+objects.catalog.json mutation 58
+  schema 
+rich.catalog.json mutation 59
+  schema 
+client-defaults.catalog.json mutation 60
+  schema /services/0/operations/2
+duplex-hub.catalog.json mutation 61
+  schema 
+minimal.catalog.json mutation 62
+  schema 
+objects.catalog.json mutation 63
+  invalid-type-name /types/20/name
+rich.catalog.json mutation 64
+  schema 
+client-defaults.catalog.json mutation 65
+  schema 
+duplex-hub.catalog.json mutation 66
+  schema 
+minimal.catalog.json mutation 67
+  schema 
+objects.catalog.json mutation 68
+  schema /types/14/members/1
+rich.catalog.json mutation 69
+  schema 
+client-defaults.catalog.json mutation 70
+  schema 
+duplex-hub.catalog.json mutation 71
+  schema 
+minimal.catalog.json mutation 72
+  schema 
+objects.catalog.json mutation 73
+  schema /types/20/members/6
+rich.catalog.json mutation 74
+  schema 
+client-defaults.catalog.json mutation 75
+  schema 
+duplex-hub.catalog.json mutation 76
+  schema /types/10/members/1
+  schema /types/9/members/1
+minimal.catalog.json mutation 77
+  schema 
+objects.catalog.json mutation 78
+  schema 
+rich.catalog.json mutation 79
+  schema /services/0/hubs/1/operations/0/response
+  schema /types/8/members/4/position
+client-defaults.catalog.json mutation 80
+  schema 
+duplex-hub.catalog.json mutation 81
+  schema /types/9
+minimal.catalog.json mutation 82
+  schema 
+objects.catalog.json mutation 83
+  schema 
+rich.catalog.json mutation 84
+  schema 
+client-defaults.catalog.json mutation 85
+  schema 
+duplex-hub.catalog.json mutation 86
+  schema 
+minimal.catalog.json mutation 87
+  schema /info
+objects.catalog.json mutation 88
+  schema 
+rich.catalog.json mutation 89
+  schema 
+client-defaults.catalog.json mutation 90
+  schema /services/0/hubs/0/operations/0/problems/0
+  schema /types/3/members/5
+duplex-hub.catalog.json mutation 91
+  schema 
+minimal.catalog.json mutation 92
+  schema 
+objects.catalog.json mutation 93
+  schema 
+rich.catalog.json mutation 94
+  invalid-position /types/8/members/25/position
+client-defaults.catalog.json mutation 95
+  schema 
+duplex-hub.catalog.json mutation 96
+  invalid-text /info/title
+minimal.catalog.json mutation 97
+  schema 
+objects.catalog.json mutation 98
+  schema /types/19/members/1
+  schema /types/20/members/3
+  schema /types/8
+rich.catalog.json mutation 99
+  schema 
+client-defaults.catalog.json mutation 100
+  schema 
+duplex-hub.catalog.json mutation 101
+  schema 
+minimal.catalog.json mutation 102
+  schema 
+  schema /info/title
+objects.catalog.json mutation 103
+  schema 
+rich.catalog.json mutation 104
+  invalid-text /types/11/members/0/position
+client-defaults.catalog.json mutation 105
+  schema /types/1/members/0/position
+duplex-hub.catalog.json mutation 106
+  schema 
+minimal.catalog.json mutation 107
+  schema 
+objects.catalog.json mutation 108
+  duplicate-member-name /types/19/members/2/name
+rich.catalog.json mutation 109
+  schema 
+client-defaults.catalog.json mutation 110
+  schema /types/7
+duplex-hub.catalog.json mutation 111
+  schema 
+minimal.catalog.json mutation 112
+  schema /info
+  schema /types
+objects.catalog.json mutation 113
+  schema 
+rich.catalog.json mutation 114
+  schema 
+client-defaults.catalog.json mutation 115
+  schema 
+duplex-hub.catalog.json mutation 116
+  schema 
+minimal.catalog.json mutation 117
+  schema /info
+objects.catalog.json mutation 118
+  schema 
+rich.catalog.json mutation 119
+  invalid-position /types/32/members/0/position
+client-defaults.catalog.json mutation 120
+  invalid-text /types/8/members
+duplex-hub.catalog.json mutation 121
+  schema /types/5/parent
+  schema /types/5/parent
+minimal.catalog.json mutation 122
+  schema 
+objects.catalog.json mutation 123
+  schema 
+rich.catalog.json mutation 124
+  schema /����$schema
+client-defaults.catalog.json mutation 125
+  schema 
+duplex-hub.catalog.json mutation 126
+  schema 
+minimal.catalog.json mutation 127
+  schema 
+objects.catalog.json mutation 128
+  schema 
+rich.catalog.json mutation 129
+  schema /types/27/members/5/type
+client-defaults.catalog.json mutation 130
+  schema /info
+  schema /services/0/hubs/0
+duplex-hub.catalog.json mutation 131
+  schema 
+minimal.catalog.json mutation 132
+  schema 
+objects.catalog.json mutation 133
+  schema /types/19/members/12
+rich.catalog.json mutation 134
+  schema 
+client-defaults.catalog.json mutation 135
+  schema 
+duplex-hub.catalog.json mutation 136
+  schema 
+minimal.catalog.json mutation 137
+  schema 
+objects.catalog.json mutation 138
+  duplicate-closed-use /closedUses
+rich.catalog.json mutation 139
+  schema 
+client-defaults.catalog.json mutation 140
+  schema 
+duplex-hub.catalog.json mutation 141
+  schema /types/9/members
+  schema /types/9/members
+minimal.catalog.json mutation 142
+  schema 
+objects.catalog.json mutation 143
+  schema 
+rich.catalog.json mutation 144
+  schema 
+client-defaults.catalog.json mutation 145
+  schema 
+duplex-hub.catalog.json mutation 146
+  schema /types/9
+minimal.catalog.json mutation 147
+  schema 
+objects.catalog.json mutation 148
+  schema 
+rich.catalog.json mutation 149
+  schema 
+client-defaults.catalog.json mutation 150
+  schema 
+duplex-hub.catalog.json mutation 151
+  schema /types/8/members/0
+minimal.catalog.json mutation 152
+  schema 
+  schema /info
+objects.catalog.json mutation 153
+  schema 
+rich.catalog.json mutation 154
+  invalid-transports /services/0/hubs/0/operations/0/transports
+  schema /types/34/description
+client-defaults.catalog.json mutation 155
+  schema 
+duplex-hub.catalog.json mutation 156
+  schema /types/7/cases/1
+  schema /types/8/members/2
+minimal.catalog.json mutation 157
+  schema 
+objects.catalog.json mutation 158
+  schema 
+rich.catalog.json mutation 159
+  schema /services/0/hubs/0/operations/2/problems/0
+  schema /services/0/hubs/0/operations/2/problems/0
+client-defaults.catalog.json mutation 160
+  schema /types/3/members/3
+duplex-hub.catalog.json mutation 161
+  unknown-type /types/6/cases/1/type
+minimal.catalog.json mutation 162
+  schema 
+objects.catalog.json mutation 163
+  schema 
+rich.catalog.json mutation 164
+  invalid-position /types/36/members/10/position
+client-defaults.catalog.json mutation 165
+  invalid-text /types/3/members/2/name
+duplex-hub.catalog.json mutation 166
+  schema 
+minimal.catalog.json mutation 167
+  schema /format
+  schema /info
+objects.catalog.json mutation 168
+  invalid-text /types/6/members/0/type
+rich.catalog.json mutation 169
+  schema 
+client-defaults.catalog.json mutation 170
+  schema 
+duplex-hub.catalog.json mutation 171
+  schema 
+minimal.catalog.json mutation 172
+  schema /info
+objects.catalog.json mutation 173
+  schema 
+rich.catalog.json mutation 174
+  invalid-text /types/20/name
+client-defaults.catalog.json mutation 175
+  schema 
+duplex-hub.catalog.json mutation 176
+  schema 
+minimal.catalog.json mutation 177
+  schema 
+objects.catalog.json mutation 178
+  schema 
+rich.catalog.json mutation 179
+  invalid-text /services/0/hubs/0/operations/7/pattern
+client-defaults.catalog.json mutation 180
+  schema /types/3/members/0
+duplex-hub.catalog.json mutation 181
+  schema 
+minimal.catalog.json mutation 182
+  schema 
+objects.catalog.json mutation 183
+  schema 
+rich.catalog.json mutation 184
+  schema 
+client-defaults.catalog.json mutation 185
+  client-default-not-constant /types/3/members/0/clientDefault
+duplex-hub.catalog.json mutation 186
+  schema 
+minimal.catalog.json mutation 187
+  schema 
+objects.catalog.json mutation 188
+  schema 
+rich.catalog.json mutation 189
+  schema 
+client-defaults.catalog.json mutation 190
+  schema 
+duplex-hub.catalog.json mutation 191
+  schema 
+minimal.catalog.json mutation 192
+  schema 
+objects.catalog.json mutation 193
+  schema 
+rich.catalog.json mutation 194
+  schema 
+client-defaults.catalog.json mutation 195
+  schema 
+duplex-hub.catalog.json mutation 196
+  schema 
+minimal.catalog.json mutation 197
+  schema 
+objects.catalog.json mutation 198
+  invalid-name /types/12/parameters/0
+rich.catalog.json mutation 199
+  schema 
+client-defaults.catalog.json mutation 200
+  client-default-not-request /types/3/members/0/clientDefault
+  client-default-not-request /types/3/members/1/clientDefault
+  client-default-not-request /types/3/members/2/clientDefault
+  client-default-not-request /types/3/members/3/clientDefault
+  client-default-not-request /types/3/members/4/clientDefault
+  client-default-not-request /types/3/members/5/clientDefault
+  client-default-not-request /types/3/members/6/clientDefault
+  client-default-not-request /types/3/members/7/clientDefault
+  client-default-not-request /types/3/members/8/clientDefault
+  client-default-not-request /types/3/members/9/clientDefault
+  duplicate-member-name /types/3/members/9/name
+  client-default-not-request /types/4/members/0/clientDefault
+duplex-hub.catalog.json mutation 201
+  schema 
+minimal.catalog.json mutation 202
+  schema 
+objects.catalog.json mutation 203
+  schema 
+rich.catalog.json mutation 204
+  schema /types/15/members/4
+  schema /types/27/members/2
+client-defaults.catalog.json mutation 205
+  schema 
+duplex-hub.catalog.json mutation 206
+  schema /types/3/members/1
+  schema /types/7/cases/2
+minimal.catalog.json mutation 207
+  schema 
+objects.catalog.json mutation 208
+  schema 
+rich.catalog.json mutation 209
+  schema 
+client-defaults.catalog.json mutation 210
+  schema 
+duplex-hub.catalog.json mutation 211
+  schema /services/0/hubs/0
+minimal.catalog.json mutation 212
+  schema 
+  schema /services
+objects.catalog.json mutation 213
+  duplicate-member-name /types/6/members/2/name
+rich.catalog.json mutation 214
+  schema 
+client-defaults.catalog.json mutation 215
+  schema 
+duplex-hub.catalog.json mutation 216
+  schema 
+minimal.catalog.json mutation 217
+  schema 
+objects.catalog.json mutation 218
+  schema /types/19/members/5/type
+rich.catalog.json mutation 219
+  schema /����$schema
+client-defaults.catalog.json mutation 220
+  schema 
+duplex-hub.catalog.json mutation 221
+  schema 
+minimal.catalog.json mutation 222
+  schema 
+objects.catalog.json mutation 223
+  schema 
+rich.catalog.json mutation 224
+  schema /types/36/members/1/type
+client-defaults.catalog.json mutation 225
+  schema /types/7
+duplex-hub.catalog.json mutation 226
+  schema /types/6/members/2/name
+  schema /types/7
+minimal.catalog.json mutation 227
+  schema 
+objects.catalog.json mutation 228
+  schema 
+rich.catalog.json mutation 229
+  schema /����$schema
+client-defaults.catalog.json mutation 230
+  schema 
+duplex-hub.catalog.json mutation 231
+  schema 
+minimal.catalog.json mutation 232
+  schema 
+objects.catalog.json mutation 233
+  schema 
+rich.catalog.json mutation 234
+  schema 
+client-defaults.catalog.json mutation 235
+  schema 
+duplex-hub.catalog.json mutation 236
+  invalid-text /services/0/hubs/0/operations
+minimal.catalog.json mutation 237
+  schema 
+  schema /info
+  schema /info/title
+objects.catalog.json mutation 238
+  schema /����$schema
+rich.catalog.json mutation 239
+  schema /types/30/cases/0
+  schema /types/30/cases/0
+client-defaults.catalog.json mutation 240
+  schema 
+duplex-hub.catalog.json mutation 241
+  schema 
+minimal.catalog.json mutation 242
+  schema 
+objects.catalog.json mutation 243
+  schema 
+rich.catalog.json mutation 244
+  schema 
+client-defaults.catalog.json mutation 245
+  invalid-text /services/0/operations/1/parameters
+  schema /services/0/operations/2/transports
+duplex-hub.catalog.json mutation 246
+  schema /types/9/members/0
+  schema /types/9/members/0/$ref
+minimal.catalog.json mutation 247
+  schema 
+objects.catalog.json mutation 248
+  schema /types/6/members/0
+rich.catalog.json mutation 249
+  invalid-text /types/10/members/3/type
+  invalid-text /types/12/members/0
+client-defaults.catalog.json mutation 250
+  schema 
+duplex-hub.catalog.json mutation 251
+  schema 
+minimal.catalog.json mutation 252
+  schema 
+objects.catalog.json mutation 253
+  schema 
+rich.catalog.json mutation 254
+  schema /services/0/hubs/1/operations/1/method
+  schema /services/0/hubs/1/operations/1/method
+client-defaults.catalog.json mutation 255
+  schema 
+duplex-hub.catalog.json mutation 256
+  schema 
+minimal.catalog.json mutation 257
+  schema 
+objects.catalog.json mutation 258
+  schema 
+rich.catalog.json mutation 259
+  schema 
+client-defaults.catalog.json mutation 260
+  schema 
+duplex-hub.catalog.json mutation 261
+  schema 
+minimal.catalog.json mutation 262
+  schema 
+objects.catalog.json mutation 263
+  schema 
+rich.catalog.json mutation 264
+  schema 
+client-defaults.catalog.json mutation 265
+  schema 
+duplex-hub.catalog.json mutation 266
+  schema 
+minimal.catalog.json mutation 267
+objects.catalog.json mutation 268
+  schema 
+rich.catalog.json mutation 269
+  schema 
+client-defaults.catalog.json mutation 270
+  schema 
+duplex-hub.catalog.json mutation 271
+  schema 
+minimal.catalog.json mutation 272
+  schema 
+  schema /����format
+objects.catalog.json mutation 273
+  schema 
+rich.catalog.json mutation 274
+  schema 
+client-defaults.catalog.json mutation 275
+  schema 
+duplex-hub.catalog.json mutation 276
+  schema 
+minimal.catalog.json mutation 277
+  schema 
+objects.catalog.json mutation 278
+  invalid-position /types/6/members/2/position
+rich.catalog.json mutation 279
+  schema 
+client-defaults.catalog.json mutation 280
+  schema 
+duplex-hub.catalog.json mutation 281
+  schema 
+minimal.catalog.json mutation 282
+  schema 
+  schema /info
+objects.catalog.json mutation 283
+  schema 
+rich.catalog.json mutation 284
+  schema 
+client-defaults.catalog.json mutation 285
+  schema 
+duplex-hub.catalog.json mutation 286
+  invalid-position /types/0/members/0/position
+minimal.catalog.json mutation 287
+  schema /types
+  schema /types
+objects.catalog.json mutation 288
+  schema 
+rich.catalog.json mutation 289
+  schema 
+client-defaults.catalog.json mutation 290
+  schema 
+duplex-hub.catalog.json mutation 291
+  schema /types/8/members/2
+  schema /types/9
+minimal.catalog.json mutation 292
+  schema 
+objects.catalog.json mutation 293
+  schema 
+rich.catalog.json mutation 294
+  schema 
+client-defaults.catalog.json mutation 295
+  schema 
+duplex-hub.catalog.json mutation 296
+  schema 
+minimal.catalog.json mutation 297
+  schema 
+objects.catalog.json mutation 298
+  schema 
+rich.catalog.json mutation 299
+  schema 
+client-defaults.catalog.json line feed at $.format
+  schema /format
+client-defaults.catalog.json line feed at $.types[1].name
+  invalid-type-name /types/1/name
+client-defaults.catalog.json line feed at $.types[1].cases[0].type
+  invalid-type-name /types/1/cases/0/type
+client-defaults.catalog.json line feed at $.types[2].underlying
+  schema /types/2/underlying
+client-defaults.catalog.json line feed at $.types[3].members[0].name
+  invalid-member-name /types/3/members/0/name
+client-defaults.catalog.json line feed at $.types[3].members[2].name
+  invalid-member-name /types/3/members/2/name
+client-defaults.catalog.json line feed at $.types[3].members[4].type
+  schema /types/3/members/4/type
+client-defaults.catalog.json line feed at $.types[3].members[6].type
+  schema /types/3/members/6/type
+client-defaults.catalog.json line feed at $.types[3].members[8].type
+  schema /types/3/members/8/type
+client-defaults.catalog.json line feed at $.types[5].name
+  invalid-type-name /types/5/name
+client-defaults.catalog.json line feed at $.types[6].members[0].name
+  invalid-member-name /types/6/members/0/name
+client-defaults.catalog.json line feed at $.types[7].members[0].name
+  invalid-member-name /types/7/members/0/name
+client-defaults.catalog.json line feed at $.types[8].members[0].type
+  schema /types/8/members/0/type
+client-defaults.catalog.json line feed at $.types[9].members[0].name
+  invalid-member-name /types/9/members/0/name
+client-defaults.catalog.json line feed at $.services[0].hubs[0].id
+  invalid-name /services/0/hubs/0/id
+client-defaults.catalog.json line feed at $.services[0].hubs[0].operations[0].pattern
+  invalid-pattern /services/0/hubs/0/operations/0/pattern
+client-defaults.catalog.json line feed at $.services[0].hubs[0].operations[0].parameters[0].name
+  invalid-name /services/0/hubs/0/operations/0/parameters/0/name
+client-defaults.catalog.json line feed at $.services[0].operations[0].pattern
+  invalid-pattern /services/0/operations/0/pattern
+client-defaults.catalog.json line feed at $.services[0].operations[0].response
+  schema /services/0/operations/0/response
+client-defaults.catalog.json line feed at $.services[0].operations[1].transports[0]
+  invalid-transports /services/0/operations/1/transports/0
+client-defaults.catalog.json line feed at $.services[0].operations[2].shape
+  schema /services/0/operations/2/shape
+client-defaults.catalog.json line feed at $.services[0].operations[3].name
+  invalid-name /services/0/operations/3/name
+client-defaults.catalog.json line feed at $.services[0].operations[3].request
+  schema /services/0/operations/3/request
+duplex-hub.catalog.json line feed at $.format
+  schema /format
+duplex-hub.catalog.json line feed at $.types[0].parent
+  schema /types/0/parent
+duplex-hub.catalog.json line feed at $.types[0].description
+duplex-hub.catalog.json line feed at $.types[1].members[0].type
+  schema /types/1/members/0/type
+duplex-hub.catalog.json line feed at $.types[2].entry
+  schema /types/2/entry
+duplex-hub.catalog.json line feed at $.types[3].parent
+  schema /types/3/parent
+duplex-hub.catalog.json line feed at $.types[3].description
+duplex-hub.catalog.json line feed at $.types[4].members[0].type
+  schema /types/4/members/0/type
+duplex-hub.catalog.json line feed at $.types[5].members[0].name
+  invalid-member-name /types/5/members/0/name
+duplex-hub.catalog.json line feed at $.types[6].underlying
+  schema /types/6/underlying
+duplex-hub.catalog.json line feed at $.types[7].name
+  invalid-type-name /types/7/name
+duplex-hub.catalog.json line feed at $.types[7].cases[1].type
+  invalid-type-name /types/7/cases/1/type
+duplex-hub.catalog.json line feed at $.types[7].cases[4].id
+  invalid-case-id /types/7/cases/4/id
+duplex-hub.catalog.json line feed at $.types[8].name
+  invalid-type-name /types/8/name
+duplex-hub.catalog.json line feed at $.types[8].members[1].type
+  schema /types/8/members/1/type
+duplex-hub.catalog.json line feed at $.types[8].members[4].name
+  invalid-member-name /types/8/members/4/name
+duplex-hub.catalog.json line feed at $.types[9].members[0].name
+  invalid-name /types/9/members/0/name
+duplex-hub.catalog.json line feed at $.services[0].mount
+  invalid-pattern /services/0/mount
+duplex-hub.catalog.json line feed at $.services[0].hubs[0].operations[0].name
+  invalid-name /services/0/hubs/0/operations/0/name
+duplex-hub.catalog.json line feed at $.services[0].hubs[0].operations[0].transports[1]
+  invalid-transports /services/0/hubs/0/operations/0/transports/1
+minimal.catalog.json line feed at $.format
+  schema /format
+objects.catalog.json line feed at $['$schema']
+  invalid-text /$schema
+objects.catalog.json line feed at $.types[0].entry
+  schema /types/0/entry
+objects.catalog.json line feed at $.types[1].name
+  invalid-type-name /types/1/name
+objects.catalog.json line feed at $.types[1].members[1].name
+  invalid-member-name /types/1/members/1/name
+objects.catalog.json line feed at $.types[2].members[0].name
+  invalid-name /types/2/members/0/name
+objects.catalog.json line feed at $.types[4].name
+  invalid-type-name /types/4/name
+objects.catalog.json line feed at $.types[4].members[1].type
+  schema /types/4/members/1/type
+objects.catalog.json line feed at $.types[4].members[4].name
+  invalid-member-name /types/4/members/4/name
+objects.catalog.json line feed at $.types[5].members[0].type
+  schema /types/5/members/0/type
+objects.catalog.json line feed at $.types[6].name
+  invalid-type-name /types/6/name
+objects.catalog.json line feed at $.types[6].members[1].name
+  invalid-member-name /types/6/members/1/name
+objects.catalog.json line feed at $.types[7].entry
+  schema /types/7/entry
+objects.catalog.json line feed at $.types[8].name
+  invalid-type-name /types/8/name
+objects.catalog.json line feed at $.types[9].name
+  invalid-type-name /types/9/name
+objects.catalog.json line feed at $.types[9].members[2].name
+  invalid-name /types/9/members/2/name
+objects.catalog.json line feed at $.types[10].members[0].type
+  schema /types/10/members/0/type
+objects.catalog.json line feed at $.types[11].members[1].name
+  invalid-member-name /types/11/members/1/name
+objects.catalog.json line feed at $.types[11].members[3].type
+  schema /types/11/members/3/type
+objects.catalog.json line feed at $.types[12].parameters[0]
+  invalid-name /types/12/parameters/0
+objects.catalog.json line feed at $.types[12].members[2].name
+  invalid-member-name /types/12/members/2/name
+objects.catalog.json line feed at $.types[13].members[0].type
+  schema /types/13/members/0/type
+objects.catalog.json line feed at $.types[14].underlying
+  schema /types/14/underlying
+objects.catalog.json line feed at $.types[15].entry
+  schema /types/15/entry
+objects.catalog.json line feed at $.types[16].name
+  invalid-type-name /types/16/name
+objects.catalog.json line feed at $.types[16].members[1].type
+  schema /types/16/members/1/type
+objects.catalog.json line feed at $.types[17].cases[1].id
+  invalid-case-id /types/17/cases/1/id
+objects.catalog.json line feed at $.types[18].members[0].name
+  invalid-member-name /types/18/members/0/name
+objects.catalog.json line feed at $.types[19].members[0].type
+  schema /types/19/members/0/type
+objects.catalog.json line feed at $.types[19].members[3].name
+  invalid-member-name /types/19/members/3/name
+objects.catalog.json line feed at $.types[19].members[5].type
+  schema /types/19/members/5/type
+objects.catalog.json line feed at $.types[19].members[8].name
+  invalid-member-name /types/19/members/8/name
+objects.catalog.json line feed at $.types[19].members[10].type
+  schema /types/19/members/10/type
+objects.catalog.json line feed at $.types[19].members[13].name
+  invalid-member-name /types/19/members/13/name
+objects.catalog.json line feed at $.types[20].entry
+  schema /types/20/entry
+objects.catalog.json line feed at $.types[20].members[2].name
+  invalid-member-name /types/20/members/2/name
+objects.catalog.json line feed at $.types[20].members[4].type
+  schema /types/20/members/4/type
+objects.catalog.json line feed at $.types[20].members[7].name
+  invalid-member-name /types/20/members/7/name
+objects.catalog.json line feed at $.types[20].members[9].type
+  schema /types/20/members/9/type
+objects.catalog.json line feed at $.types[20].members[12].name
+  invalid-member-name /types/20/members/12/name
+objects.catalog.json line feed at $.types[20].members[14].type
+  schema /types/20/members/14/type
+objects.catalog.json line feed at $.closedUses[2]
+  schema /closedUses/2
+rich.catalog.json line feed at $['$schema']
+  invalid-text /$schema
+rich.catalog.json line feed at $.types[0].entry
+  schema /types/0/entry
+rich.catalog.json line feed at $.types[0].members[2].name
+  invalid-member-name /types/0/members/2/name
+rich.catalog.json line feed at $.types[0].members[4].type
+  schema /types/0/members/4/type
+rich.catalog.json line feed at $.types[1].members[0].name
+  invalid-member-name /types/1/members/0/name
+rich.catalog.json line feed at $.types[2].name
+  invalid-type-name /types/2/name
+rich.catalog.json line feed at $.types[2].members[1].name
+  invalid-member-name /types/2/members/1/name
+rich.catalog.json line feed at $.types[3].members[0].type
+  schema /types/3/members/0/type
+rich.catalog.json line feed at $.types[3].members[3].name
+  invalid-member-name /types/3/members/3/name
+rich.catalog.json line feed at $.types[3].members[5].type
+  schema /types/3/members/5/type
+rich.catalog.json line feed at $.types[3].members[8].name
+  invalid-member-name /types/3/members/8/name
+rich.catalog.json line feed at $.types[3].members[10].type
+  schema /types/3/members/10/type
+rich.catalog.json line feed at $.types[4].members[0].name
+  invalid-name /types/4/members/0/name
+rich.catalog.json line feed at $.types[5].description
+rich.catalog.json line feed at $.types[6].members[0].type
+  schema /types/6/members/0/type
+rich.catalog.json line feed at $.types[7].members[0].type
+  schema /types/7/members/0/type
+rich.catalog.json line feed at $.types[7].cases[1].id
+  invalid-case-id /types/7/cases/1/id
+rich.catalog.json line feed at $.types[8].members[0].name
+  invalid-member-name /types/8/members/0/name
+rich.catalog.json line feed at $.types[8].members[2].type
+  schema /types/8/members/2/type
+rich.catalog.json line feed at $.types[8].members[5].name
+  invalid-member-name /types/8/members/5/name
+rich.catalog.json line feed at $.types[8].members[7].type
+  schema /types/8/members/7/type
+rich.catalog.json line feed at $.types[8].members[10].name
+  invalid-member-name /types/8/members/10/name
+rich.catalog.json line feed at $.types[8].members[12].type
+  schema /types/8/members/12/type
+rich.catalog.json line feed at $.types[8].members[15].name
+  invalid-member-name /types/8/members/15/name
+rich.catalog.json line feed at $.types[8].members[17].type
+  schema /types/8/members/17/type
+rich.catalog.json line feed at $.types[8].members[20].name
+  invalid-member-name /types/8/members/20/name
+rich.catalog.json line feed at $.types[8].members[22].type
+  schema /types/8/members/22/type
+rich.catalog.json line feed at $.types[8].members[25].name
+  invalid-member-name /types/8/members/25/name
+rich.catalog.json line feed at $.types[8].members[27].type
+  schema /types/8/members/27/type
+rich.catalog.json line feed at $.types[9].members[0].type
+  schema /types/9/members/0/type
+rich.catalog.json line feed at $.types[10].members[0].type
+  schema /types/10/members/0/type
+rich.catalog.json line feed at $.types[10].members[3].name
+  invalid-member-name /types/10/members/3/name
+rich.catalog.json line feed at $.types[10].members[5].type
+  schema /types/10/members/5/type
+rich.catalog.json line feed at $.types[11].entry
+  schema /types/11/entry
+rich.catalog.json line feed at $.types[12].entry
+  schema /types/12/entry
+rich.catalog.json line feed at $.types[12].description
+rich.catalog.json line feed at $.types[13].members[0].type
+  schema /types/13/members/0/type
+rich.catalog.json line feed at $.types[14].members[1].name
+  invalid-name /types/14/members/1/name
+rich.catalog.json line feed at $.types[15].members[0].name
+  invalid-member-name /types/15/members/0/name
+rich.catalog.json line feed at $.types[15].members[2].type
+  schema /types/15/members/2/type
+rich.catalog.json line feed at $.types[15].members[5].name
+  invalid-member-name /types/15/members/5/name
+rich.catalog.json line feed at $.types[16].name
+  invalid-type-name /types/16/name
+rich.catalog.json line feed at $.types[16].members[1].type
+  schema /types/16/members/1/type
+rich.catalog.json line feed at $.types[16].members[4].name
+  invalid-member-name /types/16/members/4/name
+rich.catalog.json line feed at $.types[17].name
+  invalid-type-name /types/17/name
+rich.catalog.json line feed at $.types[17].members[1].type
+  schema /types/17/members/1/type
+rich.catalog.json line feed at $.types[18].parameters[0]
+  invalid-name /types/18/parameters/0
+rich.catalog.json line feed at $.types[18].members[2].name
+  invalid-member-name /types/18/members/2/name
+rich.catalog.json line feed at $.types[19].parameters[0]
+  invalid-name /types/19/parameters/0
+rich.catalog.json line feed at $.types[19].members[1].type
+  schema /types/19/members/1/type
+rich.catalog.json line feed at $.types[20].members[1].name
+  invalid-name /types/20/members/1/name
+rich.catalog.json line feed at $.types[21].entry
+  schema /types/21/entry
+rich.catalog.json line feed at $.types[21].members[1].type
+  schema /types/21/members/1/type
+rich.catalog.json line feed at $.types[22].cases[0].id
+  invalid-case-id /types/22/cases/0/id
+rich.catalog.json line feed at $.types[23].name
+  invalid-type-name /types/23/name
+rich.catalog.json line feed at $.types[24].name
+  invalid-type-name /types/24/name
+rich.catalog.json line feed at $.types[24].members[1].type
+  schema /types/24/members/1/type
+rich.catalog.json line feed at $.types[25].members[0].name
+  invalid-member-name /types/25/members/0/name
+rich.catalog.json line feed at $.types[26].members[0].name
+  invalid-member-name /types/26/members/0/name
+rich.catalog.json line feed at $.types[27].members[0].name
+  invalid-member-name /types/27/members/0/name
+rich.catalog.json line feed at $.types[27].members[2].type
+  schema /types/27/members/2/type
+rich.catalog.json line feed at $.types[27].members[5].name
+  invalid-member-name /types/27/members/5/name
+rich.catalog.json line feed at $.types[28].parent
+  schema /types/28/parent
+rich.catalog.json line feed at $.types[30].entry
+  schema /types/30/entry
+rich.catalog.json line feed at $.types[30].description
+rich.catalog.json line feed at $.types[31].cases[0].id
+  invalid-case-id /types/31/cases/0/id
+rich.catalog.json line feed at $.types[32].name
+  invalid-type-name /types/32/name
+rich.catalog.json line feed at $.types[32].members[1].name
+  invalid-member-name /types/32/members/1/name
+rich.catalog.json line feed at $.types[33].underlying
+  schema /types/33/underlying
+rich.catalog.json line feed at $.types[34].entry
+  schema /types/34/entry
+rich.catalog.json line feed at $.types[35].entry
+  schema /types/35/entry
+rich.catalog.json line feed at $.types[35].description
+rich.catalog.json line feed at $.types[36].members[1].name
+  invalid-member-name /types/36/members/1/name
+rich.catalog.json line feed at $.types[36].members[3].type
+  schema /types/36/members/3/type
+rich.catalog.json line feed at $.types[36].members[6].name
+  invalid-member-name /types/36/members/6/name
+rich.catalog.json line feed at $.types[36].members[8].type
+  schema /types/36/members/8/type
+rich.catalog.json line feed at $.types[36].members[11].name
+  invalid-member-name /types/36/members/11/name
+rich.catalog.json line feed at $.types[36].members[13].type
+  schema /types/36/members/13/type
+rich.catalog.json line feed at $.services[0].pattern
+  invalid-pattern /services/0/pattern
+rich.catalog.json line feed at $.services[0].hubs[0].pattern
+  invalid-pattern /services/0/hubs/0/pattern
+rich.catalog.json line feed at $.services[0].hubs[0].operations[0].method
+  schema /services/0/hubs/0/operations/0/method
+rich.catalog.json line feed at $.services[0].hubs[0].operations[0].parameters[0].type
+  schema /services/0/hubs/0/operations/0/parameters/0/type
+rich.catalog.json line feed at $.services[0].hubs[0].operations[1].shape
+  schema /services/0/hubs/0/operations/1/shape
+rich.catalog.json line feed at $.services[0].hubs[0].operations[1].request
+  schema /services/0/hubs/0/operations/1/request
+rich.catalog.json line feed at $.services[0].hubs[0].operations[2].method
+  schema /services/0/hubs/0/operations/2/method
+rich.catalog.json line feed at $.services[0].hubs[0].operations[2].parameters[0].type
+  schema /services/0/hubs/0/operations/2/parameters/0/type
+rich.catalog.json line feed at $.services[0].hubs[0].operations[3].method
+  schema /services/0/hubs/0/operations/3/method
+rich.catalog.json line feed at $.services[0].hubs[0].operations[3].parameters[0].type
+  schema /services/0/hubs/0/operations/3/parameters/0/type
+rich.catalog.json line feed at $.services[0].hubs[0].operations[4].shape
+  schema /services/0/hubs/0/operations/4/shape
+rich.catalog.json line feed at $.services[0].hubs[0].operations[4].parameters[0].name
+  invalid-name /services/0/hubs/0/operations/4/parameters/0/name
+rich.catalog.json line feed at $.services[0].hubs[0].operations[5].pattern
+  invalid-pattern /services/0/hubs/0/operations/5/pattern
+rich.catalog.json line feed at $.services[0].hubs[0].operations[5].transports[2]
+  invalid-transports /services/0/hubs/0/operations/5/transports/2
+rich.catalog.json line feed at $.services[0].hubs[0].operations[6].shape
+  schema /services/0/hubs/0/operations/6/shape
+rich.catalog.json line feed at $.services[0].hubs[0].operations[6].parameters[0].type
+  schema /services/0/hubs/0/operations/6/parameters/0/type
+rich.catalog.json line feed at $.services[0].hubs[0].operations[7].shape
+  schema /services/0/hubs/0/operations/7/shape
+rich.catalog.json line feed at $.services[0].hubs[0].operations[7].response
+  schema /services/0/hubs/0/operations/7/response
+rich.catalog.json line feed at $.services[0].hubs[0].operations[8].transports[0]
+  invalid-transports /services/0/hubs/0/operations/8/transports/0
+rich.catalog.json line feed at $.services[0].hubs[0].operations[8].response
+  schema /services/0/hubs/0/operations/8/response
+rich.catalog.json line feed at $.services[0].hubs[0].operations[9].transports[0]
+  invalid-transports /services/0/hubs/0/operations/9/transports/0
+rich.catalog.json line feed at $.services[0].hubs[0].operations[9].parameters[1].name
+  invalid-name /services/0/hubs/0/operations/9/parameters/1/name
+rich.catalog.json line feed at $.services[0].hubs[1].record.type
+  invalid-type-name /services/0/hubs/1/record/type
+rich.catalog.json line feed at $.services[0].hubs[1].operations[0].method
+  schema /services/0/hubs/1/operations/0/method
+rich.catalog.json line feed at $.services[0].hubs[1].operations[0].request
+  schema /services/0/hubs/1/operations/0/request
+rich.catalog.json line feed at $.services[0].hubs[1].operations[1].shape
+  schema /services/0/hubs/1/operations/1/shape
+rich.catalog.json line feed at $.services[0].hubs[1].operations[1].request
+  schema /services/0/hubs/1/operations/1/request
+rich.catalog.json line feed at $.services[0].operations[0].method
+  schema /services/0/operations/0/method
+rich.catalog.json line feed at $.services[0].operations[1].shape
+  schema /services/0/operations/1/shape
+rich.catalog.json line feed at $.services[0].operations[2].pattern
+  invalid-pattern /services/0/operations/2/pattern
+rich.catalog.json line feed at $.services[0].operations[2].transports[2]
+  invalid-transports /services/0/operations/2/transports/2
+rich.catalog.json line feed at $.services[0].operations[3].shape
+  schema /services/0/operations/3/shape
+rich.catalog.json line feed at $.services[0].operations[3].request
+  schema /services/0/operations/3/request
+rich.catalog.json line feed at $.services[0].operations[4].method
+  schema /services/0/operations/4/method
+rich.catalog.json line feed at $.services[0].operations[5].pattern
+  invalid-pattern /services/0/operations/5/pattern
+rich.catalog.json line feed at $.services[0].operations[5].transports[2]
+  invalid-transports /services/0/operations/5/transports/2
+rich.catalog.json line feed at $.services[0].operations[6].method
+  schema /services/0/operations/6/method
+rich.catalog.json line feed at $.services[0].operations[6].response
+  schema /services/0/operations/6/response
+rich.catalog.json line feed at $.services[0].operations[7].transports[0]
+  invalid-transports /services/0/operations/7/transports/0
+rich.catalog.json line feed at $.services[0].operations[8].name
+  invalid-name /services/0/operations/8/name
+rich.catalog.json line feed at $.services[0].operations[8].transports[1]
+  invalid-transports /services/0/operations/8/transports/1
+rich.catalog.json line feed at $.services[0].operations[9].pattern
+  invalid-pattern /services/0/operations/9/pattern
+rich.catalog.json line feed at $.services[0].operations[9].obsolete
+rich.catalog.json line feed at $.services[1].operations[0].method
+  schema /services/1/operations/0/method
+rich.catalog.json line feed at $.services[1].operations[1].name
+  invalid-name /services/1/operations/1/name
+rich.catalog.json line feed at $.services[1].operations[1].parameters[0].name
+  invalid-name /services/1/operations/1/parameters/0/name

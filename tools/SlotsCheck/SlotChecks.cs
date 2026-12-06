@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Json.Schema;
+using OpenTransport.Validation;
 
 namespace SlotsCheck;
 
@@ -117,28 +117,19 @@ internal static partial class SlotChecks
 
         using (document)
         {
-            var schema = JsonSchema.FromText(
-                schemaText,
-                new BuildOptions { SchemaRegistry = new SchemaRegistry() }
-            );
-            var results = schema.Evaluate(
-                document.RootElement,
-                new EvaluationOptions { OutputFormat = OutputFormat.List }
-            );
-            if (results.IsValid)
+            var failures = CompiledSchema.FromText(schemaText).Failures(documentText);
+            if (failures.Count == 0)
             {
                 return findings;
             }
 
-            // The list output also holds the failed alternatives of if/oneOf branches; show the
+            // The detailed output also holds the failed alternatives of if/oneOf branches; show the
             // first few distinct messages after the verdict.
             findings.Add($"{name}: does not match its schema");
             findings.AddRange(
-                (results.Details ?? [])
-                    .SelectMany(d =>
-                        (d.Errors ?? []).Select(e =>
-                            $"{name}:   {e.Key} at '{d.InstanceLocation}': {e.Value}"
-                        )
+                failures
+                    .Select(f =>
+                        $"{name}:   {f.SchemaLocation} at '{f.InstanceLocation}': {f.Message}"
                     )
                     .Distinct(StringComparer.Ordinal)
                     .Take(MAX_SCHEMA_MESSAGES)

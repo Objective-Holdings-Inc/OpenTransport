@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    Corvus.Text.Json, the JSON Schema engine of this package, ships Roslyn analyzers (CTJ001 and others) that
+    reach every project referencing this package, and the .NET SDK (9 and 11) resolves them from the package
+    whatever the PrivateAssets, ExcludeAssets or nuspec exclude say. CTJ001 is a warning on any call with a
+    ReadOnlySpan<byte> overload, System.Text.Json lookups and SpecValidator.Validate(string) included, so a
+    consumer that treats warnings as errors would not build. This removes the analyzers of package
+    Corvus.Text.Json only, and only from the compilation of a consumer. Tracked by
+    https://github.com/Objective-Holdings-Inc/OpenTransport/issues/92 so it can go when Corvus offers a
+    way out. Proven by ConsumerBuildTests in tools/OpenTransport.Validation.Tests.
+  -->
+  <Target
+    Name="OpenTransportValidationRemoveCorvusAnalyzers"
+    AfterTargets="ResolveLockFileAnalyzers"
+    BeforeTargets="CoreCompile"
+  >
+    <ItemGroup>
+      <Analyzer
+        Remove="@(Analyzer)"
+        Condition="'%(Analyzer.NuGetPackageId)' == 'Corvus.Text.Json'"
+      />
+    </ItemGroup>
+  </Target>
+</Project>

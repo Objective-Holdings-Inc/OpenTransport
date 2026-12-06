@@ -28,6 +28,7 @@ public sealed partial class CatalogChecker
     private readonly JsonDocumentOptions _documentOptions;
 
     /// <summary>Creates a checker over the schema text of <c>spec/catalog.schema.json</c>.</summary>
+    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
     public CatalogChecker(string schemaText)
         : this(schemaText, ValidationOptions.Default) { }
 
@@ -40,6 +41,7 @@ public sealed partial class CatalogChecker
         : this(EmbeddedSchemas.Catalog, options) { }
 
     /// <summary>Creates a checker over the schema text with the given limits.</summary>
+    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
     public CatalogChecker(string schemaText, ValidationOptions options)
     {
         ArgumentNullException.ThrowIfNull(schemaText);
@@ -156,7 +158,7 @@ public sealed partial class CatalogChecker
                 .OfType<string>(),
         ];
 
-    [GeneratedRegex("^(0|-?[1-9][0-9]*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(0|-?[1-9][0-9]*)\z", RegexOptions.CultureInvariant)]
     private static partial Regex CanonicalInteger();
 
     private static bool IsSupported(string version)

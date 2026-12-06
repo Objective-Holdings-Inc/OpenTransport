@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Json.Schema;
 
 namespace OpenTransport.Validation;
 
@@ -16,17 +15,14 @@ namespace OpenTransport.Validation;
 /// </summary>
 internal sealed partial class OpenApiValidator
 {
-    private readonly JsonSchema _schema;
+    private readonly CompiledSchema _schema;
     private readonly ValidationOptions _options;
     private readonly JsonDocumentOptions _documentOptions;
 
     public OpenApiValidator(ValidationOptions? options = null)
     {
         _options = options ?? ValidationOptions.Default;
-        _schema = JsonSchema.FromText(
-            EmbeddedSchemas.OpenApi32,
-            new BuildOptions { SchemaRegistry = new SchemaRegistry() }
-        );
+        _schema = CompiledSchema.FromText(EmbeddedSchemas.OpenApi32);
         _documentOptions = new JsonDocumentOptions
         {
             AllowDuplicateProperties = false,
@@ -66,7 +62,7 @@ internal sealed partial class OpenApiValidator
             var findings = new List<Finding>();
             findings.AddRange(SchemaFindings(document.RootElement));
             var openapi =
-                document.RootElement.TryGetProperty("openapi", out var version)
+                document.RootElement.TryGetProperty("openapi"u8, out var version)
                 && version.ValueKind == JsonValueKind.String
                     ? version.GetString()
                     : null;
@@ -97,43 +93,22 @@ internal sealed partial class OpenApiValidator
         }
     }
 
-    private List<Finding> SchemaFindings(JsonElement catalog)
+    private List<Finding> SchemaFindings(JsonElement document)
     {
-        var results = _schema.Evaluate(
-            catalog,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
-        if (results.IsValid)
-        {
-            return [];
-        }
-
         var findings = new List<Finding>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var detail in results.Details ?? [])
+        foreach (var failure in _schema.Failures(document.GetRawText()))
         {
-            if (detail.IsValid || detail.Errors is null)
+            // a result whose location ends at a property or a definition only says that a subschema failed
+            if (failure.IsCondition || failure.Keyword.Length == 0)
             {
                 continue;
             }
 
-            var path = detail.EvaluationPath.ToString();
-            if (
-                path.Contains("/if/", StringComparison.Ordinal)
-                || path.EndsWith("/if", StringComparison.Ordinal)
-            )
+            var text = $"{failure.Keyword}: {failure.Message} (OT-OAS-001)";
+            if (seen.Add($"{failure.InstanceLocation}|{text}"))
             {
-                continue;
-            }
-
-            foreach (var (keyword, message) in detail.Errors)
-            {
-                var instance = detail.InstanceLocation.ToString();
-                var text = $"{keyword}: {message} (OT-OAS-001)";
-                if (seen.Add($"{instance}|{text}"))
-                {
-                    findings.Add(new Finding("schema", instance, text));
-                }
+                findings.Add(new Finding("schema", failure.InstanceLocation, text));
             }
         }
 
@@ -474,14 +449,14 @@ internal sealed partial class OpenApiValidator
                 or "trace"
                 or "query";
 
-    [GeneratedRegex(@"^3\.2\.\d+(-.+)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^3\.2\.[0-9]+(-.+)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex OpenApi32();
 
     [GeneratedRegex(@"\{([A-Za-z0-9._-]+)\}", RegexOptions.CultureInvariant)]
     private static partial Regex PathParameter();
 
     [GeneratedRegex(
-        @"^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*(;.+)?$",
+        @"^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*(;.+)?\z",
         RegexOptions.CultureInvariant
     )]
     private static partial Regex MediaType();

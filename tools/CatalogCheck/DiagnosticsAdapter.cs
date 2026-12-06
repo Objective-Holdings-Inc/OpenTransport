@@ -16,7 +16,7 @@ internal static class DiagnosticsAdapter
     /// <summary>The catalog text of a diagnostics case: the case's types with every missing piece supplied.</summary>
     public static string ToCatalog(JsonElement diagnostic)
     {
-        var types = JsonNode.Parse(diagnostic.GetProperty("types").GetRawText())!.AsArray();
+        var types = JsonNode.Parse(diagnostic.GetProperty("types"u8).GetRawText())!.AsArray();
         var objects = types
             .Select(t => t!.AsObject())
             .Where(t => t["cases"] is null && t["underlying"] is null)

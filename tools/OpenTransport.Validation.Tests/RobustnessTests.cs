@@ -254,8 +254,13 @@ internal sealed class RobustnessTests
     [Test]
     public async Task AnUnpairedSurrogateAndAnUnrepresentableNumberAreRefusedAtTheDocument()
     {
+        // CTJ001 (Corvus.Text.Json analyzer) asks for UTF-8 literals here. These two cases test the string
+        // overload on purpose: an escaped unpaired surrogate in UTF-16 text, and a raw unpaired UTF-16
+        // surrogate, which has no UTF-8 form at all. A u8 literal would test another entry point.
+#pragma warning disable CTJ001
         var surrogate = new SpecValidator().Validate("{\"openapi\":\"\\ud800\"}");
         var raw = new SpecValidator().Validate("{\"a\":\"\ud800\"}");
+#pragma warning restore CTJ001
         var number = new SpecValidator().Validate(
             CATALOG.Replace(
                 "\"problems\":[404]",

@@ -433,14 +433,14 @@ internal sealed partial class Codec
         }
     }
 
-    [GeneratedRegex(@"^(0|-?[1-9][0-9]*)$")]
+    [GeneratedRegex(@"^(0|-?[1-9][0-9]*)\z")]
     private static partial Regex IntText();
 
     [GeneratedRegex(
-        @"^-?(0|[1-9][0-9]{0,20}|[1-9][0-9]*\.[0-9]*[1-9]|0\.0{0,5}[0-9]*[1-9]|[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*))$"
+        @"^-?(0|[1-9][0-9]{0,20}|[1-9][0-9]*\.[0-9]*[1-9]|0\.0{0,5}[0-9]*[1-9]|[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*))\z"
     )]
     private static partial Regex FloatText();
 
-    [GeneratedRegex(@"^-?([0-9]+(\.[0-9]+)?|[0-9](\.[0-9]+)?E[+-](0|[1-9][0-9]*))$")]
+    [GeneratedRegex(@"^-?([0-9]+(\.[0-9]+)?|[0-9](\.[0-9]+)?E[+-](0|[1-9][0-9]*))\z")]
     private static partial Regex DecimalText();
 }

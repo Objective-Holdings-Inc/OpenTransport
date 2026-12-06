@@ -1,0 +1,642 @@
+{
+  "description": "The answers of JSON Schema 2020-12 that the validator relies on, checked against the schema engine on every build so that an upgrade of the engine that changes one is seen. Each case is a schema, an instance as JSON text and the answer the specification gives.",
+  "cases": [
+    {
+      "id": "uniq-1-vs-1.0",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[1, 1.0]",
+      "valid": false
+    },
+    {
+      "id": "uniq-obj-1-vs-1.0",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[{\"a\":1},{\"a\":1.0}]",
+      "valid": false
+    },
+    {
+      "id": "uniq-strings",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[\"a\",\"a\"]",
+      "valid": false
+    },
+    {
+      "id": "uniq-key-order",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[{\"a\":1,\"b\":2},{\"b\":2,\"a\":1}]",
+      "valid": false
+    },
+    {
+      "id": "uniq-1e2-vs-100",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[1e2, 100]",
+      "valid": false
+    },
+    {
+      "id": "uniq-decimal-distinct",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[1.0000000000000000000000000001, 1]",
+      "valid": true
+    },
+    {
+      "id": "uniq-wide-distinct",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[123456789012345678901234567890123456789, 123456789012345678901234567890123456790]",
+      "valid": true
+    },
+    {
+      "id": "uniq-wide-same",
+      "schema": {
+        "uniqueItems": true,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[123456789012345678901234567890123456789, 123456789012345678901234567890123456789]",
+      "valid": false
+    },
+    {
+      "id": "const-1-vs-1.0",
+      "schema": {
+        "const": 1,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1.0",
+      "valid": true
+    },
+    {
+      "id": "enum-1-vs-1.0",
+      "schema": {
+        "enum": [
+          1
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1.0",
+      "valid": true
+    },
+    {
+      "id": "const-wide",
+      "schema": {
+        "const": 123456789012345678901234567890123456789,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "123456789012345678901234567890123456789",
+      "valid": true
+    },
+    {
+      "id": "const-wide-neighbour",
+      "schema": {
+        "const": 123456789012345678901234567890123456789,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "123456789012345678901234567890123456790",
+      "valid": false
+    },
+    {
+      "id": "min0-negzero",
+      "schema": {
+        "minimum": 0,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "-0.0",
+      "valid": true
+    },
+    {
+      "id": "min0-tiny-neg",
+      "schema": {
+        "minimum": 0,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "-1e-30",
+      "valid": false
+    },
+    {
+      "id": "min0-wide-neg",
+      "schema": {
+        "minimum": 0,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "-79228162514264337593543950336",
+      "valid": false
+    },
+    {
+      "id": "min0-wide-pos",
+      "schema": {
+        "minimum": 0,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "123456789012345678901234567890123456789",
+      "valid": true
+    },
+    {
+      "id": "int-1.0",
+      "schema": {
+        "type": "integer",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1.0",
+      "valid": true
+    },
+    {
+      "id": "int-1e2",
+      "schema": {
+        "type": "integer",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1e2",
+      "valid": true
+    },
+    {
+      "id": "int-1.5",
+      "schema": {
+        "type": "integer",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1.5",
+      "valid": false
+    },
+    {
+      "id": "int-wide",
+      "schema": {
+        "type": "integer",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "123456789012345678901234567890123456789",
+      "valid": true
+    },
+    {
+      "id": "unconstrained-wide",
+      "schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"clientDefault\": 123456789012345678901234567890123456789}",
+      "valid": true
+    },
+    {
+      "id": "unconstrained-1e400",
+      "schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"x\": 1e400}",
+      "valid": true
+    },
+    {
+      "id": "pattern-trailing-nl",
+      "schema": {
+        "pattern": "^[a-z]+$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"abc\\n\"",
+      "valid": false
+    },
+    {
+      "id": "pattern-unicode-digit",
+      "schema": {
+        "pattern": "^\\d+$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"١٢\"",
+      "valid": false
+    },
+    {
+      "id": "pattern-unanchored",
+      "schema": {
+        "pattern": "b",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"abc\"",
+      "valid": true
+    },
+    {
+      "id": "maxlen-astral",
+      "schema": {
+        "maxLength": 1,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"😀\"",
+      "valid": true
+    },
+    {
+      "id": "minlen-astral",
+      "schema": {
+        "minLength": 2,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"😀\"",
+      "valid": false
+    },
+    {
+      "id": "format-email-annot",
+      "schema": {
+        "format": "email",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"not an email\"",
+      "valid": true
+    },
+    {
+      "id": "format-uriref-annot",
+      "schema": {
+        "format": "uri-reference",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"\\\\\\\\ bad uri\"",
+      "valid": true
+    },
+    {
+      "id": "format-unknown",
+      "schema": {
+        "format": "media-range",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"x\"",
+      "valid": true
+    },
+    {
+      "id": "addl-false",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "additionalProperties": false,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"a\":1,\"b\":2}",
+      "valid": false
+    },
+    {
+      "id": "meta-2020-12-bad",
+      "schema": {
+        "$ref": "https://json-schema.org/draft/2020-12/schema",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"type\": 5}",
+      "valid": false
+    },
+    {
+      "id": "meta-2020-12-good",
+      "schema": {
+        "$ref": "https://json-schema.org/draft/2020-12/schema",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"type\": \"string\", \"unevaluatedProperties\": false}",
+      "valid": true
+    },
+    {
+      "id": "dynamicref",
+      "schema": {
+        "$id": "https://example.invalid/root",
+        "$dynamicAnchor": "meta",
+        "type": [
+          "object",
+          "boolean"
+        ],
+        "properties": {
+          "s": {
+            "$dynamicRef": "#meta"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"s\": 3}",
+      "valid": false
+    },
+    {
+      "id": "unevaluated",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "allOf": [
+          {
+            "properties": {
+              "b": {}
+            }
+          }
+        ],
+        "unevaluatedProperties": false,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"a\":1,\"b\":2,\"c\":3}",
+      "valid": false
+    },
+    {
+      "id": "ifthenelse",
+      "schema": {
+        "if": {
+          "properties": {
+            "k": {
+              "const": "x"
+            }
+          },
+          "required": [
+            "k"
+          ]
+        },
+        "then": {
+          "required": [
+            "y"
+          ]
+        },
+        "else": {
+          "required": [
+            "z"
+          ]
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"k\":\"x\",\"z\":1}",
+      "valid": false
+    },
+    {
+      "id": "patternProperties",
+      "schema": {
+        "patternProperties": {
+          "^x-": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"x-a\":1}",
+      "valid": false
+    },
+    {
+      "id": "dependentSchemas",
+      "schema": {
+        "dependentSchemas": {
+          "a": {
+            "required": [
+              "b"
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"a\":1}",
+      "valid": false
+    },
+    {
+      "id": "contains-minmax",
+      "schema": {
+        "contains": {
+          "const": 1
+        },
+        "minContains": 2,
+        "maxContains": 3,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "[1,2]",
+      "valid": false
+    },
+    {
+      "id": "propertyNames",
+      "schema": {
+        "propertyNames": {
+          "pattern": "^[a-z]+$"
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"A\":1}",
+      "valid": false
+    },
+    {
+      "id": "remote-ref-unknown",
+      "schema": {
+        "$ref": "https://example.invalid/never.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1",
+      "refusedAtCompile": true
+    },
+    {
+      "id": "unevaluated-all-evaluated",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "allOf": [
+          {
+            "properties": {
+              "b": {}
+            }
+          }
+        ],
+        "unevaluatedProperties": false,
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"a\":1,\"b\":2}",
+      "valid": true
+    },
+    {
+      "id": "dynamicref-object",
+      "schema": {
+        "$id": "https://example.invalid/root",
+        "$dynamicAnchor": "meta",
+        "type": [
+          "object",
+          "boolean"
+        ],
+        "properties": {
+          "s": {
+            "$dynamicRef": "#meta"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"s\": {}}",
+      "valid": true
+    },
+    {
+      "id": "dynamicref-boolean",
+      "schema": {
+        "$id": "https://example.invalid/root",
+        "$dynamicAnchor": "meta",
+        "type": [
+          "object",
+          "boolean"
+        ],
+        "properties": {
+          "s": {
+            "$dynamicRef": "#meta"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "{\"s\": true}",
+      "valid": true
+    },
+    {
+      "id": "oneof-both-match",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "minimum": 0
+          }
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "5",
+      "valid": false
+    },
+    {
+      "id": "oneof-one-matches",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "minimum": 0
+          }
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "-1",
+      "valid": true
+    },
+    {
+      "id": "oneof-none-matches",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "minimum": 0
+          }
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "-1.5",
+      "valid": false
+    },
+    {
+      "id": "anyof-none-matches",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1.5",
+      "valid": false
+    },
+    {
+      "id": "anyof-one-matches",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1",
+      "valid": true
+    },
+    {
+      "id": "not-matches",
+      "schema": {
+        "not": {
+          "type": "string"
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"x\"",
+      "valid": false
+    },
+    {
+      "id": "not-does-not-match",
+      "schema": {
+        "not": {
+          "type": "string"
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "1",
+      "valid": true
+    },
+    {
+      "id": "pattern-dot-any-char",
+      "schema": {
+        "pattern": "^a.b$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"axb\"",
+      "valid": true
+    },
+    {
+      "id": "pattern-dot-line-feed",
+      "schema": {
+        "pattern": "^a.b$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"a\\nb\"",
+      "valid": false
+    },
+    {
+      "id": "pattern-dot-carriage-return",
+      "schema": {
+        "pattern": "^a.b$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"a\\rb\"",
+      "valid": false
+    },
+    {
+      "id": "pattern-dot-line-separator",
+      "schema": {
+        "pattern": "^a.b$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"a\\u2028b\"",
+      "valid": false
+    },
+    {
+      "id": "pattern-dot-paragraph-separator",
+      "schema": {
+        "pattern": "^a.b$",
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "instance": "\"a\\u2029b\"",
+      "valid": false
+    }
+  ]
+}

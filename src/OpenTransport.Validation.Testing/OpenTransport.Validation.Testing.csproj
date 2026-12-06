@@ -24,6 +24,8 @@
     <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
     <InternalsVisibleTo Include="OpenTransport.Validation.Tests" />
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <None Include="..\licenses\*.txt" Pack="true" PackagePath="licenses" />
     <None
       Include="build\OpenTransport.Validation.Testing.targets"
       Pack="true"

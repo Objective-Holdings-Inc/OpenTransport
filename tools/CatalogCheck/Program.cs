@@ -10,7 +10,8 @@ using OpenTransport.Validation;
 //       the repository check: the schema, every fixture, every refusal case, the generator diagnostics and
 //       the fixture of the object vectors. Exit 0 clean, 1 findings, 2 usage.
 //   dotnet run --project tools/CatalogCheck -- file <catalog.json> [--schema <path>] [--summary]
-//       the findings of one catalog. --schema is optional: the packed schema is used when it is omitted.
+//       the findings of one catalog. --schema is optional: the packed schema is used when it is omitted;
+//       a schema that does not compile exits 1 with its message.
 if (args.Length > 0 && args[0] == "file")
 {
     return CheckFile(args);
@@ -56,9 +57,18 @@ static int CheckFile(string[] args)
         return 2;
     }
 
-    var checker = schemaPath is null
-        ? new CatalogChecker()
-        : new CatalogChecker(File.ReadAllText(schemaPath));
+    CatalogChecker checker;
+    try
+    {
+        checker = schemaPath is null
+            ? new CatalogChecker()
+            : new CatalogChecker(File.ReadAllText(schemaPath));
+    }
+    catch (ArgumentException e)
+    {
+        Console.Error.WriteLine(e.Message);
+        return 1;
+    }
     var findings = checker.Check(File.ReadAllBytes(path));
     if (args.Contains("--summary"))
     {

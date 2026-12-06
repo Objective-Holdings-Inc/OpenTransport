@@ -11,15 +11,23 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="JsonSchema.Net" />
+    <PackageReference Include="Corvus.Text.Json" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="PublicAPI.Shipped.txt" />
     <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
     <InternalsVisibleTo Include="CatalogCheck" />
+    <InternalsVisibleTo Include="SlotsCheck" />
     <InternalsVisibleTo Include="CatalogCheck.Tests" />
     <InternalsVisibleTo Include="OpenTransport.Validation.Tests" />
     <None Include="README.md" Pack="true" PackagePath="\" />
-    <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <None Include="..\licenses\*.txt" Pack="true" PackagePath="licenses" />
+    <None Include="Schemas\LICENSE-Apache-2.0.txt" Pack="true" PackagePath="Schemas\" />
+    <None
+      Include="buildTransitive\OpenTransport.Validation.targets"
+      Pack="true"
+      PackagePath="buildTransitive\"
+    />
     <EmbeddedResource
       Include="Schemas\catalog.schema.json"
       LogicalName="OpenTransport.Validation.Schemas.catalog.schema.json"

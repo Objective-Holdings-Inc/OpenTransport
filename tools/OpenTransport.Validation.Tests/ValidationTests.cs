@@ -559,7 +559,7 @@ internal sealed class ValidationTests
     }
 
     [Test]
-    public async Task JsonSchemaNetEvaluatesThePackedOpenApiSchema()
+    public async Task TheSchemaEngineEvaluatesThePackedOpenApiSchema()
     {
         var findings = new OpenApiValidator().Check(MINIMAL_OPEN_API);
         await Assert

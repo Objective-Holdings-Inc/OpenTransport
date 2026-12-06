@@ -168,7 +168,7 @@ public sealed class SpecValidator
         }
 
         if (
-            document.RootElement.TryGetProperty("format", out var format)
+            document.RootElement.TryGetProperty("format"u8, out var format)
             && ReadableString(format) is { } version
             && version.StartsWith("1.", StringComparison.Ordinal)
         )
@@ -177,7 +177,7 @@ public sealed class SpecValidator
         }
 
         if (
-            document.RootElement.TryGetProperty("openapi", out var openapi)
+            document.RootElement.TryGetProperty("openapi"u8, out var openapi)
             && ReadableString(openapi) is { } spec
             && spec.StartsWith("3.2.", StringComparison.Ordinal)
         )

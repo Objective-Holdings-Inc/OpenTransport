@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Json.Schema;
 
 namespace OpenTransport.Validation;
 
@@ -105,58 +104,75 @@ internal sealed class CatalogSchema
         ),
     ];
 
-    private readonly JsonSchema _schema;
+    private readonly CompiledSchema _schema;
 
     /// <summary>Compiles the schema text.</summary>
     public CatalogSchema(string schemaText)
     {
         ArgumentNullException.ThrowIfNull(schemaText);
-        _schema = JsonSchema.FromText(
-            schemaText,
-            new BuildOptions { SchemaRegistry = new SchemaRegistry() }
-        );
+        _schema = CompiledSchema.FromText(schemaText);
     }
 
     /// <summary>The faults of a catalog document against the schema; empty when it conforms.</summary>
     public IReadOnlyList<Finding> Validate(JsonElement catalog)
     {
-        var results = _schema.Evaluate(
-            catalog,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
         var findings = new List<Finding>();
-        if (results.IsValid)
-        {
-            return findings;
-        }
-
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var detail in results.Details ?? [])
+        // required is reported at each missing key; the fault is the object's, one finding naming every key.
+        var missing = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        foreach (var failure in _schema.Failures(catalog.GetRawText()))
         {
-            if (detail.IsValid || detail.Errors is null || IsCondition(detail))
+            if (failure.IsCondition)
             {
                 continue;
             }
 
-            var location = detail.SchemaLocation.ToString();
-            var path = detail.InstanceLocation.ToString();
-            foreach (var (keyword, message) in detail.Errors)
+            var keyword = failure.Keyword;
+            if (keyword == "required")
             {
-                // The false schema of additionalProperties reports the key itself under an empty keyword.
-                var unknownKey = keyword.Length == 0;
-                if (!unknownKey && !LeafKeywords.Contains(keyword))
+                var slash = failure.InstanceLocation.LastIndexOf('/');
+                var owner = failure.InstanceLocation[..slash];
+                if (!missing.TryGetValue(owner, out var keys))
                 {
-                    continue;
+                    keys = new SortedSet<string>(StringComparer.Ordinal);
+                    missing[owner] = keys;
                 }
 
-                var (code, text) = unknownKey
-                    ? ("schema", "this key is not allowed here (OT-CAT-001)")
-                    : Describe(catalog, location + "/" + keyword, path, message);
-                if (seen.Add($"{code}|{path}|{text}"))
-                {
-                    findings.Add(new Finding(code, path, text));
-                }
+                keys.Add(
+                    failure
+                        .InstanceLocation[(slash + 1)..]
+                        .Replace("~1", "/", StringComparison.Ordinal)
+                        .Replace("~0", "~", StringComparison.Ordinal)
+                );
+                continue;
             }
+
+            // The false schema of additionalProperties reports the unknown key itself.
+            var unknownKey = keyword == "additionalProperties";
+            if (!unknownKey && !LeafKeywords.Contains(keyword))
+            {
+                continue;
+            }
+
+            var path = failure.InstanceLocation;
+            var (code, text) = unknownKey
+                ? ("schema", "this key is not allowed here (OT-CAT-001)")
+                : Describe(catalog, failure.SchemaLocation, path, failure.Message);
+            if (seen.Add($"{code}|{path}|{text}"))
+            {
+                findings.Add(new Finding(code, path, text));
+            }
+        }
+
+        foreach (var (owner, keys) in missing)
+        {
+            findings.Add(
+                new Finding(
+                    "schema",
+                    owner,
+                    $"the required keys {string.Join(", ", keys.Select(k => $"'{k}'"))} are missing (OT-CAT-001)"
+                )
+            );
         }
 
         return
@@ -228,12 +244,7 @@ internal sealed class CatalogSchema
     {
         ArgumentNullException.ThrowIfNull(schemaText);
         var problems = new List<string>();
-        using var document = JsonDocument.Parse(schemaText);
-        var meta = MetaSchemas.Draft202012.Evaluate(
-            document.RootElement,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
-        if (!meta.IsValid)
+        if (!CompiledSchema.MetaSchema202012().IsValid(schemaText))
         {
             problems.Add("the schema is not valid under the JSON Schema 2020-12 meta-schema");
             return problems;
@@ -248,14 +259,6 @@ internal sealed class CatalogSchema
         }
 
         return problems;
-    }
-
-    /// <summary>A node evaluated only as the condition of an if keyword is not a fault of the document.</summary>
-    private static bool IsCondition(EvaluationResults detail)
-    {
-        var path = detail.EvaluationPath.ToString();
-        return path.Contains("/if/", StringComparison.Ordinal)
-            || path.EndsWith("/if", StringComparison.Ordinal);
     }
 
     private static void Walk(

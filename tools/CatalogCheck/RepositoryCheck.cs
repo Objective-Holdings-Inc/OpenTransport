@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Json.Schema;
 using OpenTransport.Validation;
 
 namespace CatalogCheck;
@@ -154,24 +153,15 @@ internal static partial class RepositoryCheck
         var coveredRules = new HashSet<string>(StringComparer.Ordinal);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(files.RefusalsText);
-        var shape = JsonSchema
-            .FromText(
-                files.RefusalsSchemaText,
-                new BuildOptions { SchemaRegistry = new SchemaRegistry() }
-            )
-            .Evaluate(
-                document.RootElement,
-                new EvaluationOptions { OutputFormat = OutputFormat.List }
-            );
-        if (!shape.IsValid)
+        if (!CompiledSchema.FromText(files.RefusalsSchemaText).IsValid(files.RefusalsText))
         {
             problems.Add($"{REFUSALS}: does not match refusals.schema.json");
             return;
         }
 
-        foreach (var refusal in document.RootElement.GetProperty("cases").EnumerateArray())
+        foreach (var refusal in document.RootElement.GetProperty("cases"u8).EnumerateArray())
         {
-            var id = refusal.GetProperty("id").GetString()!;
+            var id = refusal.GetProperty("id"u8).GetString()!;
             if (!ids.Add(id))
             {
                 problems.Add($"{REFUSALS}: the case id '{id}' appears twice");
@@ -179,7 +169,7 @@ internal static partial class RepositoryCheck
 
             foreach (
                 var rule in refusal
-                    .GetProperty("rules")
+                    .GetProperty("rules"u8)
                     .EnumerateArray()
                     .Select(r => r.GetString()!)
             )
@@ -194,20 +184,20 @@ internal static partial class RepositoryCheck
             }
 
             var expected = refusal
-                .GetProperty("expect")
+                .GetProperty("expect"u8)
                 .EnumerateArray()
                 .Select(e =>
                     (
-                        Code: e.GetProperty("code").GetString()!,
-                        Path: e.GetProperty("path").GetString()!,
-                        Message: e.TryGetProperty("message", out var m) ? m.GetString() : null
+                        Code: e.GetProperty("code"u8).GetString()!,
+                        Path: e.GetProperty("path"u8).GetString()!,
+                        Message: e.TryGetProperty("message"u8, out var m) ? m.GetString() : null
                     )
                 )
                 .ToList();
             var actual = checker.Check(
-                refusal.TryGetProperty("catalog", out var catalog)
+                refusal.TryGetProperty("catalog"u8, out var catalog)
                     ? catalog.GetRawText()
-                    : refusal.GetProperty("catalogText").GetString()!
+                    : refusal.GetProperty("catalogText"u8).GetString()!
             );
             foreach (var (code, _, _) in expected)
             {
@@ -284,12 +274,12 @@ internal static partial class RepositoryCheck
     )
     {
         using var document = JsonDocument.Parse(diagnosticsText);
-        foreach (var diagnostic in document.RootElement.GetProperty("cases").EnumerateArray())
+        foreach (var diagnostic in document.RootElement.GetProperty("cases"u8).EnumerateArray())
         {
-            var id = diagnostic.GetProperty("id").GetString()!;
+            var id = diagnostic.GetProperty("id"u8).GetString()!;
             var catalog = DiagnosticsAdapter.ToCatalog(diagnostic);
             var findings = checker.Check(catalog);
-            if (diagnostic.GetProperty("expect").GetString() == "accept")
+            if (diagnostic.GetProperty("expect"u8).GetString() == "accept")
             {
                 problems.AddRange(
                     findings.Select(f =>
@@ -299,7 +289,7 @@ internal static partial class RepositoryCheck
                 continue;
             }
 
-            var code = diagnostic.GetProperty("diagnostic").GetString()!;
+            var code = diagnostic.GetProperty("diagnostic"u8).GetString()!;
             if (!findings.Any(f => f.Code == code))
             {
                 problems.Add(

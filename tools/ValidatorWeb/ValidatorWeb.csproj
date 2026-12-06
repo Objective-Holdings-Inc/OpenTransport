@@ -20,5 +20,8 @@
       PrivateAssets="all"
     />
     <ProjectReference Include="..\..\src\OpenTransport.Validation\OpenTransport.Validation.csproj" />
+    <!-- the site ships the binaries these notices cover -->
+    <Content Include="..\..\src\THIRD-PARTY-NOTICES.md" Link="wwwroot\THIRD-PARTY-NOTICES.md" />
+    <Content Include="..\..\src\licenses\*.txt" Link="wwwroot\licenses\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

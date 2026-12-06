@@ -120,6 +120,13 @@ and a catalog does not declare them (point P32).
   type name or a kind name (`parameter-shadows-type`). The kind names and `list`, `map` and `nullable`
   are reserved by the grammar of section 5 and no pattern above matches them.
 
+Every pattern of this specification and of `catalog.schema.json` is matched as a JSON Schema 2020-12
+`pattern` is: an ECMA-262 regular expression where `^` and `$` are the start and the end of the whole
+text, so a value that ends in a line feed does not match, and `[0-9]` is the ten ASCII digits and no
+other digit. A reader whose regular-expression engine reads `$` or a digit class otherwise MUST still
+give these answers (`conformance/catalog/refusals.json`: the cases `*.ends-in-a-line-feed` and
+`schema.format-with-a-non-ascii-digit`).
+
 A wire name begins with a lowercase letter so that byte order is the same in UTF-8, UTF-16 and ASCII
 (OT-WIRE-527). The names a generator derives from the catalog are in section 10.
 

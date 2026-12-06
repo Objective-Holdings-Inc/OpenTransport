@@ -351,13 +351,13 @@ internal sealed class CatalogCheckTests
     {
         var diagnostic = JsonElement
             .Parse(Repository.DiagnosticsText)
-            .GetProperty("cases")
+            .GetProperty("cases"u8)
             .EnumerateArray()
-            .Single(c => c.GetProperty("id").GetString() == id);
+            .Single(c => c.GetProperty("id"u8).GetString() == id);
 
         var findings = Checker.Check(DiagnosticsAdapter.ToCatalog(diagnostic));
 
-        if (diagnostic.GetProperty("expect").GetString() == "accept")
+        if (diagnostic.GetProperty("expect"u8).GetString() == "accept")
         {
             await Assert.That(Joined(findings)).IsEqualTo(string.Empty);
         }
@@ -365,7 +365,7 @@ internal sealed class CatalogCheckTests
         {
             await Assert
                 .That(findings.Select(f => f.Code))
-                .Contains(diagnostic.GetProperty("diagnostic").GetString()!);
+                .Contains(diagnostic.GetProperty("diagnostic"u8).GetString()!);
         }
     }
 
@@ -1930,6 +1930,43 @@ internal sealed class CatalogCheckTests
         }
     }
 
+    [Test]
+    [Arguments("{\"$ref\":\"https://example.invalid/never.json\"}")]
+    [Arguments("{\"pattern\":\"\\udc00\"}")]
+    [Arguments("{\"properties\":{\"\\ud800\":{}}}")]
+    [Arguments("{\"enum\":[\"\\ud800\"]}")]
+    public async Task FileModeWithASchemaThatDoesNotCompileExitsOneWithAMessage(string schemaText)
+    {
+        var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-schema-");
+        try
+        {
+            var schema = Path.Combine(directory.FullName, "bad.schema.json");
+            await File.WriteAllTextAsync(schema, schemaText).ConfigureAwait(false);
+            var catalog = Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json");
+            var tool = Path.Combine(AppContext.BaseDirectory, "CatalogCheck.dll");
+            using var process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo("dotnet")
+                {
+                    ArgumentList = { tool, "file", catalog, "--schema", schema },
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                }
+            )!;
+            var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+            var error = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+
+            await Assert.That(process.ExitCode).IsEqualTo(1);
+            await Assert.That(error).Contains("the schema text does not compile");
+            await Assert.That(error).DoesNotContain("Unhandled exception");
+            await Assert.That(output).IsEqualTo(string.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static string WideDefault(string kind, string value) =>
         Regex.Replace(
             Repository.Catalogs["client-defaults.catalog.json"],
@@ -2440,7 +2477,7 @@ internal sealed class CatalogCheckTests
     public async Task EveryScenarioFileConformsToItsSchemaAndItsCatalogIsClean()
     {
         var folder = Path.Combine(Root, "conformance", "scenarios");
-        var schema = Json.Schema.JsonSchema.FromText(
+        var schema = CompiledSchema.FromText(
             await File.ReadAllTextAsync(Path.Combine(folder, "scenarios.schema.json"))
                 .ConfigureAwait(false)
         );
@@ -2460,7 +2497,7 @@ internal sealed class CatalogCheckTests
             var text = await File.ReadAllTextAsync(Path.Combine(folder, name!))
                 .ConfigureAwait(false);
             using var document = JsonDocument.Parse(text);
-            if (!schema.Evaluate(document.RootElement).IsValid)
+            if (!schema.IsValid(text))
             {
                 problems.Add($"{name}: does not conform to scenarios.schema.json");
             }

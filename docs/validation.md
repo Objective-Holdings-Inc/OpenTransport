@@ -19,6 +19,56 @@ at most one byte past the limit before refusing. The default of 0 applies no lim
 `ValidationResult.IsValid` is true when no finding has error severity. A finding of
 `FindingSeverity.Warning` is advice and does not fail the document; no rule emits one yet.
 
+## Schema engine
+
+The JSON Schema checks (the catalog schema, the OpenAPI 3.2 schema, the 2020-12 meta-schema that
+lints the catalog schema, and the spec tools' own schemas) run on Corvus.Text.Json, pinned to one
+exact version in `Directory.Packages.props` (Apache License 2.0; see `src/THIRD-PARTY-NOTICES.md`,
+which both packages and the published `tools/ValidatorWeb` site carry with the licence texts of
+`src/licenses/`). The settings are fixed in one place,
+`CompiledSchema`, and are not options of this library:
+
+- JSON Schema 2020-12 as written: `format` is an annotation, never an assertion.
+- No reference is fetched from a file or over the network; only the standard meta-schemas the
+  engine carries resolve.
+- The schema is interpreted, never compiled to code at run time, so a JIT, a Native AOT and a
+  WebAssembly host give the same answers.
+- A pattern is an ECMA-262 regular expression: `$` is the end of the text and `[0-9]` the ASCII
+  digits (`spec/catalog.md` section 3).
+
+Every checker compiles its schema into an evaluator of its own. Nothing goes through a process-wide
+cache keyed by `$id`, so two checkers over different schema texts with the same `$id` never share
+rules, even when they are built at the same time. A checker retains its compiled evaluator, and
+nothing else, for as long as it is referenced.
+
+`tools/OpenTransport.Validation.Tests/SchemaEngine` is the upgrade check of the engine:
+`probes.json` holds the 2020-12 answers the validator relies on (numbers compared exactly,
+`uniqueItems`, ECMA-262 patterns, lengths in code points, `format` as an annotation), and
+`catalog-findings.txt` the codes and pointers of the catalog checker over a fixed corpus of mutated
+catalogs. A new engine version passes both, or the changed answers are reviewed and recorded in the
+same change.
+
+The Corvus.Text.Json package also carries Roslyn analyzers (`CTJ001` and others). The .NET SDK (9
+and 11) adds the analyzers of every package in a project's restore graph to its compilation, whatever
+`PrivateAssets`, `ExcludeAssets` or the nuspec dependency say (`ResolvePackageAssets` does not read
+those flags for analyzers), and `CTJ001` warns on any call with a `ReadOnlySpan<byte>` overload, a
+`System.Text.Json` lookup or `SpecValidator.Validate(string)` included.
+
+- A consumer of the package: the package carries
+  `buildTransitive/OpenTransport.Validation.targets`, which removes the analyzers of package
+  Corvus.Text.Json, and only those, from the consumer's compilation, also when the consumer references
+  Corvus.Text.Json itself. Issue #92 tracks removing the file.
+  `ConsumerBuildTests` packs the library and builds and runs such a consumer with warnings as errors.
+- A consumer through a project reference (to `src/OpenTransport.Validation` or
+  `src/OpenTransport.Validation.Testing`): MSBuild imports no file of a referenced project, so nothing
+  in this repository can remove the analyzers there. Such a consumer applies the analyzer's fix
+  (`"format"u8`) or keeps its own suppression with a reason. Projects of this repository are such
+  consumers and apply the fix.
+
+In both kinds of consumer the source generator of Corvus.Regex.Ecma262 (a dependency of
+Corvus.Text.Json) still runs in the compilation: the targets file removes only Corvus.Text.Json's
+analyzers, and the generator writes nothing unless the consumer asks it to.
+
 ## Merging and drift
 
 `MergedDocumentRules` holds the rules that compare documents. Each returns findings and never

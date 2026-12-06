@@ -19,8 +19,15 @@ using System.Linq;
 using System.Text.RegularExpressions;
 
 // Package ids that no project of this repository may reference, matched by equality or prefix and
-// ignoring case. Extend this array to ban another.
-string[] bannedPackages = ["FluentAssertions"];
+// ignoring case. Extend this array to ban another. The json-everything packages carry the Open Source
+// Maintenance Fee agreement, not a permissive licence (#87).
+string[] bannedPackages =
+[
+    "FluentAssertions",
+    "JsonSchema.Net",
+    "JsonPointer.Net",
+    "Json.More.Net",
+];
 
 if (args.Length > 0 && args[0] == "self-test")
 {
@@ -223,6 +230,10 @@ int SelfTest()
         ("a.csproj", "<PackageReference Include=\"TUnit;fluentassertions\" />", 1),
         ("a.csproj", "<PackageReference Include=\"FluentAssertions.Json\" Version=\"8\" />", 1),
         ("a.csproj", "<PackageReference Include='FluentAssertions' />", 1),
+        ("a.csproj", "<PackageReference Include=\"JsonSchema.Net\" Version=\"9.7.0\" />", 1),
+        ("a.csproj", "<PackageReference Include=\"JsonPointer.Net\" Version=\"7.1.0\" />", 1),
+        ("a.csproj", "<PackageReference Include=\"Json.More.Net\" Version=\"3.1.0\" />", 1),
+        ("a.csproj", "<PackageReference Include=\"Corvus.Text.Json\" Version=\"[5.8.14]\" />", 0),
         ("a.csproj", "<PackageReference Update=\"FluentAssertions\" Version=\"8\" />", 1),
         ("a.fsproj", "<PackageReference Include=\"FluentAssertions\" />", 1),
         ("a.vbproj", "<PackageReference Include=\"FluentAssertions\" />", 1),

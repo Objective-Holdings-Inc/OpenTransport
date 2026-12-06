@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="JsonSchema.Net" />
+    <ProjectReference Include="..\..\src\OpenTransport.Validation\OpenTransport.Validation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

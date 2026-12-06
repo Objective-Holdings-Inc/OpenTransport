@@ -9,11 +9,13 @@ using System.Text.Unicode;
 namespace OpenTransport.Validation;
 
 /// <summary>
-/// The one strict well-formedness pre-pass that every entry point runs first. A document that passes can be
-/// handed to the rest of the library, which may then assume it is JSON that every .NET JSON API reads without
-/// throwing: valid UTF-8, within the depth limit, no repeated member name, no member name with an unpaired
-/// surrogate, and every number representable as a finite double and as a decimal (the catalog has no number
-/// that is not, and one strict form is the rule). A document that fails is refused with the text of a finding.
+/// The one strict well-formedness pre-pass that every entry point runs first, and the single place that
+/// refuses text that is not one strict JSON form. It enforces the specification's one-wire-form rule: valid
+/// UTF-8, within the depth limit, no repeated member name, no member name with an unpaired surrogate, no
+/// unpaired surrogate in a string value outside the catalog's own rule, and every number representable as a
+/// finite double and as a decimal (the catalog has no number that is not, and one strict form is the rule).
+/// A document that passes is JSON that every reader of this library, the JSON Schema evaluator included,
+/// reads without throwing; a document that fails is refused with the text of a finding.
 /// </summary>
 /// <remarks>
 /// The catalog entry points use <see cref="DocumentGateMode.Catalog"/>, because the catalog has two rules of its
