@@ -2598,6 +2598,33 @@
       ]
     },
     {
+      "id": "decimal128.golden.to-fixed96-min-value",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "79228162514264337593543950335",
+          "exponent": 0
+        }
+      ],
+      "from": "decimal128",
+      "to": "fixed96",
+      "result": {
+        "sign": 1,
+        "coefficient": "79228162514264337593543950335",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
       "id": "decimal128.golden.to-fixed96-scale-28",
       "kind": "decimal128",
       "expect": "golden",
@@ -2726,6 +2753,60 @@
         "sign": 0,
         "coefficient": "0",
         "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-fixed96-min-value",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "79228162514264337593543950335",
+          "exponent": 0
+        }
+      ],
+      "from": "fixed96",
+      "to": "decimal128",
+      "result": {
+        "sign": 1,
+        "coefficient": "79228162514264337593543950335",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
+      "id": "decimal128.golden.from-fixed96-cohort-kept",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 0,
+          "coefficient": "150",
+          "exponent": -2
+        }
+      ],
+      "from": "fixed96",
+      "to": "decimal128",
+      "result": {
+        "sign": 0,
+        "coefficient": "150",
+        "exponent": -2
       },
       "checkedAgainst": [
         "dotnet",

@@ -452,6 +452,13 @@ internal static class ArithCases
             P("79228162514264337593543950335"),
             "79228162514264337593543950335"
         );
+        G(
+            "to-fixed96-min-value",
+            "decimal128",
+            "fixed96",
+            P("-79228162514264337593543950335"),
+            "-79228162514264337593543950335"
+        );
         G("to-fixed96-scale-28", "decimal128", "fixed96", P("1E-28"), "1E-28");
         G("to-fixed96-negative", "decimal128", "fixed96", P("-123.45"), "-123.45");
         G(
@@ -463,6 +470,14 @@ internal static class ArithCases
         );
         G("from-fixed96-scale-28", "fixed96", "decimal128", new VDec(0, 1, -28), "1E-28");
         G("from-fixed96-zero", "fixed96", "decimal128", new VDec(0, 0, 0), "0");
+        G(
+            "from-fixed96-min-value",
+            "fixed96",
+            "decimal128",
+            new VDec(1, Big.Parse("79228162514264337593543950335"), 0),
+            "-79228162514264337593543950335"
+        );
+        G("from-fixed96-cohort-kept", "fixed96", "decimal128", new VDec(0, 150, -2), "1.50");
         G("from-int128-zero", "int128", "decimal128", new VInt(0), "0");
         G(
             "from-int128-thirty-four-digits",

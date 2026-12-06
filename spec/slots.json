@@ -419,7 +419,7 @@
       "writeFolds": ["negative-zero"],
       "rules": ["OT-WIRE-012", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302", "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307", "OT-WIRE-308"],
       "languages": {
-        "csharp": { "type": "System.Numerics.Decimal128", "native": true },
+        "csharp": { "type": "System.Numerics.Decimal128", "native": true, "note": "System.Decimal also maps here, converted at the edge under the fixed96 convert of decimal-arith.json (OT-WIRE-700): the write keeps the datum, scale included, and the read refuses (range) a datum outside a 96-bit coefficient and a scale of 0 to 28, as the write-refuse fixed96 convert cases of decimal-arith.json pin" },
         "dart": { "type": "Decimal128", "native": false, "note": "wrapper over BID bits (two 64-bit ints)" },
         "java": { "type": "java.math.BigDecimal", "native": true, "note": "encoder refuses precision above 34, an out-of-range exponent and an unclamped top-range scale" },
         "rust": { "type": "Decimal128", "native": false, "note": "wrapper over u128 BID bits" },

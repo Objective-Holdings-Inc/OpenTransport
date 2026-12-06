@@ -20,7 +20,7 @@ when it drifts.
 | `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals (every integer format edge included) and write refusals | 488 |
 | `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
 | `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 170 |
-| `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 114 |
+| `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 117 |
 | `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 295 |
 | `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps (string and uuid keys), nullable | 314 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |

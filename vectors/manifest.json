@@ -1,7 +1,7 @@
 {
   "spec": "opentransport-vector-manifest/1",
   "status": "complete",
-  "numericTarget": 1068,
+  "numericTarget": 1071,
   "files": [
     {
       "file": "ieee.json",
@@ -90,7 +90,7 @@
       "guards": ["golden-and-refusal"],
       "covers": ["OT-WIRE-700"],
       "planned": [
-        { "kind": "decimal128", "golden": 84, "refuse": 0, "write": 30 }
+        { "kind": "decimal128", "golden": 87, "refuse": 0, "write": 30 }
       ]
     },
     {
