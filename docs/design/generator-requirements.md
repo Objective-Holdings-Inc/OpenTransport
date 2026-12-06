@@ -117,6 +117,16 @@ that is given a frame without the member still refuses it: the `missing-member` 
   an eligible slot (OT-CAT-110). A marker with no such initializer is refused and emits no key. A marker on
   a flags member, or on a member of a union or of a union case, is refused and emits no key.
 
+## Anonymous operations (OT-CAT-120, OT-CAT-121)
+
+A generator that writes a catalog writes `security: { "anonymous": true }` on an operation only where the contract
+marks that operation, and never infers it from a missing role, a public route or a name. A generator that reads a
+catalog reports `anonymous-on-push`, `anonymous-on-record` and `anonymous-with-roles` at the JSON pointers of the
+`anonymous-*` cases of `conformance/catalog/refusals.json`, and accepts `conformance/catalog/anonymous.catalog.json`.
+An OpenAPI emitter writes `security: []` on an anonymous operation and the bearer requirement on every other one
+(`spec/session.md` 10.7). A generated client calls an anonymous operation as it calls any other, so no generated
+signature changes.
+
 ## Reading a catalog (spec/catalog.md)
 
 A generator reads a catalog with a lossless integer parser, never through a double (OT-CAT-001, design lock D12).

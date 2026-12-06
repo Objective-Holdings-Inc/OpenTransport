@@ -189,6 +189,57 @@
       ]
     },
     {
+      "id": "rest-anonymous-operation",
+      "summary": "An operation the catalog marks anonymous is served without Authorization: 200 and the value. The same request to an operation it does not mark is the 401 of rest-no-token.",
+      "rules": ["OT-SES-830", "OT-CAT-120"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/welcome", "value": "welcome" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "welcome" } } }
+      ]
+    },
+    {
+      "id": "rest-anonymous-operation-refused-token",
+      "summary": "A token that is sent is judged on an anonymous operation too: a refused token is 401 unauthenticated, the server does not ignore a credential it was given.",
+      "rules": ["OT-SES-830"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "principal": "refused", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-anonymous-operation-malformed-authorization",
+      "summary": "Only a request with no Authorization header is anonymous. On an anonymous operation each of these headers is 401 unauthenticated and the handler is never reached: another scheme, Bearer with no token, the scheme in another letter case, an empty value, two spaces or a tab after the scheme, a character outside b64token, and a list of two credentials (the one-line form of a repeated header; a harness that can send two Authorization header fields runs the same exchange with two fields, and the expected answer is 401 too, OT-SES-830).",
+      "rules": ["OT-SES-830"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "Basic dXNlcjpwYXNz" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "Bearer" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "bearer abc" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "Bearer abc, Bearer def" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "Bearer  x" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "Bearer\tx" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "accept": "application/json", "authorization": "Bearer ab$c" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
       "id": "rest-forbidden",
       "summary": "The same role gate as the session: 403 forbidden.",
       "rules": ["OT-SES-831", "OT-SES-312"],

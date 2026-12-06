@@ -104,13 +104,148 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsAndTheDuplexHubCatalog()
+    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsTheAnonymousOperationsAndTheDuplexHubCatalog()
     {
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "client-defaults.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json"
+                "anonymous.catalog.json,client-defaults.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json"
             );
+    }
+
+    private static JsonObject Anonymous() =>
+        JsonNode.Parse(Repository.Catalogs["anonymous.catalog.json"])!.AsObject();
+
+    private static JsonObject ServiceOf(JsonObject catalog, string id) =>
+        catalog["services"]!
+            .AsArray()
+            .Select(s => s!.AsObject())
+            .Single(s => (string)s["id"]! == id);
+
+    private static JsonObject HubOf(JsonObject service, string id) =>
+        service["hubs"]!.AsArray().Select(h => h!.AsObject()).Single(h => (string)h["id"]! == id);
+
+    private static string Pairs(IEnumerable<Finding> findings) =>
+        string.Join("\n", findings.Select(f => f.Code + "@" + f.Path));
+
+    [Test]
+    public async Task TheAnonymousFixtureMarksEveryCallableShapeAndNoPush()
+    {
+        var catalog = Anonymous();
+        var marked = catalog["services"]!
+            .AsArray()
+            .SelectMany(s =>
+                s!["operations"]!
+                    .AsArray()
+                    .Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
+            )
+            .Where(o => o!["security"] is not null)
+            .Select(o => (string)o!["shape"]!)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        await Assert
+            .That(string.Join(",", marked))
+            .IsEqualTo("client-stream,duplex,server-stream,unary,unary,unary");
+    }
+
+    [Test]
+    public async Task AHubWithoutItsOwnSecurityHasTheRolesOfItsServiceSoItsAnonymousOperationIsRefused()
+    {
+        var catalog = Anonymous();
+        HubOf(ServiceOf(catalog, "members"), "welcome").Remove("security");
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert
+            .That(Pairs(findings))
+            .IsEqualTo("anonymous-with-roles@/services/0/hubs/1/operations/0/security/anonymous");
+    }
+
+    [Test]
+    public async Task AnEmptyRolesArrayOnTheHubIsNoRoleGateEvenUnderAGatedServiceButARoleOnTheHubIsOne()
+    {
+        var catalog = Anonymous();
+        HubOf(ServiceOf(catalog, "members"), "welcome")["security"] = new JsonObject
+        {
+            ["roles"] = new JsonArray("Admin"),
+        };
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert
+            .That(Pairs(findings))
+            .IsEqualTo("anonymous-with-roles@/services/0/hubs/1/operations/0/security/anonymous");
+    }
+
+    [Test]
+    public async Task AnAnonymousOperationOfAServiceWithRolesIsRefusedAndOneOfAServiceWithoutIsNot()
+    {
+        var catalog = Anonymous();
+        ServiceOf(catalog, "public")["security"] = new JsonObject
+        {
+            ["roles"] = new JsonArray("User"),
+        };
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert
+            .That(Pairs(findings))
+            .IsEqualTo(
+                string.Join(
+                    "\n",
+                    [
+                        "anonymous-with-roles@/services/1/hubs/0/operations/0/security/anonymous",
+                        "anonymous-with-roles@/services/1/hubs/0/operations/2/security/anonymous",
+                        "anonymous-with-roles@/services/1/hubs/0/operations/3/security/anonymous",
+                        "anonymous-with-roles@/services/1/operations/0/security/anonymous",
+                        "anonymous-with-roles@/services/1/operations/1/security/anonymous",
+                    ]
+                )
+            );
+    }
+
+    [Test]
+    public async Task APushMarkedAnonymousInAGatedHubIsRefusedForEachReasonAtOnce()
+    {
+        var catalog = Anonymous();
+        var lobby = HubOf(ServiceOf(catalog, "public"), "lobby");
+        lobby["security"] = new JsonObject { ["roles"] = new JsonArray("User") };
+        lobby["operations"]!.AsArray()[1]!["security"] = new JsonObject { ["anonymous"] = true };
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert
+            .That(
+                Pairs(
+                    findings.Where(f =>
+                        f.Path.EndsWith(
+                            "/operations/1/security/anonymous",
+                            StringComparison.Ordinal
+                        )
+                    )
+                )
+            )
+            .IsEqualTo(
+                "anonymous-on-push@/services/1/hubs/0/operations/1/security/anonymous\nanonymous-with-roles@/services/1/hubs/0/operations/1/security/anonymous"
+            );
+    }
+
+    [Test]
+    public async Task TheValidatorReportsTheAnonymousFindingsOfTheCatalogChecker()
+    {
+        var catalog = Anonymous();
+        HubOf(ServiceOf(catalog, "members"), "welcome").Remove("security");
+        var text = catalog.ToJsonString();
+
+        var viaValidator = new SpecValidator(
+            new ValidationOptions { IncludeLineColumn = false }
+        ).Validate(text);
+
+        await Assert
+            .That(Pairs(viaValidator.Findings))
+            .IsEqualTo(Pairs(Checker.Check(text)))
+            .And.IsNotEmpty();
     }
 
     [Test]
@@ -203,11 +338,11 @@ internal sealed class CatalogCheckTests
             .ToHashSet(StringComparer.Ordinal);
         var rules = RepositoryCheck.SpecRules(Repository.SpecText);
 
-        await Assert.That(codes.Count).IsEqualTo(85);
+        await Assert.That(codes.Count).IsEqualTo(88);
         await Assert
             .That(Joined(codes.Except(covered).Order(StringComparer.Ordinal)))
             .IsEqualTo(string.Empty);
-        await Assert.That(rules.Count).IsEqualTo(33);
+        await Assert.That(rules.Count).IsEqualTo(35);
     }
 
     [Test]

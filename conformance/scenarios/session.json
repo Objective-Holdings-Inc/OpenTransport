@@ -422,8 +422,48 @@
       ]
     },
     {
+      "id": "anonymous-operation",
+      "summary": "On an anonymous session the operation the catalog marks anonymous (security.anonymous, hub public, under a hub that lifts the role gate) is served with no principal; an operation it does not mark is 401 unauthenticated, and so is the client channel of a hub, which is no operation of the catalog. The refusals leave the session open.",
+      "rules": ["OT-SES-226", "OT-SES-316", "OT-CAT-120"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/welcome", "value": "welcome" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/welcome", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "welcome" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } }
+      ]
+    },
+    {
+      "id": "anonymous-operation-on-authenticated-session",
+      "summary": "An authenticated session calls an operation the catalog marks anonymous like any other: the mark lifts the need for a principal and adds no refusal.",
+      "rules": ["OT-SES-316", "OT-CAT-120"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/welcome", "value": "welcome" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/welcome", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "welcome" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
       "id": "anonymous-session",
-      "summary": "AUTHENTICATE with a null token opens an anonymous session: it lasts the credential cap, can open only operations the catalog marks anonymous (none in format 1.0: 401), and cannot be refreshed.",
+      "summary": "AUTHENTICATE with a null token opens an anonymous session: it lasts the credential cap, can open only operations the catalog marks anonymous (any other: 401), and cannot be refreshed.",
       "rules": ["OT-SES-226", "OT-SES-316", "OT-SES-250"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",

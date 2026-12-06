@@ -119,6 +119,16 @@
             { "name": "Upload", "pattern": "upload", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [400, 413] },
             { "name": "Watch", "pattern": "watch/{id}", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Empty", "response": "Tick", "problems": [404] }
           ]
+        },
+        {
+          "id": "public",
+          "pattern": "public",
+          "security": { "roles": [] },
+          "description": "A hub without a role gate whose operations, Submit and Welcome, are anonymous: a caller without a principal can call them.",
+          "operations": [
+            { "name": "Submit", "pattern": "submit", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [413], "security": { "anonymous": true } },
+            { "name": "Welcome", "pattern": "welcome", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [], "security": { "anonymous": true } }
+          ]
         }
       ],
       "operations": [

@@ -8,7 +8,8 @@ built: false
 # OpenTransport design lock
 
 Decisions here change only with the owner's say-so. A change needs `lockVersion + 1`, a new
-change record with the owner's quoted instruction, and the guard tests kept. `built: false`
+change record with the owner's quoted instruction, and the guard tests kept. The bump is made once, at
+publication, for the list under "Pending lockVersion bump" at the end of this file. `built: false`
 means no guard exists yet; each guard is the test the implementation must create with exactly
 that name.
 
@@ -142,8 +143,8 @@ that name.
 
 ### D15. Dart targets native and dart2wasm
 
-- Decision: the Dart package targets native and dart2wasm. Release builds of the owner's apps compile to WebAssembly and get exact 64-bit and wider behaviour; debug builds do not, and a debug dart2js path, if any, is not a correctness target: it refuses the 64-bit and wider kinds at start-up with a clear error.
-- Owner words: "all apps compile to wasm, just debug not. Functionally not an issue, but for correctness production will get you the real deal." (relayed by the Orchestrator, 2026-11-30)
+- Decision: the Dart package targets native and dart2wasm. Both hold the 64-bit and wider kinds exactly. dart2js is unsupported for 1.0: the browser target is dart2wasm only, and no conformance run targets dart2js. OT-WIRE-701 (refuse, never handle inexactly) holds for any runtime that cannot hold a kind exactly; a Dart library's own guard against such a runtime is its way of meeting it, tested in that library's repository. (Amended 2026-12-06; the earlier text made a debug dart2js path a non-correctness target that refuses at start-up.)
+- Owner words: "all apps compile to wasm, just debug not. Functionally not an issue, but for correctness production will get you the real deal." (relayed by the Orchestrator, 2026-11-30) and "dart2js is unsupported for 1.0; the browser target is dart2wasm only." (owner decision, 2026-12-06)
 - Date: 2026-11-30
 - Ports: none
 - Guard: `vectors/ieee.json::dart-wasm-and-native-runner`
@@ -287,3 +288,28 @@ that name.
 - Owner instruction: "A client-side named-parameter default for members the contract author marks as appended, on request types only, with one strict wire form untouched." (relayed by the Orchestrator, 2026-12-02; owner words as relayed)
 - Change: D21 amended. `clientDefault` (OT-CAT-110, OT-CAT-111) is a generated-client constructor constant on a request-only type. The writer still writes the member. A reader still refuses a missing member (OT-WIRE-551, 552). No vector changes. The decisions taken inside that ruling are point P78.
 - Evidence: `conformance/catalog/client-defaults.catalog.json`; `conformance/catalog/refusals.json` (the `client-default-*` cases); `tools/CatalogCheck`.
+
+### C14. An operation can be marked anonymous
+
+- Date: 2026-12-06
+- Owner instruction: owner decision, 2026-12-06, on issue #80, option (a): the catalog gets `security.anonymous` on an operation that lets an anonymous session (OT-SES-226) call it.
+- Change: new optional `security: { "anonymous": true }` on an operation, rules OT-CAT-120 and OT-CAT-121, codes `anonymous-on-push`, `anonymous-on-record` and `anonymous-with-roles`; `conformance/scenarios/session.catalog.json` gained the hub `public` with the operations `Welcome` and `Submit`; OT-SES-226, 316 and 830 name the marker (OT-SES-830 also judges every `Authorization` header that is present), and `session.md` 10.7 projects an anonymous operation as `security: []`. The marker is on the operation only and has one form (`true` or absent); the shape and the interaction with roles are point P58. The wire of frames and values does not change.
+- Evidence: `conformance/catalog/anonymous.catalog.json`; `conformance/catalog/refusals.json` (the `anonymous-*` cases); `conformance/scenarios/session.json` (`anonymous-operation`); `conformance/scenarios/rest.json` (`rest-anonymous-operation`); `tools/CatalogCheck.Tests`.
+
+### C15. dart2js is unsupported for 1.0
+
+- Date: 2026-12-06
+- Owner instruction: "dart2js is unsupported for 1.0; the browser target is dart2wasm only." (owner decision, 2026-12-06)
+- Change: D15 amended; the D15 quotation of `protocol.md` section 4, OT-WIRE-701 and the Dart note of `int64` in `spec/slots.json` say that dart2js is unsupported for 1.0, that no conformance run targets it, and, in a non-normative note of OT-WIRE-701, that a Dart library's own guard is its way of meeting the unchanged MUST of OT-WIRE-701 and is tested in that library's repository. The wire and the vectors do not change.
+- Evidence: `vectors/ieee.json::dart-wasm-and-native-runner` (the guard of D15, unchanged).
+
+## Pending lockVersion bump
+
+The owner decided on 2026-12-06 that `lockVersion` moves once, at publication, with every change accepted since lockVersion 12. These changes are recorded above and are in the text and the decisions, but `lockVersion` is still 12. The one bump, to the next number, covers (add each later accepted change here):
+
+- C14, the anonymous operation marker (issue #80, point P58): the catalog format 1.0 gains the optional key `security` on an operation.
+- C15, D15 amended: dart2js is unsupported for 1.0; the browser target is dart2wasm only.
+- P79 and OT-SES-261, the refresh validation deadline (commit 8d33672, #28; owner adopted): a session rule, no decision of this lock changes.
+- P81, the C# `System.Decimal` note of the `decimal128` slot and three `convert` goldens (commit ac15fd8; confirmed by the owner decision of 2026-12-06): the slot table changes, no decision, rule or wire form does; its own text says no lockVersion, and it is listed so that one bump covers the slot-table pin.
+
+Not in the list: OT-SES-227 and P80 (commit a4ef71b, #62 and #63) wait for the owner's answer on P80; the duplex hub fixture (#60), the validation library, WASM host and banned-package gate (#29, #50, #86) and the capture tools (dc9def5) are tools and fixtures, not decisions of this lock.

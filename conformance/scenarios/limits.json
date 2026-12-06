@@ -21,6 +21,25 @@
       ]
     },
     {
+      "id": "anonymous-message-over-operation-limit",
+      "summary": "Every limit of section 12 applies to an anonymous session and an anonymous operation as to an authenticated one (OT-SES-226): on an anonymous session a MESSAGE to the anonymous operation Submit whose length header exceeds the operation's limit (4 MiB + 1) is refused from the header: PROBLEM 413 and STOP_SENDING too-large.",
+      "rules": ["OT-SES-226", "OT-SES-101", "OT-WIRE-602"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/submit", "parameters": {} } },
+        { "actor": "client", "transports": ["webtransport"], "stream": 1, "frameHex": "1180400001" },
+        { "actor": "client", "transports": ["websocket"], "stream": 1, "frameHex": "1180400001", "repeatPayload": 4194305 },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 1, "stopSending": "too-large" }
+      ]
+    },
+    {
       "id": "message-at-operation-limit",
       "summary": "A MESSAGE of exactly the limit (a json string of 4,194,299 bytes, 4 MiB with its header) is read and answered: the limit is inclusive.",
       "rules": ["OT-SES-101", "OT-WIRE-602"],

@@ -255,9 +255,13 @@ positions are the order of D17 (no `Order`, so ascending by name).
   During the grace the session works as before: new calls are served, because every extension still needs a valid token.
 - **OT-SES-226 (anonymous session).** A client that has no token sends `AUTHENTICATE` with a null token. The server answers
   `AUTHENTICATED` with the maximum credential lifetime as `expiresIn`, and the session is anonymous: it can call only the
-  operations the catalog marks anonymous, and every other `OPEN` is a `PROBLEM` 401 `unauthenticated` (OT-SES-316). Format
-  1.0 of the catalog marks none, so until the catalog gains the marker (point P58) an anonymous session can open no
-  operation. An anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`); it ends
+  operations the catalog marks anonymous (`security.anonymous`, `catalog.md` OT-CAT-120), and every other `OPEN` is a
+  `PROBLEM` 401 `unauthenticated` (OT-SES-316). The client channel of a hub is no operation of the catalog and is never
+  anonymous: an `OPEN` of it on an anonymous session is the same 401. An anonymous session has no principal, so it holds no role; an
+  anonymous operation has no role gate (`catalog.md` OT-CAT-121), and OT-SES-312 never refuses an anonymous call. Every
+  limit of section 12 applies to an anonymous session and to an anonymous operation exactly as it does to an
+  authenticated one. An
+  anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`); it ends
   at its expiry, and a client that obtains a token opens a new session. A server that serves no anonymous operation MAY
   refuse an anonymous `AUTHENTICATE` as it refuses a bad token (OT-SES-221).
 - **OT-SES-227 (a fault in the validation of `AUTHENTICATE`).** The handshake budget is the 10 s of OT-SES-222, counted
@@ -443,8 +447,9 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 1. **OT-SES-310.** The key names an operation of this session's service that lists the session transports, or the client
    channel of one of its hubs that declares a `push` operation; otherwise 404 `unknown-operation`. A key that names a `push` operation is 405 `not-allowed`.
 2. **OT-SES-311.** The parameters object reads (OT-SES-110); otherwise 400 `invalid-data`.
-3. **OT-SES-316.** The session is authenticated, or the operation is one the catalog marks anonymous (OT-SES-226);
-   otherwise 401 `unauthenticated`.
+3. **OT-SES-316.** The session is authenticated, or the operation is one the catalog marks anonymous (OT-SES-226,
+   `catalog.md` OT-CAT-120); otherwise 401 `unauthenticated`. An authenticated session may call an anonymous operation
+   like any other. The client channel of a hub is never anonymous.
 4. **OT-SES-312.** The principal holds a role of the effective `security.roles` (the hub's, else the service's; absent or
    empty means no role gate, `catalog.md` 8.2); otherwise 403 `forbidden`.
 5. **OT-SES-313.** For a client channel: no client channel of this hub is open on this session; otherwise 409
@@ -547,7 +552,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | `stale-credential` | 409 | a `REFRESH` whose expiry is not later than the session's (OT-SES-252) |
 | `payload-too-large` | 413 | a message above the operation's limit |
 | `validation` | 422 | the request failed validation; `errors` names each member |
-| `too-many-calls` | 429 | the server's rate limit for the principal or the session |
+| `too-many-calls` | 429 | the server's rate limit for the principal or the session or, for a caller with neither (a REST call with no token to an anonymous operation), for the key the server limits by, such as the client address |
 | `internal-error` | 500 | the server failed; `detail` is null |
 | `client-too-slow` | 503 | a client channel the client did not read fast enough (section 8.3) |
 | `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request) |
@@ -729,8 +734,16 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 ### 10.5 Authentication and origin
 
 - **OT-SES-830.** A REST request carries its token in `Authorization: Bearer <token>`. A missing or refused token is 401
-  `unauthenticated` with `WWW-Authenticate: Bearer`, except for an operation the catalog marks anonymous (OT-SES-226),
-  which needs none. A server MUST NOT read a cookie as a credential. A cross-origin browser request is allowed only for
+  `unauthenticated` with `WWW-Authenticate: Bearer`, except that a missing token is accepted for an operation the
+  catalog marks anonymous (OT-SES-226, `catalog.md` OT-CAT-120), which needs none. Only a request with no
+  `Authorization` header is anonymous. Any `Authorization` header that is present is judged, on every operation, an
+  anonymous one included: the one form that is accepted is a single header field whose value is exactly `Bearer`
+  (that spelling), one space and a non-empty token of the characters of a bearer token in RFC 6750 (`b64token`); any
+  other value (another scheme, `Bearer` with no token, another letter case of the scheme, an empty value, a list of
+  several credentials) and a second `Authorization` header are 401 `unauthenticated`, as is a token the server
+  refuses. This form is deliberately stricter than RFC 9110 section 11.1 (scheme names are case-insensitive) and RFC 6750
+  section 2.1 (`1*SP` after the scheme): there is one form (design rule 3), so a server built on standard bearer
+  middleware has to tighten it. A server does not ignore a credential it was given. A server MUST NOT read a cookie as a credential. A cross-origin browser request is allowed only for
   the origins of OT-SES-012 (OT-SES-832).
 - **OT-SES-832 (CORS).** A server MUST answer a CORS preflight for a route of section 10.1 from an origin of its allow list
   (OT-SES-012) with 204, `Access-Control-Allow-Origin` naming that origin (never `*`), `Access-Control-Allow-Methods`
@@ -754,7 +767,9 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 The emitter (another package) writes, for each operation that lists `rest`: the path with its parameters (`in: path`,
 the schema of the kind, `required: true`), the method, the request and response bodies under the media types of 10.3,
 the frames media types of a stream with the item schema in an `x-opentransport-frames` extension, every status of
-`problems` plus 400, 401, 403, 404, 413, 429 and 500 with the `Problem` schema, the bearer security scheme, and for a
+`problems` plus 400, 401, 403, 404, 413, 429 and 500 with the `Problem` schema, the bearer security scheme (the bearer
+requirement on every operation, and the empty requirement `security: []` on an operation the catalog marks
+anonymous, which needs no token; `catalog.md` section 8.2), and for a
 duplex or a `push` operation (not projected) an `x-opentransport` extension naming the session key, so that a reader of
 the document sees every operation of the catalog.
 
@@ -862,6 +877,15 @@ close code.
   types (OT-CAT-100); a client and a server of different minors of one major interoperate (OT-SES-210).
 
 ## 14. Security considerations
+
+- **Anonymous operations.** An operation the catalog marks anonymous (`catalog.md` OT-CAT-120) is reachable by anyone
+  who can reach the server, with no credential to revoke or to rate by. Every limit of section 12 applies to it
+  unchanged (OT-SES-226): the sizes, the deadlines, the message and stream caps and the rate limit. A server that
+  serves anonymous operations SHOULD limit them by something other than a principal (the session for an anonymous
+  session, the client address or another key of its choosing for a REST call), and SHOULD NOT let a limit keyed by
+  principal be skipped because there is none; the key is the server's choice and no conformance run tests it. The order of judging is not changed by the marker: an `OPEN` is still resolved
+  (OT-SES-310) and its parameters read (OT-SES-311) before the session is judged (OT-SES-316), so an anonymous caller
+  learns of a path or an operation that is unknown or not allowed the same way an authenticated one does.
 
 - **Size and time.** Every frame length is checked before its payload is read (OT-SES-101), every payload is read by a
   strict reader with the depth limit of OT-WIRE-600, and every wait of the server has a deadline (section 12), so a peer

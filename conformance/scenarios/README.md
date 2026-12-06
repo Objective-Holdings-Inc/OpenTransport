@@ -5,7 +5,7 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 
 | File | Holds |
 | --- | --- |
-| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with three hubs: `items` without a role gate and every shape, `alerts` with a role gate and a `push`, `boards` a record hub); checked with `tools/CatalogCheck file` |
+| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with four hubs: `items` without a role gate and every shape, `alerts` with a role gate and a `push`, `boards` a record hub, `public` without a role gate and two anonymous operations, `Submit` and `Welcome`); checked with `tools/CatalogCheck file` |
 | `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
 | `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
 | `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |

@@ -135,7 +135,7 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   `SessionAuthentication.cs:41-47,161,200-206`: a 16 KiB frame, an 8 KiB token, `{expiresAt}` back, within
   `HandshakeTimeout` of 10 s, `TransportLimits.cs:104-108`); a token in a URL is 400 (`SessionAuthentication.cs:52-56`).
   The catalog says that absent roles still mean authentication (`catalog.md` 8.2); the anonymous session of round 2
-  (null token, P58) can call only operations a later catalog marks anonymous.
+  (null token, P58) can call only operations the catalog marks `security.anonymous` (`catalog.md` OT-CAT-120).
 - **Alternatives.** The CONNECT `Authorization` header for native clients beside the in-band path (EI does both: two
   carriers, and the native path differs from the browser path that every browser test covers; P57); cookies (cross-site
   WebSocket hijacking, and WebTransport omits them); a token in the query (it lands in logs and proxies; refused
@@ -242,7 +242,8 @@ later, and proxies must forward `/refresh`.
 - **Mandatory.** Every server implements `REFRESH`; a client that does not refresh gets today's behaviour, a close at
   expiry. There is no switch to turn refresh off (D10 spirit: one behaviour, nothing to disagree on) (P72).
 - **Anonymous sessions** (owner decision, P58): `AUTHENTICATE` with a null token opens a session that may call only the
-  operations the catalog marks anonymous (none in format 1.0); it has the cap as its lifetime and cannot be refreshed.
+  operations the catalog marks anonymous (`security.anonymous` on the operation, `catalog.md` OT-CAT-120); it has the cap as
+  its lifetime and cannot be refreshed.
 - **Catalog.** Nothing: refresh is a property of the session, which serves one service; no hub or operation needs a
   policy of its own.
 

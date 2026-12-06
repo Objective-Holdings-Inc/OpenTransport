@@ -49,8 +49,8 @@ This section implements these design lock decisions (quoted from `DESIGN-LOCK.md
   to-scientific-string form. Decimals and the wider kinds use MessagePack ext codes 0x12
   decimal128, 0x13 decimal64, 0x14 decimal32, 0x15 int128, 0x16 uint128, 0x17 binary128, 0x18
   binary16 (GUID stays 0x11; 0x10 is retired and never reused)."
-- **D15:** "a debug dart2js path, if any, is not a correctness target: it refuses the 64-bit and
-  wider kinds at start-up with a clear error."
+- **D15:** "the Dart package targets native and dart2wasm. Both hold the 64-bit and wider kinds
+  exactly. dart2js is unsupported for 1.0: the browser target is dart2wasm only."
 
 The machine-readable slot table `spec/slots.json` is the single source of the per-kind facts this
 section states in words. A disagreement between this text and `slots.json` is a defect in the
@@ -676,6 +676,10 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
   language, or in a typed wrapper over the kind's exact bits where the language has no such type.
   A wrapper MUST NOT round when it is built from wire data, and a conversion that can lose
   information MUST be exact or refuse.
-- **OT-WIRE-701.** An implementation that cannot hold a kind exactly on a target (Dart compiled to
-  JavaScript, where integers are doubles) MUST refuse, at start-up and with a clear error, to
-  read or write the 64-bit and wider kinds on that target (D15). It MUST NOT handle them inexactly.
+- **OT-WIRE-701.** An implementation that cannot hold a kind exactly on a target (a runtime whose
+  integers are doubles) MUST refuse, with a clear error and before it reads or writes a value of
+  the 64-bit and wider kinds on that target (for example when the reader or writer is created). It MUST NOT
+  handle them inexactly. Note (not normative): dart2js is such a target and is unsupported for 1.0; the browser target is dart2wasm only
+  (D15). No conformance run targets dart2js. A Dart library's own guard, which refuses when a
+  reader or writer is created on such a runtime, is its way of meeting this rule and is tested in
+  that library's repository, not by a conformance run of this specification.

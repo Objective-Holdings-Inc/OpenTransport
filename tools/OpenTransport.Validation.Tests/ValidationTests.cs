@@ -239,6 +239,81 @@ internal sealed class ValidationTests
             .IsEqualTo("OT-CAT-100");
     }
 
+    private static readonly string Anonymous = File.ReadAllText(
+        Path.Combine(Root, "conformance", "catalog", "anonymous.catalog.json")
+    );
+
+    // the fixture with the marker of the operation Ping of the service public taken off (OT-CAT-100: security is part of the signature)
+    private static string WithoutTheMarker(string version) =>
+        Anonymous
+            .Replace(
+                ", \"security\": { \"anonymous\": true } },\n        { \"name\": \"Register\"",
+                " },\n        { \"name\": \"Register\"",
+                StringComparison.Ordinal
+            )
+            .Replace(
+                "\"version\": \"1.0\" }",
+                $"\"version\": \"{version}\" }}",
+                StringComparison.Ordinal
+            );
+
+    [Test]
+    public async Task TheFixtureWithoutTheMarkerOfPingIsOneOperationShortOfTheMarker()
+    {
+        const string MARKER = "\"anonymous\": true";
+
+        await Assert
+            .That(WithoutTheMarker("1.0").Split(MARKER, StringSplitOptions.None).Length)
+            .IsEqualTo(Anonymous.Split(MARKER, StringSplitOptions.None).Length - 1);
+    }
+
+    [Test]
+    public async Task CatalogDriftRefusesAMarkerAddedToAnOperationWithinAMajor()
+    {
+        var findings = MergedDocumentRules.CheckCatalogDrift(WithoutTheMarker("1.0"), Anonymous);
+
+        await Assert
+            .That(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)))
+            .IsEqualTo("changed-service@/services");
+        await Assert.That(findings[0].RuleId).IsEqualTo("OT-CAT-100");
+    }
+
+    [Test]
+    public async Task CatalogDriftRefusesAMarkerRemovedFromAnOperationWithinAMajor()
+    {
+        var findings = MergedDocumentRules.CheckCatalogDrift(Anonymous, WithoutTheMarker("1.0"));
+
+        await Assert
+            .That(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)))
+            .IsEqualTo("changed-service@/services");
+    }
+
+    [Test]
+    public async Task CatalogDriftAcceptsTheSameMarkerChangeAcrossAMajor()
+    {
+        await Assert
+            .That(
+                MergedDocumentRules.CheckCatalogDrift(
+                    WithoutTheMarker("1.0"),
+                    Anonymous.Replace(
+                        "\"version\": \"1.0\" }",
+                        "\"version\": \"2.0\" }",
+                        StringComparison.Ordinal
+                    )
+                )
+            )
+            .IsEmpty();
+        await Assert
+            .That(MergedDocumentRules.CheckCatalogDrift(Anonymous, WithoutTheMarker("2.0")))
+            .IsEmpty();
+    }
+
+    [Test]
+    public async Task CatalogDriftAcceptsAnUnchangedAnonymousCatalog()
+    {
+        await Assert.That(MergedDocumentRules.CheckCatalogDrift(Anonymous, Anonymous)).IsEmpty();
+    }
+
     private const string MINIMAL_CATALOG =
         """{"format":"1.0","info":{"title":"A","version":"1.0"},"types":[],"services":[]}""";
 

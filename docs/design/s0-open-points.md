@@ -843,18 +843,54 @@ Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversib
 
 ## P58. Anonymous operations (work package P1; catalog change)
 
-Status: **resolved** (owner decision relayed 2026-12-02, adopted default, reversible); **catalog change needed**.
+Status: **resolved** (owner decision relayed 2026-12-02 for the anonymous session; owner decision 2026-12-06, issue #80,
+option (a), for the catalog marker); the catalog change is in this specification, its lockVersion bump is pending
+(`DESIGN-LOCK.md`, "Pending lockVersion bump").
 
-- **State.** `catalog.md` 8.2 reads absent roles as "authenticated, no role gate", so format 1.0 cannot mark an operation
-  anonymous. The adopter has anonymous endpoints today (sign-up, verification, an unauthenticated mount).
+- **State.** `catalog.md` 8.2 read absent roles as "authenticated, no role gate", so format 1.0 could not mark an
+  operation anonymous. The adopter has anonymous endpoints today (sign-up, verification, an unauthenticated mount), and
+  a server could host a pre-sign-in hub only at the session layer, with no operation to call.
 - **Decision.** Protocol 1 has anonymous sessions: `AUTHENTICATE` with a null token (OT-SES-226), the session can open only
   operations the catalog marks anonymous (OT-SES-316, 401 otherwise), lives for the credential cap and cannot be
-  refreshed; REST serves such an operation without `Authorization` (OT-SES-830). The catalog change, for the next format
-  minor: an optional `security.anonymous: true` on a service, hub or operation (the nearest wins, as roles do), which
-  makes the operation callable without a principal; a catalog reader refuses `anonymous` together with a non-empty
-  `roles` on the same element. Until it lands no operation is anonymous.
-- **If flipped.** To no anonymous sessions: `Authenticate.token` is not nullable again, OT-SES-226 and 316 go, and the
-  scenario `session.json::anonymous-session` becomes a refusal.
+  refreshed; REST serves such an operation without `Authorization` (OT-SES-830).
+- **The marker (owner decision 2026-12-06, option (a)).** An optional `security: { "anonymous": true }` on an
+  **operation** (`catalog.md` 8.2, schema `operationSecurity`). One strict form: the key is `true` or absent; `false`,
+  another type, an empty `security` and a `roles` key on an operation are `schema` refusals. Nothing else changes in
+  format `1.0` (nothing is released; `clientDefault` was added the same way).
+  - *Operation only, no inheritance.* The 2026-12-02 draft of this point also put the marker on a service and a hub,
+    nearest wins, as roles do. It is narrower now, on purpose: a hub-level default would make every operation added to
+    that hub later public without anyone writing it, and it needs a second form (`false`) to override. Catalogs are
+    written by generators, so a marker on each operation costs nothing, and nobody resolves an inheritance to learn who
+    may call an operation. A hub-level shorthand can be added later as a new optional key without breaking this one.
+  - *Roles (OT-CAT-121).* An anonymous caller has no principal and so holds no role, so an operation that is both is
+    refused, `anonymous-with-roles`: the effective `security.roles` (the hub's own, else the service's) of an anonymous
+    operation must be absent or empty. The alternative, letting the marker win over the roles silently, hides a
+    mistake in the one place where a mistake exposes an operation. A gate is lifted with an empty `roles` on the hub
+    that holds the anonymous operations, which `catalog.md` 8.2 already allows under a gated service; a service's own
+    operations have the service's roles.
+  - *Shapes (OT-CAT-120).* A `push` is refused, `anonymous-on-push`: the server calls it and its channel, the client
+    channel of the hub, is no operation and is never anonymous. An operation of a record hub is refused,
+    `anonymous-on-record`: its reads and writes are judged against the principal (OT-SES-700 to 702). Unary, client
+    stream, server stream and duplex operations outside a record hub may be anonymous.
+  - *An unmarked operation* is unchanged: an anonymous session gets `PROBLEM` 401 `unauthenticated` (OT-SES-316), a REST
+    request with no token gets 401 (OT-SES-830). An authenticated session may call an anonymous operation.
+  - *REST.* Only a request with no `Authorization` header is anonymous; any header that is present is judged and
+    anything but one `Bearer <token>` is 401 (OT-SES-830), so a server never ignores a credential it was given and two
+    servers cannot disagree on a malformed header (`rest.json::rest-anonymous-operation-malformed-authorization`). An
+    anonymous operation is reachable by anyone, so section 14 requires a limit keyed by something other than a
+    principal (the 429 row of `session.md` names the key). The OpenAPI document of an anonymous
+    operation carries `security: []` (`session.md` 10.7).
+  - *Validators and generators.* `CatalogCheck` and `OpenTransport.Validation` report `anonymous-on-push`,
+    `anonymous-on-record` and `anonymous-with-roles`; a generator writes the marker only from an explicit mark of the
+    contract. OT-CAT-100 counts `security` in the signature of an operation, so a minor version cannot make an operation
+    anonymous or take the mark away.
+  - *Evidence.* `conformance/catalog/anonymous.catalog.json`, the `anonymous-*` cases of `refusals.json`, the scenarios
+    `session.json::anonymous-operation`, `anonymous-operation-on-authenticated-session` and `anonymous-session`, and
+    `rest.json::rest-anonymous-operation` and `rest-anonymous-operation-refused-token`.
+- **If flipped.** To no anonymous sessions: `Authenticate.token` is not nullable again, OT-SES-226 and 316 go, the marker,
+  OT-CAT-120 and 121 and the three codes go with them, and the scenario `session.json::anonymous-session` becomes a
+  refusal. To a hub-level marker: a new optional `security.anonymous` on a hub with a rule for the operations that
+  override it; the operation marker stays.
 
 ## P59. Credentials are refreshed in place; revocation closes the session (work package P1)
 
@@ -1188,8 +1224,8 @@ Status: **assumed** (default awaiting the owner, 2026-12-04, reversible).
 
 ## P81. A C# `System.Decimal` in a `decimal128` slot (slot table)
 
-Status: **adopted, owner confirmation pending (2026-12-05)**. Supersedes the withdrawn draft P81 referenced on
-OpenTransport #33.
+Status: **resolved** (owner selection 2026-12-05, confirmed by the owner decision of 2026-12-06). Supersedes the withdrawn
+draft P81 referenced on OpenTransport #33.
 
 - **Owner selection** (2026-12-05, "Decimal wire"): "The lock wins: Decimal128 (Recommended): One money kind
   everywhere: the spec's decimal128, a real JSON number, ext 0x10 stays retired. C# decimal is converted to/from
@@ -1204,7 +1240,7 @@ OpenTransport #33.
   28, as the `write-refuse` `fixed96` convert cases pin. No new kind, no wire change, no rule text, no lockVersion; the
   other languages keep their columns. Three `convert` goldens are new: `to-fixed96-min-value`, `from-fixed96-min-value`
   and `from-fixed96-cohort-kept`. Applied on the instruction of the product owner's orchestrator as the mechanical
-  consequence of that selection, awaiting the owner's confirmation.
+  consequence of that selection, and confirmed by the owner decision of 2026-12-06.
 - **If flipped.** The note goes, and a C# contract holds `System.Numerics.Decimal128` only. The vectors stay.
 
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
@@ -1250,8 +1286,8 @@ the rules and vectors, and a different answer is a known edit.
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
-- **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77 and P79; P80 is a default awaiting the owner).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; no anonymous operation until the catalog can mark one; credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
-- **P81, a C# `System.Decimal` in a `decimal128` slot (owner confirmation pending).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
+- **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77 and P79; P80 is a default awaiting the owner).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
+- **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
 
 ### Answered by the owner
 

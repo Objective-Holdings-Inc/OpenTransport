@@ -134,7 +134,7 @@
       "rules": ["OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102", "OT-WIRE-103", "OT-WIRE-701"],
       "languages": {
         "csharp": { "type": "long", "native": true },
-        "dart": { "type": "int", "native": true, "note": "64-bit on native and dart2wasm; refused on dart2js (D15)" },
+        "dart": { "type": "int", "native": true, "note": "64-bit on native and dart2wasm; dart2js is unsupported for 1.0, no conformance run targets it (D15, OT-WIRE-701)" },
         "java": { "type": "long", "native": true },
         "rust": { "type": "i64", "native": true },
         "typescript": { "type": "bigint", "native": true, "note": "always bigint, not only above 2^53" }

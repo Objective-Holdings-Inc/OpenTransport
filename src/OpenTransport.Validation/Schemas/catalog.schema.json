@@ -412,9 +412,22 @@
           "uniqueItems": true,
           "items": { "enum": [400, 401, 403, 404, 409, 413, 422, 429, 503] }
         },
+        "security": { "$ref": "#/$defs/operationSecurity" },
         "summary": { "$ref": "#/$defs/description" },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
+      }
+    },
+    "operationSecurity": {
+      "description": "Present only on an operation that a session or a REST request without a principal may call (OT-CAT-120, 121). Absent: the operation needs a principal.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["anonymous"],
+      "properties": {
+        "anonymous": {
+          "description": "True only for an anonymous operation.",
+          "const": true
+        }
       }
     },
     "pathParameter": {

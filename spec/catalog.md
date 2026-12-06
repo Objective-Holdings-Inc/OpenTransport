@@ -541,6 +541,7 @@ An operation is one call. It lives in a service (a literal, non-hub endpoint) or
 | `request` | optional type expression: the body of a unary POST or PATCH, the frame type the client sends on a stream |
 | `response` | required type expression: the body of a unary call, the frame type the server sends on a stream |
 | `problems` | required array of unique HTTP status integers from the vocabulary of OT-CAT-063; may be empty |
+| `security` | optional `{ anonymous: true }`: the operation can be called without a principal (section 8.2); absent: it needs one |
 | `summary`, `description`, `obsolete` | optional |
 
 `shape` follows `protocol.md` section 5. `push` is the server-initiated shape, and a server-to-client call of a
@@ -638,6 +639,40 @@ operations are sub paths, and a service's own operations are literals.
 its service's; absent everywhere means no role gate beyond authentication. An empty `roles` is an explicit
 "no role gate", also under a gated service. The catalog does not invent authentication flows
 (`protocol.md` section 10); enforcement belongs to the host.
+
+Every operation needs a principal (an authenticated session, or a REST request with a bearer token) unless it
+is **anonymous**: it carries `"security": { "anonymous": true }`, and a session or a REST request without a
+principal can call it (`session.md` OT-SES-226, 316 and 830). An operation that is not marked is never
+reachable without a principal. The marker is on the operation and nowhere else: a service and a hub have no
+`anonymous` key, so an operation added to a hub later is never public by accident, and nobody resolves an
+inheritance to learn who may call an operation.
+
+```json
+{ "name": "Hello", "pattern": "hello", "shape": "unary", "method": "GET",
+  "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack",
+  "problems": [], "security": { "anonymous": true } }
+```
+
+- **OT-CAT-120 (anonymous operation).** There is one form of the marker: the `security` of an operation holds the
+  one key `anonymous`, and its value is `true`; an operation that is not anonymous has no `security`. `false`, any
+  other value, an empty `security`, another key (a `roles` key included) and an `anonymous` key on a hub or a
+  service are refused (`schema`). An anonymous operation MUST NOT be a `push` (`anonymous-on-push`): the server
+  calls a push and no client does, and it travels on the client channel of its hub, which is no operation of the
+  catalog and is never anonymous. It MUST NOT be an operation of a record hub (`anonymous-on-record`): the read and
+  write checks of a record judge the principal of the session (`session.md` OT-SES-700 to 702), which an anonymous
+  caller has none of. Every other shape may be anonymous, in a service or in a hub, on REST, on the session pair or
+  on both.
+- **OT-CAT-121 (no roles).** The effective `security.roles` of an anonymous operation (the hub's own, else the
+  service's) MUST be absent or empty (`anonymous-with-roles`). An anonymous caller holds no role, so an operation
+  that was both could be called by nobody, and a reader of the catalog could take it for open. A gate is lifted
+  with an empty `roles` on the hub that holds the anonymous operations. The own operations of a service have the
+  service's roles, so a service with a role gate has no anonymous operation of its own.
+
+A generator writes the marker only where the contract marks the operation and never infers it. The OpenAPI
+document of an anonymous operation carries the empty security requirement `security: []` and every other
+operation the bearer requirement (`session.md` section 10.7). A generated client calls an anonymous
+operation as it calls any other; a session that was opened anonymously is refused the others (`session.md`
+OT-SES-316).
 
 ### 8.3 Record hubs
 
@@ -773,7 +808,7 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   change (OT-WIRE-528). A minor version MAY add types, services, hubs, operations and closed uses
   (`closedUses`, OT-CAT-004), and MAY change
   `description`, `summary` and `obsolete`; it MUST NOT change the signature of an existing operation
-  (`shape`, `method`, `pattern`, `transports`, `parameters`, `request`, `response`, `problems`), nor remove
+  (`shape`, `method`, `pattern`, `transports`, `parameters`, `request`, `response`, `problems`, `security`), nor remove
   anything. Adding a member to an object, a case to a union or a value to an enum is a new major, because an
   older reader would refuse the new value (`protocol.md` 4.12, design lock D19).
 - A change of the catalog that is not allowed in a minor changes the major. The drift guard compares a
@@ -805,7 +840,8 @@ file assigns them.
 `invalid-closed-use`, `duplicate-closed-use`, `closed-use-order`, `redundant-closed-use`,
 `generic-argument-is-collection`, `nullable-type-parameter`, `client-default-ineligible`,
 `client-default-not-constant`, `client-default-missing`, `client-default-kind`, `client-default-range`,
-`client-default-undeclared`, `client-default-on-read`, `client-default-not-request`.
+`client-default-undeclared`, `client-default-on-read`, `client-default-not-request`, `anonymous-on-push`,
+`anonymous-on-record`, `anonymous-with-roles`.
 
 The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
 `invalid-position` and `invalid-map-key` are the generator diagnostics of
@@ -821,5 +857,7 @@ is the fixture of the object vectors in this format; its `closedUses` are the cl
 vectors name and no member does. `client-defaults.catalog.json` is a valid catalog whose request-only
 members carry `clientDefault` (OT-CAT-110, 111). `Draft.literal` in that catalog is the string a generator
 emits as an escaped literal. `duplex-hub.catalog.json` is a valid catalog of one service with one hub of one
-`duplex` operation whose request and response are one union.
+`duplex` operation whose request and response are one union. `anonymous.catalog.json` is a valid catalog of two
+services whose anonymous operations (OT-CAT-120, 121) are of every callable shape, REST-only, on the session pair and
+on both, under a service with no role gate and under a hub that lifts the role gate of its service.
 `refusals.json` holds a refused catalog for every code.

@@ -198,6 +198,7 @@ internal sealed partial class ServiceRules
         var sessionOperations = 0;
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var operations = service["operations"]!.AsArray();
+        var serviceGated = HasRoles(service);
         for (var j = 0; j < operations.Count; j++)
         {
             sessionOperations += CheckOperation(
@@ -207,7 +208,9 @@ internal sealed partial class ServiceRules
                 null,
                 inHub: false,
                 names,
-                Pascal(id) + "Client"
+                Pascal(id) + "Client",
+                serviceGated,
+                inRecordHub: false
             );
         }
 
@@ -252,6 +255,7 @@ internal sealed partial class ServiceRules
 
             var hubNames = new Dictionary<string, string>(StringComparer.Ordinal);
             var hubOperations = hub["operations"]!.AsArray();
+            var hubGated = hub["security"] is null ? serviceGated : HasRoles(hub);
             for (var j = 0; j < hubOperations.Count; j++)
             {
                 sessionOperations += CheckOperation(
@@ -261,7 +265,9 @@ internal sealed partial class ServiceRules
                     hubPattern,
                     inHub: true,
                     hubNames,
-                    Pascal(hubId) + "HubClient"
+                    Pascal(hubId) + "HubClient",
+                    hubGated,
+                    inRecordHub: hub["record"] is not null
                 );
             }
 
@@ -289,7 +295,9 @@ internal sealed partial class ServiceRules
         string? hubPattern,
         bool inHub,
         Dictionary<string, string> names,
-        string clientName
+        string clientName,
+        bool gated,
+        bool inRecordHub
     )
     {
         var name = (string)operation["name"]!;
@@ -333,9 +341,57 @@ internal sealed partial class ServiceRules
             );
         }
 
+        CheckAnonymous(operation, path, name, gated, inRecordHub);
         CheckParameters(operation, path, composed);
         CheckFrames(operation, path);
         return CheckTransports(operation, path, inHub, name) ? 1 : 0;
+    }
+
+    /// <summary>A service or a hub that names at least one role: its operations need a principal that holds one.</summary>
+    private static bool HasRoles(JsonObject element) =>
+        element["security"]?["roles"]?.AsArray().Count > 0;
+
+    /// <summary>OT-CAT-120 and 121: an anonymous operation is one a caller without a principal can reach.</summary>
+    private void CheckAnonymous(
+        JsonObject operation,
+        string path,
+        string name,
+        bool gated,
+        bool inRecordHub
+    )
+    {
+        if (operation["security"] is null)
+        {
+            return;
+        }
+
+        var marker = path + "/security/anonymous";
+        if ((string)operation["shape"]! == "push")
+        {
+            Add(
+                "anonymous-on-push",
+                marker,
+                $"'{name}' is a push operation: the server calls it, so no caller of it is anonymous (OT-CAT-120)"
+            );
+        }
+
+        if (inRecordHub)
+        {
+            Add(
+                "anonymous-on-record",
+                marker,
+                $"'{name}' is an operation of a record hub: every read and write of a record is judged against the principal of the session, which an anonymous caller has none of (OT-CAT-120)"
+            );
+        }
+
+        if (gated)
+        {
+            Add(
+                "anonymous-with-roles",
+                marker,
+                $"'{name}' is anonymous and its effective security.roles is not empty: a caller without a principal holds no role (OT-CAT-121)"
+            );
+        }
     }
 
     /// <summary>OT-CAT-070: routes are compared as templates, ordinally, and a path that differs only in case is refused.</summary>
