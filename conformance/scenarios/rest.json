@@ -139,6 +139,22 @@
       ]
     },
     {
+      "id": "rest-session-only-hub-operation",
+      "summary": "A unary and a server stream of a hub that list the session pair only have no REST route: 405 not-allowed, not 404, and a request without a token is 405 as well (the route is judged before the credentials).",
+      "rules": ["OT-CAT-061", "OT-SES-800", "OT-SES-803"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/local/latest", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/local/follow", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/local/latest" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } }
+      ]
+    },
+    {
       "id": "rest-wrong-method",
       "summary": "Another method on a known path is 405 with Allow naming the method.",
       "rules": ["OT-SES-800"],

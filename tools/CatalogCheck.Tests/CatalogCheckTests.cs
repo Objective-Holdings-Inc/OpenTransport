@@ -104,13 +104,106 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsTheAnonymousOperationsAndTheDuplexHubCatalog()
+    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsTheAnonymousOperationsTheDuplexHubAndTheSessionOnlyHubCatalog()
     {
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "anonymous.catalog.json,client-defaults.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json"
+                "anonymous.catalog.json,client-defaults.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json,session-only-hub.catalog.json"
             );
+    }
+
+    private static JsonObject SessionOnlyHub() =>
+        JsonNode.Parse(Repository.Catalogs["session-only-hub.catalog.json"])!.AsObject();
+
+    private static string Transports(JsonNode operation) =>
+        string.Join(",", operation["transports"]!.AsArray().Select(t => (string)t!));
+
+    [Test]
+    public async Task TheSessionOnlyHubFixtureHoldsAUnaryAServerStreamAndAClientStreamOfAHubOnTheSessionPairAlone()
+    {
+        var service = SessionOnlyHub()["services"]![0]!;
+        var hub = service["hubs"]![0]!;
+        var sessionOnly = hub["operations"]!
+            .AsArray()
+            .Where(o => Transports(o!) == "websocket,webtransport")
+            .Select(o => (string)o!["shape"]!)
+            .Order(StringComparer.Ordinal);
+
+        await Assert
+            .That(string.Join(",", sessionOnly))
+            .IsEqualTo("client-stream,duplex,server-stream,unary");
+        await Assert
+            .That(
+                hub["operations"]!
+                    .AsArray()
+                    .Any(o =>
+                        (string)o!["shape"]! == "unary"
+                        && Transports(o) == "rest,websocket,webtransport"
+                    )
+            )
+            .IsTrue();
+        await Assert
+            .That(
+                service["operations"]!
+                    .AsArray()
+                    .All(o => Transports(o!).StartsWith("rest", StringComparison.Ordinal))
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    [Arguments(0, "Health")]
+    [Arguments(1, "Status")]
+    public async Task AnOperationOutsideAHubWithoutRestIsStillRefusedWhereAHubOperationIsAccepted(
+        int index,
+        string name
+    )
+    {
+        var catalog = SessionOnlyHub();
+        var operation = catalog["services"]![0]!["operations"]![index]!;
+        operation["transports"] = new JsonArray("websocket", "webtransport");
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert.That((string)operation["name"]!).IsEqualTo(name);
+        await Assert
+            .That(Pairs(findings))
+            .IsEqualTo($"invalid-transports@/services/0/operations/{index}/transports");
+    }
+
+    [Test]
+    public async Task AHubOperationThatListsRestWithoutTheSessionPairIsRefusedForEveryClientShape()
+    {
+        var catalog = SessionOnlyHub();
+        var operations = catalog["services"]![0]!["hubs"]![0]!["operations"]!.AsArray();
+        var expected = new List<string>();
+        for (var i = 0; i < operations.Count; i++)
+        {
+            if ((string)operations[i]!["shape"]! != "duplex")
+            {
+                operations[i]!["transports"] = new JsonArray("rest");
+                expected.Add($"invalid-transports@/services/0/hubs/0/operations/{i}/transports");
+            }
+        }
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert.That(Pairs(findings)).IsEqualTo(string.Join("\n", expected));
+    }
+
+    [Test]
+    public async Task AHubDuplexOperationThatListsRestIsStillRefused()
+    {
+        var catalog = SessionOnlyHub();
+        var watch = catalog["services"]![0]!["hubs"]![0]!["operations"]!
+            .AsArray()
+            .Single(o => (string)o!["shape"]! == "duplex")!;
+        watch["transports"] = new JsonArray("rest", "websocket", "webtransport");
+
+        var findings = Checker.Check(catalog.ToJsonString());
+
+        await Assert.That(findings.Single().Code).IsEqualTo("invalid-transports");
     }
 
     private static JsonObject Anonymous() =>

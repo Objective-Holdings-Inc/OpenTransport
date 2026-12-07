@@ -182,6 +182,75 @@
         { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 4 } },
         { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 4 } } }
       ]
+    },
+    {
+      "id": "hub-session-only-unary",
+      "summary": "A unary operation of a hub that lists the session pair only is called on the session like any unary call: OPEN with its key, END; one MESSAGE, END.",
+      "rules": ["OT-CAT-061", "OT-SES-003", "OT-SES-310", "OT-SES-320"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/local/latest", "parameters": {} },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/local/latest", "value": { "count": 7 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/local/latest", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 7 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "count": 7 } }
+      ]
+    },
+    {
+      "id": "hub-session-only-server-stream",
+      "summary": "A server stream of a hub that lists the session pair only is called on the session like any server stream: OPEN with its key, one MESSAGE, END; any number of messages in order, END.",
+      "rules": ["OT-CAT-061", "OT-SES-003", "OT-SES-310", "OT-SES-320", "OT-SES-350"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/local/follow", "parameters": {}, "request": {} },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/local/follow", "values": [{ "count": 1 }, { "count": 2 }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/local/follow", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "values": [{ "count": 1 }, { "count": 2 }] }
+      ]
+    },
+    {
+      "id": "hub-session-only-client-stream",
+      "summary": "A client stream of a hub that lists the session pair only is called on the session like any client stream: OPEN with its key, any number of MESSAGE, END; one MESSAGE, END.",
+      "rules": ["OT-CAT-061", "OT-SES-003", "OT-SES-310", "OT-SES-320", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/local/collect", "requests": [{ "count": 1 }, { "count": 2 }] },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/local/collect", "value": { "count": 3 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/local/collect", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 3 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "count": 3 } }
+      ]
+    },
+    {
+      "id": "hub-session-only-needs-a-principal",
+      "summary": "A session-only hub operation the catalog does not mark anonymous is judged like any other: 401 unauthenticated on an anonymous session.",
+      "rules": ["OT-CAT-061", "OT-SES-316", "OT-SES-226"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/local/latest", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } }
+      ]
     }
   ]
 }

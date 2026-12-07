@@ -563,13 +563,17 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
   (`invalid-method`). There is no query, header or cookie parameter and no `PUT`.
 - **OT-CAT-061 (transports).** `websocket` and `webtransport` are present together or not at all (the
   fallback of design lock D1: `invalid-transports`). `duplex` and `push` operations are not projectable to
-  REST and MUST NOT list `rest`, and need the session pair (`invalid-transports`). Every other shape MUST list
-  `rest` (D1, read as: every client-initiated non-duplex operation is also exposed as REST;
-  `invalid-transports`). A `push` is initiated by the server, so D1 does not apply to it. The composed
-  route `<hub path>/client` of every hub, and every route below it, belong to the protocol's client channel and
-  are reserved, compared without regard to case: no operation of the service or of a hub (`Client`, `client/x`,
-  `h/client` beside a hub `h`), and no other hub root, may compose to it (`reserved-pattern`). A `push` is
-  declared in a hub, because the channel that carries it is the hub's (`push-outside-hub`). An operation of a
+  REST and MUST NOT list `rest`, and need the session pair (`invalid-transports`). Every other shape (`unary`,
+  `server-stream` and `client-stream`) of an operation that is not in a hub MUST list `rest` (D1, read as: every
+  client-initiated non-duplex operation outside a hub is also exposed as REST; `invalid-transports`). An operation of a
+  hub of one of those shapes MAY omit `rest`: it then lists the session pair only, is served on the session
+  transports and has no REST route (design lock D1, amended). The rest of this section and OT-CAT-070 apply to it
+  unchanged: its composed path is still its operation key and still a route that no other operation may take
+  (`reserved-pattern`, `duplicate-path`, `path-case-collision`). A `push` is initiated by the server, so D1 does not
+  apply to it. The composed route `<hub path>/client` of every hub, and every route below it, belong to the
+  protocol's client channel and are reserved, compared without regard to case: no operation of the service or of a
+  hub (`Client`, `client/x`, `h/client` beside a hub `h`), and no other hub root, may compose to it
+  (`reserved-pattern`). A `push` is declared in a hub, because the channel that carries it is the hub's (`push-outside-hub`). An operation of a
   hub MUST list the session pair, because a hub lives for its session connection (`invalid-transports`).
   An operation that lists the session pair needs its service to declare a `mount` (`mount-required`).
 - **OT-CAT-062 (parameters).** The braces of the composed path (section 8.1) and the `parameters` MUST name
@@ -580,8 +584,8 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
   (`invalid-parameter-type`). Decimals, floats, `bytes`, `duration`, `json`, lists, maps and objects never
   appear in a path.
 - **OT-CAT-063 (problems).** The vocabulary is 400, 401, 403, 404, 409, 413, 422, 429 and 503. The statuses
-  405 (a duplex call over REST) and 500 are implied and never listed. Another number is refused
-  (`schema`). Errors are RFC 9457 problem details on every transport (`protocol.md` section 8).
+  405 (a call over REST to an operation that has no REST route) and 500 are implied and never listed. Another
+  number is refused (`schema`). Errors are RFC 9457 problem details on every transport (`protocol.md` section 8).
 - **OT-CAT-064 (types).** Every type expression of an operation obeys section 5. A `request`, `response` or
   parameter type MUST NOT name an abstract type (`abstract-type-used`).
 
@@ -626,7 +630,9 @@ path(service, hub, operation) = join(service.pattern, hub.pattern, operation.pat
 
 `join` skips an absent or empty segment and joins the rest with `/`. The result has no leading `/`, and a
 client prefixes its own base URL. This is the REST projection of design lock D1: a hub is a root path, its
-operations are sub paths, and a service's own operations are literals.
+operations are sub paths, and a service's own operations are literals. An operation that does not list `rest`
+(a `duplex`, a `push`, a session-only operation of a hub, OT-CAT-061) has the composed path as its operation key on
+the session and no route on REST.
 
 - **OT-CAT-070.** Every pattern MUST be a path pattern (`invalid-pattern`) and `mount` a non-empty relative
   path of literal segments, each of which may begin with one dot (`.well-known`), with no leading or trailing
@@ -867,4 +873,6 @@ emits as an escaped literal. `duplex-hub.catalog.json` is a valid catalog of one
 `duplex` operation whose request and response are one union. `anonymous.catalog.json` is a valid catalog of two
 services whose anonymous operations (OT-CAT-120, 121) are of every callable shape, REST-only, on the session pair and
 on both, under a service with no role gate and under a hub that lifts the role gate of its service.
+`session-only-hub.catalog.json` is a valid catalog whose hub holds a `server-stream`, a `unary`, a `client-stream` and a
+`duplex` operation that list the session pair only (OT-CAT-061), and a `unary` that also lists `rest`.
 `refusals.json` holds a refused catalog for every code.

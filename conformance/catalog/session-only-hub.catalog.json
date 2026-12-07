@@ -1,0 +1,111 @@
+{
+  "format": "1.0",
+  "info": { "title": "Session-only hub operations", "version": "1.0" },
+  "types": [
+    {
+      "name": "Reading",
+      "entry": "object",
+      "members": [{ "name": "value", "type": "int32", "position": 0 }]
+    },
+    {
+      "name": "Subscription",
+      "entry": "object",
+      "members": []
+    }
+  ],
+  "services": [
+    {
+      "id": "meters",
+      "pattern": "v1",
+      "mount": "meters/session",
+      "hubs": [
+        {
+          "id": "readings",
+          "pattern": "readings",
+          "operations": [
+            {
+              "name": "Follow",
+              "pattern": "follow",
+              "shape": "server-stream",
+              "method": "POST",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "request": "Subscription",
+              "response": "Reading",
+              "problems": [],
+              "description": "A server stream of a hub that lists the session pair only."
+            },
+            {
+              "name": "Latest",
+              "pattern": "latest",
+              "shape": "unary",
+              "method": "GET",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "response": "Reading",
+              "problems": [],
+              "description": "A unary operation of a hub that lists the session pair only."
+            },
+            {
+              "name": "Submit",
+              "pattern": "submit",
+              "shape": "client-stream",
+              "method": "POST",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "request": "Reading",
+              "response": "Reading",
+              "problems": [],
+              "description": "A client stream of a hub that lists the session pair only."
+            },
+            {
+              "name": "Total",
+              "pattern": "total",
+              "shape": "unary",
+              "method": "GET",
+              "transports": ["rest", "websocket", "webtransport"],
+              "parameters": [],
+              "response": "Reading",
+              "problems": [],
+              "description": "A unary operation of the same hub that is also exposed as REST."
+            },
+            {
+              "name": "Watch",
+              "pattern": "watch",
+              "shape": "duplex",
+              "method": "GET",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "request": "Reading",
+              "response": "Reading",
+              "problems": []
+            }
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "name": "Health",
+          "pattern": "health",
+          "shape": "unary",
+          "method": "GET",
+          "transports": ["rest"],
+          "parameters": [],
+          "response": "Reading",
+          "problems": [],
+          "description": "An operation outside a hub lists rest."
+        },
+        {
+          "name": "Status",
+          "pattern": "status",
+          "shape": "unary",
+          "method": "GET",
+          "transports": ["rest", "websocket", "webtransport"],
+          "parameters": [],
+          "response": "Reading",
+          "problems": []
+        }
+      ]
+    }
+  ]
+}

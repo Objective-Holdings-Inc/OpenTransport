@@ -41,7 +41,9 @@ form: every payload is one value in the form section 4 fixes, and every operatio
   NOT open a second session on the same mount while one is open, except while the first one drains (section 4.6). A
   client MAY hold sessions of several services at once.
 - **OT-SES-003.** The session transports carry only the operations that list them, and the client channels of the
-  service's hubs. An operation that lists only `rest` is not on the session (section 5.2).
+  service's hubs. An operation that lists only `rest` is not on the session (section 5.2). A `unary`, `server-stream` or
+  `client-stream` operation of a hub that lists the session pair only is carried like any other call of its shape
+  (section 5.3) and has no REST route (section 10.1).
 - **OT-SES-004.** A server speaks the WebTransport draft its peer speaks (design lock D3, `draft-matrix.md`). Nothing in
   this protocol depends on the draft: every rule below holds on each of them. A peer that announced a limit of one session
   per connection (the draft-13 line) holds one session on that connection; a client that needs a second service opens a
@@ -557,7 +559,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | `forbidden` | 403 | the principal holds no role of the operation (OT-SES-312) |
 | `unknown-operation` | 404 | the key or REST path names no operation of the service on this transport |
 | `record-not-found` | 404 | a record hub's `Open` of an id that does not exist (OT-SES-700) |
-| `not-allowed` | 405 | an `OPEN` of a `push`; a REST request for a duplex, a push or a client channel, or with another method |
+| `not-allowed` | 405 | an `OPEN` of a `push`; a REST request for an operation that does not list `rest` (a duplex, a push, a session-only operation of a hub) or for a client channel, or with another method |
 | `client-already-open` | 409 | a second client channel of a hub on one session |
 | `stale-credential` | 409 | a `REFRESH` whose expiry is not later than the session's (OT-SES-252) |
 | `payload-too-large` | 413 | a message above the operation's limit |
@@ -685,11 +687,13 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 - **OT-SES-800.** Every operation that lists `rest` is reachable as `<method> <base>/<path>`: `<method>` the catalog's,
   `<base>` the deployment's base URL, `<path>` the composed path with every `{name}` replaced by the parameter's text
   (10.2). A request for a known path with another method is 405 `not-allowed` with an `Allow` header naming the method.
-  A request for a `duplex` or a `push` operation, or for a client channel route, is 405 `not-allowed`; any other path is
+  A request for an operation that does not list `rest` (a `duplex`, a `push`, or a session-only operation of a hub,
+  `catalog.md` OT-CAT-061), or for a client channel route, is 405 `not-allowed`; any other path is
   404 `unknown-operation`. A CORS preflight (`OPTIONS` with `Access-Control-Request-Method`) is answered by OT-SES-832;
   any other `OPTIONS`, and `HEAD`, is 405 `not-allowed`.
 - **OT-SES-803 (judging order).** A server MUST judge a REST request in this order and answer the first refusal:
-  1. the path names a route (404 `unknown-operation`), then the method is the operation's (405 `not-allowed`; a preflight
+  1. the path names a route (404 `unknown-operation`; the composed path of an operation that does not list `rest` names a
+     route that answers 405 `not-allowed`, OT-SES-800), then the method is the operation's (405 `not-allowed`; a preflight
      goes to OT-SES-832 here);
   2. the query: one that names `access_token` is 400 `token-in-url`, any other query 400 `query-not-allowed`;
   3. the origin of a cross-origin browser request (OT-SES-832): 403 `forbidden`;
@@ -784,7 +788,10 @@ the frames media types of a stream with the item schema in an `x-opentransport-f
 requirement on every operation, and the empty requirement `security: []` on an operation the catalog marks
 anonymous, which needs no token; `catalog.md` section 8.2), and for a
 duplex or a `push` operation (not projected) an `x-opentransport` extension naming the session key, so that a reader of
-the document sees every operation of the catalog.
+the document sees every operation of those two shapes. An operation of a hub that is a `unary`, a `server-stream` or a
+`client-stream` and lists the session pair only (`catalog.md` OT-CAT-061) is not written to the document at all: it is
+not exposed as REST, and the document describes the REST surface; a duplex or a push keeps its `x-opentransport` entry
+(above).
 
 ## 11. WebSocket binding
 
@@ -899,6 +906,10 @@ close code.
   principal be skipped because there is none; the key is the server's choice and no conformance run tests it. The order of judging is not changed by the marker: an `OPEN` is still resolved
   (OT-SES-310) and its parameters read (OT-SES-311) before the session is judged (OT-SES-316), so an anonymous caller
   learns of a path or an operation that is unknown or not allowed the same way an authenticated one does.
+- **Operations without a REST route.** A REST request for an operation that does not list `rest` is 405 before the
+  credentials are judged (OT-SES-803), so any caller who can reach the server learns that such an operation exists. Leaving a
+  session-only operation out of the OpenAPI document (10.7) hides nothing and is no access control: its key is in every client
+  generated from the catalog, and the session judges every call of it as section 5.2 says.
 
 - **Size and time.** Every frame length is checked before its payload is read (OT-SES-101), every payload is read by a
   strict reader with the depth limit of OT-WIRE-600, and every wait of the server has a deadline (section 12), so a peer

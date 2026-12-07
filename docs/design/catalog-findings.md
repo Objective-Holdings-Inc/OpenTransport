@@ -75,8 +75,11 @@ shape is the pre-specification shape. The differences, field by field:
 
 ### After a mechanical conversion
 
-Fourteen faults remain at the schema, and once they are set aside the cross rules report 137 more (one operation is
-reported twice: as a hub operation without `rest` and as the reserved `client` route). Nothing else: the positions, parents, generic templates and their closures, finite values, names, composed paths,
+Fourteen faults remain at the schema, and once they are set aside the cross rules report 11 more. (Amended 2026-12-07: they reported 137, which is the 125 `invalid-transports` findings of A4, one more
+`invalid-transports` on the `client` operation (a server stream, which is also the reserved route of A14 and was reported
+twice), and the 11 findings below. A hub operation may omit `rest` (OT-CAT-061), so the 126 `invalid-transports`
+findings on session-pair-only operations are gone for the operations that are in a hub, which is every one that A4
+records (the real catalog lists no `rest` on a hub operation), and 11 remain, the `client` operation once, as the reserved route.) Nothing else: the positions, parents, generic templates and their closures, finite values, names, composed paths,
 mounts, parameters and request rules of everything else pass.
 
 | Finding | Count | Class |
@@ -84,7 +87,7 @@ mounts, parameters and request rules of everything else pass.
 | `schema`: an enum member value that is text | 10 | (b) A1 |
 | `schema`: a declared problem status outside the vocabulary (501, 502) | 2 | (b) A2 |
 | `invalid-name`: a hub id that is a path (`<segment>/<segment>`) | 2 | (b) A3 |
-| `invalid-transports`: a client-initiated non-duplex operation served on the session pair without `rest` (unary 120, server stream 4, client stream 1) | 125 | (b) A4 |
+| `invalid-transports`: a client-initiated non-duplex operation served on the session pair without `rest` (unary 120, server stream 4, client stream 1): valid in a hub since 2026-12-07 (A4: the real catalog lists no `rest` on a hub operation), still refused outside a hub | 0 | (b) A4 |
 | `reserved-pattern`: a hub operation whose pattern is `client` (a server stream: the per-connection client channel) | 1 | (b) A14 |
 | `parent-not-abstract`: a subtype whose parent is concrete | 2 | (b) A15 |
 | `reserved-member-name`: an enum member named `Name`, which a Dart enum defines itself | 3 | (b) A16 |
@@ -112,7 +115,7 @@ the format and, where the number of things it touches is known, the count.
 | A1 | An enum member value is a JSON integer, never text; the mixed enum keeps its 30 integer members and its 10 text members become integers. Every enum declares its `underlying` kind: the real catalog has none and every value fits `int32` (0 to 6,005; 10 enums have gaps) | 168 enums, 10 members |
 | A2 | `problems` lists statuses of the closed vocabulary (400, 401, 403, 404, 409, 413, 422, 429, 503); two operations declare 501 and 502 | 2 operations |
 | A3 | A hub `id` is an identifier of lowercase words joined by `-`; a hub's path stays in `pattern` | 2 hubs |
-| A4 | Every non-duplex operation lists `rest` (design lock D1); a hub operation lists the session pair. 125 client-initiated non-duplex operations of the real catalog are served on the session pair without `rest` (the real catalog never lists `rest` for an operation of a hub); the 118 operations that list `rest` only are valid and stay. D1 is read as "client-initiated" (P36); a server-to-client call is a `push` | 125 operations |
+| A4 | Every non-duplex operation lists `rest` (design lock D1); a hub operation lists the session pair. 125 client-initiated non-duplex operations of the real catalog are served on the session pair without `rest` (the real catalog never lists `rest` for an operation of a hub); the 118 operations that list `rest` only are valid and stay. D1 is read as "client-initiated" (P36); a server-to-client call is a `push`. Amended 2026-12-07 (design lock D1, C17): a unary, server-stream or client-stream operation of a hub may list the session pair only, so the operations of this finding that are in a hub are valid as they are; only those outside a hub still need `rest` | 125 operations |
 | A5 | Every operation has an explicit `name` that is an identifier; the generated method name is no longer a function of free text | 245 operations |
 | A6 | Every member carries `position` (the D17 rank) and, where the source sets it, `order`. Declaration order differs from position order in 405 of the 631 object and generic types, so the JSON key order of those types changes at the cut; 62 types with a parent start after their base | 631 types |
 | A7 | The kinds are renamed: `money` becomes `decimal128` (94 members, a wire change that is part of the cut). Of the 21 `f64` members, design lock D14 moves the nine money and rate fields of the first adopter to `decimal128` and the other 12 become `binary64`. The catalog cannot tell which nine: the 21 are coordinates, confidences, margins and chart values by their shape, none evidently money, so the adopter's list of nine (its ticket) decides and is reconciled with these 21 before the cut | 94 + 21 members |

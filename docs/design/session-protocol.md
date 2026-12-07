@@ -477,7 +477,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   (`application/json` or `application/msgpack`, chosen by `Content-Type`, and the response by `Accept`); a stream body is
   the frame sequence of that direction (`MESSAGE`... `END`, or a `PROBLEM`) in the media type
   `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` naming the payload codec. Every success is 200. Errors are
-  the `Problem` object. Duplex, `push` and the client channel are 405. Each request gets its own hub instance.
+  the `Problem` object. Duplex, `push` and the client channel are 405. (Amended 2026-12-07, design lock D1, C17: so is an operation that does not list `rest`, a session-only operation of a hub included, OT-SES-800.) Each request gets its own hub instance.
 - **Evidence.** D1; OT-CAT-060 to 063; plan 3.7 (200 for every method at the cut, 405, own hub instance); EI REST
   (`HttpPipeline.cs:207-294`), whose NDJSON and MessagePack item streams have no way to report an error or a cut after
   the status line.

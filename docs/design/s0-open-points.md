@@ -470,8 +470,12 @@ Status: **assumed**; **needs one owner line**.
   (`reserved-pattern`). No exemption keyed on a name.
 - **For the owner.** The adopted reading is "D1 means client-initiated operations", which covers `push` (a `push` is
   never REST-exposed). The text of D1 says "every non-duplex operation"; please confirm the reading.
+- **Amended 2026-12-07 (design lock D1, C17).** The owner decided that a non-duplex client-initiated operation of a hub
+  may list the session pair only and have no REST route: OT-CAT-061 now requires `rest` of a `unary`, a `server-stream`
+  and a `client-stream` outside a hub, and a hub operation lists the session pair with or without `rest`. A session-only
+  hub operation answers 405 `not-allowed` on REST like a `duplex`, and the OpenAPI document does not hold it.
 - **Evidence.** `invalid-transports.*`, `reserved-pattern.client`, `invalid-transports.push-listing-rest`; the real
-  catalog breaks D1 125 times (A4) and uses the reserved pattern once (A14).
+  catalog broke D1 125 times (A4; none for a hub operation since the amendment above, A4 recording that no hub operation lists `rest`) and uses the reserved pattern once (A14).
 - **If flipped.** To an exemption by name (option b): OT-CAT-061 names an operation `Client` of shape `server-stream`
   and the catalog carries the channel. To deriving the transports (option c): the field leaves the schema and a
   service-level REST-only operation needs another way to be said.

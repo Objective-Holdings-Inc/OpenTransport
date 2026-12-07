@@ -5,13 +5,13 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 
 | File | Holds |
 | --- | --- |
-| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with four hubs: `items` without a role gate and every shape, `alerts` with a role gate and a `push`, `boards` a record hub, `public` without a role gate and two anonymous operations, `Submit` and `Welcome`); checked with `tools/CatalogCheck file` |
+| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with five hubs: `items` without a role gate and every shape, `alerts` with a role gate and a `push`, `boards` a record hub, `local` without a role gate and a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` without a role gate and two anonymous operations, `Submit` and `Welcome`); checked with `tools/CatalogCheck file` |
 | `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
 | `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
 | `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |
 | `operations.json` | each shape's happy path, resolution, roles, validation, problems, cancellation |
 | `framing.json` | every frame refusal of section 3 and the read deadlines |
-| `hubs.json` | the client channel and `push` |
+| `hubs.json` | the client channel and `push`, and the calls of a hub operation that lists the session pair only (OT-CAT-061) |
 | `record-hub.json` | the record hub (design lock D7, guard `open-update-delete`) |
 | `rest.json` | the REST projection |
 | `websocket.json` | the WebSocket binding: stream ids, `RESET` and its answer, text messages |

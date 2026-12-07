@@ -121,6 +121,17 @@
           ]
         },
         {
+          "id": "local",
+          "pattern": "local",
+          "security": { "roles": [] },
+          "description": "A hub without a role gate whose operations, Collect, Follow and Latest, list the session pair only: they are served on the session and have no REST route (OT-CAT-061).",
+          "operations": [
+            { "name": "Collect", "pattern": "collect", "shape": "client-stream", "method": "POST", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [] },
+            { "name": "Follow", "pattern": "follow", "shape": "server-stream", "method": "POST", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Empty", "response": "Tick", "problems": [] },
+            { "name": "Latest", "pattern": "latest", "shape": "unary", "method": "GET", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] }
+          ]
+        },
+        {
           "id": "public",
           "pattern": "public",
           "security": { "roles": [] },
