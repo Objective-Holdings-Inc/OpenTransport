@@ -620,7 +620,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
   reloads what it shows, as after a reconnect. An `OPEN` refused with 403 or 404 opened nothing. The hub's roles apply
   (403).
 - **OT-SES-613.** A server MUST NOT drop a call from a client channel that stays open. A channel takes calls only from the
-  moment the server has read its `END` (OT-SES-610): a call the hub sends before that moment is not queued and never sent,
+  moment the server has read its `END` (OT-SES-610): a call the hub sends before that moment is not a call of the channel: it is not queued and never sent,
   the hub is told it was not accepted (how is an implementation matter), and "after it opened" in OT-SES-612 means after
   that moment. A call the channel takes is queued from the moment the hub sends it until the transport has sent its last
   byte; a server MUST NOT hand the transport more bytes of a channel
