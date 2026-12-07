@@ -481,6 +481,22 @@
       ]
     },
     {
+      "id": "anonymous-expiry-from-authenticated",
+      "summary": "An anonymous session's expiry is measured from the moment AUTHENTICATED is sent: when the clock moves between the arrival of AUTHENTICATE and the answer, expiresIn is still the maximum credential lifetime exactly.",
+      "rules": ["OT-SES-226", "OT-SES-224"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-authentication" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 2000 },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } }
+      ]
+    },
+    {
       "id": "server-keep-alive",
       "summary": "With the harness defaults (WebTransport keep-alive every 10 s, WebSocket ping every 15 s) and no other traffic, the server has sent keep-alive by that interval: a QUIC PING with no payload on WebTransport, a WebSocket ping with no payload. The traffic is below the session layer. It is not a session frame, it is not a REFRESH, and it is not activity for a session deadline other than the QUIC idle timeout.",
       "rules": ["OT-SES-021", "OT-SES-940"],

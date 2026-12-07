@@ -31,7 +31,7 @@ written as `frameHex` are bytes; on the WebSocket the runner prefixes the stream
 
 `start` saves the common opening: `connected` is an accepted CONNECT (or upgrade) with the token of the codec;
 `ready` adds stream 0 with the client's `HELLO` `2.1` and `AUTHENTICATE` of the scenario's `principal` (`member` when
-absent) and the server's `HELLO` `2.1` and `AUTHENTICATED`.
+absent) and the server's `HELLO` `2.1` and `AUTHENTICATED` (`expiresIn` 3600000000 for the `anonymous` principal, OT-SES-226).
 
 A terminal frame (`end`, `problem`) on WebTransport is followed by FIN; a `fin` step is a FIN without one. A `reset`
 step is `RESET_STREAM` and `STOP_SENDING` on WebTransport and a `RESET` frame on the WebSocket; a `stopSending` step is
@@ -101,7 +101,7 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `delete-record` | server | another writer deletes the record |
 | `refuse-patch-in-band` | server | the record hub answers the next patch with `value` (a case of its response union) and keeps the stream |
 | `drain`, `revoke` | server | the server drains the session; the token of the session is revoked |
-| `hold-authentication` | server | the server does not answer `AUTHENTICATE` until the next step that needs it |
+| `hold-authentication` | server | the server reads and judges `AUTHENTICATE` when it arrives, as always (the moment it accepts it), and withholds only the answer, `AUTHENTICATED` or the `PROBLEM` of OT-SES-221, until the scenario's server step that is that frame. No other step releases it: not the server's `HELLO`, not a `clock` step, not a stream the client opens (`stream-before-ready`), not a client `REFRESH` (`refresh-before-ready`). A scenario that ends, or whose session closes, while it is held never sends the answer. `anonymous-expiry-from-authenticated` relies on this: the clock moves between the accept and the send (OT-SES-226) |
 | `refuse-refresh` | server | the server's refresh policy refuses the next `REFRESH` |
 | `stall-validation` | server | the server's credential validator does not return for the next validation, the next `AUTHENTICATE` or the next `REFRESH` that reaches it, and does not observe cancellation, until the session closes. Completing it after the close does not set or replace the principal and does not write `AUTHENTICATED` or `REFRESHED` (OT-SES-227, OT-SES-261): that is an obligation of the harness, since no scenario step releases the stalled validator (the refresh scenario has the same limit), and the runner can observe only that nothing follows the close. The stall is that one validation only |
 | `throw-validation` | server | the server's credential validator throws for the next validation, the next `AUTHENTICATE` or the next `REFRESH` that reaches it. The exception's text is not a wire value (OT-SES-227, OT-SES-261). That validation only. It also covers a `REFRESH`, for symmetry with `stall-validation`, although no scenario uses it for one yet |

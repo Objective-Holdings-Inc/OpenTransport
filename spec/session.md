@@ -160,7 +160,7 @@ payload = length bytes
 | `10` | `OPEN` | client | operation, first frame of the client direction | `Open` |
 | `11` | `MESSAGE` | both | operation | a value of the operation's `request` (client) or `response` (server) |
 | `12` | `END` | both | operation, terminal | none |
-| `13` | `PROBLEM` | server | operation, terminal; control, before an authentication close | `Problem` |
+| `13` | `PROBLEM` | server | operation, terminal; control, the answer that refuses an `AUTHENTICATE` or a `REFRESH` | `Problem` |
 | `14` | `PUSH` | server | client channel | `Push` |
 | `20` | `RESET` | both | WebSocket only (section 11) | one byte, a stream reset code |
 
@@ -168,8 +168,8 @@ payload = length bytes
   `OPEN` that is not the first frame of the client direction of an operation stream, a second `OPEN`, `HELLO` on an
   operation stream, `MESSAGE` on the control stream, `PUSH` on a stream that is not a client channel, `PROBLEM` or `PUSH`
   from the client, `AUTHENTICATE` or `REFRESH` from the server, `AUTHENTICATED` or `REFRESHED` from the client, a
-  `REFRESH` before readiness, any frame after the terminal frame of its direction, and
-  `RESET` on WebTransport.
+  `REFRESH` before readiness, a `REFRESHED` or a control `PROBLEM` that answers no `REFRESH` (OT-SES-262), any frame
+  after the terminal frame of its direction, and `RESET` on WebTransport.
 
 ### 3.3 Protocol objects
 
@@ -254,7 +254,9 @@ positions are the order of D17 (no `Order`, so ascending by name).
   (`auth-expired`) when it learns the credential was revoked. A server MUST NOT keep a session open past that point.
   During the grace the session works as before: new calls are served, because every extension still needs a valid token.
 - **OT-SES-226 (anonymous session).** A client that has no token sends `AUTHENTICATE` with a null token. The server answers
-  `AUTHENTICATED` with the maximum credential lifetime as `expiresIn`, and the session is anonymous: it can call only the
+  `AUTHENTICATED` with the maximum credential lifetime as `expiresIn`, measured from the moment the server sends
+  `AUTHENTICATED` and not from the moment it accepted `AUTHENTICATE`, so that `expiresIn` equals that lifetime exactly
+  and the session's expiry is that lifetime after the send (OT-SES-224). The session is anonymous: it can call only the
   operations the catalog marks anonymous (`security.anonymous`, `catalog.md` OT-CAT-120), and every other `OPEN` is a
   `PROBLEM` 401 `unauthenticated` (OT-SES-316). The client channel of a hub is no operation of the catalog and is never
   anonymous: an `OPEN` of it on an anonymous session is the same 401. An anonymous session has no principal, so it holds no role; an
@@ -385,6 +387,14 @@ server keeps for it (hub instances, group membership, client channels, record st
   accepted. This deadline bounds work on the control loop before acceptance. It uses the same 30 second ceiling so one
   refresh cannot outlast the other bounded waits of the session (the grace, a started frame, and one re-judge). A hook
   that blocks, or a validator that ignores cancellation, MUST NOT hold the control loop past the deadline.
+- **OT-SES-262.** After a client has read `AUTHENTICATED`, the control stream carries `REFRESHED`, and a `PROBLEM`, only as
+  the answer to a `REFRESH` the client has sent and has not yet read the answer to (OT-SES-250, OT-SES-251). A client that
+  reads either frame when no `REFRESH` of its own awaits an answer, as on an anonymous session, where no `REFRESH` can
+  exist (OT-SES-226), or after the answer to its last `REFRESH`, MUST refuse it (`frame-order`, OT-SES-105) and close the
+  session (`protocol-violation`, OT-SES-202). It MUST NOT apply the lifetime, report a refresh or a failed refresh, or
+  otherwise act on the frame. A `REFRESH` awaits its answer until the answer is read or the session closes: a cancel or a
+  local timeout of the application does not end the wait. The close reason is the code's name only (OT-SES-240). A
+  session that is already closing owes no second close (OT-SES-241).
 
 The client surface mirrors the authentication refresh of SignalR, so that a developer who knows one knows the other
 (informative): an option `enableAutoRefresh` (default true) and `refreshBeforeExpiration` (default five minutes); a
@@ -850,7 +860,7 @@ close code.
 | validation of `AUTHENTICATE`, counted from establishment, as the row above | 10 s | | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-227) |
 | `OPEN` after a stream opened | 10 s | | reset `timeout` |
 | a started frame | 30 s | | reset `timeout` |
-| credential lifetime (from the moment the server accepted the token) | 1 h | | the expiry of OT-SES-224 |
+| credential lifetime (from the moment the server accepted the token; for an anonymous session, from the send of `AUTHENTICATED`, OT-SES-226) | 1 h | | the expiry of OT-SES-224 |
 | grace after the credential's expiry | 5 s | 30 s | close `auth-expired` (OT-SES-225) |
 | re-judge of one live stream after an accepted `REFRESH` | 5 s | 30 s | reset `internal-error`; no `PROBLEM` (OT-SES-259) |
 | validation of one `REFRESH`, and the refresh policy hook | 10 s | 30 s | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-261) |

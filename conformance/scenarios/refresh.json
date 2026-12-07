@@ -384,6 +384,75 @@
       ]
     },
     {
+      "id": "client-unsolicited-refreshed",
+      "summary": "A client that has sent no REFRESH and reads a REFRESHED refuses it and closes the session; it does not replace its lifetime or report a refresh.",
+      "rules": ["OT-SES-262", "OT-SES-105", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "client", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "client-unsolicited-control-problem",
+      "summary": "A client that has sent no REFRESH and reads a PROBLEM on the control stream refuses it and closes the session; it does not report a failed refresh.",
+      "rules": ["OT-SES-262", "OT-SES-105", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 409, "title": "stale-credential" } } },
+        { "actor": "client", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "client-refreshed-on-anonymous-session",
+      "summary": "On an anonymous session no REFRESH can exist, so a REFRESHED is unsolicited: the client refuses it and closes the session.",
+      "rules": ["OT-SES-262", "OT-SES-226", "OT-SES-105", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "principal": "anonymous",
+      "steps": [
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 3600000000 } },
+        { "actor": "client", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "client-second-refreshed-after-the-answer",
+      "summary": "A REFRESHED answers one REFRESH: after the client has read the answer, a second REFRESHED is unsolicited and closes the session.",
+      "rules": ["OT-SES-262", "OT-SES-250", "OT-SES-105", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000 },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 600000000 } },
+        { "actor": "client", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
+      "id": "client-refreshed-after-a-refused-refresh",
+      "summary": "A refused REFRESH is answered by its PROBLEM and the session goes on; the wait is over, so a REFRESHED after that PROBLEM is unsolicited and closes the session.",
+      "rules": ["OT-SES-262", "OT-SES-255", "OT-SES-105", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 409, "title": "stale-credential" } } },
+        { "actor": "app", "side": "client", "do": "expect-refresh-failed", "problem": { "status": 409, "title": "stale-credential" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "client", "close": "protocol-violation", "reason": "frame-order" }
+      ]
+    },
+    {
       "id": "refresh-old-iat",
       "summary": "The default refresh policy accepts only a newer token: a later exp with an iat older than the session's credential is 403 forbidden, and the session goes on.",
       "rules": ["OT-SES-252", "OT-SES-255"],

@@ -32,7 +32,14 @@ when it drifts.
 the varint length boundaries and the WebSocket message, and refusals with the frame reasons of OT-SES-106; its format is
 `session.schema.json`, and `tools/VectorGen` writes it from the reference frame codec (`SessionCodec.cs`). OT-SES-227,
 OT-SES-259, OT-SES-260 and OT-SES-261 are not cases of that file: a deadline, an application callback and a validator
-that does not return or throws are not bytes a writer produces. The
+that does not return or throws are not bytes a writer produces. Neither is OT-SES-262: an unsolicited `REFRESHED` or
+control `PROBLEM` has the bytes of an answered one, and a refusal that depends on whether a `REFRESH` awaits is a state
+of the session, not a property of the bytes (its scenarios: `client-unsolicited-refreshed`,
+`client-unsolicited-control-problem`, `client-refreshed-on-anonymous-session`,
+`client-second-refreshed-after-the-answer` and `client-refreshed-after-a-refused-refresh` of
+`conformance/scenarios/refresh.json`). Other `frame-order` refusals that depend on the state of a stream or a session are
+scenario-only in the same way: `second-open`, `message-after-end` and `duplicate-end` (`framing.json`),
+`second-authenticate` and `anonymous-session` (`session.json`) and `refresh-before-ready` (`refresh.json`). The
 reset code `internal-error` and the close code `internal-error` are already in the closed lists. The exchanges are
 `conformance/scenarios/refresh.json` (`refresh-demote-deadline-expires`, `refresh-hook-throw-closes`,
 `refresh-validation-deadline-expires`, `refresh-validation-refusal-keeps-session`) and
