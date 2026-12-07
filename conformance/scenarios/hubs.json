@@ -22,6 +22,21 @@
       ]
     },
     {
+      "id": "client-channel-push-before-ready",
+      "summary": "A channel takes calls only from the moment the server has read its END: a call the hub sends before the client opens its channel is never queued and never sent; only the call sent after the END arrives.",
+      "rules": ["OT-SES-610", "OT-SES-612", "OT-SES-613"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 2 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } },
+        { "actor": "app", "side": "client", "do": "expect-pushes", "operation": "v1/items/notify", "values": [{ "count": 2 }] }
+      ]
+    },
+    {
       "id": "client-channel-second-open",
       "summary": "An OPEN of a hub's client channel while one is open is 409 client-already-open.",
       "rules": ["OT-SES-313", "OT-SES-612"],

@@ -619,8 +619,11 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
   open it again on the same session; the new channel carries only the calls sent after it opened, and the client
   reloads what it shows, as after a reconnect. An `OPEN` refused with 403 or 404 opened nothing. The hub's roles apply
   (403).
-- **OT-SES-613.** A server MUST NOT drop a call from a client channel that stays open. A call is queued from the moment the
-  hub sends it until the transport has sent its last byte; a server MUST NOT hand the transport more bytes of a channel
+- **OT-SES-613.** A server MUST NOT drop a call from a client channel that stays open. A channel takes calls only from the
+  moment the server has read its `END` (OT-SES-610): a call the hub sends before that moment is not queued and never sent,
+  the hub is told it was not accepted (how is an implementation matter), and "after it opened" in OT-SES-612 means after
+  that moment. A call the channel takes is queued from the moment the hub sends it until the transport has sent its last
+  byte; a server MUST NOT hand the transport more bytes of a channel
   than the stream's flow-control credit allows, so that a client that does not read makes the queue grow. A server whose
   queue for a channel reaches 1,024 calls or 4 MiB of payload, whichever comes first (a server may set lower limits,
   never higher), MUST end the channel with `PROBLEM` 503 `client-too-slow` after the calls already queued; the client
