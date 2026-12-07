@@ -96,7 +96,7 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `hold` | server | the handler of `operation` waits: until it is cancelled, or until a later `return` or `fail` step for it |
 | `stall` | server | the handler of `operation` accepts the stream, writes nothing, and does not return when it is cancelled, until that stream is reset or a later `return` or `fail` for it. The stall ends with that stream: the next call of the operation is not stalled. A demote of a stalled call cannot write its `PROBLEM` inside `rejudgeDeadline`, because the handler has not returned; the deadline abandons the stream with reset `internal-error` and no `PROBLEM` (OT-SES-259). A `PROBLEM` written while that handler is still outstanding fails the scenario |
 | `throw-on-refreshed` | server | the server's `onCredentialRefreshed` callback throws when the next accepted refresh invokes it. The exception's text is not a wire value (OT-SES-260) |
-| `push` | server | the hub sends the call `operation` with `value` to the session's client (`count` times when given) |
+| `push` | server | the hub sends the call `operation` with `value` to the session's client (`count` times when given); a `push` step that follows the client's `END` of that hub's client channel runs once the server has read that `END` (the runner waits for it: a call sent before that moment is not taken, OT-SES-613) |
 | `change-record` | server | another writer changes the record to `value` |
 | `delete-record` | server | another writer deletes the record |
 | `refuse-patch-in-band` | server | the record hub answers the next patch with `value` (a case of its response union) and keeps the stream |
