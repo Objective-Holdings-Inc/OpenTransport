@@ -22,7 +22,7 @@ when it drifts.
 | `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 170 |
 | `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 117 |
 | `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 295 |
-| `wire.json` | booleans, strings, bytes, uuid, dates and times, lists, maps (string and uuid keys), nullable | 314 |
+| `wire.json` | booleans, strings, bytes, uuid, uri, dates and times, lists, maps (string and uuid keys), nullable | 671 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 30 |
 | `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 81 |
@@ -119,7 +119,7 @@ The vector file is test data, not a wire, so big numbers are strings here.
 | integers, `duration`, `enum`, `flags` | `{ "int": "-128" }`, decimal digits (an enum or flags value is its integer) |
 | binary floats | `{ "bits": "3ff8000000000000" }`, the IEEE bits in hex, most significant first |
 | decimals | `{ "sign": 0, "coefficient": "150", "exponent": -2 }`; a value that is not a datum (NaN, for `write-refuse`) is given as `{ "bits": "…" }` |
-| `string`, `datetime`, `date`, `time`, `uuid` | `{ "text": "…" }`; a `datetime` or `time` for a sub-microsecond `write-refuse` has more than 6 fraction digits |
+| `string`, `uri`, `datetime`, `date`, `time`, `uuid` | `{ "text": "…" }`; a `datetime` or `time` for a sub-microsecond `write-refuse` has more than 6 fraction digits |
 | `string` with an unpaired surrogate | `{ "utf16": "d800" }`, the UTF-16 code units in hex |
 | `bytes` | `{ "bytes": "4142" }` |
 | `boolean`, null | `{ "bool": true }`, `{ "null": true }` |
@@ -162,6 +162,7 @@ type exists the type agreed too. Allowed entries: `dotnet`, `java`, `node`, `c`,
 | `dotnet`: the MessagePack bytes equal an encoder over `BinaryPrimitives` (shortest int formats, `Int128`, `UInt128`); `ToString` of the typed value is the JSON text; `TryParse` of the type refuses the out-of-range tokens | integers and `duration` |
 | `dotnet`: `Half`, `float` and `double` give the bits and the shortest text (`"R"` re-laid out by the ECMAScript layout); parsing a refused text gives infinity or another text | binary16, binary32, binary64 |
 | `dotnet`: `Guid` bytes (big-endian), `Convert.ToBase64String`, `DateTimeOffset`, `DateOnly` and `TimeOnly` parse the canonical text | uuid, bytes, datetime, date, time goldens |
+| `dotnet`: `Uri.TryCreate` as an absolute URI and `OriginalString` equal to the text (every golden is held: that is the point of the grammar of number-text.md section 9; .NET accepts a space and non-ASCII and refuses fewer texts than the grammar, so it cannot confirm a refusal; the entry `dotnet` of `checkedAgainst` stays the reference codec, as the paragraph above says) | uri goldens |
 | `dotnet`: every key of a `map<uuid,V>` golden parses as a `Guid`, its canonical text is the key, the keys ascend by the big-endian bytes `Guid` writes and by the ordinal order of the texts, and the MessagePack bytes hold each key as `d811` and its 16 bytes | uuid-keyed map goldens |
 | `dotnet`: `Decimal128` operators, `Round` and `Quantize` give the result and overflow gives infinity; the casts to `Decimal64`, `Decimal32` and `decimal` and back are exact only when value and quantum survive | decimal-arith (not the rounding modes at a positive quantum, which `Round` cannot express) |
 | `java`: `BigInteger` gives the value, range and canonical text of an integer token | integers and `duration`, JSON |
@@ -170,11 +171,47 @@ type exists the type agreed too. Allowed entries: `dotnet`, `java`, `node`, `c`,
 | `java`: `BigDecimal` add, subtract, multiply with `MathContext.DECIMAL128`, `divide` and `setScale` with the rounding mode; digits, exponent range and bit width for the conversions | decimal-arith |
 | `node`: `BigInt` for integers; `Number`, `String(x)` and `Math.fround` for binary64 and binary32 | integers, binary64 text, binary32 value and range |
 | `node`: `JSON.stringify` equals the canonical string text, `TextDecoder` with `fatal` refuses invalid UTF-8, `Buffer` base64 round trip | strings and bytes, JSON |
+| `node`: one regular expression composed from the ABNF of number-text.md section 9 (the reference codec parses the same text by hand) gives the verdict, and the bound of 8,192 bytes comes first | uri goldens and the refusals that the grammar or the bound decides, both wires (a refusal that an escape, a raw control character, invalid UTF-8 or a header decides is judged by the reference codec only) |
 | `c`: GCC `__float128` with `libquadmath` (`strtoflt128`, `quadmath_snprintf`) gives the bits, the range and the shortest digits | binary128, JSON |
 
 Where an oracle cannot judge a case (a syntax-level refusal, a layout nothing else implements) it is not listed.
 `objects.json` and most of `wire.json` list only `dotnet`: no other implementation of the object and collection
 layouts exists yet; the Dart and Rust runners add `dart-native`, `dart-wasm` and `rust`.
+
+### The pass test of the `uri` kind (`tools/UriHoldCheck`)
+
+The grammar of `uri` (`spec/number-text.md` section 9) is narrowed to the texts that the platform URI types hold, so a
+reader in no language refuses what its platform cannot build. One pass test decides it, with the platform differences
+that the table states, and `tools/UriHoldCheck` runs it:
+
+```text
+dotnet run --project tools/UriHoldCheck -- [--count N] [--seed S] [--result tools/UriHoldCheck/RESULT.md]
+```
+
+It needs `dotnet`, `java` (21, single-file source launch) and `dart`; nothing is fetched. It generates N texts of the
+grammar (the reference parser `tools/VectorGen/UriText.cs` decides what is one): every scheme name of
+`tools/UriHoldCheck/iana-uri-schemes.txt` that the grammar accepts (the names of the IANA registry, vendored with its
+provenance and date), the platform special names (`http https ftp gopher ldap nntp telnet net.tcp ws wss urn about
+javascript blob jar resource view-source`, in lower, upper and capitalized case; the excluded names are not generated
+because the grammar refuses them, they are shown as exclusions), the shapes (scheme lengths 2 and 64), hosts of every
+class (names, 63-byte labels, 253-byte names, digit-only names, IPv4-like names, IPv6 forms), ports up to thousands of
+leading zeros, paths, queries and fragments, then fuzzed combinations up to N. For each text the platform must pass:
+
+| Platform | Pass test |
+| --- | --- |
+| .NET `System.Uri(text, UriKind.Absolute)` | builds; `Scheme` equals the scheme of the grammar (compared without regard to case, .NET lower-cases it); `Host` equals the host (without regard to case, an IPv6 address by value), except when `HostNameType` is `IPv4` (.NET reads `127.1` as 127.0.0.1); `Port` equals the explicit port; `Query` and `Fragment` equal those of the text (percent-encodings compared as RFC 3986 section 6.2.2 normalizes them), except that the parsers of `ftp`, `gopher`, `telnet` and `nntp` hold the query in the path (`%3F`), so the query of those is not compared; `OriginalString` equals the text (by the contract of the API: it is the argument, so it is not evidence) |
+| Java `java.net.URI` | builds; `getScheme` as above; `getHost` equals the host (an IPv6 address by value) and `getPort` the port, except where Java reads a registry-based authority (`getHost` is null, for a hostname whose last label starts with a digit and is not an address, `a.1`, `127.1`): then the raw authority must equal the authority of the text; `getRawQuery` and `getRawFragment` as above; `toString` equals the text (by contract, not evidence) |
+| Dart `Uri.parse` | builds; `scheme` (lower-cased by Dart), `host` (lower-cased, an IPv6 address by value, a numeric name kept as written) and `port` equal those of the grammar; `query` and `fragment` as above; `toString` is NOT required to equal the text (Dart normalizes: `HTTP://EXAMPLE.com/a%7e` becomes `http://example.com/a~`), so Dart keeps the original text in the wrapper (OT-WIRE-422) |
+
+The path is not compared on any platform: they remove dot segments and change the case of its percent-encodings.
+
+The tool prints, per platform, how many texts were held and the failures grouped by scheme; then, for every shape and
+name that the grammar excludes, what each platform did with sample texts (lower, upper and capitalized case for a name:
+the evidence lines of `number-text.md` section 9). It exits 1 when a platform does not hold a text of the grammar or
+when no platform fails on the samples of an exclusion (an exclusion nobody needs is a reason to relax the grammar), and
+2 when a platform did not run. `tools/UriHoldCheck/RESULT.md` is the
+output of the last run (per-platform counts, the platform versions and the evidence table). It is not part of
+`dotnet test`: it starts `java` and `dart`.
 
 The reference algorithms behind the seeds were also run in bulk (scratch program, not checked in):
 
@@ -183,4 +220,7 @@ The reference algorithms behind the seeds were also run in bulk (scratch program
 | 200,000 random decimal data (all three widths, coefficients of 1 to p digits, the full exponent range, both signs): reference encode vs .NET `EncodeBinary`, decode, text and strict parse | 0 mismatches |
 | every finite binary16 bit pattern: reference shortest text vs .NET `Half.ToString("R")` re-laid out | 0 mismatches |
 | 300,000 binary32 and 300,000 binary64 patterns (random, subnormals, the plain-fraction range): the same comparison | 0 mismatches |
+| 400,000 random texts built from URI fragments, IP literals, percent signs, spaces and non-ASCII characters (44,723 accepted by the first, whole-RFC draft of the grammar; the draft is not in the repository, the row says how the two implementations were first compared): the hand-written grammar of the reference codec vs the ABNF regular expression of `node` | 0 mismatches |
+| 1,000,000 texts generated from the final grammar by `tools/UriHoldCheck` (520 scheme names, hosts of every class, ports up to thousands of leading zeros): the pass test on `System.Uri`, `java.net.URI` and Dart `Uri.parse`; the result of that run is `tools/UriHoldCheck/RESULT.md`, and two more seeds of the same size gave the same | 0 texts not held on any platform |
+| 100,000 one-to-three-character mutations of 200,000 texts of the final grammar (30,828 accepted): the hand-written grammar of the reference codec vs the ABNF regular expression of `node` (scratch run, not checked in) | 0 mismatches |
 | 20,000 of the binary64 texts against Node.js `String(x)` | 0 mismatches |

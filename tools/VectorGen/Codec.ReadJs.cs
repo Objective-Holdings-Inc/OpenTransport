@@ -245,6 +245,21 @@ internal sealed partial class Codec
                 var text = JsonStrings.Read(uuid);
                 Scalars.UuidRead(text);
                 return new VText(text);
+            case "uri":
+                if (node is not JString uri)
+                {
+                    throw new Refusal("wrong-type");
+                }
+
+                // faults inside the string first, then an escape (OT-WIRE-028), then the bound and the grammar
+                var uriText = JsonStrings.Read(uri);
+                if (uri.HasEscape)
+                {
+                    throw new Refusal("non-canonical-text");
+                }
+
+                UriText.Check(uriText);
+                return new VText(uriText);
             case "datetime" or "date" or "time":
                 if (node is not JString time)
                 {

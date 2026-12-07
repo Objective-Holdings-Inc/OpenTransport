@@ -73,6 +73,15 @@
       ]
     },
     {
+      "name": "Link",
+      "entry": "object",
+      "members": [
+        { "name": "label", "type": "string", "position": 0 },
+        { "name": "mirror", "type": "nullable<uri>", "position": 1 },
+        { "name": "target", "type": "uri", "position": 2 }
+      ]
+    },
+    {
       "name": "Tick",
       "entry": "object",
       "members": [{ "name": "count", "type": "int64", "position": 0 }]
@@ -113,6 +122,7 @@
             { "name": "At", "pattern": "at/{index}/{day}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "index", "type": "int32" }, { "name": "day", "type": "date" }], "response": "Item", "problems": [404] },
             { "name": "Chat", "pattern": "chat/{id}", "shape": "duplex", "method": "GET", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Item", "response": "Item", "problems": [404] },
             { "name": "Get", "pattern": "get/{id}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Item", "problems": [404] },
+            { "name": "Link", "pattern": "link", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Link", "response": "Link", "problems": [400, 422] },
             { "name": "Notify", "pattern": "notify", "shape": "push", "method": "GET", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Empty", "response": "Tick", "problems": [] },
             { "name": "Put", "pattern": "", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Item", "response": "Item", "problems": [400, 409, 422] },
             { "name": "Remove", "pattern": "remove/{id}", "shape": "unary", "method": "DELETE", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Empty", "problems": [404] },

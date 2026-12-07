@@ -448,7 +448,7 @@ internal static class ReaderRuleCases
         }
     }
 
-    /// <summary>OT-WIRE-028: a JSON string that carries the text of bytes, uuid, date or time holds no escape.</summary>
+    /// <summary>OT-WIRE-028: a JSON string that carries the text of bytes, uuid, uri, date or time holds no escape (uri: UriCases).</summary>
     private static void KindText(Builder b, List<Case> cases)
     {
         cases.Add(

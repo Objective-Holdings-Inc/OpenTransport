@@ -9,7 +9,7 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 | `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
 | `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
 | `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |
-| `operations.json` | each shape's happy path, resolution, roles, validation, problems, cancellation |
+| `operations.json` | each shape's happy path, resolution, roles, validation, problems, cancellation, and a `uri` member (`items` operation `Link`: round trip without normalization, a relative reference, a space, a number, a null) |
 | `framing.json` | every frame refusal of section 3 and the read deadlines |
 | `hubs.json` | the client channel and `push`, and the calls of a hub operation that lists the session pair only (OT-CAT-061) |
 | `record-hub.json` | the record hub (design lock D7, guard `open-update-delete`) |

@@ -1,8 +1,8 @@
 # Canonical texts: grammars and algorithms
 
 Status: normative. `protocol.md` section 4 refers here for the exact text of every number kind
-(JSON), the BID bit layout of the decimal kinds, and the text of the date and time kinds (both
-wires). Grammars are ABNF (RFC 5234, with RFC 7405 `%s` for case-sensitive strings). Every grammar
+(JSON), the BID bit layout of the decimal kinds, the text of the date and time kinds (both
+wires) and the text of `uri` (both wires). Grammars are ABNF (RFC 5234, with RFC 7405 `%s` for case-sensitive strings). Every grammar
 is case-sensitive.
 
 A reader decides from the token's bytes (OT-WIRE-025). For every kind below, a reader:
@@ -364,3 +364,127 @@ A `duration` is the integer number of microseconds (section 2). A `datetime` or 
 a `duration` value held in a language type with finer units (C# `TimeSpan` ticks of 100 ns, Java
 `Duration` nanoseconds), is written only when its sub-microsecond part is zero (OT-WIRE-415):
 `TimeSpan` 15 ticks (1.5 µs) is refused on write; 10 ticks is the `duration` `1`.
+
+## 9. URI texts (`uri`)
+
+The text of a `uri` is the production `uri` below, on both wires (OT-WIRE-420). It is a narrowing of the
+`URI` production of RFC 3986 section 3 (ABNF of RFC 5234, appendix A of that RFC): it keeps the productions
+of the RFC for the IPv6 address, the path, the query and the fragment, restated here with explicit letter
+and hex digit ranges, and it replaces `hier-part`, `authority`, `host`, `scheme` and `port` by narrower ones.
+The narrowing is the evidence of point P82: the platform URI types of the supported languages hold every text
+of this grammar by one pass test (`vectors/README.md`), and do not hold every text of the RFC grammar.
+`tools/UriHoldCheck` runs the test on 1,000,000 texts per run (every scheme name of the IANA registry that the grammar
+accepts, the names the platforms parse specially, the shapes, fuzzed authority forms), and for every exclusion below
+it shows what each platform does with samples and fails when no platform fails on one; its last result is
+`tools/UriHoldCheck/RESULT.md`.
+A disagreement between this restatement and RFC 3986 where this grammar copies it is a defect in this document.
+
+```abnf
+uri           = scheme "://" authority path-abempty [ "?" query ] [ "#" fragment ]
+scheme        = alpha 1*63( alpha / digit / "+" / "-" / "." )   ; 2 to 64 bytes; not data, file, mailto, net.pipe, news, uuid or vsmacros, in any case
+authority     = host [ ":" port ]
+host          = "[" ipv6address "]" / hostname
+port          = 1*digit                ; the value 0 to 65535, leading zeros are digits
+hostname      = label *( "." label )   ; at most 253 bytes
+label         = alnum [ *61( alnum / "-" ) alnum ]           ; 1 to 63 bytes
+alnum         = alpha / digit
+ipv6address   =                            6( h16 ":" ) ls32
+              /                       "::" 5( h16 ":" ) ls32
+              / [               h16 ] "::" 4( h16 ":" ) ls32
+              / [ *1( h16 ":" ) h16 ] "::" 3( h16 ":" ) ls32
+              / [ *2( h16 ":" ) h16 ] "::" 2( h16 ":" ) ls32
+              / [ *3( h16 ":" ) h16 ] "::"    h16 ":"   ls32
+              / [ *4( h16 ":" ) h16 ] "::"              ls32
+              / [ *5( h16 ":" ) h16 ] "::"              h16
+              / [ *6( h16 ":" ) h16 ] "::"
+h16           = 1*4hexdig
+ls32          = ( h16 ":" h16 ) / ipv4address
+ipv4address   = dec-octet "." dec-octet "." dec-octet "." dec-octet
+dec-octet     = digit                 ; 0-9
+              / %x31-39 digit         ; 10-99
+              / "1" 2digit            ; 100-199
+              / "2" %x30-34 digit     ; 200-249
+              / "25" %x30-35          ; 250-255
+path-abempty  = *( "/" segment )
+segment       = *pchar
+pchar         = unreserved / pct-encoded / sub-delims / ":" / "@"
+query         = *( pchar / "/" / "?" )
+fragment      = *( pchar / "/" / "?" )
+pct-encoded   = "%" hexdig hexdig
+unreserved    = alpha / digit / "-" / "." / "_" / "~"
+sub-delims    = "!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "="
+alpha         = %x41-5A / %x61-7A
+hexdig        = digit / %x41-46 / %x61-66      ; digit of section 1
+```
+
+What the narrowing removes from the RFC grammar, and why (each is a vector refusal; the platforms are .NET SDK 11.0.100
+`System.Uri`, OpenJDK 21.0.13.1 `java.net.URI` and Dart 3.14.0 `Uri.parse`, the run of 2026-12-07 of `tools/UriHoldCheck`,
+and the pass test is the one of `vectors/README.md`):
+
+- A URI without an authority (`mailto:`, `urn:`, `data:`, `tel:`, `javascript:void(0)`, a scheme alone, `http:/a/b`,
+  `http:a/b`) and an empty host (`http:///`, `file:///x`): `System.Uri` cannot be built from several of them
+  (`a:`, `http:///`). A value of that kind is a `string`.
+- `userinfo`: `System.Uri` refuses it for `net.tcp` (`net.tcp://u@h/` is not built), and a user name before the host is
+  the usual disguise of a link to another host (`https://good.example@evil.example/`).
+- A host in `reg-name` form other than a hostname (a percent-encoding, `_`, `~` and the sub-delimiters): `System.Uri`
+  refuses them for every scheme it knows. An internationalized host is written in its `xn--` form.
+- `ipvfuture`: `System.Uri` and `java.net.URI` refuse it. A zone identifier is not in the RFC grammar either.
+- A port above 65535: `System.Uri` refuses it for the schemes it knows (`http` with a port of 65536).
+- An empty port: `System.Uri` reads `ab://h:/` (a one-label host, an empty port and a path) with no host, and the path
+  `h:/` (a shape: a port has one digit or more).
+- A scheme of one character (a shape): `System.Uri` reads `a://b` as a DOS drive path (`Scheme` is `file`, `IsFile` is
+  true, `Host` is empty), while Java and Dart hold it as scheme `a` and host `b`. A scheme of more than 64 characters
+  (a shape, a limit of this grammar, no scheme needs more): `System.Uri` refuses one of 1,025 characters
+  (`UriFormatException`) and holds 1,024.
+- Seven scheme names, in any case, one evidence line each (a name: the platform parses the scheme specially):
+  `data`: Dart refuses `data://h` (`FormatException`, invalid MIME type). `file` and `net.pipe`: `System.Uri` refuses a
+  port after the host (`file://h:1/p`, `net.pipe://h:1/p`, not built). `vsmacros`: the same (`vsmacros://h:1/`, not
+  built). `mailto`: `System.Uri` reads no host and the port 25 (`mailto://h:1/p`). `news` and `uuid`: `System.Uri` reads
+  no host (`news://h/g`, `uuid://h`).
+- A hostname of more than 253 bytes and a label of more than 63 bytes, the limits of the DNS.
+
+This list of shapes and names is the result of a dated differential run, not a property of the RFC. A platform
+bug or a scheme found later is handled by a change of this specification that adds the shape or the name with its
+evidence line and the vectors that refuse it, with its own record in the design lock (readers of the new tag refuse
+what a writer of an older tag may have written; a reader never refuses what its own platform cannot build: that
+would be a second form). The limits of the DNS (a label of 63 bytes, a hostname of 253) and the limit of 64 for a
+scheme are choices of this grammar: the platforms hold longer ones. The alternative of one holder type per language for every text of the RFC grammar remains
+open to the owner (point P82, "If flipped").
+
+Rules the grammar does not say in one place:
+
+- The text is at most 8,192 bytes, a reader refuses a longer one (`too-long`) before it applies the
+  grammar, and a text of 8,192 bytes is accepted (OT-WIRE-421). Every character of the grammar is
+  one byte, so the bound is also a bound on the characters of a text that the grammar accepts.
+- The hex digits of a `pct-encoded` may be of either case, and the grammar keeps each as it is
+  written: `%7e` and `%7E` are two texts of two values. Nothing is decoded, and an encoded
+  unreserved character (`%41`) is as valid as the character itself.
+- Case, a missing path, a dot segment and a default port are all kept as written
+  (`HTTP://EXAMPLE.com`, `https://example.com`, `http://a/./b`, `http://a:7/`), and so are leading zeros of a
+  port (`:0080` after the host, of any number of zeros).
+- A hostname is not an address even when it looks like one: `127.1`, `0x7f.1`, `0177.1`, `999.999.999.999` and
+  `4294967296` are texts of the grammar, and a consumer that connects to one reads it with its own parser
+  (OT-WIRE-420). What the platforms do (the run of 2026-12-07): .NET and a WHATWG parser read `127.1` and `0x7f.1`
+  as 127.0.0.1 and `0` as 0.0.0.0 (a WHATWG parser reads `0177.1` as octal); `java.net.URI` finds no host in `a.1` or
+  `127.1` (a registry-based authority); a path such as `/x/%2e%2e/y` is `/y` to .NET, Dart and a WHATWG parser and is
+  kept by Java; the .NET parsers of `ftp`, `gopher`, `telnet` and `nntp` hold the query in the path (`%3F`) and
+  remove its dot segments; `[::ffff:127.0.0.1]` is the address 127.0.0.1 to every platform.
+- A text is refused when it does not begin with a scheme (an `alpha` and scheme characters) and `://`
+  (a relative reference such as `/a/b`, `a/b`, `?q` or `1a:b`), and when it holds any character
+  outside the grammar: space, every control character, DEL, `"`, `<`, `>`, `\`, `^`, a backtick, `{`,
+  `|`, `}` and every character of U+0080 and above.
+
+| Text | Verdict |
+| --- | --- |
+| `https://example.com/a%20b?x=1&y=%2F#top` | canonical |
+| `https://example.com`, `HTTP://EXAMPLE.com/%7e`, `ssh://example.com:2/r.git` | canonical, each is its own value |
+| `http://[2001:db8::1]:9/p`, `ws://[::1]:1/`, `http://127.1/`, `ab://b` | canonical |
+| the empty string, `/a/b`, `//example.com/a`, `a/b`, `?q`, `#f`, `1a:b` | refused, `non-canonical-text` (no scheme) |
+| `a:`, `urn:isbn:1`, `mailto:a@b`, `javascript:void(0)`, `http:/a/b`, `http:a/b`, `http:///`, `file:///x` | refused, `non-canonical-text` (no authority or no host) |
+| `file://example.com/p`, `FILE://h`, `net.pipe://h/p`, `data://h`, `mailto://h/`, `news://h/g`, `uuid://h`, `vsmacros://h/` | refused, `non-canonical-text` (a name) |
+| `a://b` (one character), a scheme of 65 characters, `http://example.com:/`, `https://user@example.com/` | refused, `non-canonical-text` |
+| `https://example.com/a b`, `https://example.com/a"b`, `https://example.com/%zz`, `https://example.com/%4` | refused, `non-canonical-text` |
+| `https://example.com/é` | refused, `non-canonical-text` (percent-encode it as `%C3%A9`) |
+| `http://[::1`, `http://[1:2:3:4:5:6:7:8:9]/`, `http://[v1.x]/`, `http://a:7x/`, a port above 65535 (after a bracketed host too) | refused, `non-canonical-text` |
+| `http://a_b/`, `http://a%41/`, `http://-a/`, `http://a..b/`, `http://a./` | refused, `non-canonical-text` (not a hostname) |
+| a text of 8,193 bytes | refused, `too-long` |

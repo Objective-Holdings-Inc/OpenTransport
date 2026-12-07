@@ -21,7 +21,7 @@ Status: **resolved** (the owner accepted 34 kinds, 2026-12-01).
   of its own list].
 - **Options.** (a) 34 kinds, as listed. (b) Find three kinds the list missed.
 - **Recommendation.** (a). `spec/slots.json` has 34 rows; `tools/SlotsCheck.Tests` asserts the
-  count per category.
+  count per category. (Later: the owner added `uri`, point P82, so the table has 35 rows and five scalars.)
 
 ## P2. `union` and `json` kinds (owner question Q14)
 
@@ -1248,6 +1248,112 @@ draft P81 referenced on OpenTransport-archive#33.
   consequence of that selection, and confirmed by the owner decision of 2026-12-06.
 - **If flipped.** The note goes, and a C# contract holds `System.Numerics.Decimal128` only. The vectors stay.
 
+## P82. A `uri` kind (slot table, catalog)
+
+Status: **adopted (owner decision, 2026-12-07, reversible inside the ruling)**; design lock C18, `lockVersion` 14.
+The narrowing of item 2 is an Orchestrator decision of 2026-12-07 on this point (below); owner acknowledgement pending.
+
+- **Owner decision** (2026-12-07): "Owner decision (2026-12-07): item 13, a uri kind". The language type `System.Uri`
+  (and the equivalent of other languages) maps to a string-on-the-wire `uri` kind with a read-side rule.
+- **State.** A `Uri`-typed member of a hub DTO was refused by the C# serialization core (`OTS0001 contract-missing:
+  'Uri'`) because the scalar table had no `System.Uri` and the specification had no such kind. The OpenAPI projection of
+  a C# `Uri` was `string` with `format: uri` for REST only.
+- **Decisions inside the ruling.**
+  1. *Wire form.* No new slot and no ext code: a `uri` is a `str` on MessagePack and a JSON string, the form of `string`
+     (OT-WIRE-401), as `date` is a text kind. The kind differs from `string` by its read-side rule only. The ext codes
+     `0x19` to `0x1f` stay reserved.
+  2. *Grammar: an absolute URI with an authority, narrowed to what the platform types hold.* The first draft took the
+     `URI` production of RFC 3986 whole. A differential run showed that `System.Uri` (and `java.net.URI` for some) cannot
+     be built from texts of that grammar, and a reader that depends on what the platform type can build has a second
+     form (rule 3 of `CLAUDE.md`, D4). So, on the **Orchestrator decision of 2026-12-07 on item 8 of this point (owner
+     acknowledgement pending)**, the grammar is narrowed instead of a reason code being added or a wrapper type being
+     made the type of the kind (the owner decision names `System.Uri`, so the wrapper-type option is not taken):
+     `scheme "://" host [":" port] path ["?" query] ["#" fragment]`; the host is a bracketed IPv6 address or a hostname
+     (labels of 1 to 63 letters, digits and hyphens, at most 253 bytes); the port has one digit or more, value 0 to 65535;
+     no user name; no IPvFuture; ASCII only. **A `uri` is an absolute URI with an authority.** A consumer that needs
+     `mailto:`, `urn:`, `tel:`, `data:` or another URI without an authority uses `string`. A fragment stays allowed, as
+     `System.Uri` and JSON Schema `format: uri` carry one. An internationalized text is refused and percent-encoded by the
+     caller (RFC 3987 is not adopted: an IRI gives one character two spellings, against D4), and an internationalized
+     host is written in its `xn--` form.
+     *Exclusions, by shape where the cause is a shape, by name where a platform parses the scheme specially.* Shapes: a
+     scheme of 2 to 64 characters (`System.Uri` reads a one-character scheme as a DOS drive, `a://b` has `Scheme` `file`
+     and `IsFile`; it refuses a scheme of more than 1,024 characters, and nothing needs more than 64) and a port of at least
+     one digit (`System.Uri` reads `ab://h:/` with no host). The limit of 64 is a choice of the grammar (the platforms
+     hold longer schemes, and .NET fails above 1,024), as are the limits of the DNS (63 and 253 bytes). Names, in any case, one evidence line each (the run of
+     2026-12-07, .NET SDK 11.0.100, OpenJDK 21.0.13.1, Dart 3.14.0; `number-text.md` section 9 has the lines): `data` (Dart
+     refuses any authority), `file`, `net.pipe` and `vsmacros` (`System.Uri` refuses a port), `mailto` (no host, port 25),
+     `news` and `uuid` (no host). The list is the result of that run, found by `tools/UriHoldCheck`; a platform bug found
+     later is handled by a change of the specification that adds the shape or the name with its evidence line, never by
+     a reader that refuses what its own platform cannot build; it is a change with its own record in the design lock,
+     because readers of the new tag refuse what a writer of an older tag may have written. Until it is made, an
+     implementation whose type cannot be built from an accepted text fails that text (it reports the defect, and does not
+     refuse the text with another reason). The evidence is .NET SDK 11.0.100 with its registered parsers: a later .NET, or
+     an application that registers a `UriParser` for a scheme, is outside it.
+     *The pass test* (`vectors/README.md`, one test for the three platforms): the platform builds the text; the scheme
+     is the grammar's (compared without regard to case); the host is the grammar's (compared without regard to case, an
+     IPv6 address by value) except where a platform reads a numeric hostname (a last label that starts with a digit) as
+     an address (.NET) or finds no host (Java: `getHost()` is null, and then the raw authority must be the text's), the port
+     is the grammar's, and the query and the fragment are the text's (except the query of `ftp`, `gopher`, `telnet` and
+     `nntp` in .NET, which holds it in the path). .NET (`OriginalString`) and Java (`toString`) return the argument by
+     contract, which is not evidence; Dart's `Uri.toString` does not (`Uri.parse` normalizes), so for Dart the original
+     text is the wrapper's (OT-WIRE-422).
+     *Evidence* (not an assertion): `tools/UriHoldCheck` is in the repository: it generates texts of the grammar (every
+     scheme name of the vendored IANA registry list, the .NET special schemes, scheme lengths 2 and 64, hosts of every
+     class, ports up to thousands of leading zeros, paths, queries, fragments), runs the pass test on `System.Uri`,
+     `java.net.URI` and Dart `Uri.parse`, and prints what each platform does with the excluded names and shapes. Its
+     last result (1,000,000 texts per run): 0 texts not held by any of the three; the file is
+     `tools/UriHoldCheck/RESULT.md`. The `uri.golden.*` vectors carry accepted texts and the `uri.refuse.*` vectors the
+     refused ones of every exclusion.
+  3. *No normalization.* The text is the value: a reader returns the text it read, a writer writes the text of the value.
+     RFC 3986 section 6 equivalences (`HTTP://Example.com` and `http://example.com`, `%7e` and `~`, `%7E` and `%7e`, a
+     path of `/` and none) are different values. `System.Uri` and the `Uri` of Dart normalize on construction (verified:
+     `https://example.com` is `https://example.com/` in `ToString`), so a language type keeps the original text beside
+     it and writes that (OT-WIRE-422; the C# column names `OriginalString`). The equality of the value is the equality of
+     the text; the platform `Equals` of `System.Uri` and `java.net.URI` is not (the slot table says so).
+  4. *Bound.* 8,192 bytes, a new bound (`string` has none beyond the body limit of OT-WIRE-602): a URI is passed to
+     parsers, logs and redirects. RFC 9110 recommends support for at least 8,000 octets in a request line, and a request
+     object of an authorization flow can run to several kilobytes. A longer text is `too-long`, judged before the grammar,
+     on the declared length on MessagePack and at the closing quote on JSON; the description of the reason `too-long`
+     names the `uri`. The bound counts bytes, and a text of 8,192 bytes is accepted.
+  5. *Reasons.* No new reason: `non-canonical-text` for a text outside the grammar (the empty string, a relative
+     reference, a text without an authority, a space, a control character, non-ASCII, a bad percent-encoding, a bad host
+     or port), `too-long`, `invalid-utf8`, `wrong-type`, `non-shortest`, `under-read`. A JSON escape is
+     `non-canonical-text` (OT-WIRE-028).
+  6. *Where it may appear.* A member, a list item, a map value, a closed-generic argument, the inner kind of a
+     `nullable`. Not a map key (OT-WIRE-514: only `string` and `uuid`), not a path parameter (OT-CAT-062: a `uri` holds
+     `/`, `?`, `#` and `:`, and there is no query parameter, OT-SES-802), and no `clientDefault` (OT-CAT-110: only
+     boolean, integers, a plain enum and string). The OpenAPI schema is `type: string`, `format: uri`, a `pattern` of the
+     exact pattern (an ECMA-262 pattern with lookahead, tested against every `uri` vector by `check.mjs`, with a first
+     lookahead that refuses a line feed so that an engine whose end anchor matches before a final line feed answers the
+     same) and `maxLength: 8192`; a body on REST is the JSON form like any other.
+  7. *Lock.* No bump of its own: `lockVersion` 14 is the single next publication bump (C17), and this change is its record C18.
+  8. *Holdability: resolved by the narrowing of item 2, as an Orchestrator decision (owner acknowledgement pending).* The
+     first draft left it open (a platform type that cannot be built from a text the grammar accepts). It is closed by
+     narrowing the grammar to texts every platform type holds, so that a refusal never depends on the language. If a
+     platform type is found that cannot hold an accepted text, the grammar narrows further (a shape or a name) and the
+     golden of that text becomes a refusal; the process is a change of the specification.
+  9. *Consumer risk.* The check is syntax only. A scheme without an authority such as `javascript:void(0)` is refused,
+     and so is a user name before the host and a percent-encoded host, but **`javascript:` with an authority is accepted**
+     (`javascript://example.com/%0aalert(1)` is a golden, and a browser runs it). Still accepted: any other scheme,
+     `ssh:` or `wss:` for example (a consumer allow-lists schemes), a host that other parsers read as an address or find no host in (`127.1`, `0x7f.1`,
+     `4294967296`, `999.999.999.999`; `java.net.URI.getHost` is null for `a.1` and `127.1`), a second slash at the start of a
+     path (`http://a//b`), a path that other parsers shorten (`/x/%2e%2e/admin` is `/admin` to a WHATWG parser, to Dart and to .NET),
+     a query that .NET reads as part of the path for `ftp`, `gopher`, `telnet` and `nntp`, an octal host (`0177.1` to a
+     WHATWG parser), and a percent-encoded NUL or line break in a path, a query or a fragment. OT-WIRE-420 says the consumer allow-lists the scheme and the host after
+     its own parse, never by prefix. The vectors carry these as goldens so a runner cannot start refusing them (a second
+     form).
+- **Not decided here.** The language repositories: the serialization core scalar table, the catalog writer, the OpenAPI
+  projection and the generated clients (issues on each repository).
+- **If flipped.** One holder type per language for every text of the RFC 3986 grammar (the alternative to the narrowing:
+  `System.Uri` itself would then not be the type of the member, which the owner decision names, or a reader would
+  refuse what it cannot build, which is a second form): the exclusions of item 2 go and so do the pass test and its tool.
+  The `absolute-URI` production (no fragment) changes number-text.md section 9 and the goldens with a
+  fragment. A different bound changes OT-WIRE-421, the slot table and the over-the-limit vectors. Accepting
+  non-ASCII (an IRI) changes the grammar and adds a second spelling of a character, against D4. Normalizing on read is
+  a second form (OT-WIRE-001) and is not available inside D4. Going back to the whole RFC grammar (scheme-only forms,
+  user names, IPvFuture) makes the first draft's holdability question return (a reason code, or a wrapper in C#, or
+  `System.Uri` refusing valid texts), and the goldens and refusals of the narrowing flip.
+
 ## Decisions waiting on the owner (defaults adopted by the owner thread, reversible)
 
 One line per point: the question in plain words, the default adopted, and what changes if the owner flips it. P3
@@ -1293,6 +1399,7 @@ the rules and vectors, and a different answer is a known edit.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
 - **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77, P79 and P80).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
 - **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
+- **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner acknowledgement pending).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
 
 ### Answered by the owner
 

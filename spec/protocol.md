@@ -64,7 +64,7 @@ list `reasons` in `spec/slots.json`; the vector files use the same codes. Exampl
 
 ### 4.1 Kinds and the slot table
 
-The wire carries values of 34 kinds, each a row of `spec/slots.json`:
+The wire carries values of 35 kinds, each a row of `spec/slots.json`:
 
 | Category | Kinds |
 | --- | --- |
@@ -72,12 +72,12 @@ The wire carries values of 34 kinds, each a row of `spec/slots.json`:
 | unsigned integers | `uint8`, `uint16`, `uint32`, `uint64`, `uint128` |
 | binary floats | `binary16`, `binary32`, `binary64`, `binary128` |
 | decimals | `decimal32`, `decimal64`, `decimal128` |
-| scalars | `boolean`, `string`, `bytes`, `uuid` |
+| scalars | `boolean`, `string`, `bytes`, `uuid`, `uri` |
 | time | `datetime`, `date`, `time`, `duration` |
 | enumerations | `enum`, `flags` |
 | structural | `list`, `map`, `ref` (an object), `generic`, `union`, `json`, `nullable` |
 
-All 34 kinds have the status `stable` in `slots.json`. The owner adopted `union` and `json`
+All 35 kinds have the status `stable` in `slots.json`. The owner adopted `union` and `json`
 (`docs/design/s0-open-points.md`, point P2).
 
 The catalog names a kind; it never describes a form. The form of a kind is fixed by this section
@@ -185,7 +185,7 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   names included.
 - **OT-WIRE-015.** The reasons `ext-mismatch` and `length` belong to the ext slots only: `uuid`,
   `int128`, `uint128`, `binary16`, `binary128` and the decimals. In every other slot (the integers
-  up to 64 bits, `binary32`, `binary64`, `boolean`, `string`, `bytes`, the date and time kinds and
+  up to 64 bits, `binary32`, `binary64`, `boolean`, `string`, `uri`, `bytes`, the date and time kinds and
   the structural kinds) a reader MUST refuse every ext token, the timestamp extension included, as
   a token of another format (`wrong-type`).
 
@@ -236,7 +236,7 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   escape as `syntax` (`\x`, `\U0041`, `\'`, `\u12`, `\u12G4`), and a text that ends inside an escape
   as `under-read` (OT-WIRE-026). An escape that this grammar admits but OT-WIRE-022 never writes is
   `non-canonical-text`, not `syntax`.
-- **OT-WIRE-028.** A JSON string that carries the text of `bytes`, `uuid`, `datetime`, `date` or
+- **OT-WIRE-028.** A JSON string that carries the text of `bytes`, `uuid`, `uri`, `datetime`, `date` or
   `time` MUST hold no escape at all. A reader MUST refuse one that does (`non-canonical-text`),
   whatever the escape decodes to (`"QQ\u003d\u003d"`, a date followed by `\n`), before it applies
   the kind's grammar. A raw U+0000–U+001F in it is `syntax` first (OT-WIRE-022).
@@ -338,7 +338,7 @@ members of one cohort, and they are distinct data.
 - **OT-WIRE-308.** A reader MUST refuse a decimal token longer than the kind's longest text before
   it parses the token (`too-long`): `decimal32` 15, `decimal64` 24 and `decimal128` 42 bytes.
 
-### 4.8 Boolean, string, bytes and uuid
+### 4.8 Boolean, string, bytes, uuid and uri
 
 - **OT-WIRE-400.** `boolean` MUST be `c2` / `c3` on MessagePack and `false` / `true` on JSON.
 - **OT-WIRE-401.** `string` MUST be written in the `str` family on MessagePack (OT-WIRE-011,
@@ -388,6 +388,85 @@ members of one cohort, and they are distinct data.
   strict codecs of this section and by no other serializer (design lock D10): a library's own
   mapping or JSON methods on the generated type are not generated. The generator's tests MUST
   assert all of this (`docs/design/generator-requirements.md`).
+- **OT-WIRE-420.** `uri` is text on both wires, in the forms of `string` (OT-WIRE-401): a `str` on
+  MessagePack (OT-WIRE-011, OT-WIRE-014) and a JSON string (OT-WIRE-022, OT-WIRE-024), with the
+  same characters, so `ab://b` is `a661623a2f2f62` and `"ab://b"`. No ext code is used and the form of
+  `string` does not change. The text MUST be an absolute URI with an authority, the form
+  `scheme://host[:port]` followed by a path, a query and a fragment when it has them (the grammar is in
+  `number-text.md` section 9, a narrowing of the `URI` production of RFC 3986): ASCII only, every other
+  character being percent-encoded as RFC 3986 requires; at most 8,192 bytes; a scheme of 2 to 64
+  characters; a host that is an IPv6 literal in brackets or a hostname of letters, digits and hyphens; a
+  port of at least one digit with the value 0 to 65535 (leading zeros are digits); no user name and no
+  password; and a scheme that is not one of `data`, `file`, `mailto`, `net.pipe`, `news`, `uuid` and
+  `vsmacros` in any case. The empty string, a relative reference (`/a/b`, `//host/a`, `a/b`, `?q`,
+  `#f`) and a URI without an authority (`mailto:a@b`, `urn:isbn:1`, `data:text/plain,a`,
+  `javascript:void(0)`, `http:/a/b`, `http:a/b`, `http:///`) are no `uri`: a value that needs one of
+  these is a `string`. The grammar is what the platform URI types of the supported languages all hold
+  (point P82), by a rule that is the same in every language and tested by the pass test of
+  `vectors/README.md` (`tools/UriHoldCheck`: the platform builds the text, and the scheme, the host, the
+  port, the query and the fragment are those of the grammar). Its limits that no platform parser can
+  hold are shapes (a scheme of one character, which .NET reads as a DOS drive; an empty port; a scheme of
+  more than 64 characters, a limit of this grammar where .NET fails above 1,024) and names, the seven
+  above, each with the line of the platform that refuses it (`number-text.md` section 9). The shapes
+  and the names are the result of a differential run of a date (2026-12-07; .NET SDK 11.0.100, OpenJDK
+  21.0.13.1, Dart 3.14.0). A platform bug found later is handled by a change of this specification that
+  adds the name or the shape with its evidence line and its vectors: that change makes readers of the
+  new tag refuse a text that a writer of an older tag may have written, so it is a change with its own
+  record in the design lock, never a reader that refuses what its own platform cannot build.
+  The text is the value: a reader MUST return
+  the text it read and MUST NOT normalize, decode, resolve, lowercase, add a path or rewrite it in any
+  way. Two texts that differ in one byte are two values, even where RFC 3986 section 6 calls them
+  equivalent (`HTTP://Example.com` and `http://example.com`, `%7e` and `~`, `%7E` and `%7e`,
+  `https://example.com` and `https://example.com/`). The equality of two `uri` values is therefore the
+  equality of their texts, byte for byte; an equality of a language type that ignores the case of the
+  scheme or host or the case of a percent-encoding is not the equality of the value. The check is of
+  syntax only: it accepts every other scheme, `javascript://example.com/%0aalert(1)`, `ssh:` and `wss:`
+  texts among them (a consumer allow-lists schemes), a host that other parsers read as an address or
+  find no host in (`127.1`, `0x7f.1`, `0`, `4294967296`, `0177.1`), a path that starts with a second slash
+  (`http://a//b`), a path that other parsers shorten (`/x/%2e%2e/admin` is `/admin` to several of them,
+  and `/x/./y` is `/x/y`), a query that a parser reads as part of the path (the .NET parsers of `ftp`
+  and three more schemes) and a percent-encoded control character in a path, a query or a fragment
+  (`%00`, `%0d%0a`), and it decodes nothing; `number-text.md` section 9 and point P82 list what each
+  platform does. A
+  consumer that follows, fetches or redirects to a `uri` MUST parse it with its own parser, then
+  allow-list the scheme and the host of that parse (and judge the path of that parse, never the path of
+  the text), and never match the text by prefix. A `uri` is a slot like a `string`: a member, a list
+  item, a map value, a closed-generic argument or the inner kind of a `nullable`; it is never a map key
+  (OT-WIRE-514) and never a path parameter (OT-CAT-062). (Point P82.)
+- **OT-WIRE-421.** A reader MUST refuse, with the reason in brackets: a token that is not a string,
+  an integer, `bin` and every ext token included (`wrong-type`, OT-WIRE-002, OT-WIRE-015); a `str`
+  payload or a JSON string that is not well-formed UTF-8 (`invalid-utf8`, OT-WIRE-014,
+  OT-WIRE-024); a text longer than 8,192 bytes (`too-long`); and a text outside the grammar
+  (`non-canonical-text`): the empty string, a text with no scheme or no `://` after it, a scheme
+  of one character, of more than 64 or one of the seven names of OT-WIRE-420, a user name before the host (`http://u@a/`), an empty host, a host that is not
+  an IPv6 literal or a hostname (a percent-encoding, `_`, `~` or a sub-delimiter in the host, a
+  label of more than 63 bytes or of none, a label that starts or ends with `-`, a hostname of more than
+  253 bytes, an IPvFuture literal, a zone identifier, brackets around anything but an IPv6 address), a
+  port that is empty, has a non-digit or is above 65535, a space or another control character, `"`, `<`, `>`, `\`, `^`,
+  a backtick, `{`, `|`, `}`, DEL, any non-ASCII character, a `%` that is not followed by two hex
+  digits, and a malformed IPv6 literal. The faults of one token are judged in the order of OT-WIRE-007. On
+  MessagePack that is the header checks (cut, not shortest, longer than the bytes left), then `too-long`
+  on the declared length before any payload byte is read, then `invalid-utf8`, then the grammar. On
+  JSON it is the first fault in the bytes of the string (OT-WIRE-007: a raw control character is
+  `syntax`, invalid UTF-8 `invalid-utf8`, a malformed escape `syntax`, and an escape that OT-WIRE-022
+  never writes, such as `\/` or `\u0061`, is `non-canonical-text` at its own byte); then any other
+  escape, such as `\n` or `\"`, which is `non-canonical-text` (OT-WIRE-028); then `too-long` on the byte
+  length of the text at the closing quote; then the grammar. So a JSON text of 9,000 bytes with invalid
+  UTF-8 at its last byte is `invalid-utf8`, one with an escape is `non-canonical-text`, and one that is
+  only too long is `too-long`. The bound is a count of UTF-8 bytes, and a text of 8,192 bytes is
+  accepted. A reader MUST NOT map a refused text to null, a default, the text of a neighbouring value
+  or a repaired text (OT-WIRE-005), and a refusal never depends on the language of the reader or on
+  what its URI type can build.
+- **OT-WIRE-422.** A writer MUST write the text of a `uri` value as it is and MUST refuse a value
+  whose text is outside OT-WIRE-420 (`unpaired-surrogate` for a UTF-16 text, OT-WIRE-024, then
+  `too-long`, then `non-canonical-text`, in the order of OT-WIRE-421). It MUST NOT percent-encode,
+  normalize, truncate or replace it (OT-WIRE-006). A language type that builds a normalized form from
+  a text (the `languages` column of `slots.json` names each) MUST keep the original text beside it and
+  MUST write that text, never the normalized form, so that `write(read(bytes)) == bytes` holds
+  (OT-WIRE-001). A language type that cannot be built from a text the grammar accepts is a defect to report against
+  this specification (the vectors are where it shows, and `tools/UriHoldCheck` where it is found): until
+  the specification adds the shape or the name, the implementation fails that text, and it never refuses
+  it with another reason or lets the platform's exception escape.
 
 ### 4.9 Dates, times and durations
 
@@ -656,7 +735,7 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
   length or count needs more bytes than remain in the body (`under-read`), before it allocates
   storage for it. An array of n items needs at least n bytes, and a map of n entries at least 2n.
 - **OT-WIRE-602.** The body length limits of section 2 (the 16 MiB protocol ceiling and the
-  per-operation limit) apply to every value. This section sets no other size limit.
+  per-operation limit) apply to every value. This section sets no other size limit, except the 8,192 bytes of a `uri` (OT-WIRE-421).
 - **OT-WIRE-603.** A reader judges the depth of a container where the container opens. On
   MessagePack that is after the header checks of OT-WIRE-007 (a header that is cut, not shortest or
   longer than the bytes left is refused for that reason, not as `depth`) and before the contents; on

@@ -51,7 +51,7 @@ internal static class DotnetOracle
         {
             result = Decimals(c, out judged);
         }
-        else if (kind is "uuid" or "bytes" or "datetime" or "date" or "time")
+        else if (kind is "uuid" or "bytes" or "uri" or "datetime" or "date" or "time")
         {
             result = Scalar(c, out judged);
         }
@@ -627,6 +627,18 @@ internal static class DotnetOracle
                     && c.Json == "\"" + guid.ToString("D", Ci) + "\""
                     ? null
                     : "uuid bytes or text differ from Guid";
+            case "uri":
+                // .NET is lenient (it accepts a space and non-ASCII) and normalizes, so it can only confirm a golden: .NET must hold
+                // the text as an absolute URI and its original string must be the text (every golden is held: number-text.md section 9)
+                var uriText = ((VText)c.Value).Text;
+                if (!Uri.TryCreate(uriText, UriKind.Absolute, out var uri))
+                {
+                    return $"{uriText} is not held by .NET as an absolute Uri";
+                }
+
+                return uri.OriginalString == uriText
+                    ? null
+                    : $"{uriText} is held by .NET as {uri.OriginalString}";
             case "bytes":
                 var data = ((VBytes)c.Value).Bytes;
                 return c.Json == "\"" + Convert.ToBase64String(data) + "\""

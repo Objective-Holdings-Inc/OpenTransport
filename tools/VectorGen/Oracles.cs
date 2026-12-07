@@ -176,6 +176,17 @@ internal static class Oracles
             }
         }
 
+        if (UriOracleText(c) is { } uriText)
+        {
+            node.Add(
+                (
+                    c,
+                    Line(c.Id, kind, "uri", uriText),
+                    c.Expect == "golden" ? "uri:ok" : "reason:" + c.Reason
+                )
+            );
+        }
+
         if (kind == "bytes" && c.Slot is null)
         {
             if (c.Expect == "golden" && c.Json is not null)
@@ -212,6 +223,46 @@ internal static class Oracles
                 );
             }
         }
+    }
+
+    /// <summary>
+    /// The text of a uri slot, for the Node.js cross-check of the grammar of number-text.md section 9: the text of a golden, and the
+    /// text of a refusal that the grammar or the bound decides. A refusal that an escape, an invalid byte or a header decides is not
+    /// judged by the grammar, so it is not sent.
+    /// </summary>
+    private static string? UriOracleText(Case c)
+    {
+        if (c.Kind != "uri" || c.Slot is not null || c.Expect == "write-refuse")
+        {
+            return null;
+        }
+
+        if (c.Expect == "golden")
+        {
+            return ((VText)c.Value!).Text is { } text ? Hex.OfText(text) : null;
+        }
+
+        if (c.Reason is not ("non-canonical-text" or "too-long") || c.Input is null)
+        {
+            return null;
+        }
+
+        if (c.Wire == "json")
+        {
+            return c.Input.Contains('\\', StringComparison.Ordinal)
+                ? null
+                : Hex.OfText(c.Input[1..^1]);
+        }
+
+        var bytes = Hex.Decode(c.Input);
+        var header = bytes[0] switch
+        {
+            <= 0xbf => 1,
+            0xd9 => 2,
+            0xda => 3,
+            _ => 5,
+        };
+        return Hex.Encode(bytes.AsSpan(header));
     }
 
     private static string DecString(VDec d) =>

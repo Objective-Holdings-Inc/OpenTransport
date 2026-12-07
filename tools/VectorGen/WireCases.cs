@@ -14,6 +14,7 @@ internal static class WireCases
         Strings(b, cases);
         Bytes(b, cases);
         Uuids(b, cases);
+        UriCases.Add(b, cases);
         DateTimes(b, cases);
         Dates(b, cases);
         Times(b, cases);

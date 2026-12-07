@@ -248,7 +248,7 @@ A member is `{ name, type, position, order?, description?, obsolete?, clientDefa
   and never pastes them into a literal. A lone surrogate in any of them is already `invalid-text`. No other
   slot carries the key: not `flags`, not a `list`, a `map`, an object, a union, a closed generic, a type
   parameter, `decimal32`, `decimal64`, `decimal128`, `binary16`, `binary32`, `binary64`, `binary128`,
-  `bytes`, `uuid`, `datetime`, `date`, `time`, `duration` or `json`, and not a `nullable` of one of those,
+  `bytes`, `uuid`, `uri`, `datetime`, `date`, `time`, `duration` or `json`, and not a `nullable` of one of those,
   and not a member of a union or of a union case. The key is not a key of an enum member; a document that puts it
   on one is `schema`. The catalog writer and a catalog checker both refuse a marker that is not one
   constant of the slot, and they do not write the key: `client-default-ineligible` when the slot cannot
@@ -431,7 +431,7 @@ kind      = "int8" / "int16" / "int32" / "int64" / "int128"
           / "uint8" / "uint16" / "uint32" / "uint64" / "uint128"
           / "binary16" / "binary32" / "binary64" / "binary128"
           / "decimal32" / "decimal64" / "decimal128"
-          / "boolean" / "string" / "bytes" / "uuid"
+          / "boolean" / "string" / "bytes" / "uuid" / "uri"
           / "datetime" / "date" / "time" / "duration" / "json"
 list      = "list<" type ">"
 map       = "map<" type ">" / "map<uuid," type ">"
@@ -446,7 +446,7 @@ form: `map<string,V>` is refused, because the key kind `string` is written by le
 
 | Slot kind (`slots.json`) | Appears as |
 | --- | --- |
-| the 26 kinds `int8` to `int128`, `uint8` to `uint128`, `binary16` to `binary128`, `decimal32` to `decimal128`, `boolean`, `string`, `bytes`, `uuid`, `datetime`, `date`, `time`, `duration`, `json` | the kind's own name |
+| the 27 kinds `int8` to `int128`, `uint8` to `uint128`, `binary16` to `binary128`, `decimal32` to `decimal128`, `boolean`, `string`, `bytes`, `uuid`, `uri`, `datetime`, `date`, `time`, `duration`, `json` | the kind's own name |
 | `list` | `list<T>` |
 | `map` | `map<V>` (string keys) or `map<uuid,V>` (uuid keys) |
 | `nullable` | `nullable<T>` |
@@ -517,6 +517,11 @@ else.
 - A `uuid` is a `Guid` in C# and a `UuidValue` in Dart wherever it occurs: member, parameter, request,
   response, list element, map key or map value (D20, OT-WIRE-407). It is never a string. The catalog says
   `uuid`, and nothing in it can say otherwise.
+- A `uri` is the URI type of the language (the `languages` column of `slots.json`, a `System.Uri` in C#) holding
+  the text it was read from, and it is written as that text, never as a normalized form (OT-WIRE-420 to
+  422). Its text is an absolute RFC 3986 URI with an authority (`scheme://host`, a scheme of 2 to 64 characters, seven scheme names excluded) of at most 8,192 bytes; `mailto:`, `urn:` and the like are a `string`. Its OpenAPI schema is a `string` with
+  `format: uri`, the exact `pattern` of the grammar (ECMA-262, tested against the vectors) and `maxLength: 8192`; the body of a REST request or response is the strict
+  JSON form like any other (`session.md` section 10.3). It is never a path parameter and never a map key.
 - Every DTO a generator builds is an immutable value (D21, OT-WIRE-408). Immutability is a generator rule,
   not a catalog field: no key of the catalog switches it.
 
@@ -581,8 +586,11 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
   (`duplicate-path-parameter`): a generated method has one parameter of each name. A path parameter is never nullable and its
   type is one of the kinds with a canonical text in a URL path (the REST projection, `protocol.md`
   section 7): the integer kinds, `boolean`, `string`, `uuid`, `date`, `time`, `datetime` or the name of an `enum` entry
-  (`invalid-parameter-type`). Decimals, floats, `bytes`, `duration`, `json`, lists, maps and objects never
-  appear in a path.
+  (`invalid-parameter-type`). Decimals, floats, `bytes`, `uri`, `duration`, `json`, lists, maps and objects never
+  appear in a path: a `uri` holds `/`, `?`, `#` and `:`, which the path text would have to encode
+  (`protocol.md` OT-WIRE-420, point P82). A `uri` is a member, a list item, a map value, a closed-generic
+  argument or the inner kind of a `nullable`; as a map key it is refused like any key but `string` and `uuid`
+  (OT-CAT-051).
 - **OT-CAT-063 (problems).** The vocabulary is 400, 401, 403, 404, 409, 413, 422, 429 and 503. The statuses
   405 (a call over REST to an operation that has no REST route) and 500 are implied and never listed. Another
   number is refused (`schema`). Errors are RFC 9457 problem details on every transport (`protocol.md` section 8).
@@ -864,7 +872,7 @@ The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicat
 
 `conformance/catalog/minimal.catalog.json` is the smallest valid catalog. `rich.catalog.json` has every wire
 kind, inheritance, a generic, a union, enums and flags, nullable members, lists, maps with string and uuid
-keys, `json`, decimals, dates, durations and `uuid` in every position, and a service with a hub, unary,
+keys, `json`, decimals, dates, durations, a `uri` member and a `uri` list, and `uuid` in every position, and a service with a hub, unary,
 stream and duplex operations, a record hub, a REST-exposed operation and `closedUses`. `objects.catalog.json`
 is the fixture of the object vectors in this format; its `closedUses` are the closed generic uses the object
 vectors name and no member does. `client-defaults.catalog.json` is a valid catalog whose request-only

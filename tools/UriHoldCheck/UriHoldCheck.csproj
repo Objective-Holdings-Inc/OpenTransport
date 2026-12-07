@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>UriHoldCheck</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the reference grammar of the uri kind, the one source of what the tool generates -->
+    <Compile Include="../VectorGen/UriText.cs" Link="UriText.cs" />
+    <Compile Include="../VectorGen/Refusal.cs" Link="Refusal.cs" />
+    <Compile Include="../VectorGen/Hex.cs" Link="Hex.cs" />
+    <None Include="platforms/*" CopyToOutputDirectory="Never" />
+    <None Include="iana-uri-schemes.txt" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+</Project>

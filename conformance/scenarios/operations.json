@@ -257,6 +257,83 @@
       ]
     },
     {
+      "id": "uri-round-trip",
+      "summary": "A hub operation whose request and response hold a uri: the text goes out and comes back as it was written, with no normalization (scheme and host case, percent-encoding case, an empty path), and a nullable uri is null or a text.",
+      "rules": ["OT-SES-300", "OT-SES-110", "OT-SES-320", "OT-SES-321", "OT-WIRE-420", "OT-WIRE-422"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/link", "request": { "label": "docs", "mirror": null, "target": "HTTP://EXAMPLE.com/a%7e" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/link", "value": { "label": "docs", "mirror": "https://example.com", "target": "HTTP://EXAMPLE.com/a%7E" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/link", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "label": "docs", "mirror": null, "target": "HTTP://EXAMPLE.com/a%7e" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "label": "docs", "mirror": "https://example.com", "target": "HTTP://EXAMPLE.com/a%7E" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "label": "docs", "mirror": "https://example.com", "target": "HTTP://EXAMPLE.com/a%7E" } }
+      ]
+    },
+    {
+      "id": "uri-relative-reference",
+      "summary": "A request member of kind uri that is a relative reference is 400 invalid-data (non-canonical-text); the handler never runs.",
+      "rules": ["OT-SES-314", "OT-SES-341", "OT-WIRE-420", "OT-WIRE-421"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/link", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "label": "docs", "mirror": null, "target": "/a/b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/link" }
+      ]
+    },
+    {
+      "id": "uri-with-a-space",
+      "summary": "A nullable uri member that holds a space is 400 invalid-data (non-canonical-text): the text is not repaired or percent-encoded, and the handler never runs.",
+      "rules": ["OT-SES-314", "OT-SES-341", "OT-WIRE-421"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/link", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "label": "docs", "mirror": "https://example.com/a b", "target": "https://example.com/" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/link" }
+      ]
+    },
+    {
+      "id": "uri-wrong-type",
+      "summary": "A request member of kind uri that is a number is 400 invalid-data (wrong-type); the handler never runs.",
+      "rules": ["OT-SES-314", "OT-SES-341", "OT-WIRE-002", "OT-WIRE-421"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/link", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "label": "docs", "mirror": null, "target": 7 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "wrong-type" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/link" }
+      ]
+    },
+    {
+      "id": "uri-null-in-a-non-nullable-member",
+      "summary": "A request member of kind uri that is null where the member is not nullable is 400 invalid-data (null-not-allowed); the handler never runs.",
+      "rules": ["OT-SES-314", "OT-SES-341", "OT-WIRE-421", "OT-WIRE-550"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/link", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "label": "docs", "mirror": null, "target": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "null-not-allowed" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/link" }
+      ]
+    },
+    {
       "id": "forbidden",
       "summary": "A principal without a role of the service is 403 forbidden, before the request is read.",
       "rules": ["OT-SES-312"],

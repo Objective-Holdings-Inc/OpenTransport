@@ -224,6 +224,30 @@ internal sealed partial class Codec
         );
     }
 
+    /// <summary>OT-WIRE-421: the header checks, then the bound on the declared length, then UTF-8, then the grammar.</summary>
+    private static string ReadMpUri(MpReader r)
+    {
+        ExpectFamily(r, MpFamily.Str);
+        var length = r.ReadLength(MpFamily.Str);
+        if (length > UriText.MAX_BYTES)
+        {
+            throw new Refusal("too-long");
+        }
+
+        string text;
+        try
+        {
+            text = Utf8.Strict.GetString(r.Read(length));
+        }
+        catch (System.Text.DecoderFallbackException e)
+        {
+            throw new Refusal("invalid-utf8", e);
+        }
+
+        UriText.CheckGrammar(text);
+        return text;
+    }
+
     private static string ReadMpString(MpReader r)
     {
         ExpectFamily(r, MpFamily.Str);
@@ -314,6 +338,8 @@ internal sealed partial class Codec
                 return new VBytes(r.Read(r.ReadLength(MpFamily.Bin)));
             case "uuid":
                 return new VText(Scalars.UuidText(ReadFixext(r, "uuid")));
+            case "uri":
+                return new VText(ReadMpUri(r));
             case "datetime" or "date" or "time":
                 var text = ReadMpString(r);
                 Scalars.ReadTimeText(kind, text);

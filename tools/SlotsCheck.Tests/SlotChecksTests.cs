@@ -35,12 +35,12 @@ internal sealed class SlotChecksTests
             .GroupBy(k => (string)k["category"]!, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
 
-        await Assert.That(kinds.Count).IsEqualTo(34);
+        await Assert.That(kinds.Count).IsEqualTo(35);
         await Assert.That(byCategory["signed-integer"]).IsEqualTo(5);
         await Assert.That(byCategory["unsigned-integer"]).IsEqualTo(5);
         await Assert.That(byCategory["binary-float"]).IsEqualTo(4);
         await Assert.That(byCategory["decimal"]).IsEqualTo(3);
-        await Assert.That(byCategory["scalar"]).IsEqualTo(4);
+        await Assert.That(byCategory["scalar"]).IsEqualTo(5);
         await Assert.That(byCategory["time"]).IsEqualTo(4);
         await Assert.That(byCategory["enumeration"]).IsEqualTo(2);
         await Assert.That(byCategory["structural"]).IsEqualTo(7);

@@ -11,7 +11,7 @@ internal abstract record TypeExpr
     public abstract string Text { get; }
 }
 
-/// <summary>One of the 26 leaf kinds, such as <c>int32</c> or <c>uuid</c>.</summary>
+/// <summary>One of the 27 leaf kinds, such as <c>int32</c> or <c>uuid</c>.</summary>
 internal sealed record KindExpr(string Kind) : TypeExpr
 {
     /// <inheritdoc/>
@@ -56,7 +56,7 @@ internal sealed record ExpressionFault(string Code, string Message);
 /// <summary>The grammar of spec/catalog.md section 5.</summary>
 internal static class TypeExpressions
 {
-    /// <summary>The 26 leaf kinds of the slot table that a type expression names.</summary>
+    /// <summary>The 27 leaf kinds of the slot table that a type expression names.</summary>
     public static readonly IReadOnlySet<string> LeafKinds = new HashSet<string>(
         StringComparer.Ordinal
     )
@@ -82,6 +82,7 @@ internal static class TypeExpressions
         "string",
         "bytes",
         "uuid",
+        "uri",
         "datetime",
         "date",
         "time",

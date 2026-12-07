@@ -23,7 +23,7 @@ internal sealed record VBits(byte[] Bytes) : V
 /// <summary>A decimal datum (sign, coefficient, exponent).</summary>
 internal sealed record VDec(int Sign, BigInteger Coefficient, int Exponent) : V;
 
-/// <summary>A text value: string, datetime, date, time or uuid.</summary>
+/// <summary>A text value: string, uri, datetime, date, time or uuid.</summary>
 internal sealed record VText(string Text) : V;
 
 /// <summary>A bytes value.</summary>

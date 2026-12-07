@@ -32,6 +32,7 @@ internal abstract record TypeRef
         "string",
         "bytes",
         "uuid",
+        "uri",
         "datetime",
         "date",
         "time",

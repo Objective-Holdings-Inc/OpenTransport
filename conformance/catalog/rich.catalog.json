@@ -345,9 +345,19 @@
           "position": 26
         },
         {
+          "name": "uriList",
+          "type": "list<uri>",
+          "position": 27
+        },
+        {
+          "name": "uriValue",
+          "type": "uri",
+          "position": 28
+        },
+        {
           "name": "uuidValue",
           "type": "uuid",
-          "position": 27
+          "position": 29
         }
       ],
       "description": "One member of every leaf kind of the slot table."

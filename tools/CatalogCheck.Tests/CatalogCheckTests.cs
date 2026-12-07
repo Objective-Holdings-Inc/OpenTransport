@@ -646,8 +646,8 @@ internal sealed class CatalogCheckTests
             .AsArray()
             .Any(t => (string)t!["entry"]! == "enum" && t["flags"] is null);
 
-        await Assert.That(slots.Count).IsEqualTo(34);
-        await Assert.That(leaves.Count).IsEqualTo(26);
+        await Assert.That(slots.Count).IsEqualTo(35);
+        await Assert.That(leaves.Count).IsEqualTo(27);
         foreach (var leaf in leaves)
         {
             await Assert.That(Uses(expressions, leaf)).IsTrue();
@@ -739,6 +739,21 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
+    public async Task TheRichCatalogHoldsAUriAsAMemberAndAsAListItem()
+    {
+        var members = Type(Rich(), "Everything")["members"]!
+            .AsArray()
+            .ToDictionary(
+                m => (string)m!["name"]!,
+                m => (string)m!["type"]!,
+                StringComparer.Ordinal
+            );
+
+        await Assert.That(members["uriValue"]).IsEqualTo("uri");
+        await Assert.That(members["uriList"]).IsEqualTo("list<uri>");
+    }
+
+    [Test]
     public async Task APositionAndAnOrderOfTheWorkedExamplesOfTheProtocolAreRanked()
     {
         var root = new (string, int?)[] { ("kind", null), ("id", 1) };
@@ -772,6 +787,12 @@ internal sealed class CatalogCheckTests
     [Arguments("int32", "int32")]
     [Arguments("list<int32>", "list<int32>")]
     [Arguments("map<string>", "map<string>")]
+    [Arguments("uri", "uri")]
+    [Arguments("list<uri>", "list<uri>")]
+    [Arguments("nullable<uri>", "nullable<uri>")]
+    [Arguments("map<uri>", "map<uri>")]
+    [Arguments("map<uuid,uri>", "map<uuid,uri>")]
+    [Arguments("Page<uri>", "Page<uri>")]
     [Arguments("map<uuid,list<Shape>>", "map<uuid,list<Shape>>")]
     [Arguments("nullable<map<uuid,json>>", "nullable<map<uuid,json>>")]
     [Arguments("Page<Pair<string,nullable<int32>>>", "Page<Pair<string,nullable<int32>>>")]
@@ -792,6 +813,8 @@ internal sealed class CatalogCheckTests
     [Arguments("map<a,b,c>", "arity-mismatch")]
     [Arguments("nullable<int32,int32>", "arity-mismatch")]
     [Arguments("uuid<int32>", "arity-mismatch")]
+    [Arguments("uri<int32>", "arity-mismatch")]
+    [Arguments("map<uri,int32>", "invalid-map-key")]
     [Arguments("money", "banned-kind")]
     [Arguments("TimeSpan", "banned-kind")]
     public async Task AFaultyTypeExpressionIsRefusedWithItsCode(string text, string code)
@@ -803,7 +826,7 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    public async Task TheTwentySixLeafKindsAreExactlyTheKindsOfTheSlotTableThatNeedNoDeclaration()
+    public async Task TheTwentySevenLeafKindsAreExactlyTheKindsOfTheSlotTableThatNeedNoDeclaration()
     {
         var slots = SlotKinds;
         var structural = new[]
@@ -825,7 +848,7 @@ internal sealed class CatalogCheckTests
         await Assert
             .That(string.Join(",", leaves))
             .IsEqualTo(string.Join(",", TypeExpressions.LeafKinds.Order(StringComparer.Ordinal)));
-        await Assert.That(TypeExpressions.LeafKinds.Count).IsEqualTo(26);
+        await Assert.That(TypeExpressions.LeafKinds.Count).IsEqualTo(27);
     }
 
     [Test]

@@ -164,6 +164,10 @@ internal sealed partial class Codec
             case "uuid":
                 w.Fixext(0x11, Scalars.UuidRead(((VText)value).Text));
                 break;
+            case "uri":
+                UriText.Check(((VText)value).Text);
+                w.Str(((VText)value).Text);
+                break;
             case "datetime" or "date" or "time":
                 w.Str(Scalars.WriterText(kind, ((VText)value).Text));
                 break;
@@ -395,6 +399,10 @@ internal sealed partial class Codec
                 break;
             case "uuid":
                 Scalars.UuidRead(((VText)value).Text);
+                b.Append('"').Append(((VText)value).Text).Append('"');
+                break;
+            case "uri":
+                UriText.Check(((VText)value).Text);
                 b.Append('"').Append(((VText)value).Text).Append('"');
                 break;
             case "datetime" or "date" or "time":

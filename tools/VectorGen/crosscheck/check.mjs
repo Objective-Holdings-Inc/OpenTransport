@@ -3,6 +3,7 @@
 //   mode "read": token, expected      the JSON number token and the verdict the case expects
 //   mode "string": jsonbytes          a JSON text for the string kind: the verdict is the decoded string or a reason
 //   mode "base64": text               a base64 text for the bytes kind
+//   mode "uri": text                  the text of a uri: the verdict is "uri:ok" or a reason (number-text.md section 9)
 // Output lines: id, verdict ("skip" or the verdict computed here).
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -78,6 +79,24 @@ function readBase64(textHex) {
   return bytes.toString("base64") === text ? "bytes:" + bytes.toString("hex") : "reason:non-canonical-text";
 }
 
+import { PATTERN, uriAccepts } from "./uri-grammar.mjs";
+import { readFileSync as readSlots } from "node:fs";
+
+// The pattern of the OpenAPI schema of the kind must be the grammar, exactly (spec/slots.json), and must answer as the checker does.
+const URI_MAX_BYTES = 8192;
+const slotsUri = JSON.parse(readSlots(new URL("../../../spec/slots.json", import.meta.url), "utf8")).kinds.find((k) => k.id === "uri");
+const PATTERN_OK = slotsUri.openapi.schema.pattern === PATTERN;
+const PATTERN_RE = new RegExp(PATTERN);
+
+function readUri(textHex) {
+  if (textHex.length / 2 > URI_MAX_BYTES) return "reason:too-long";
+  const text = hex(textHex);
+  if (!PATTERN_OK) return "error:the pattern of spec/slots.json is not the grammar (node tools/VectorGen/crosscheck/uri-grammar.mjs prints it)";
+  const accepted = uriAccepts(text);
+  if (PATTERN_RE.test(text) !== accepted) return "error:the pattern and the checker disagree";
+  return accepted ? "uri:ok" : "reason:non-canonical-text";
+}
+
 const lines = readFileSync(process.argv[2], "utf8").split("\n").filter((l) => l.length > 0);
 const out = [];
 for (const line of lines) {
@@ -91,6 +110,7 @@ for (const line of lines) {
       else if (kind.startsWith("binary")) verdict = readFloat(kind, token);
     } else if (mode === "string") verdict = readString(f[3]);
     else if (mode === "base64") verdict = readBase64(f[3]);
+    else if (mode === "uri") verdict = readUri(f[3]);
   } catch (e) {
     verdict = "error:" + e;
   }
