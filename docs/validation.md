@@ -57,7 +57,7 @@ those flags for analyzers), and `CTJ001` warns on any call with a `ReadOnlySpan<
 - A consumer of the package: the package carries
   `buildTransitive/OpenTransport.Validation.targets`, which removes the analyzers of package
   Corvus.Text.Json, and only those, from the consumer's compilation, also when the consumer references
-  Corvus.Text.Json itself. Issue #92 tracks removing the file.
+  Corvus.Text.Json itself. Issue OpenTransport-archive#92 tracks removing the file.
   `ConsumerBuildTests` packs the library and builds and runs such a consumer with warnings as errors.
 - A consumer through a project reference (to `src/OpenTransport.Validation` or
   `src/OpenTransport.Validation.Testing`): MSBuild imports no file of a referenced project, so nothing

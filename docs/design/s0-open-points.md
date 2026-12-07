@@ -843,7 +843,7 @@ Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversib
 
 ## P58. Anonymous operations (work package P1; catalog change)
 
-Status: **resolved** (owner decision relayed 2026-12-02 for the anonymous session; owner decision 2026-12-06, issue #80,
+Status: **resolved** (owner decision relayed 2026-12-02 for the anonymous session; owner decision 2026-12-06, issue OpenTransport-archive#80,
 option (a), for the catalog marker); the catalog change is in this specification, and lockVersion 13 covers it
 (`DESIGN-LOCK.md`, C16).
 
@@ -1225,7 +1225,7 @@ Status: **adopted (owner decision, 2026-12-06, reversible)**.
 ## P81. A C# `System.Decimal` in a `decimal128` slot (slot table)
 
 Status: **resolved** (owner selection 2026-12-05, confirmed by the owner decision of 2026-12-06). Supersedes the withdrawn
-draft P81 referenced on OpenTransport #33.
+draft P81 referenced on OpenTransport-archive#33.
 
 - **Owner selection** (2026-12-05, "Decimal wire"): "The lock wins: Decimal128 (Recommended): One money kind
   everywhere: the spec's decimal128, a real JSON number, ext 0x10 stays retired. C# decimal is converted to/from

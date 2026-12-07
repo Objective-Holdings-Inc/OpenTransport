@@ -20,7 +20,7 @@ using System.Text.RegularExpressions;
 
 // Package ids that no project of this repository may reference, matched by equality or prefix and
 // ignoring case. Extend this array to ban another. The json-everything packages carry the Open Source
-// Maintenance Fee agreement, not a permissive licence (#87).
+// Maintenance Fee agreement, not a permissive licence (OpenTransport-archive#87).
 string[] bannedPackages =
 [
     "FluentAssertions",

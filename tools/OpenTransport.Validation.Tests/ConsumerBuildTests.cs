@@ -18,7 +18,7 @@ namespace OpenTransport.Validation.Tests;
 /// <summary>
 /// The two packages as a consumer gets them. A project that references the OpenTransport.Validation package and
 /// treats warnings as errors builds with no error and runs: the analyzers of Corvus.Text.Json, which the package
-/// depends on, do not reach it (issue #92, buildTransitive/OpenTransport.Validation.targets). Both packages carry
+/// depends on, do not reach it (issue OpenTransport-archive#92, buildTransitive/OpenTransport.Validation.targets). Both packages carry
 /// the third-party notices and the licence texts of what they hold or depend on. The libraries are packed from
 /// this build, and the consumer lives outside the repository, restores offline from that pack and the local
 /// package cache, and targets the framework of this test.
