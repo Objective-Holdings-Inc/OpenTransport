@@ -89,7 +89,9 @@ package with a stored login).
 ## Releases
 
 Spec releases are tags on `production` with a tarball attached to the GitHub Release. `beta` is
-always promoted to `production`; nothing goes straight to `production`.
+always promoted to `production`; nothing goes straight to `production`. The release workflows of this
+repository publish to no package registry: `OpenTransport.Validation` and `OpenTransport.Validation.Testing` are
+published only by the release train of the OpenTransport.NET repository.
 
 ## Agent skills (process config — not coding MUSTS)
 

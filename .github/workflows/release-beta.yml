@@ -1,7 +1,9 @@
 name: release-beta
-# Runs on every push to the beta branch. Publishes X.Y.Z-beta.N where X.Y.Z is the VERSION file and N is
-# the next number after the highest existing vX.Y.Z-beta.* tag, then tags the commit. Publishing happens
-# only when the registry secret exists; without it the job packs, attaches artifacts and succeeds.
+# Runs on every push to the beta branch. Computes X.Y.Z-beta.N where X.Y.Z is the VERSION file and N is
+# the next number after the highest existing vX.Y.Z-beta.* tag, packs, tags the commit and creates the GitHub
+# prerelease with the packed files attached. It publishes to no package registry: the spec packages
+# (OpenTransport.Validation, OpenTransport.Validation.Testing) are published only by the release train of
+# the OpenTransport.NET repository.
 on:
   push:
     branches: [beta]
@@ -17,11 +19,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - name: Check registry secrets
-        id: gate
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: echo "nuget=$([ -n "$NUGET_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Compute version
         id: version
         run: |
@@ -32,14 +29,6 @@ jobs:
       - name: Pack
         if: ${{ hashFiles('*.slnx', '*.sln') != '' }}
         run: dotnet pack --configuration Release -p:Version=${{ steps.version.outputs.version }} --output artifacts
-      - name: Publish to NuGet
-        if: ${{ steps.gate.outputs.nuget == 'true' && hashFiles('*.slnx', '*.sln') != '' }}
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
-      - name: Publish skipped
-        if: ${{ steps.gate.outputs.nuget != 'true' }}
-        run: 'echo "publish skipped: NUGET_API_KEY is not set"'
       - name: Tag and release
         env:
           GH_TOKEN: ${{ github.token }}
