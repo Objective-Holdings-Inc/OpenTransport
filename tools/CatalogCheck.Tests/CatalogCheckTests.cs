@@ -375,6 +375,20 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
+    public async Task TheDuplexHubFixtureModelsTheAuthorizeUrlMemberAsAUri()
+    {
+        var catalog = JsonNode.Parse(Repository.Catalogs["duplex-hub.catalog.json"])!.AsObject();
+        var authorize = catalog["types"]!
+            .AsArray()
+            .Single(t => (string)t!["name"]! == "AccountAuthorize")!;
+        var member = authorize["members"]!
+            .AsArray()
+            .Single(m => (string)m!["name"]! == "authorizeUrl")!;
+
+        await Assert.That((string)member["type"]!).IsEqualTo("uri");
+    }
+
+    [Test]
     public async Task TheServicesOfTheDuplexHubFixtureAloneNameTheTypesTheyLack()
     {
         var catalog = JsonNode.Parse(Repository.Catalogs["duplex-hub.catalog.json"])!.AsObject();

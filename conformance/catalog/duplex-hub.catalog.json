@@ -8,7 +8,7 @@
       "parent": "AccountStreamMessage",
       "members": [
         { "name": "accountId", "type": "uuid", "position": 0 },
-        { "name": "authorizeUrl", "type": "string", "position": 1 }
+        { "name": "authorizeUrl", "type": "uri", "position": 1 }
       ],
       "description": "The server asks the user to authorize an account at a URL."
     },
