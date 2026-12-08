@@ -5,7 +5,7 @@ service carries unary calls, streams, duplex streams and server-to-client hub ca
 **WebTransport (HTTP/3) first, WebSocket as the fallback, and REST** as a projection. This
 repository is the contract every implementation follows.
 
-Status: **pre-alpha, private**. Nothing is published.
+Status: **pre-release**. The source is public under the MIT license; no package is published yet. Packages are published by the release process in [docs/release.md of OpenTransport.NET](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/blob/main/docs/release.md).
 
 ## What lives here
 
