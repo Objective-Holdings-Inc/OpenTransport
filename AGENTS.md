@@ -78,6 +78,14 @@ dotnet Scripts/BannedTerms.cs
 Keep a ledger of every process you start; tear everything down when the task ends and list what
 you started, stopped and left running in your report.
 
+**No registry credential on an agent host.** An agent host never holds a login or an API key for a package
+registry (NuGet, pub.dev or any other) or a token that can create a release. Packages are published only by the
+release workflow, in a protected environment that a human approves, or by the owner by hand. Reviewers and helper
+agents are read-only: they never run a command that writes to a remote (publish, login, token, push, release,
+workflow dispatch, a write through the GitHub API). Run any command that can publish only with its dry-run flag. A
+brief that says so enforces nothing; the absence of the credential does (a read-only reviewer once published a
+package with a stored login).
+
 ## Releases
 
 Spec releases are tags on `production` with a tarball attached to the GitHub Release. `beta` is
