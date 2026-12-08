@@ -1251,7 +1251,7 @@ draft P81 referenced on OpenTransport-archive#33.
 ## P82. A `uri` kind (slot table, catalog)
 
 Status: **adopted (owner decision, 2026-12-07, reversible inside the ruling)**; design lock C18, `lockVersion` 14.
-The narrowing of item 2 is an Orchestrator decision of 2026-12-07 on this point (below); owner acknowledgement pending.
+The narrowing of item 2 is an Orchestrator decision of 2026-12-07 on this point (below); owner-acknowledged 2026-12-08.
 
 - **Owner decision** (2026-12-07): "Owner decision (2026-12-07): item 13, a uri kind". The language type `System.Uri`
   (and the equivalent of other languages) maps to a string-on-the-wire `uri` kind with a read-side rule.
@@ -1265,8 +1265,8 @@ The narrowing of item 2 is an Orchestrator decision of 2026-12-07 on this point 
   2. *Grammar: an absolute URI with an authority, narrowed to what the platform types hold.* The first draft took the
      `URI` production of RFC 3986 whole. A differential run showed that `System.Uri` (and `java.net.URI` for some) cannot
      be built from texts of that grammar, and a reader that depends on what the platform type can build has a second
-     form (rule 3 of `CLAUDE.md`, D4). So, on the **Orchestrator decision of 2026-12-07 on item 8 of this point (owner
-     acknowledgement pending)**, the grammar is narrowed instead of a reason code being added or a wrapper type being
+     form (rule 3 of `CLAUDE.md`, D4). So, on the **Orchestrator decision of 2026-12-07 on item 8 of this point (owner-acknowledged
+     2026-12-08)**, the grammar is narrowed instead of a reason code being added or a wrapper type being
      made the type of the kind (the owner decision names `System.Uri`, so the wrapper-type option is not taken):
      `scheme "://" host [":" port] path ["?" query] ["#" fragment]`; the host is a bracketed IPv6 address or a hostname
      (labels of 1 to 63 letters, digits and hyphens, at most 253 bytes); the port has one digit or more, value 0 to 65535;
@@ -1327,7 +1327,7 @@ The narrowing of item 2 is an Orchestrator decision of 2026-12-07 on this point 
      lookahead that refuses a line feed so that an engine whose end anchor matches before a final line feed answers the
      same) and `maxLength: 8192`; a body on REST is the JSON form like any other.
   7. *Lock.* No bump of its own: `lockVersion` 14 is the single next publication bump (C17), and this change is its record C18.
-  8. *Holdability: resolved by the narrowing of item 2, as an Orchestrator decision (owner acknowledgement pending).* The
+  8. *Holdability: resolved by the narrowing of item 2, as an Orchestrator decision (owner-acknowledged 2026-12-08).* The
      first draft left it open (a platform type that cannot be built from a text the grammar accepts). It is closed by
      narrowing the grammar to texts every platform type holds, so that a refusal never depends on the language. If a
      platform type is found that cannot hold an accepted text, the grammar narrows further (a shape or a name) and the
@@ -1399,7 +1399,7 @@ the rules and vectors, and a different answer is a known edit.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
 - **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77, P79 and P80).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
 - **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
-- **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner acknowledgement pending).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
+- **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner-acknowledged 2026-12-08).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
 
 ### Answered by the owner
 
