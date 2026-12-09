@@ -87,12 +87,7 @@ internal sealed class TestCertificate : IDisposable
         var now = time.GetUtcNow();
         using var selfSigned = request.CreateSelfSigned(now.AddMinutes(-5), now.AddDays(13));
 
-        // Re-import so the private key is usable by the QUIC TLS stack.
-        var certificate = X509CertificateLoader.LoadPkcs12(
-            selfSigned.Export(X509ContentType.Pkcs12),
-            null
-        );
-        return new TestCertificate(certificate);
+        return new TestCertificate(Reimport(selfSigned));
     }
 
     /// <summary>
@@ -102,12 +97,20 @@ internal sealed class TestCertificate : IDisposable
     public static TestCertificate Load(string certificatePemPath, string keyPemPath)
     {
         using var pem = X509Certificate2.CreateFromPemFile(certificatePemPath, keyPemPath);
-        var certificate = X509CertificateLoader.LoadPkcs12(
-            pem.Export(X509ContentType.Pkcs12),
-            null
-        );
-        return new TestCertificate(certificate);
+        return new TestCertificate(Reimport(pem));
     }
+
+    /// <summary>
+    /// Re-imports the certificate so its private key is usable by the QUIC TLS stack. The key is marked exportable,
+    /// because <see cref="WritePemFiles"/> exports it: the Windows and macOS key stores refuse that for a key
+    /// imported with the default flags, while Linux does not distinguish.
+    /// </summary>
+    private static X509Certificate2 Reimport(X509Certificate2 certificate) =>
+        X509CertificateLoader.LoadPkcs12(
+            certificate.Export(X509ContentType.Pkcs12),
+            null,
+            X509KeyStorageFlags.Exportable
+        );
 
     /// <summary>
     /// Writes <c>capture-cert.pem</c> (public) and <c>capture-cert.key</c> (private, owner read and write only)

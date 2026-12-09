@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 
@@ -8,18 +8,11 @@ namespace VectorGen;
 /// <summary>Exact integer helpers.</summary>
 internal static class Big
 {
-    private static readonly Dictionary<int, BigInteger> Pow10Cache = [];
+    // Shared by every generator run in the process; tests run in parallel.
+    private static readonly ConcurrentDictionary<int, BigInteger> Pow10Cache = [];
 
-    public static BigInteger Pow10(int n)
-    {
-        if (!Pow10Cache.TryGetValue(n, out var value))
-        {
-            value = BigInteger.Pow(10, n);
-            Pow10Cache[n] = value;
-        }
-
-        return value;
-    }
+    public static BigInteger Pow10(int n) =>
+        Pow10Cache.GetOrAdd(n, static power => BigInteger.Pow(10, power));
 
     public static BigInteger Pow2(int n) => BigInteger.One << n;
 

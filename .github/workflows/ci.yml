@@ -15,6 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       HAS_TERMS: ${{ secrets.BANNED_TERMS != '' }}
     steps:
@@ -26,6 +27,19 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      # The vector generator cross-checks (VectorGen.Tests) need JDK 20 or newer (Float.floatToFloat16) and GCC with
+      # libquadmath; the runner images' default JDK is older on some systems, and on macOS gcc is Apple clang.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: GCC with libquadmath (macOS)
+        if: ${{ matrix.os == 'macos-latest' }}
+        run: |
+          set -euo pipefail
+          brew install gcc
+          gcc_bin="$(ls "$(brew --prefix gcc)"/bin/gcc-[0-9]* | head -n 1)"
+          echo "VECTORGEN_GCC=$gcc_bin" >> "$GITHUB_ENV"
       - name: Restore tools
         run: dotnet tool restore
       - name: Format check

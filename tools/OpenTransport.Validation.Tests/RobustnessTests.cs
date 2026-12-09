@@ -14,12 +14,13 @@ namespace OpenTransport.Validation.Tests;
 /// <summary>
 /// No document, however malformed, makes a validation entry point throw: it is a finding. The reviewed faults
 /// are pinned as minimal documents; the fixed-seed fuzz test runs mutated documents through every entry point.
+/// No test here measures time: the entry points take no cancellation and a wall-clock cap would measure the host,
+/// so a call that never returns is stopped only by the timeout of the CI job.
 /// </summary>
 internal sealed class RobustnessTests
 {
     private const int FUZZ_DOCUMENTS = 2000;
     private const ulong FUZZ_SEED = 6001;
-    private static readonly TimeSpan PerCallCap = TimeSpan.FromSeconds(2);
 
     private const string CATALOG = """
         {"format":"1.0","info":{"title":"Notes","version":"1.0"},
@@ -214,8 +215,7 @@ internal sealed class RobustnessTests
     public async Task AReviewedFaultIsAFindingOnEveryEntryPoint(string name)
     {
         var text = Repros().Single(r => r.Name == name).Text;
-        var failures = await RunEntriesAsync(text, Encoding.UTF8.GetBytes(text), "repro")
-            .ConfigureAwait(false);
+        var failures = RunEntries(text, Encoding.UTF8.GetBytes(text), "repro");
 
         await Assert.That(string.Join("\n", failures)).IsEqualTo(string.Empty);
     }
@@ -347,25 +347,16 @@ internal sealed class RobustnessTests
             .ToList();
         var failures = new ConcurrentBag<string>();
 
-        await Parallel
-            .ForEachAsync(
-                documents,
-                async (document, _) =>
+        Parallel.ForEach(
+            documents,
+            document =>
+            {
+                foreach (var failure in RunEntries(document.Text, document.Bytes, document.Label))
                 {
-                    foreach (
-                        var failure in await RunEntriesAsync(
-                                document.Text,
-                                document.Bytes,
-                                document.Label
-                            )
-                            .ConfigureAwait(false)
-                    )
-                    {
-                        failures.Add(failure);
-                    }
+                    failures.Add(failure);
                 }
-            )
-            .ConfigureAwait(false);
+            }
+        );
 
         await Assert
             .That(string.Join("\n", failures.Order(StringComparer.Ordinal).Take(10)))
@@ -428,16 +419,14 @@ internal sealed class RobustnessTests
         "file://",
     ];
 
-    private static async Task<List<string>> RunEntriesAsync(string text, byte[] bytes, string label)
+    private static List<string> RunEntries(string text, byte[] bytes, string label)
     {
         var failures = new List<string>();
         foreach (var (name, run) in Entries(text, bytes))
         {
             try
             {
-                var findings = await Task.Run(() => run().ToList())
-                    .WaitAsync(PerCallCap)
-                    .ConfigureAwait(false);
+                var findings = run().ToList();
                 failures.AddRange(
                     from finding in findings
                     from bad in Forbidden
@@ -446,10 +435,6 @@ internal sealed class RobustnessTests
                         || finding.Path.Contains(bad, StringComparison.Ordinal)
                     select $"{label} {name}: a path '{bad}' in {finding}"
                 );
-            }
-            catch (TimeoutException)
-            {
-                failures.Add($"{label} {name}: no answer in {PerCallCap.TotalSeconds} s");
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

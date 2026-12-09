@@ -301,6 +301,7 @@ internal static class Oracles
         }
     }
 
+    /// <summary>Builds and runs the binary16 cross-check with <c>javac</c> and <c>java</c> of JDK 20 or newer (<c>Float.floatToFloat16</c>).</summary>
     private static Dictionary<string, string> Java(
         string root,
         string work,
@@ -343,6 +344,11 @@ internal static class Oracles
                 )
         );
 
+    /// <summary>
+    /// Builds and runs the binary128 cross-check with GCC and libquadmath. The compiler is <c>gcc</c> on the path, or
+    /// the program named by the <c>VECTORGEN_GCC</c> environment variable where the plain name is another compiler
+    /// (on macOS <c>gcc</c> is Apple clang, which has no libquadmath; Homebrew installs GCC as <c>gcc-&lt;major&gt;</c>).
+    /// </summary>
     private static Dictionary<string, string> Quad(
         string root,
         string work,
@@ -351,7 +357,9 @@ internal static class Oracles
     {
         var exe = Path.Combine(root, "artifacts", "quad");
         RunTool(
-            "gcc",
+            Environment.GetEnvironmentVariable("VECTORGEN_GCC") is { Length: > 0 } gcc
+                ? gcc
+                : "gcc",
             [
                 "-O1",
                 "-o",
@@ -373,7 +381,8 @@ internal static class Oracles
     {
         var input = Path.Combine(work, name + "-in.tsv");
         var output = Path.Combine(work, name + "-out.tsv");
-        File.WriteAllLines(input, sent.Select(s => s.Line));
+        // The exchange format is LF-terminated lines on every OS; WriteAllLines would write CRLF on Windows.
+        File.WriteAllText(input, string.Concat(sent.Select(s => s.Line + "\n")));
         run(input, output);
         return File.ReadAllLines(output)
             .Where(l => l.Length > 0)
