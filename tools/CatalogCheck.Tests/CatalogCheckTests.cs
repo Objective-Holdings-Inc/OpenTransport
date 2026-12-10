@@ -18,7 +18,7 @@ namespace CatalogCheck.Tests;
 
 internal sealed class CatalogCheckTests
 {
-    private static readonly TimeSpan TOOL_TIMEOUT = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(60);
 
     private static readonly string Root =
         CatalogFiles.FindRoot(AppContext.BaseDirectory)
@@ -2105,16 +2105,16 @@ internal sealed class CatalogCheckTests
             string error;
             try
             {
-                output = await outputTask.WaitAsync(TOOL_TIMEOUT).ConfigureAwait(false);
-                error = await errorTask.WaitAsync(TOOL_TIMEOUT).ConfigureAwait(false);
-                await process.WaitForExitAsync().WaitAsync(TOOL_TIMEOUT).ConfigureAwait(false);
+                output = await outputTask.WaitAsync(ToolTimeout).ConfigureAwait(false);
+                error = await errorTask.WaitAsync(ToolTimeout).ConfigureAwait(false);
+                await process.WaitForExitAsync().WaitAsync(ToolTimeout).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
                 process.Kill(entireProcessTree: true);
                 throw new InvalidOperationException(
                     "CatalogCheck did not end within "
-                        + TOOL_TIMEOUT
+                        + ToolTimeout
                         + " for the schema "
                         + schemaText
                 );
