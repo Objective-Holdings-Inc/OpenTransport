@@ -18,6 +18,8 @@ namespace CatalogCheck.Tests;
 
 internal sealed class CatalogCheckTests
 {
+    private static readonly TimeSpan TOOL_TIMEOUT = TimeSpan.FromSeconds(60);
+
     private static readonly string Root =
         CatalogFiles.FindRoot(AppContext.BaseDirectory)
         ?? throw new InvalidOperationException("no spec/catalog.md above the test binary");
@@ -2061,11 +2063,24 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    [Arguments("{\"$ref\":\"https://example.invalid/never.json\"}")]
-    [Arguments("{\"pattern\":\"\\udc00\"}")]
-    [Arguments("{\"properties\":{\"\\ud800\":{}}}")]
-    [Arguments("{\"enum\":[\"\\ud800\"]}")]
-    public async Task FileModeWithASchemaThatDoesNotCompileExitsOneWithAMessage(string schemaText)
+    [Arguments(
+        "{\"$ref\":\"https://example.invalid/never.json\"}",
+        "the schema text does not compile"
+    )]
+    [Arguments("{\"pattern\":\"\\udc00\"}", "the schema text does not compile")]
+    [Arguments("{\"properties\":{\"\\ud800\":{}}}", "the schema text does not compile")]
+    [Arguments("{\"enum\":[\"\\ud800\"]}", "the schema text does not compile")]
+    // a schema that compiles and then recurses without consuming the document: Check cannot evaluate it
+    [Arguments("{\"$ref\":\"#\"}", "the schema text cannot be evaluated")]
+    [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}", "the schema text cannot be evaluated")]
+    [Arguments(
+        "{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}",
+        "the schema text cannot be evaluated"
+    )]
+    public async Task FileModeWithASchemaThatCannotBeUsedExitsOneWithAMessage(
+        string schemaText,
+        string expectedMessage
+    )
     {
         var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-schema-");
         try
@@ -2082,12 +2097,31 @@ internal sealed class CatalogCheckTests
                     RedirectStandardError = true,
                 }
             )!;
-            var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
-            var error = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
-            await process.WaitForExitAsync().ConfigureAwait(false);
+            // both streams are read at once: a tool that fills one pipe while the test waits on the other would hang
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            // bounded: a tool that does not end is a failure of the test, never a wait without end
+            string output;
+            string error;
+            try
+            {
+                output = await outputTask.WaitAsync(TOOL_TIMEOUT).ConfigureAwait(false);
+                error = await errorTask.WaitAsync(TOOL_TIMEOUT).ConfigureAwait(false);
+                await process.WaitForExitAsync().WaitAsync(TOOL_TIMEOUT).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new InvalidOperationException(
+                    "CatalogCheck did not end within "
+                        + TOOL_TIMEOUT
+                        + " for the schema "
+                        + schemaText
+                );
+            }
 
             await Assert.That(process.ExitCode).IsEqualTo(1);
-            await Assert.That(error).Contains("the schema text does not compile");
+            await Assert.That(error).Contains(expectedMessage);
             await Assert.That(error).DoesNotContain("Unhandled exception");
             await Assert.That(output).IsEqualTo(string.Empty);
         }

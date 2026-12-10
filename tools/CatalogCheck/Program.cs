@@ -11,7 +11,7 @@ using OpenTransport.Validation;
 //       the fixture of the object vectors. Exit 0 clean, 1 findings, 2 usage.
 //   dotnet run --project tools/CatalogCheck -- file <catalog.json> [--schema <path>] [--summary]
 //       the findings of one catalog. --schema is optional: the packed schema is used when it is omitted;
-//       a schema that does not compile exits 1 with its message.
+//       a schema that does not compile, or that recurses without consuming the document, exits 1 with its message.
 if (args.Length > 0 && args[0] == "file")
 {
     return CheckFile(args);
@@ -69,7 +69,18 @@ static int CheckFile(string[] args)
         Console.Error.WriteLine(e.Message);
         return 1;
     }
-    var findings = checker.Check(File.ReadAllBytes(path));
+    IReadOnlyList<Finding> findings;
+    try
+    {
+        findings = checker.Check(File.ReadAllBytes(path));
+    }
+    catch (SchemaEvaluationException e)
+    {
+        // a schema that compiles and then recurses without consuming the document: refused like one that does not compile
+        Console.Error.WriteLine(e.Message);
+        return 1;
+    }
+
     if (args.Contains("--summary"))
     {
         foreach (
