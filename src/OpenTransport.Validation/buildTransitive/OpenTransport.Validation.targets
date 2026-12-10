@@ -6,8 +6,11 @@
     ReadOnlySpan<byte> overload, System.Text.Json lookups and SpecValidator.Validate(string) included, so a
     consumer that treats warnings as errors would not build. This removes the analyzers of package
     Corvus.Text.Json only, and only from the compilation of a consumer. Tracked by
-    https://github.com/Objective-Holdings-Inc/OpenTransport-archive/issues/92 so it can go when Corvus offers a
-    way out. Proven by ConsumerBuildTests in tools/OpenTransport.Validation.Tests.
+    https://github.com/Objective-Holdings-Inc/OpenTransport/issues/47. Remove this file (and keep
+    ConsumerBuildTests) when either holds: Corvus.Text.Json moves its analyzers to a separate package or offers an
+    MSBuild switch to turn them off, or the SDK honours ExcludeAssets and PrivateAssets for the analyzers of a
+    transitive package. Check on every Corvus.Text.Json upgrade. Proven by ConsumerBuildTests in
+    tools/OpenTransport.Validation.Tests.
   -->
   <Target
     Name="OpenTransportValidationRemoveCorvusAnalyzers"

@@ -1076,8 +1076,9 @@ Status: **resolved (spec follow-up, owner-thread default 2026-12-02, reversible)
 
 - **State.** SignalR runs `OnAuthenticationRefreshedAsync` on the hub after each refresh. `spec/session.md` names the
   equivalent (`onCredentialRefreshed`) in the informative surface of section 4.5. The hook is server API, not a frame.
-  A throw is observable: both the credential and the re-judge have already been committed when it runs, and the server
-  then cannot go on (OT-SES-240).
+  The server runs it after `REFRESHED` is written and before the re-judge, so only the credential replacement has been
+  committed when it runs. A throw is observable: the replacement stands, the re-judge still runs, and the server then
+  cannot go on (OT-SES-240).
 - **Options.** (a) The hook is not required, and a throw has a specified outcome (OT-SES-260). (b) A rule that every
   server offers the hook, tested by the harness. (c) A throw leaves the session open after the re-judge.
 - **Recommendation and default.** (a). The session's observable behaviour does not depend on the callback. When a server
