@@ -23,6 +23,12 @@ namespace OpenTransport.Validation.Tests;
 /// this build, and the consumer lives outside the repository, restores offline from that pack and the local
 /// package cache, and targets the framework of this test.
 /// </summary>
+/// <remarks>
+/// Every test here runs <c>dotnet pack</c> over a project of the repository, and two packs of one project write the
+/// same files under its <c>obj</c> directory (a pack that fails with "being used by another process" on the
+/// nuspec). The tests of this class therefore do not run in parallel with each other.
+/// </remarks>
+[NotInParallel("pack")]
 internal sealed class ConsumerBuildTests
 {
     private const string VERSION = "0.0.0-consumer-check";
