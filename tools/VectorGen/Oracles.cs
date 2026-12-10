@@ -1,15 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace VectorGen;
 
 /// <summary>Runs the independent cross-checks (Java, Node.js, C __float128) over the cases and records who confirmed each one.</summary>
-internal static class Oracles
+internal static partial class Oracles
 {
+    /// <summary>The oldest JDK with <c>Float.floatToFloat16</c>, which the binary16 cross-check calls.</summary>
+    private const int MIN_JDK_MAJOR = 20;
+
     private static readonly string[] JsonReasons =
     [
         "range",
@@ -308,6 +313,7 @@ internal static class Oracles
         List<(Case, string, string)> sent
     )
     {
+        RequireJdk(RunTool("javac", ["-version"], root));
         var classes = Path.Combine(root, "artifacts", "java");
         Directory.CreateDirectory(classes);
         RunTool(
@@ -322,6 +328,40 @@ internal static class Oracles
             (input, output) => RunTool("java", ["-cp", classes, "Check", input, output], root)
         );
     }
+
+    /// <summary>
+    /// Fails with a message that names the required JDK when the output of <c>javac -version</c> reports an older
+    /// one (or none), instead of the compiler's own "cannot find symbol Float.floatToFloat16" from the cross-check.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The JDK is older than 20, or the output is not a version.</exception>
+    internal static void RequireJdk(string javacVersionOutput)
+    {
+        var match = JavacVersion().Match(javacVersionOutput);
+        var major = 0;
+        if (match.Success)
+        {
+            major = int.Parse(match.Groups["major"].ValueSpan, CultureInfo.InvariantCulture);
+            // "javac 1.8.0_292" is JDK 8: before JDK 9 the major version is the second number
+            if (major == 1 && match.Groups["minor"].Success)
+            {
+                major = int.Parse(match.Groups["minor"].ValueSpan, CultureInfo.InvariantCulture);
+            }
+        }
+
+        if (major < MIN_JDK_MAJOR)
+        {
+            throw new InvalidOperationException(
+                $"the binary16 cross-check needs JDK {MIN_JDK_MAJOR} or newer (Float.floatToFloat16); "
+                    + $"'javac -version' reported '{javacVersionOutput.Trim()}'. Install JDK {MIN_JDK_MAJOR} or newer and put its javac and java first on the path."
+            );
+        }
+    }
+
+    [GeneratedRegex(
+        @"^javac (?<major>[0-9]{1,3})(?:\.(?<minor>[0-9]{1,3}))?",
+        RegexOptions.CultureInvariant
+    )]
+    private static partial Regex JavacVersion();
 
     private static Dictionary<string, string> Node(
         string root,
@@ -390,8 +430,8 @@ internal static class Oracles
             .ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
     }
 
-    /// <summary>Runs a tool to completion; its output must be empty of errors (a non-zero exit is a failure).</summary>
-    private static void RunTool(
+    /// <summary>Runs a tool to completion and returns what it wrote to standard output (a non-zero exit is a failure).</summary>
+    private static string RunTool(
         string file,
         IReadOnlyList<string> arguments,
         string workingDirectory
@@ -411,7 +451,7 @@ internal static class Oracles
         using var process =
             Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
         var error = process.StandardError.ReadToEndAsync();
-        _ = process.StandardOutput.ReadToEnd();
+        var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
@@ -419,5 +459,7 @@ internal static class Oracles
                 $"{file} failed with exit code {process.ExitCode}: {error.Result}"
             );
         }
+
+        return output;
     }
 }

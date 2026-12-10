@@ -5,6 +5,10 @@
 2. Before your first commit in a clone: `git config user.email noreply@objective.holdings`
    (author and committer email must be that address; CI checks it).
 3. Build and test: `dotnet tool restore`, `dotnet csharpier check .`, `dotnet build`, `dotnet test`.
+   `dotnet test` also runs the vector generator cross-checks (`tools/VectorGen.Tests`). They need JDK 20 or newer
+   (`Float.floatToFloat16`; CI installs 21) with `javac` and `java` on the path, Node.js, and GCC with libquadmath
+   (`gcc` on the path, or the program named by `VECTORGEN_GCC`; on macOS `gcc` is Apple clang, so install GCC). With an
+   older JDK the cross-check fails at once and names the required version; it is never skipped.
 4. Public API changes update `PublicAPI.Unshipped.txt` in the same change.
 5. Behaviour that two languages must share starts as a change to the `OpenTransport` spec repo.
 6. Reviews are done by maintainers and their review agents; there is no automated review bot.
