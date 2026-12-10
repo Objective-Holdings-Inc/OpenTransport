@@ -56,6 +56,7 @@ public sealed partial class CatalogChecker
     }
 
     /// <summary>The faults of a catalog document, empty when it conforms.</summary>
+    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a schema whose references loop without consuming the document.</exception>
     public IReadOnlyList<Finding> Check(string catalogText)
     {
         ArgumentNullException.ThrowIfNull(catalogText);
@@ -212,6 +213,7 @@ public sealed partial class CatalogChecker
     }
 
     /// <summary>The faults of a catalog document given as UTF-8 bytes.</summary>
+    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a schema whose references loop without consuming the document.</exception>
     public IReadOnlyList<Finding> Check(ReadOnlySpan<byte> utf8)
     {
         if (_options.MaxDocumentBytes > 0 && utf8.Length > _options.MaxDocumentBytes)
@@ -238,6 +240,7 @@ public sealed partial class CatalogChecker
     }
 
     /// <summary>The faults of a catalog document read from a stream. The stream is consumed.</summary>
+    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a schema whose references loop without consuming the document.</exception>
     public IReadOnlyList<Finding> Check(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);

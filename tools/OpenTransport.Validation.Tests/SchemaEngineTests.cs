@@ -132,6 +132,24 @@ internal sealed class SchemaEngineTests
             .WithMessageContaining("the schema text does not compile", StringComparison.Ordinal);
     }
 
+    // The engine compiles a schema whose references loop without consuming the document and refuses it only when
+    // it evaluates one: Check throws an InvalidOperationException that names the schema, never the engine's type.
+    [Test]
+    [Arguments("{\"$ref\":\"#\"}")]
+    [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}")]
+    [Arguments("{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}")]
+    public async Task ASchemaThatRecursesInPlaceMakesCheckThrowAnInvalidOperationException(
+        string schemaText
+    )
+    {
+        var checker = new CatalogChecker(schemaText);
+
+        await Assert
+            .That(() => checker.Check("{}"u8))
+            .Throws<InvalidOperationException>()
+            .WithMessageContaining("the schema text cannot be evaluated", StringComparison.Ordinal);
+    }
+
     [Test]
     public async Task EveryMutatedSchemaTextEitherCompilesOrIsAnArgumentException()
     {

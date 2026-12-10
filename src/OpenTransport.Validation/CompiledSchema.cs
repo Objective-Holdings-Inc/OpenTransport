@@ -66,11 +66,10 @@ internal sealed class CompiledSchema
             // Corvus.Text.Json's reader throws InvalidOperationException, not a JsonException, when the
             // compiler unescapes a string holding an unpaired surrogate escape ("\ud800", "\udc00") in a
             // keyword it reads: a pattern, a property name, an enum value. Such a text is not one strict JSON
-            // form, so it is refused like text that is not JSON; the reader's exception is the inner one.
+            // form, so it is refused like text that is not JSON. The exception type does not say which fault
+            // it was, so the message does not claim one: the reader's own message is the inner text.
             throw new ArgumentException(
-                "the schema text does not compile: it holds an unpaired surrogate escape ("
-                    + e.Message
-                    + ")",
+                "the schema text does not compile: the engine refused it (" + e.Message + ")",
                 nameof(text),
                 e
             );
@@ -82,16 +81,18 @@ internal sealed class CompiledSchema
         new(JsonSchemaEvaluator.CompileFromUri(META_SCHEMA_202012, Draft202012));
 
     /// <summary>True when the document conforms.</summary>
-    public bool IsValid(string json) => _evaluator.Evaluate(json, null);
+    /// <exception cref="SchemaEvaluationException">The engine cannot evaluate the schema against the document.</exception>
+    public bool IsValid(string json) => Evaluate(json, null);
 
     /// <summary>The assertions <paramref name="json"/> fails, empty when it conforms.</summary>
+    /// <exception cref="SchemaEvaluationException">The engine cannot evaluate the schema against the document.</exception>
     public IReadOnlyList<SchemaFailure> Failures(string json)
     {
         using var collector = JsonSchemaResultsCollector.CreateUnrented(
             JsonSchemaResultsLevel.Detailed,
             INITIAL_RESULT_CAPACITY
         );
-        if (_evaluator.Evaluate(json, collector))
+        if (Evaluate(json, collector))
         {
             return [];
         }
@@ -114,6 +115,40 @@ internal sealed class CompiledSchema
 
         return failures;
     }
+
+    // The engine compiles a schema whose references loop without consuming the document ({"$ref":"#"}) and
+    // throws its evaluation exception only when it evaluates one. That fault belongs to the schema text, so it
+    // leaves as the schema's own exception type with the engine's message and the engine's exception inside.
+    private bool Evaluate(string json, JsonSchemaResultsCollector? collector)
+    {
+        try
+        {
+            return _evaluator.Evaluate(json, collector);
+        }
+        catch (JsonSchemaEvaluationException e)
+        {
+            throw new SchemaEvaluationException(
+                "the schema text cannot be evaluated: " + e.Message,
+                e
+            );
+        }
+    }
+}
+
+/// <summary>The engine cannot evaluate a schema it compiled, for example one that recurses without consuming the document.</summary>
+/// <remarks>
+/// It is an <see cref="InvalidOperationException"/> so that the public checker documents one well-known type;
+/// the spec tools in this repository catch this type to refuse the schema they were given.
+/// </remarks>
+internal sealed class SchemaEvaluationException : InvalidOperationException
+{
+    public SchemaEvaluationException() { }
+
+    public SchemaEvaluationException(string message)
+        : base(message) { }
+
+    public SchemaEvaluationException(string message, Exception innerException)
+        : base(message, innerException) { }
 }
 
 /// <summary>One failed result: where in the document, where in the schema, and the library's text.</summary>
