@@ -19,7 +19,7 @@
 8. No commercial or community-licensed test dependencies in any Objective-Holdings repo. The gate
    fails when any tracked project, props, targets, lock file or `#:package` directive references a
    banned package (`FluentAssertions` and every id that starts with it). Check it locally, with no
-   secret: `dotnet Scripts/BannedTerms.cs packages` (exit 0 clean, 1 hit with `file:line`, 2 error), and
+   secret: `dotnet Scripts/BannedTerms.cs packages` (exit 0 clean, 1 hit with `file:line`, 2 error, also for a project file that is not well-formed XML), and
    prove the matcher with `dotnet Scripts/BannedTerms.cs self-test`. CI runs both on every push.
 9. The banned-terms check needs the private pattern: `OT_BANNED_TERMS` is a regular expression, the
    repository variable `BANNED_TERMS` in CI. `dotnet Scripts/BannedTerms.cs` runs the package check
