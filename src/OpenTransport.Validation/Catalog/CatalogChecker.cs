@@ -24,11 +24,22 @@ public sealed partial class CatalogChecker
     public const int DefaultMaxJsonDepth = 256;
 
     private readonly CatalogSchema _schema;
+
+    // The packed schema, kept beside a schema the caller supplied. The rules after the schema read what the packed
+    // schema guarantees (a format, the types, the services, each in its shape); a schema that accepts more than that
+    // would give them a document they cannot read. Null when the checker's schema is the packed one.
+    private readonly CatalogSchema? _packedShape;
     private readonly ValidationOptions _options;
     private readonly JsonDocumentOptions _documentOptions;
 
     /// <summary>Creates a checker over the schema text of <c>spec/catalog.schema.json</c>.</summary>
-    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
+    /// <remarks>
+    /// The rules after the schema are written against the packed schema. A document the given schema accepts and the
+    /// packed schema refuses is reported with the findings of the packed schema, and the rules do not read it. The
+    /// schema text is configuration of the caller, not input to take from a stranger: a text under the size limit can
+    /// still overflow a small stack or take memory and time out of proportion to its size (issue #88).
+    /// </remarks>
+    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, nested deeper than 64 levels, longer than 48 KiB of UTF-8, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
     public CatalogChecker(string schemaText)
         : this(schemaText, ValidationOptions.Default) { }
 
@@ -41,12 +52,22 @@ public sealed partial class CatalogChecker
         : this(EmbeddedSchemas.Catalog, options) { }
 
     /// <summary>Creates a checker over the schema text with the given limits.</summary>
-    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
+    /// <remarks>
+    /// The rules after the schema are written against the packed schema. A document the given schema accepts and the
+    /// packed schema refuses is reported with the findings of the packed schema, and the rules do not read it. The
+    /// schema text is configuration of the caller, not input to take from a stranger: a text under the size limit can
+    /// still overflow a small stack or take memory and time out of proportion to its size (issue #88).
+    /// </remarks>
+    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, nested deeper than 64 levels, longer than 48 KiB of UTF-8, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
     public CatalogChecker(string schemaText, ValidationOptions options)
     {
         ArgumentNullException.ThrowIfNull(schemaText);
         ArgumentNullException.ThrowIfNull(options);
         _schema = new CatalogSchema(schemaText);
+        var packed = EmbeddedSchemas.Catalog;
+        _packedShape = string.Equals(schemaText, packed, StringComparison.Ordinal)
+            ? null
+            : new CatalogSchema(packed);
         _options = options;
         _documentOptions = new JsonDocumentOptions
         {
@@ -96,7 +117,14 @@ public sealed partial class CatalogChecker
             CheckNumbers(document.RootElement, string.Empty, numbers);
             var texts = new List<Finding>();
             var readable = TextRules.Check(document.RootElement, texts);
-            IReadOnlyList<Finding> shape = readable ? _schema.Validate(document.RootElement) : [];
+            IReadOnlyList<Finding> shape = readable
+                ? _schema.Validate(document.RootElement, _documentOptions.MaxDepth)
+                : [];
+            if (readable && shape.Count == 0 && _packedShape is not null)
+            {
+                shape = _packedShape.Validate(document.RootElement, _documentOptions.MaxDepth);
+            }
+
             if (numbers.Count > 0 || texts.Count > 0 || shape.Count > 0)
             {
                 return

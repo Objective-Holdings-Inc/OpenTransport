@@ -97,7 +97,7 @@ internal sealed partial class OpenApiValidator
     {
         var findings = new List<Finding>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var failure in _schema.Failures(document.GetRawText()))
+        foreach (var failure in _schema.Failures(document.GetRawText(), _documentOptions.MaxDepth))
         {
             // a result whose location ends at a property or a definition only says that a subschema failed
             if (failure.IsCondition || failure.Keyword.Length == 0)

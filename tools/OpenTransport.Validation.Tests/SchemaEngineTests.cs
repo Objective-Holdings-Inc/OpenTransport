@@ -93,7 +93,10 @@ internal sealed class SchemaEngineTests
             }
 
             var expected = probe.GetProperty("valid"u8).GetBoolean();
-            if (CompiledSchema.FromText(schema).IsValid(instance) != expected)
+            if (
+                CompiledSchema.FromText(schema).IsValid(instance, DocumentGate.DEFAULT_MAX_DEPTH)
+                != expected
+            )
             {
                 wrong.Add($"{id}: the engine says {!expected}, the specification says {expected}");
             }
@@ -189,8 +192,8 @@ internal sealed class SchemaEngineTests
         var schema = CompiledSchema.FromText(
             $$"""{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","format":"{{format}}"}"""
         );
-        await Assert.That(schema.IsValid(instance)).IsTrue();
-        await Assert.That(schema.IsValid("5")).IsFalse();
+        await Assert.That(schema.IsValid(instance, DocumentGate.DEFAULT_MAX_DEPTH)).IsTrue();
+        await Assert.That(schema.IsValid("5", DocumentGate.DEFAULT_MAX_DEPTH)).IsFalse();
     }
 
     [Test]

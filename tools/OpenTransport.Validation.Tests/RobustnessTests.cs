@@ -145,6 +145,26 @@ internal sealed class RobustnessTests
             yield return ("a client default past a decimal outside a member: " + name, text);
         }
 
+        // within the depth limit of the options but past the 64 of the engine's own reader: a clean verdict, no throw
+        foreach (var depth in new[] { 64, 65, 100, 255, 256 })
+        {
+            var nested =
+                string.Concat(Enumerable.Repeat("{\"x\":", depth - 1))
+                + "1"
+                + new string('}', depth - 1);
+            yield return (
+                $"catalog {depth} levels deep",
+                "{\"format\":\"1.0\",\"extra\":" + nested + "}"
+            );
+            yield return (
+                $"openapi {depth} levels deep",
+                "{\"openapi\":\"3.2.0\",\"info\":{\"title\":\"t\",\"version\":\"1\"},\"paths\":{},\"x-deep\":"
+                    + nested
+                    + "}"
+            );
+            yield return ($"no kind {depth} levels deep", "{\"extra\":" + nested + "}");
+        }
+
         yield return ("duplicate key", "{\"a\":1,\"a\":2}");
         yield return (
             "deeper than the limit",

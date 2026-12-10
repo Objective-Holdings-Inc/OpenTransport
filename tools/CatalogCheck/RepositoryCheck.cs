@@ -153,7 +153,11 @@ internal static partial class RepositoryCheck
         var coveredRules = new HashSet<string>(StringComparer.Ordinal);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(files.RefusalsText);
-        if (!CompiledSchema.FromText(files.RefusalsSchemaText).IsValid(files.RefusalsText))
+        if (
+            !CompiledSchema
+                .FromText(files.RefusalsSchemaText)
+                .IsValid(files.RefusalsText, DocumentGate.DEFAULT_MAX_DEPTH)
+        )
         {
             problems.Add($"{REFUSALS}: does not match refusals.schema.json");
             return;

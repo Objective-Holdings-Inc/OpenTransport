@@ -245,6 +245,41 @@ internal sealed class ValidatorWebTests
             .IsEqualTo(1);
     }
 
+    [Test]
+    [Arguments(64)]
+    [Arguments(65)]
+    [Arguments(255)]
+    [Arguments(256)]
+    public async Task ACatalogNestedWithinTheDepthLimitIsAFindingNotAFaultOfTheHost(int depth)
+    {
+        await using var site = await StaticSite.StartAsync(Site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await OpenValidatorAsync(browser, site);
+        var faults = new List<string>();
+        page.PageError += (_, error) => faults.Add(error);
+
+        // the catalog has an unknown key whose value is `depth` levels deep, past the 64 of the schema engine's reader
+        await page.Locator("#document")
+            .EvaluateAsync(
+                "(el, n) => { el.value = '{\"format\":\"1.0\",\"extra\":' + '{\"x\":'.repeat(n - 1) + '1' + '}'.repeat(n - 1) + '}'; el.dispatchEvent(new Event('input', { bubbles: true })); }",
+                depth
+            );
+        await page.Locator("#validate").ClickAsync();
+        await page.WaitForSelectorAsync("#status[data-valid='false']");
+
+        // the finding is the one the content deserves (the unknown key), not a refusal of the depth
+        await Assert
+            .That(await page.Locator(".finding[data-path='/extra']").InnerTextAsync())
+            .Contains("OT-CAT-001");
+        await Assert
+            .That(await page.Locator(".finding").AllInnerTextsAsync())
+            .DoesNotContain(text =>
+                text.Contains("maximum configured depth", StringComparison.Ordinal)
+            );
+        await Assert.That(string.Join(" | ", faults)).IsEqualTo(string.Empty);
+    }
+
     private static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
         playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }

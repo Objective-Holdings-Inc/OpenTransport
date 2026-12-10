@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using Corvus.Text.Json;
 using Corvus.Text.Json.RuntimeEvaluator;
 
@@ -81,18 +82,22 @@ internal sealed class CompiledSchema
         new(JsonSchemaEvaluator.CompileFromUri(META_SCHEMA_202012, Draft202012));
 
     /// <summary>True when the document conforms.</summary>
+    /// <param name="json">The document, well-formed JSON.</param>
+    /// <param name="maxDepth">The nesting depth the document is read at: the limit the caller's gate already enforced.</param>
     /// <exception cref="SchemaEvaluationException">The engine cannot evaluate the schema against the document.</exception>
-    public bool IsValid(string json) => Evaluate(json, null);
+    public bool IsValid(string json, int maxDepth) => Evaluate(json, maxDepth, null);
 
     /// <summary>The assertions <paramref name="json"/> fails, empty when it conforms.</summary>
+    /// <param name="json">The document, well-formed JSON.</param>
+    /// <param name="maxDepth">The nesting depth the document is read at: the limit the caller's gate already enforced.</param>
     /// <exception cref="SchemaEvaluationException">The engine cannot evaluate the schema against the document.</exception>
-    public IReadOnlyList<SchemaFailure> Failures(string json)
+    public IReadOnlyList<SchemaFailure> Failures(string json, int maxDepth)
     {
         using var collector = JsonSchemaResultsCollector.CreateUnrented(
             JsonSchemaResultsLevel.Detailed,
             INITIAL_RESULT_CAPACITY
         );
-        if (Evaluate(json, collector))
+        if (Evaluate(json, maxDepth, collector))
         {
             return [];
         }
@@ -117,18 +122,36 @@ internal sealed class CompiledSchema
     }
 
     // The engine compiles a schema whose references loop without consuming the document ({"$ref":"#"}) and
-    // throws its evaluation exception only when it evaluates one. That fault belongs to the schema text, so it
-    // leaves as the schema's own exception type with the engine's message and the engine's exception inside.
-    private bool Evaluate(string json, JsonSchemaResultsCollector? collector)
+    // throws its evaluation exception only when it evaluates one, and it matches a pattern with a time limit of
+    // its own. Those faults belong to the schema text, so each leaves as the schema's own exception type with the
+    // engine's exception inside.
+    //
+    // The engine's own overload for text reads it with the default depth limit of its reader (64 levels), whatever
+    // limit the caller's gate passed the document at, and throws a reader exception for a document between the two.
+    // The document is therefore parsed here, at the depth the caller allows, and the engine evaluates that element.
+    private bool Evaluate(string json, int maxDepth, JsonSchemaResultsCollector? collector)
     {
+        using var document = ParsedJsonDocument<JsonElement>.Parse(
+            json,
+            new JsonDocumentOptions { MaxDepth = maxDepth }
+        );
+        var root = document.RootElement;
         try
         {
-            return _evaluator.Evaluate(json, collector);
+            return _evaluator.Evaluate(in root, collector);
         }
         catch (JsonSchemaEvaluationException e)
         {
             throw new SchemaEvaluationException(
                 "the schema text cannot be evaluated: " + e.Message,
+                e
+            );
+        }
+        catch (RegexMatchTimeoutException e)
+        {
+            // a pattern of the schema that does not finish on the document: the schema's fault, like a loop of references
+            throw new SchemaEvaluationException(
+                "the schema text cannot be evaluated: a pattern did not finish matching in time",
                 e
             );
         }

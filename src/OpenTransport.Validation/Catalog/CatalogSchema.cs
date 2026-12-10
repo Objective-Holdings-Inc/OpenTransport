@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -14,6 +15,18 @@ namespace OpenTransport.Validation;
 internal sealed class CatalogSchema
 {
     private const string DEFS_PREFIX = "#/$defs/";
+
+    /// <summary>The nesting depth the engine's compiler reads a schema at (its reader's default); a deeper text does not compile.</summary>
+    private const int SCHEMA_READ_DEPTH = 64;
+
+    /// <summary>The most UTF-8 bytes of a schema text a caller may give.</summary>
+    /// <remarks>
+    /// A guard against an oversized text: it is judged before the engine reads a byte, so a schema of megabytes (a chain
+    /// of references of 900 KB overflows the stack of the engine's compiler, one of 7 MB does not finish) is refused
+    /// with a message. The packed catalog schema is about 20 KB. It is <b>not</b> a bound on the work of a schema: a
+    /// text far below it can still overflow a small stack or take memory and time out of proportion (issue #88).
+    /// </remarks>
+    internal const int MAX_SCHEMA_BYTES = 48 * 1024;
 
     /// <summary>The keywords whose failure is a fault of the value itself; the others only report that a child failed.</summary>
     private static readonly HashSet<string> LeafKeywords = new(StringComparer.Ordinal)
@@ -107,20 +120,31 @@ internal sealed class CatalogSchema
     private readonly CompiledSchema _schema;
 
     /// <summary>Compiles the schema text.</summary>
+    /// <exception cref="ArgumentException">The text is longer than <see cref="MAX_SCHEMA_BYTES"/> bytes of UTF-8, or does not compile.</exception>
     public CatalogSchema(string schemaText)
     {
         ArgumentNullException.ThrowIfNull(schemaText);
+        // judged before the engine reads a byte of it: the engine's compiler recurses and cannot refuse a text it has begun
+        var bytes = Encoding.UTF8.GetByteCount(schemaText);
+        if (bytes > MAX_SCHEMA_BYTES)
+        {
+            throw new ArgumentException(
+                $"the schema text does not compile: it is {bytes.ToString(CultureInfo.InvariantCulture)} bytes and the most is {MAX_SCHEMA_BYTES.ToString(CultureInfo.InvariantCulture)}",
+                nameof(schemaText)
+            );
+        }
+
         _schema = CompiledSchema.FromText(schemaText);
     }
 
     /// <summary>The faults of a catalog document against the schema; empty when it conforms.</summary>
-    public IReadOnlyList<Finding> Validate(JsonElement catalog)
+    public IReadOnlyList<Finding> Validate(JsonElement catalog, int maxDepth)
     {
         var findings = new List<Finding>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // required is reported at each missing key; the fault is the object's, one finding naming every key.
         var missing = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
-        foreach (var failure in _schema.Failures(catalog.GetRawText()))
+        foreach (var failure in _schema.Failures(catalog.GetRawText(), maxDepth))
         {
             if (failure.IsCondition)
             {
@@ -244,7 +268,7 @@ internal sealed class CatalogSchema
     {
         ArgumentNullException.ThrowIfNull(schemaText);
         var problems = new List<string>();
-        if (!CompiledSchema.MetaSchema202012().IsValid(schemaText))
+        if (!CompiledSchema.MetaSchema202012().IsValid(schemaText, SCHEMA_READ_DEPTH))
         {
             problems.Add("the schema is not valid under the JSON Schema 2020-12 meta-schema");
             return problems;

@@ -117,7 +117,9 @@ internal static partial class SlotChecks
 
         using (document)
         {
-            var failures = CompiledSchema.FromText(schemaText).Failures(documentText);
+            var failures = CompiledSchema
+                .FromText(schemaText)
+                .Failures(documentText, DocumentGate.DEFAULT_MAX_DEPTH);
             if (failures.Count == 0)
             {
                 return findings;

@@ -36,6 +36,25 @@ which both packages and the published `tools/ValidatorWeb` site carry with the l
 - A pattern is an ECMA-262 regular expression: `$` is the end of the text and `[0-9]` the ASCII
   digits (`spec/catalog.md` section 3).
 
+Limits on the text the engine reads:
+
+- A document is read at the depth of `ValidationOptions.MaxJsonDepth` (256 by default, at most 1,024)
+  by the well-formedness gate and by the schema evaluator alike. The reader default of the engine (64
+  levels) never applies to a document: a document within the limit gets the findings its content
+  deserves, and one past it is a single `schema` finding at the document.
+- A schema text given to `CatalogChecker` is limited before the engine reads it: at most 48 KiB of
+  UTF-8 (the catalog schema is about 20 KiB) and 64 levels of nesting (the reader depth of the
+  engine's compiler). A text over either limit, or one that does not compile, is an
+  `ArgumentException`; `CatalogCheck file --schema` prints its message and exits 1. A pattern that
+  does not finish matching in time, or references that loop without consuming the document, is an
+  `InvalidOperationException` from `Check` (exit 1 in the tool). These limits guard against an
+  oversized or malformed text. They are not a bound on the work of a schema: a text under 48 KiB can
+  still overflow a small stack or take memory and time out of proportion to its size (issue #88), so a
+  schema text is configuration of the person who runs the tool, not input to hand to a stranger.
+- The rules after the schema are written against the packed catalog schema. A document that a
+  supplied schema accepts and the packed schema refuses is reported with the findings of the packed
+  schema; the rules never read it.
+
 Every checker compiles its schema into an evaluator of its own. Nothing goes through a process-wide
 cache keyed by `$id`, so two checkers over different schema texts with the same `$id` never share
 rules, even when they are built at the same time. A checker retains its compiled evaluator, and

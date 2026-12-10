@@ -2000,6 +2000,16 @@ internal sealed class CatalogCheckTests
             "too-deep",
         ];
 
+    // a catalog the checks refuse for its unknown key, exactly `depth` levels deep: the root is level 1
+    private static byte[] CatalogNestedAt(int depth) =>
+        Encoding.UTF8.GetBytes(
+            "{\"format\":\"1.0\",\"extra\":"
+                + string.Concat(Enumerable.Repeat("{\"x\":", depth - 1))
+                + "1"
+                + new string('}', depth - 1)
+                + "}"
+        );
+
     [Test]
     [MethodDataSource(nameof(BadDocuments))]
     public async Task TheFileModeRefusesABadDocumentWithAFindingNotACrash(string kind)
@@ -2038,23 +2048,46 @@ internal sealed class CatalogCheckTests
         {
             var path = Path.Combine(directory.FullName, "bad.catalog.json");
             await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
-            var tool = Path.Combine(AppContext.BaseDirectory, "CatalogCheck.dll");
-            using var process = System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo("dotnet")
-                {
-                    ArgumentList = { tool, "file", path },
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                }
-            )!;
-            var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
-            var error = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
-            await process.WaitForExitAsync().ConfigureAwait(false);
 
-            await Assert.That(process.ExitCode).IsEqualTo(1).Because(kind);
-            await Assert.That(error).IsEqualTo(string.Empty).Because(kind);
-            await Assert.That(output).Contains("catalog-check: ").Because(kind);
-            await Assert.That(output).DoesNotContain(directory.FullName).Because(kind);
+            var result = await RunFileModeAsync(path, null).ConfigureAwait(false);
+
+            await Assert.That(result.ExitCode).IsEqualTo(1).Because(kind);
+            await Assert.That(result.Error).IsEqualTo(string.Empty).Because(kind);
+            await Assert.That(result.Output).Contains("catalog-check: ").Because(kind);
+            await Assert.That(result.Output).DoesNotContain(directory.FullName).Because(kind);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // A catalog nested within the depth limit of 256 gets the findings its content deserves, past or at the 64 levels of
+    // the schema engine's own reader: the same output as the same catalog with a shallow value, and no refusal for depth.
+    [Test]
+    [Arguments(64)]
+    [Arguments(65)]
+    [Arguments(100)]
+    [Arguments(255)]
+    [Arguments(256)]
+    public async Task FileModeGivesANestedCatalogTheFindingsOfAShallowOne(int depth)
+    {
+        var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-nested-");
+        try
+        {
+            var shallowPath = Path.Combine(directory.FullName, "shallow.catalog.json");
+            var deepPath = Path.Combine(directory.FullName, "deep.catalog.json");
+            await File.WriteAllBytesAsync(shallowPath, CatalogNestedAt(2)).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(deepPath, CatalogNestedAt(depth)).ConfigureAwait(false);
+
+            var shallow = await RunFileModeAsync(shallowPath, null).ConfigureAwait(false);
+            var deep = await RunFileModeAsync(deepPath, null).ConfigureAwait(false);
+
+            await Assert.That(shallow.Output).Contains("/extra");
+            await Assert.That(deep.ExitCode).IsEqualTo(1);
+            await Assert.That(deep.Error).IsEqualTo(string.Empty);
+            await Assert.That(deep.Output).IsEqualTo(shallow.Output);
+            await Assert.That(deep.Output).DoesNotContain("maximum configured depth");
         }
         finally
         {
@@ -2082,48 +2115,176 @@ internal sealed class CatalogCheckTests
         string expectedMessage
     )
     {
+        var result = await RunFileModeAsync(
+                Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json"),
+                schemaText
+            )
+            .ConfigureAwait(false);
+
+        await Assert.That(result.ExitCode).IsEqualTo(1);
+        await Assert.That(result.Error).Contains(expectedMessage);
+        await Assert.That(result.Error).DoesNotContain("Unhandled exception");
+        await Assert.That(result.Output).IsEqualTo(string.Empty);
+    }
+
+    // A schema that is larger than the limit is refused before the engine reads it: a long chain of references
+    // overflows the stack of the engine's compiler, which no handler catches.
+    public static IEnumerable<(string Name, string Text)> SchemasOverTheSizeLimit() =>
+        [
+            ("padding", "{}" + new string(' ', CatalogSchema.MAX_SCHEMA_BYTES)),
+            (
+                "a chain of 20,000 allOf links to references",
+                "{\"$ref\":\"#/$defs/d0\",\"$defs\":{"
+                    + string.Concat(
+                        Enumerable
+                            .Range(0, 20_000)
+                            .Select(i =>
+                                $"\"d{i}\":{{\"allOf\":[{{\"$ref\":\"#/$defs/d{i + 1}\"}}]}},"
+                            )
+                    )
+                    + "\"d20000\":{}}}"
+            ),
+        ];
+
+    public static IEnumerable<string> SchemaNamesOverTheSizeLimit() =>
+        SchemasOverTheSizeLimit().Select(s => s.Name);
+
+    [Test]
+    [MethodDataSource(nameof(SchemaNamesOverTheSizeLimit))]
+    public async Task FileModeWithASchemaOverTheSizeLimitExitsOneWithAMessage(string name)
+    {
+        var text = SchemasOverTheSizeLimit().Single(s => s.Name == name).Text;
+
+        var result = await RunFileModeAsync(
+                Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json"),
+                text
+            )
+            .ConfigureAwait(false);
+
+        await Assert.That(result.ExitCode).IsEqualTo(1).Because(name);
+        await Assert.That(result.Error).Contains("the schema text does not compile").Because(name);
+        await Assert.That(result.Error).Contains("bytes and the most is").Because(name);
+        await Assert.That(result.Error).DoesNotContain("Unhandled exception").Because(name);
+        await Assert.That(result.Output).IsEqualTo(string.Empty).Because(name);
+    }
+
+    // A schema that accepts a document the catalog rules cannot read gives the findings of the packed schema, as
+    // the default checker does, and never a crash in the rules.
+    [Test]
+    [Arguments("{}", "{}")]
+    [Arguments("true", "{}")]
+    [Arguments("{}", "[]")]
+    [Arguments("true", "null")]
+    [Arguments("true", "{\"format\":\"1.0\"}")]
+    [Arguments("{\"type\":\"object\"}", "{\"format\":\"1.0\",\"types\":7}")]
+    public async Task FileModeWithAPermissiveSchemaGivesTheFindingsOfThePackedSchemaNotACrash(
+        string schemaText,
+        string catalogText
+    )
+    {
+        var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-permissive-");
+        try
+        {
+            var catalog = Path.Combine(directory.FullName, "doc.catalog.json");
+            await File.WriteAllTextAsync(catalog, catalogText).ConfigureAwait(false);
+
+            var withSchema = await RunFileModeAsync(catalog, schemaText).ConfigureAwait(false);
+            var packed = await RunFileModeAsync(catalog, null).ConfigureAwait(false);
+
+            await Assert.That(withSchema.ExitCode).IsEqualTo(1);
+            await Assert.That(withSchema.Error).IsEqualTo(string.Empty);
+            await Assert.That(withSchema.Output).Contains("catalog-check: ");
+            await Assert.That(withSchema.Output).IsEqualTo(packed.Output);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // A pattern the engine cannot match in time is the schema's fault: the tool exits 1 with the message, as for any
+    // schema it cannot use.
+    [Test]
+    public async Task FileModeWithASchemaWhosePatternTimesOutExitsOneWithAMessage()
+    {
+        var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-pattern-");
+        try
+        {
+            var catalog = Path.Combine(directory.FullName, "doc.catalog.json");
+            await File.WriteAllTextAsync(catalog, "{\"x\":\"" + new string('a', 5000) + "!\"}")
+                .ConfigureAwait(false);
+
+            var result = await RunFileModeAsync(
+                    catalog,
+                    "{\"properties\":{\"x\":{\"pattern\":\"^(a{1,1000}){1,1000}$\"}}}"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.ExitCode).IsEqualTo(1);
+            await Assert.That(result.Error).Contains("the schema text cannot be evaluated");
+            await Assert.That(result.Error).DoesNotContain("Unhandled exception");
+            await Assert.That(result.Output).IsEqualTo(string.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private sealed record ToolRun(int ExitCode, string Output, string Error);
+
+    // Runs `CatalogCheck file <catalog> [--schema <file with schemaText>]` as a process. Both streams are read at
+    // once (a tool that fills one pipe while the test waits on the other would hang) and the process is bounded:
+    // a tool that does not end is a failure of the test, never a wait without end.
+    private static async Task<ToolRun> RunFileModeAsync(string catalogPath, string? schemaText)
+    {
         var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-schema-");
         try
         {
-            var schema = Path.Combine(directory.FullName, "bad.schema.json");
-            await File.WriteAllTextAsync(schema, schemaText).ConfigureAwait(false);
-            var catalog = Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json");
             var tool = Path.Combine(AppContext.BaseDirectory, "CatalogCheck.dll");
-            using var process = System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo("dotnet")
-                {
-                    ArgumentList = { tool, "file", catalog, "--schema", schema },
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                }
-            )!;
-            // both streams are read at once: a tool that fills one pipe while the test waits on the other would hang
+            var startInfo = new System.Diagnostics.ProcessStartInfo("dotnet")
+            {
+                ArgumentList = { tool, "file", catalogPath },
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            if (schemaText is not null)
+            {
+                var schema = Path.Combine(directory.FullName, "supplied.schema.json");
+                await File.WriteAllTextAsync(schema, schemaText).ConfigureAwait(false);
+                startInfo.ArgumentList.Add("--schema");
+                startInfo.ArgumentList.Add(schema);
+            }
+
+            using var process = System.Diagnostics.Process.Start(startInfo)!;
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
-            // bounded: a tool that does not end is a failure of the test, never a wait without end
-            string output;
-            string error;
             try
             {
-                output = await outputTask.WaitAsync(ToolTimeout).ConfigureAwait(false);
-                error = await errorTask.WaitAsync(ToolTimeout).ConfigureAwait(false);
-                await process.WaitForExitAsync().WaitAsync(ToolTimeout).ConfigureAwait(false);
+                await Task.WhenAll(outputTask, errorTask, process.WaitForExitAsync())
+                    .WaitAsync(ToolTimeout)
+                    .ConfigureAwait(false);
+                return new ToolRun(
+                    process.ExitCode,
+                    await outputTask.ConfigureAwait(false),
+                    await errorTask.ConfigureAwait(false)
+                );
             }
             catch (TimeoutException)
             {
                 process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync().ConfigureAwait(false);
                 throw new InvalidOperationException(
                     "CatalogCheck did not end within "
                         + ToolTimeout
                         + " for the schema "
-                        + schemaText
+                        + (
+                            schemaText is null
+                                ? "(packed)"
+                                : schemaText[..Math.Min(80, schemaText.Length)]
+                        )
                 );
             }
-
-            await Assert.That(process.ExitCode).IsEqualTo(1);
-            await Assert.That(error).Contains(expectedMessage);
-            await Assert.That(error).DoesNotContain("Unhandled exception");
-            await Assert.That(output).IsEqualTo(string.Empty);
         }
         finally
         {
@@ -2661,7 +2822,7 @@ internal sealed class CatalogCheckTests
             var text = await File.ReadAllTextAsync(Path.Combine(folder, name!))
                 .ConfigureAwait(false);
             using var document = JsonDocument.Parse(text);
-            if (!schema.IsValid(text))
+            if (!schema.IsValid(text, DocumentGate.DEFAULT_MAX_DEPTH))
             {
                 problems.Add($"{name}: does not conform to scenarios.schema.json");
             }

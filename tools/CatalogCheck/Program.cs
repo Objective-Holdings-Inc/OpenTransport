@@ -12,6 +12,7 @@ using OpenTransport.Validation;
 //   dotnet run --project tools/CatalogCheck -- file <catalog.json> [--schema <path>] [--summary]
 //       the findings of one catalog. --schema is optional: the packed schema is used when it is omitted;
 //       a schema that does not compile, or that recurses without consuming the document, exits 1 with its message.
+//       A document the schema accepts and the packed schema refuses is reported with the findings of the packed schema.
 if (args.Length > 0 && args[0] == "file")
 {
     return CheckFile(args);
