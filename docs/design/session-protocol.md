@@ -25,14 +25,14 @@ the Dart client and the servers are three dialects.
 | Matrix | `spec/draft-matrix.md` (captured browser and client behaviour) |
 | Quic | the QUIC and WebTransport repository: `docs/design/webtransport-lift.md` (caps and error codes), `docs/design/draft-matrix-impl.md` and `open-points.md` (Q2-Q10, Q2-Q19) |
 
-What EI does on the wire, in short: one WebTransport session per service mount (`KestrelTransportHost.cs:101-162`),
-one bidirectional stream per call, unidirectional streams never used (`AGENTS.md:29`), every frame a 24-byte
+What EI does on the wire, in short: one WebTransport session per service mount (EI transport host, lines 101-162),
+one bidirectional stream per call, unidirectional streams never used (EI contract text, line 29), every frame a 24-byte
 little-endian header (magic `4D 57`, version 3, content type, accept, kind, correlation, stream id, pattern) and a body
-(`FrameIO.cs:84-99`), kinds 1 to 8 (`FrameKind.cs:5-14`), the operation addressed by its pattern text, one terminal frame
-per call (`UnaryResponse`, `StreamEnd` or `Error`), problem details as the error body (ADR 0029), browsers authenticated
-by an in-band first call (`SessionAuthentication.cs:41-206`), a token in the URL refused (`SessionAuthentication.cs:52-56`),
-the WebSocket fallback multiplexed by stream id on one socket (`WebSocketMux.cs`), no datagrams
-(`EndpointPipeline.cs:1598-1613`), no resume and no version exchange.
+(EI frame I/O, lines 84-99), kinds 1 to 8 (EI frame kinds, lines 5-14), the operation addressed by its pattern text, one terminal frame
+per call (a unary response, a stream end or an error), problem details as the error body (ADR 0029), browsers authenticated
+by an in-band first call (EI session authentication, lines 41-206), a token in the URL refused (EI session authentication, lines 52-56),
+the WebSocket fallback multiplexed by stream id on one socket (EI WebSocket multiplexer), no datagrams
+(EI endpoint pipeline, lines 1598-1613), no resume and no version exchange.
 
 ## Defects of the source the specification does not copy
 
@@ -40,16 +40,16 @@ Each is a reason a decision below differs from EI; none is copied (NO HACKS).
 
 | # | Defect (evidence) | What the specification does instead |
 | --- | --- | --- |
-| E1 | A push over the WebSocket ends in a 500, because the push binder writes no terminal frame and the multiplexer answers for it (`WebSocketMux.cs:252-255`); over WebTransport the stream ends with no frame | push is the server-to-client shape of a hub, carried by the hub's client channel (section 8 of the specification); a client-to-server fire-and-forget shape does not exist |
-| E2 | The browser client never cancels a server stream or a duplex: it closes its writer only (`web_transport_web.dart:126-134`), and there is no cancel on WebTransport | cancellation is a stream reset with a named code on WebTransport and a `RESET` frame on the WebSocket |
-| E3 | A duplex that ends with FIN and no `StreamEnd` is logged and answered as a server failure (`EndpointPipeline.cs:1705-1708`) | a missing `END` is a framing fault of the peer (`frame-error`), never a 500 |
-| E4 | A delayed first frame is cut after 10 s on WebTransport and never on the WebSocket (`KestrelWebTransportServer.cs:414-421`) | one first-frame deadline on both transports |
-| E5 | The Dart frame reader treats a bad magic, version or length as "need more bytes" and hangs (`mw_frame_buffer.dart:26-28`) | every frame fault is a named refusal, with vectors |
-| E6 | The problem body has one shape on MessagePack (nested `extensions`, `ProblemDetailsFormatter.cs:34-59`) and another on JSON (flattened); the Dart client drops `extensions` | one `Problem` object with fixed members, one form per codec (D4) |
+| E1 | A push over the WebSocket ends in a 500, because the push binder writes no terminal frame and the multiplexer answers for it (EI WebSocket multiplexer, lines 252-255); over WebTransport the stream ends with no frame | push is the server-to-client shape of a hub, carried by the hub's client channel (section 8 of the specification); a client-to-server fire-and-forget shape does not exist |
+| E2 | The browser client never cancels a server stream or a duplex: it closes its writer only (EI-Dart browser transport, lines 126-134), and there is no cancel on WebTransport | cancellation is a stream reset with a named code on WebTransport and a `RESET` frame on the WebSocket |
+| E3 | A duplex that ends with FIN and no stream end is logged and answered as a server failure (EI endpoint pipeline, lines 1705-1708) | a missing `END` is a framing fault of the peer (`frame-error`), never a 500 |
+| E4 | A delayed first frame is cut after 10 s on WebTransport and never on the WebSocket (EI WebTransport server, lines 414-421) | one first-frame deadline on both transports |
+| E5 | The Dart frame reader treats a bad magic, version or length as "need more bytes" and hangs (EI-Dart frame buffer, lines 26-28) | every frame fault is a named refusal, with vectors |
+| E6 | The problem body has one shape on MessagePack (nested `extensions`, EI problem-details formatter, lines 34-59) and another on JSON (flattened); the Dart client drops `extensions` | one `Problem` object with fixed members, one form per codec (D4) |
 | E7 | Per-call headers (`Authorization`, `x-trace-id`) are added by the Dart interceptors and never reach the wire | the protocol has no per-call headers; credentials belong to the session |
-| E8 | Each item may switch codec through its content-type byte (`EndpointPipeline.cs:1729-1737`), and patterns match case-insensitively with an optional leading `/` (`PatternComparer.cs:31-32`) | one codec per session, chosen at connect; the operation key compares byte for byte (D10: no case-insensitivity, no aliases) |
-| E9 | A WebSocket frame for a stream id at or below the highest started id is dropped silently (`WebSocketMux.cs:170-176`) | stream ids rise by exactly one; a frame for an id that is not open is a protocol violation, except the stragglers of a reset, which the reset handshake bounds |
-| E10 | A REST success is 202 for every method but GET, documented as 200 (`HttpPipeline.cs:293-294`); REST binds GET and DELETE requests from the query and form posts from the form (`HttpPipeline.cs:69-118`) | 200 for every success; no query, form or header parameter (OT-CAT-060) |
+| E8 | Each item may switch codec through its content-type byte (EI endpoint pipeline, lines 1729-1737), and patterns match case-insensitively with an optional leading `/` (EI pattern comparer, lines 31-32) | one codec per session, chosen at connect; the operation key compares byte for byte (D10: no case-insensitivity, no aliases) |
+| E9 | A WebSocket frame for a stream id at or below the highest started id is dropped silently (EI WebSocket multiplexer, lines 170-176) | stream ids rise by exactly one; a frame for an id that is not open is a protocol violation, except the stragglers of a reset, which the reset handshake bounds |
+| E10 | A REST success is 202 for every method but GET, documented as 200 (EI REST pipeline, lines 293-294); REST binds GET and DELETE requests from the query and form posts from the form (EI REST pipeline, lines 69-118) | 200 for every success; no query, form or header parameter (OT-CAT-060) |
 
 ## Decisions
 
@@ -61,8 +61,8 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   operation, hub and client channel of that service rides it. The path matches the catalog `mount` exactly, byte for
   byte; a query string or a fragment is refused. The WebSocket fallback is `wss://<authority>/<mount>-ws` (catalog
   8, OT-CAT-070).
-- **Evidence.** EI maps one WebTransport path and one WebSocket path per pipeline (`KestrelTransportHost.cs:101-162`);
-  EI-Dart keeps one session per URL (`web_transport_sessions.dart:133-163`); plan 3.1 ("one connection per client per
+- **Evidence.** EI maps one WebTransport path and one WebSocket path per pipeline (EI transport host, lines 101-162);
+  EI-Dart keeps one session per URL (EI-Dart session registry, lines 133-163); plan 3.1 ("one connection per client per
   service carries every call and hub"); the catalog's `mount` and `-ws` rule.
 - **Alternatives.** One session per hub (more sessions, and a Safari connection holds one session only:
   Quic Q2-Q19); one session for the whole catalog (the catalog has a mount per service, not per catalog). Prefix and
@@ -81,7 +81,7 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   is that one; nothing per frame chooses another. A request without an offer the server supports is refused (400).
 - **Evidence.** D10 and D16 (no choice of form; one form per wire); the catalog's two envelope constants
   (`catalog.md` 2, P32); EI negotiates a session default from the CONNECT's `Content-Type` and `Accept`
-  (`PayloadNegotiation.cs:15-31`) and then lets each frame override it (E8). Chrome 158 and Firefox 161 send
+  (EI payload negotiation, lines 15-31) and then lets each frame override it (E8). Chrome 158 and Firefox 161 send
   `wt-available-protocols` and expose the answer (Matrix 3, captured); the QUIC layer implements the selection
   (`WebTransportSessionRequest.Accept(protocol)`). D14: the hello carries only the catalog version, so the protocol
   version and the codec cannot ride it.
@@ -97,8 +97,8 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
 - **Decision.** Every stream of a session is a bidirectional stream the client opens. Unidirectional streams,
   server-initiated streams and datagrams are not used in this version; a peer that receives one closes the session
   (`protocol-violation`).
-- **Evidence.** EI never uses unidirectional streams (`AGENTS.md:29`, a server-stack defect), the Rust client refuses
-  server-initiated streams, and EI has no datagrams (`EndpointPipeline.cs:1598-1613`). Server-to-client calls ride a
+- **Evidence.** EI never uses unidirectional streams (EI contract text, line 29, a server-stack defect), the Rust client refuses
+  server-initiated streams, and EI has no datagrams (EI endpoint pipeline, lines 1598-1613). Server-to-client calls ride a
   stream the client opened (ADR 0059). P39: datagrams are not in the catalog.
 - **Alternatives.** Server-initiated streams for pushes (no evidence, and the browser API delivers them through a
   second reader the clients do not have); datagrams for marked operations (P65, later, needs a lock decision).
@@ -131,9 +131,9 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   only and no `PROBLEM`; its late result is dropped (OT-SES-227, P80). A refused token stays the `PROBLEM` and
   `unauthenticated`.
 - **Evidence.** Browsers cannot set headers on a WebTransport CONNECT or a WebSocket upgrade, and the WebTransport
-  fetch omits cookies, so EI authenticates browsers in-band (`SessionAuthenticateRequest.cs:13`,
-  `SessionAuthentication.cs:41-47,161,200-206`: a 16 KiB frame, an 8 KiB token, `{expiresAt}` back, within
-  `HandshakeTimeout` of 10 s, `TransportLimits.cs:104-108`); a token in a URL is 400 (`SessionAuthentication.cs:52-56`).
+  fetch omits cookies, so EI authenticates browsers in-band (EI authenticate request, lines 13,
+  EI session authentication, lines 41-47,161,200-206: a 16 KiB frame, an 8 KiB token, `{expiresAt}` back, within
+  its handshake timeout of 10 s, EI transport limits, lines 104-108); a token in a URL is 400 (EI session authentication, lines 52-56).
   The catalog says that absent roles still mean authentication (`catalog.md` 8.2); the anonymous session of round 2
   (null token, P58) can call only operations the catalog marks `security.anonymous` (`catalog.md` OT-CAT-120).
 - **Alternatives.** The CONNECT `Authorization` header for native clients beside the in-band path (EI does both: two
@@ -151,14 +151,14 @@ the token's expiry, so a client whose tokens live 300 s loses every live stream 
 
 **Evidence: today's existing implementation** (its main branch of 2026-12-02):
 
-- `SessionAuthentication.cs:25-32`: "a session is authorized once ... and it ends when that token expires, or after
-  `MaxSessionLifetime`, whichever is first"; `:89-98` computes that end from the CONNECT's principal, `:180-196` from the
-  in-band token; `:214-224` (`EndAt`) cancels the session's lifetime token at that instant (`CancelAfter`), which aborts
+- EI session authentication, lines 25-32: "a session is authorized once ... and it ends when that token expires, or after
+  its maximum session lifetime, whichever is first"; lines 89-98 computes that end from the CONNECT's principal, lines 180-196 from the
+  in-band token; lines 214-224 (its end-at computation) cancels the session's lifetime token at that instant (`CancelAfter`), which aborts
   every stream of the session.
-- `KestrelWebTransportServer.cs:166-193` and `KestrelWebSocketPipelineServer.cs:131-166` apply `EndAt` to every
-  WebTransport session and WebSocket connection; `KestrelTransportHost.cs:92-99` documents "A session ends when its
+- EI WebTransport server, lines 166-193 and EI WebSocket server, lines 131-166 apply the end-at computation to every
+  WebTransport session and WebSocket connection; EI transport host, lines 92-99 documents "A session ends when its
   token expires".
-- The Dart client (`web_transport_sessions.dart:15-22`): "the server ends the session when
+- The Dart client (EI-Dart session registry, lines 15-22): "the server ends the session when
   the token expires; the next call connects a new session with the token current then". Nothing renews a token on an
   open session; a second in-band authenticate is not a call the server knows.
 
@@ -297,10 +297,10 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `AUTHENTICATE` 0x02, `AUTHENTICATED` 0x03, `DRAIN` 0x04, `REFRESH` 0x05, `REFRESHED` 0x06, `OPEN` 0x10, `MESSAGE` 0x11, `END` 0x12, `PROBLEM` 0x13,
   `PUSH` 0x14, `RESET` 0x20 on the WebSocket only); any other type is refused. The payload ceiling is 16 MiB.
 - **Evidence.** EI's frame carries a magic, a version, two codec bytes, a 64-bit correlation, a 32-bit stream id and the
-  pattern on every frame of a call (`FrameIO.cs:84-99`): on WebTransport the stream already is the correlation and the
+  pattern on every frame of a call (EI frame I/O, lines 84-99): on WebTransport the stream already is the correlation and the
   stream id, and the session already fixed version and codec. ADR 0028 put the stream id in the frame so the WebSocket
   can multiplex; the specification keeps that one difference in a prefix of the WebSocket message. The 16 MiB ceiling and
-  the 4 MiB default per operation are EI's (`TransportLimits.cs:16-25`, OT-WIRE-602). The QUIC varint is what every
+  the 4 MiB default per operation are EI's (EI transport limits, lines 16-25, OT-WIRE-602). The QUIC varint is what every
   WebTransport stack already parses (Quic `Varint`).
 - **Alternatives.** EI's v3 frame as it is (24 bytes of mostly redundant header per message, little-endian fields,
   a second codec choice per frame); HTTP/3 DATA-style frames with varint types (an extension space this protocol does
@@ -316,7 +316,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   carries the path parameters as an object whose members are the parameters in path order, in their kinds' forms.
 - **Evidence.** P37 ("the session addresses an operation by path alone, so GET and DELETE on one path would collide
   there"), OT-CAT-070 (a composed path is unique as a route template); EI addresses by pattern
-  (`EndpointPipeline.cs:458-463`, `not_found` for an unknown one).
+  (EI endpoint pipeline, lines 458-463, `not_found` for an unknown one).
 - **Alternatives.** A numeric id from the catalog (the catalog assigns none, and an index would move when a minor adds
   an operation); the concrete path with the values in it (URL text of every parameter, percent-encoding rules, and a
   route match on every call; the template plus typed values keeps one form per value, the one of section 4); the
@@ -332,8 +332,8 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   one request message, any number of response messages; client stream, any number of request messages, one response
   message; duplex, any number both ways.
 - **Evidence.** EI ends every call with exactly one terminal frame (plan 3.2) and the client sends FIN after its last
-  frame (`open_transport_service.dart:181-184,229-232,253-257`); the per-shape counts are EI's binders
-  (`EndpointPipeline.cs:1100-1156`, `1339-1379`, `1479-1524`, `1658-1737`) and OT-CAT-060 (GET and DELETE have no
+  frame (EI-Dart service client, lines 181-184,229-232,253-257); the per-shape counts are EI's binders
+  (EI endpoint pipeline, lines 1100-1156, 1339-1379, 1479-1524, 1658-1737) and OT-CAT-060 (GET and DELETE have no
   request; every streaming shape has one).
 - **Alternatives.** FIN as the only end on WebTransport (no truncation detection when a proxy or a stack ends a stream,
   and the WebSocket needs a frame anyway); an end frame on the WebSocket only (two framings).
@@ -350,7 +350,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   in `detail`. Validation failures are 422 with a non-empty `errors`. A server never puts exception text or a stack trace
   in any field.
 - **Evidence.** ADR 0029 (RFC 9457 on every transport, in the session codec); OT-CAT-063 (the status vocabulary); EI's
-  statuses and titles (`EndpointPipeline.cs:458-463,529-533,852-858,890-901,921-927`); plan 3.8 ("details never echo
+  statuses and titles (EI endpoint pipeline, lines 458-463,529-533,852-858,890-901,921-927); plan 3.8 ("details never echo
   exception text"); E6.
 - **Alternatives.** RFC 9457 with free extension members (a second shape per application, E6); a numeric error code
   instead of `type` (RFC 9457 names the type by URI); a non-terminal error frame (no evidence outside record hubs, see
@@ -366,7 +366,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `refused` is the only code that promises the operation did not run.
 - **Evidence.** The WebTransport stream error codes of draft 02 are 8 bits (0 to 255, mapped from `0x52e4a40fa8db`);
   later drafts widen them to 32 bits with the same mapping (Quic `Http3ErrorCode.cs:31-55`), so codes below 256 mean the
-  same on every draft a browser speaks. EI cancels on the WebSocket with frame kind 8 (`WebSocketMux.cs:132-149`) and has
+  same on every draft a browser speaks. EI cancels on the WebSocket with frame kind 8 (EI WebSocket multiplexer, lines 132-149) and has
   no cancel on WebTransport (E2).
 - **Alternatives.** A cancel frame on WebTransport too (a reset is what the browser API offers, and it also frees the
   QUIC stream); 32-bit codes (draft-02 peers cannot carry them).
@@ -379,8 +379,8 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   timeout itself. A server resets a stream with `timeout` when `OPEN` has not arrived 10 s after the stream opened, or a
   frame it started reading has not completed within 30 s; a session whose `HELLO` and `AUTHENTICATE` have not arrived
   within 10 s is closed (`handshake-timeout`).
-- **Evidence.** EI `withDeadline` closes the stream on the client and sends nothing (`open_transport_service.dart:191-203`);
-  `FirstFrameTimeout` 10 s, `FrameReadTimeout` 30 s, `HandshakeTimeout` 10 s (`TransportLimits.cs:104-132`).
+- **Evidence.** EI's deadline wrapper closes the stream on the client and sends nothing (EI-Dart service client, lines 191-203);
+  first-frame timeout 10 s, frame-read timeout 30 s, handshake timeout 10 s (EI transport limits, lines 104-132).
 - **Alternatives.** A deadline field in `OPEN` (no evidence; clock skew between peers makes an absolute one wrong and a
   relative one is consumed by the network).
 - **If flipped.** `OPEN` gains a duration member and the server enforces it with `timeout`.
@@ -392,7 +392,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `payload-too-large`; owner decision, round 2), control and `OPEN`
   frames 16 KiB, a token 8 KiB, 98 concurrent operation streams per session (`refused` beyond, so that the WebTransport layer's 100 streams, which count the control stream, never refuse first), 16 MiB buffered per
   session (`overloaded`), a client channel of 1,024 calls (503 `client-too-slow`), a credential lifetime of at most one hour (renewed by `REFRESH`, S5a).
-- **Evidence.** `TransportLimits.cs` (4 MiB, 16 MiB, 100 streams, 16 MiB buffered, one hour); Quic
+- **Evidence.** EI transport limits (4 MiB, 16 MiB, 100 streams, 16 MiB buffered, one hour); Quic
   `MaxStreamsPerSession` 100, `MaxPendingIncomingStreams` 100, `MaxConnectionMemory` (`webtransport-lift.md` F12, Q2-Q8);
   ADR 0059 and 0060 (1,024 calls, 503).
 - **If flipped.** Only the numbers in section 12 of the specification change.
@@ -412,7 +412,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 - **Evidence.** ADR 0059 (one `client` server stream per connection, opened right after connect, 409, roles, ends with
   the connection, nothing dropped), ADR 0060 (groups server-side only, 503 `client_too_slow`, order per sender), catalog
   OT-CAT-061 (the `client` route is reserved; `push` is declared in a hub), P36; EI hub per connection
-  (`KestrelWebTransportServer.cs:279-281`).
+  (EI WebTransport server, lines 279-281).
 - **Alternatives.** One stream per push (no order across pushes, which ADR 0059 rejected); a call union per hub as one
   item type (the catalog has one operation per server-to-client call); a join message (no evidence; the hub is the
   session's).
@@ -432,7 +432,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `record-not-found`. `Open` therefore has no path parameter, which needs a catalog change (P61).
 - **Evidence.** ADR 0049 (the first item is the read, later items are pushed changes, inbound items are edits, nothing
   polls); D7 and D19 (patch type); OT-CAT-080; EI's record hubs answer a refused save with a `rejected` item and keep
-  the stream (`TemplatesHub.cs:317-336,350-357`) and refuse a missing id (`TemplatesHub.cs:186-194`); no version on the
+  the stream (EI record hub, lines 317-336,350-357) and refuse a missing id (EI record hub, lines 186-194); no version on the
   wire (store change vectors are banned from client surfaces); the `rich` fixture's `surveyDeleted` case.
 - **Open.** The catalog change of P61; a server version for optimistic concurrency (P62: last writer wins, and a hub that
   counts takes intent cases such as `increment`); whether a patch can clear a nullable member (P63).
@@ -465,7 +465,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   and `AUTHENTICATE` again, reopens client channels and record hubs (whose first message resynchronises), and repeats a
   call only when it was `refused`, or when it is a unary `GET` whose answer it did not receive.
 - **Evidence.** EI has no resume and no idempotency key; a duplex is reopened and the first item is a fresh snapshot
-  (ADR 0049). EI-Dart retries on 408, 503 and timeouts (`interceptors.dart:83-117`), which repeats non-idempotent calls;
+  (ADR 0049). EI-Dart retries on 408, 503 and timeouts (EI-Dart interceptors, lines 83-117), which repeats non-idempotent calls;
   the specification narrows it.
 - **If flipped.** Resume needs a session id, a replay buffer per stream and an idempotency key per call: new frames and
   new state on both sides.
@@ -479,7 +479,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` naming the payload codec. Every success is 200. Errors are
   the `Problem` object. Duplex, `push` and the client channel are 405. (Amended 2026-12-07, design lock D1, C17: so is an operation that does not list `rest`, a session-only operation of a hub included, OT-SES-800.) Each request gets its own hub instance.
 - **Evidence.** D1; OT-CAT-060 to 063; plan 3.7 (200 for every method at the cut, 405, own hub instance); EI REST
-  (`HttpPipeline.cs:207-294`), whose NDJSON and MessagePack item streams have no way to report an error or a cut after
+  (EI REST pipeline, lines 207-294), whose NDJSON and MessagePack item streams have no way to report an error or a cut after
   the status line.
 - **Alternatives.** NDJSON and concatenated MessagePack (no end marker, no error after the headers; P64).
 - **If flipped.** The REST stream body becomes NDJSON and a cut stream reads as complete.
@@ -489,9 +489,9 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 - **Decision.** One socket per session; binary messages only; the stream id prefix; the control stream is id 0 and
   operation streams are 1, 2, 3 in the order the client opens them, each id exactly one more than the last; `RESET` and
   its answer; ping every 15 s.
-- **Evidence.** EI multiplexes one socket by stream id with rising ids (`WebSocketMux.cs`, ADR 0028), EI-Dart assigns
-  ids from 1 at the first frame (`web_socket_session.dart:52,71-76`), the server pings every 15 s
-  (`KestrelWebSocketPipelineServer.cs:106`).
+- **Evidence.** EI multiplexes one socket by stream id with rising ids (EI WebSocket multiplexer, ADR 0028), EI-Dart assigns
+  ids from 1 at the first frame (EI-Dart WebSocket session, lines 52,71-76), the server pings every 15 s
+  (EI WebSocket server, lines 106).
 - **Alternatives.** One socket per call (the older EI; a TCP and TLS handshake per call); gaps in ids (E9).
 - **If flipped.** Only section 11 of the specification.
 
@@ -511,8 +511,8 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   is below the session layer. It never counts as a `REFRESH` or as activity for a session deadline other than the QUIC
   idle timeout. A QUIC PING relies on the QUIC implementation's flood protection. A WebSocket ping is an RFC 6455 control
   frame subject to that control-frame payload limit (125 bytes) and carries none. This protocol adds no ping-storm limit.
-- **Evidence.** EI-Dart native keep-alive 10 s and idle 30 s (`session.rs:58-59`), server idle 30 s
-  (`TransportLimits.cs:111-115`), WebSocket 15 s. The bounds, the silent-peer report and the absence of a ping-storm
+- **Evidence.** EI-Dart native keep-alive 10 s and idle 30 s (EI-Dart native session, lines 58-59), server idle 30 s
+  (EI transport limits, lines 111-115), WebSocket 15 s. The bounds, the silent-peer report and the absence of a ping-storm
   limit are the owner rulings recorded as P77.
 - **If flipped.** A new close code, a session ping frame, or a rate limit on keep-alive traffic is a protocol change
   (P77). A floor below 30 s, or an idle timeout past one hour, changes OT-SES-021 and the limits table.
