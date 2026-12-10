@@ -7,7 +7,7 @@
 //      value, an Include list ("a;b"), either quote style, a character reference and any letter case of
 //      the element and attribute names are all found, and a reference inside an XML comment is none. A
 //      project file that is not well-formed XML is an error (exit 2), never a clean file. An id that an
-//      MSBuild property builds ("Fluent$(X)") is not evaluated and is not found.
+//      MSBuild property or item list builds ("Fluent$(X)", "@(List)") is not evaluated and is not found.
 //   2. Banned terms: a tracked file mentions a term that must never ship in this repo (product, tenant
 //      or personal names of the organisation that sponsors it). The terms are not stored here: they
 //      come from the OT_BANNED_TERMS environment variable (a regular expression), set from the
@@ -179,7 +179,7 @@ static bool IsPackageFile(string name) =>
 // XML, so an element may spread its attributes over several lines, an attribute may hold a `;`-separated
 // list, and either quote style is legal. The file is read as a whole, never line by line.
 // MSBuild item types and metadata are case-insensitive, and so are the element and attribute names here.
-// Throws XmlException for a project file that is not well-formed (a DTD is never part of one).
+// Throws XmlException for a project file that is not well-formed or that holds a DTD (a DTD is refused, never resolved).
 IEnumerable<int> BannedPackageLines(string name, string text)
 {
     bool Banned(string id) =>
