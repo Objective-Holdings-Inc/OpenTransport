@@ -1485,7 +1485,11 @@ Status: **adopted** by the owner decision of 2026-12-13 (design lock C21); each 
 - **P95, the findings of the OpenAPI schema (issue 48).** A leaf keyword reports; an applicator summary is kept only when
   nothing below it reports. No normative text defines OT-OAS-001's findings or their number, so this is a tool detail.
   Issue 49 (the Unknown-kind document is slower) is answered by the profile in the issue: no schema is evaluated for it and
-  the time is the locator of line and column that every finding costs (an option, `IncludeLineColumn`).
+  the time was the locator of line and column that every finding cost (an option, `IncludeLineColumn`). Recorded with
+  `SpecValidator.Validate` of `vectors/ieee.json` (171,571 characters, one finding at the root), Release, JIT, x64 Linux,
+  300 calls after 100 warm-up calls, three rounds with the two settings in turn: on fe97ba5 6.0 to 6.4 ms with
+  line and column and 1.9 to 2.0 ms without; with the locator that follows only the pointers of the findings 2.1 to
+  2.5 ms and 1.95 to 2.2 ms. `rich.catalog.json` has no finding and takes 2.4 to 2.9 ms either way.
 
 ## P96 to P108 and P116. Lock 15: session limits, stalled writes, client rules, REST token
 

@@ -1,149 +1,220 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 
 namespace OpenTransport.Validation;
 
 /// <summary>
-/// Maps a JSON pointer to the 1-based line and column of that node in the original UTF-8 text.
+/// Gives each finding the 1-based line and column of its JSON pointer in the original UTF-8 text.
 /// </summary>
 internal static class JsonTextLocator
 {
-    /// <summary>Attaches line and column to each finding that has a mapped pointer.</summary>
-    /// <remarks>The text has passed <see cref="DocumentGate"/> at <paramref name="maxDepth"/>, so the reader walks all of it.</remarks>
+    /// <summary>Attaches line and column to each finding whose pointer names a value of the document.</summary>
+    /// <remarks>
+    /// The text has passed <see cref="DocumentGate"/> at <paramref name="maxDepth"/>, so the reader walks all of it.
+    /// The position of a pointer is where its value starts (a property name only says which member the value is).
+    /// Only the pointers of the findings are followed: a subtree no finding points into is skipped, and no pointer
+    /// text is built for a node.
+    /// </remarks>
     public static IReadOnlyList<Finding> Locate(
         string text,
         IReadOnlyList<Finding> findings,
         int maxDepth = DocumentGate.DEFAULT_MAX_DEPTH
     )
     {
-        var map = Map(text, maxDepth);
+        var root = new Wanted();
+        var wanted = new Wanted?[findings.Count];
+        for (var i = 0; i < findings.Count; i++)
+        {
+            wanted[i] = Add(root, findings[i].Path);
+        }
 
+        if (root.Children is null)
+        {
+            // Only the root is named, and it starts after the white space before it: none of the document is read.
+            var start = 0;
+            while (start < text.Length && text[start] is ' ' or '\t' or '\r' or '\n')
+            {
+                start++;
+            }
+
+            var before = text.AsSpan(0, start);
+            var at = (Line: before.Count('\n') + 1, Column: start - before.LastIndexOf('\n'));
+            var rootOnly = new Finding[findings.Count];
+            for (var i = 0; i < findings.Count; i++)
+            {
+                rootOnly[i] =
+                    wanted[i] == root ? findings[i].WithLocation(at.Line, at.Column) : findings[i];
+            }
+
+            return rootOnly;
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(text);
+        Find(bytes, root, maxDepth);
+
+        var lines = wanted.Any(w => w is { Offset: >= 0 }) ? LineStarts(bytes) : [];
         var located = new Finding[findings.Count];
         for (var i = 0; i < findings.Count; i++)
         {
-            var finding = findings[i];
-            located[i] = map.TryGetValue(finding.Path, out var at)
-                ? finding.WithLocation(at.Line, at.Column)
-                : finding;
+            if (wanted[i] is { Offset: >= 0 } at)
+            {
+                var (line, column) = FromOffset(at.Offset, lines);
+                located[i] = findings[i].WithLocation(line, column);
+            }
+            else
+            {
+                located[i] = findings[i];
+            }
         }
 
         return located;
     }
 
-    /// <summary>Line and column of each pointer that occurs as a value or a property in the document.</summary>
-    public static Dictionary<string, (int Line, int Column)> Map(
-        string text,
-        int maxDepth = DocumentGate.DEFAULT_MAX_DEPTH
-    )
+    // The node of the trie of wanted pointers that a pointer ends at, or null for text that is no pointer.
+    private static Wanted? Add(Wanted root, string pointer)
     {
-        var bytes = Encoding.UTF8.GetBytes(text);
-        var lines = LineStarts(bytes);
-        var map = new Dictionary<string, (int Line, int Column)>(StringComparer.Ordinal)
+        if (pointer.Length == 0)
         {
-            [string.Empty] = FromOffset(0, lines),
-        };
+            return root;
+        }
+
+        if (pointer[0] != '/')
+        {
+            return null;
+        }
+
+        var node = root;
+        foreach (var segment in pointer[1..].Split('/'))
+        {
+            node.Children ??= new Dictionary<string, Wanted>(StringComparer.Ordinal);
+            if (!node.Children.TryGetValue(segment, out var child))
+            {
+                child = new Wanted();
+                node.Children[segment] = child;
+            }
+
+            node = child;
+        }
+
+        return node;
+    }
+
+    // Reads the document once and records, on each node of the trie that the document has a value for, the offset at
+    // which the value starts.
+    private static void Find(byte[] bytes, Wanted root, int maxDepth)
+    {
         var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { MaxDepth = maxDepth });
         var frames = new List<Frame>();
         while (reader.Read())
         {
-            var at = FromOffset(checked((int)reader.TokenStartIndex), lines);
             switch (reader.TokenType)
             {
-                case JsonTokenType.StartObject:
-                case JsonTokenType.StartArray:
-                    map[Pointer(frames)] = at;
-                    frames.Add(new Frame { Array = reader.TokenType == JsonTokenType.StartArray });
-                    break;
                 case JsonTokenType.EndObject:
                 case JsonTokenType.EndArray:
-                    if (frames.Count > 0)
-                    {
-                        frames.RemoveAt(frames.Count - 1);
-                    }
-
-                    FinishValue(frames);
+                    frames.RemoveAt(frames.Count - 1);
+                    Finish(frames);
                     break;
                 case JsonTokenType.PropertyName:
-                    frames[^1].Property = reader.GetString();
-                    map[Pointer(frames)] = at;
-                    break;
-                case JsonTokenType.String:
-                case JsonTokenType.Number:
-                case JsonTokenType.True:
-                case JsonTokenType.False:
-                case JsonTokenType.Null:
-                    map[Pointer(frames)] = at;
-                    FinishValue(frames);
+                    var top = frames[^1];
+                    top.Member =
+                        top.Node.Children is { } members
+                        && reader.GetString() is { } name
+                        && members.TryGetValue(CatalogChecker.Escape(name), out var member)
+                            ? member
+                            : null;
                     break;
                 default:
+                    var node = ValueNode(frames, root);
+                    if (node is not null)
+                    {
+                        node.Offset = checked((int)reader.TokenStartIndex);
+                    }
+
+                    if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+                    {
+                        if (node?.Children is null)
+                        {
+                            // no finding points into this value
+                            reader.Skip();
+                            Finish(frames);
+                        }
+                        else
+                        {
+                            frames.Add(
+                                new Frame(node, reader.TokenType == JsonTokenType.StartArray)
+                            );
+                        }
+                    }
+                    else
+                    {
+                        Finish(frames);
+                    }
+
                     break;
             }
         }
-
-        return map;
     }
 
-    private static void FinishValue(List<Frame> frames)
+    // The node of the value the reader is at, or null when no finding points to it or into it.
+    private static Wanted? ValueNode(List<Frame> frames, Wanted root)
     {
         if (frames.Count == 0)
         {
-            return;
+            return root;
         }
 
         var top = frames[^1];
-        if (top.Array)
+        if (!top.IsArray)
         {
-            top.Index++;
+            return top.Member;
         }
-        else
-        {
-            top.Property = null;
-        }
+
+        return
+            top.Node.Children is { } elements
+            && elements.TryGetValue(
+                top.Index.ToString(CultureInfo.InvariantCulture),
+                out var element
+            )
+            ? element
+            : null;
     }
 
-    private static string Pointer(List<Frame> frames)
+    // A value has ended: the next element of an array is the next index.
+    private static void Finish(List<Frame> frames)
     {
-        if (frames.Count == 0)
+        if (frames.Count > 0 && frames[^1].IsArray)
         {
-            return string.Empty;
+            frames[^1].Index++;
         }
-
-        var text = new StringBuilder();
-        foreach (var frame in frames)
-        {
-            if (frame.Array)
-            {
-                text.Append('/').Append(frame.Index);
-            }
-            else if (frame.Property is { } name)
-            {
-                text.Append('/').Append(CatalogChecker.Escape(name));
-            }
-        }
-
-        return text.ToString();
     }
 
-    private static int[] LineStarts(byte[] bytes)
+    private static List<int> LineStarts(byte[] bytes)
     {
         var starts = new List<int> { 0 };
-        for (var i = 0; i < bytes.Length; i++)
+        var from = 0;
+        while (from < bytes.Length)
         {
-            if (bytes[i] == (byte)'\n')
+            var feed = bytes.AsSpan(from).IndexOf((byte)'\n');
+            if (feed < 0)
             {
-                starts.Add(i + 1);
+                break;
             }
+
+            from += feed + 1;
+            starts.Add(from);
         }
 
-        return [.. starts];
+        return starts;
     }
 
-    private static (int Line, int Column) FromOffset(int offset, int[] lineStarts)
+    private static (int Line, int Column) FromOffset(int offset, List<int> lineStarts)
     {
         var lo = 0;
-        var hi = lineStarts.Length - 1;
+        var hi = lineStarts.Count - 1;
         while (lo < hi)
         {
             var mid = (lo + hi + 1) / 2;
@@ -160,12 +231,26 @@ internal static class JsonTextLocator
         return (lo + 1, offset - lineStarts[lo] + 1);
     }
 
-    private sealed class Frame
+    /// <summary>A pointer some finding names, and the pointers below it that a finding names.</summary>
+    private sealed class Wanted
     {
-        public bool Array { get; init; }
+        public Dictionary<string, Wanted>? Children { get; set; }
 
+        /// <summary>Where the value starts, or -1 when the document has no value at this pointer.</summary>
+        public int Offset { get; set; } = -1;
+    }
+
+    /// <summary>A container the reader is inside, which a finding points into.</summary>
+    private sealed class Frame(Wanted node, bool isArray)
+    {
+        public Wanted Node { get; } = node;
+
+        public bool IsArray { get; } = isArray;
+
+        /// <summary>The index of the next element of an array.</summary>
         public int Index { get; set; }
 
-        public string? Property { get; set; }
+        /// <summary>The node of the member whose value comes next, null when no finding names that member.</summary>
+        public Wanted? Member { get; set; }
     }
 }

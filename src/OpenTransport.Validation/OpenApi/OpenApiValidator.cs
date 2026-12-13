@@ -37,6 +37,15 @@ internal sealed partial class OpenApiValidator
     public IReadOnlyList<Finding> Check(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var budget = FindingBudget.For(_options, text.Length);
+        var findings = Check(text, budget);
+        return [.. findings, .. CatalogChecker.Summary(budget)];
+    }
+
+    /// <summary>The faults of an OpenAPI 3.2 document that fit the budget, without the finding that says the rest are not listed.</summary>
+    internal IReadOnlyList<Finding> Check(string text, FindingBudget budget)
+    {
+        ArgumentNullException.ThrowIfNull(text);
         if (
             DocumentGate.Check(text, _documentOptions.MaxDepth, DocumentGateMode.Strict) is
             { } fault
@@ -72,17 +81,19 @@ internal sealed partial class OpenApiValidator
                     new Finding(
                         "unsupported-openapi",
                         "/openapi",
-                        $"'{openapi}' is not OpenAPI 3.2 (OT-OAS-010)"
+                        $"'{CatalogSchema.Quoted(openapi ?? string.Empty)}' is not OpenAPI 3.2 (OT-OAS-010)"
                     )
                 );
             }
 
             var node = JsonNode.Parse(text, documentOptions: _documentOptions)!.AsObject();
-            CheckOperationIds(node, findings);
-            CheckComponentNames(node, findings);
-            CheckRefs(node, findings);
-            CheckPathParameters(node, findings);
-            CheckMediaTypes(node, findings);
+            // the checks run in this order and each takes room before it builds a pointer
+            findings = budget.Take(findings);
+            CheckOperationIds(node, findings, budget);
+            CheckComponentNames(node, findings, budget);
+            CheckPathParameters(node, findings, budget);
+            MergedDocumentRules.CheckRefs(node, findings, budget);
+            CheckMediaTypes(node, findings, budget);
             return
             [
                 .. findings
@@ -265,31 +276,46 @@ internal sealed partial class OpenApiValidator
         return at < locations.Count && locations[at].StartsWith(below, StringComparison.Ordinal);
     }
 
-    private static void CheckOperationIds(JsonObject document, List<Finding> findings)
+    private static void CheckOperationIds(
+        JsonObject document,
+        List<Finding> findings,
+        FindingBudget budget
+    )
     {
-        var seen = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (pointer, operation) in Operations(document))
+        // the places are kept as what they are made of, and a pointer is built for a finding only
+        var seen = new Dictionary<string, OperationAt>(StringComparer.Ordinal);
+        foreach (var (place, operation) in Operations(document))
         {
             if (MergedDocumentRules.StringOf(operation["operationId"]) is not { } id)
             {
                 continue;
             }
 
-            var at = pointer + "/operationId";
-            if (!seen.TryAdd(id, at))
+            if (seen.TryAdd(id, place))
             {
-                findings.Add(
-                    new Finding(
-                        "duplicate-operation-id",
-                        at,
-                        $"the operationId '{id}' is already used at {seen[id]} (OT-OAS-002)"
-                    )
-                );
+                continue;
             }
+
+            if (!budget.TryTake(place.PointerLength + "/operationId".Length))
+            {
+                return;
+            }
+
+            findings.Add(
+                new Finding(
+                    "duplicate-operation-id",
+                    place.Pointer() + "/operationId",
+                    $"the operationId '{CatalogSchema.Quoted(id)}' is already used at {CatalogSchema.Quoted(seen[id].Pointer() + "/operationId")} (OT-OAS-002)"
+                )
+            );
         }
     }
 
-    private static void CheckComponentNames(JsonObject document, List<Finding> findings)
+    private static void CheckComponentNames(
+        JsonObject document,
+        List<Finding> findings,
+        FindingBudget budget
+    )
     {
         if (document["components"] is not JsonObject components)
         {
@@ -303,133 +329,38 @@ internal sealed partial class OpenApiValidator
                 continue;
             }
 
+            // the first name of each folded name: its pointer is built only for a finding
             var folded = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var name in names.Select(p => p.Key))
             {
-                var pointer =
-                    "/components/"
-                    + CatalogChecker.Escape(bucket)
-                    + "/"
-                    + CatalogChecker.Escape(name);
                 var key = name.ToLowerInvariant();
-                if (!folded.TryAdd(key, pointer))
+                if (folded.TryAdd(key, name))
                 {
-                    findings.Add(
-                        new Finding(
-                            "duplicate-component-name",
-                            pointer,
-                            $"the component name '{name}' collides under ASCII case folding with {folded[key]} (OT-OAS-004)"
-                        )
-                    );
+                    continue;
                 }
+
+                var prefix = "/components/" + CatalogChecker.Escape(bucket) + "/";
+                if (!budget.TryTake(prefix.Length + NodeWalk.SegmentLength(name) - 1))
+                {
+                    return;
+                }
+
+                findings.Add(
+                    new Finding(
+                        "duplicate-component-name",
+                        prefix + CatalogChecker.Escape(name),
+                        $"the component name '{CatalogSchema.Quoted(name)}' collides under ASCII case folding with {CatalogSchema.Quoted(prefix + CatalogChecker.Escape(folded[key]))} (OT-OAS-004)"
+                    )
+                );
             }
         }
     }
 
-    private static void CheckRefs(JsonObject document, List<Finding> findings)
-    {
-        WalkRefs(document, string.Empty, document, findings, 0);
-    }
-
-    private static void WalkRefs(
-        JsonNode? node,
-        string path,
-        JsonObject root,
+    private static void CheckPathParameters(
+        JsonObject document,
         List<Finding> findings,
-        int depth
+        FindingBudget budget
     )
-    {
-        if (node is null || depth > 256)
-        {
-            return;
-        }
-
-        switch (node)
-        {
-            case JsonObject obj:
-                if (MergedDocumentRules.StringOf(obj["$ref"]) is { } target)
-                {
-                    if (target.StartsWith('#') && Resolve(root, target) is null)
-                    {
-                        findings.Add(
-                            new Finding(
-                                "unresolved-ref",
-                                path + "/$ref",
-                                $"$ref '{target}' does not resolve inside the document (OT-OAS-003)"
-                            )
-                        );
-                    }
-                }
-
-                foreach (var (key, child) in obj)
-                {
-                    WalkRefs(
-                        child,
-                        path + "/" + CatalogChecker.Escape(key),
-                        root,
-                        findings,
-                        depth + 1
-                    );
-                }
-
-                break;
-            case JsonArray array:
-                var index = 0;
-                foreach (var child in array)
-                {
-                    WalkRefs(
-                        child,
-                        path + "/" + index.ToString(CultureInfo.InvariantCulture),
-                        root,
-                        findings,
-                        depth + 1
-                    );
-                    index++;
-                }
-
-                break;
-            default:
-                break;
-        }
-    }
-
-    private static JsonNode? Resolve(JsonObject root, string pointer)
-    {
-        if (pointer.Length == 0 || pointer == "#")
-        {
-            return root;
-        }
-
-        if (!pointer.StartsWith("#/", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        JsonNode? current = root;
-        foreach (var segment in pointer[2..].Split('/'))
-        {
-            var key = segment
-                .Replace("~1", "/", StringComparison.Ordinal)
-                .Replace("~0", "~", StringComparison.Ordinal);
-            current = current switch
-            {
-                JsonObject obj => obj[key],
-                JsonArray array
-                    when int.TryParse(key, CultureInfo.InvariantCulture, out var index)
-                        && index >= 0
-                        && index < array.Count => array[index],
-                _ => null,
-            };
-            if (current is null)
-            {
-                return null;
-            }
-        }
-
-        return current;
-    }
-
-    private static void CheckPathParameters(JsonObject document, List<Finding> findings)
     {
         if (document["paths"] is not JsonObject paths)
         {
@@ -445,7 +376,11 @@ internal sealed partial class OpenApiValidator
 
             var declared = new HashSet<string>(StringComparer.Ordinal);
             CollectParameters(pathItem["parameters"] as JsonArray, declared);
-            var names = PathParameter().Matches(template).Select(m => m.Groups[1].Value).ToList();
+            var names = PathParameter()
+                .Matches(template)
+                .Select(m => m.Groups[1].Value)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
             foreach (var (method, operation) in pathItem)
             {
                 if (operation is not JsonObject op || !IsMethod(method))
@@ -455,18 +390,26 @@ internal sealed partial class OpenApiValidator
 
                 var local = new HashSet<string>(declared, StringComparer.Ordinal);
                 CollectParameters(op["parameters"] as JsonArray, local);
-                foreach (var name in names)
+                string? at = null;
+                foreach (var name in names.Where(n => !local.Contains(n)))
                 {
-                    if (!local.Contains(name))
+                    if (
+                        !budget.TryTake(
+                            "/paths".Length + NodeWalk.SegmentLength(template) + 1 + method.Length
+                        )
+                    )
                     {
-                        findings.Add(
-                            new Finding(
-                                "undeclared-path-parameter",
-                                "/paths/" + CatalogChecker.Escape(template) + "/" + method,
-                                $"path parameter '{{{name}}}' is not declared (OT-OAS-005)"
-                            )
-                        );
+                        return;
                     }
+
+                    at ??= "/paths/" + CatalogChecker.Escape(template) + "/" + method;
+                    findings.Add(
+                        new Finding(
+                            "undeclared-path-parameter",
+                            at,
+                            $"path parameter '{{{CatalogSchema.Quoted(name)}}}' is not declared (OT-OAS-005)"
+                        )
+                    );
                 }
             }
         }
@@ -492,53 +435,59 @@ internal sealed partial class OpenApiValidator
         }
     }
 
-    private static void CheckMediaTypes(JsonObject document, List<Finding> findings)
+    // Every value of the document, parents first and in document order, without recursion: a document is as deep as
+    // MaxJsonDepth allows and a small stack must not decide that. The pointer is built only for a finding.
+    private static void CheckMediaTypes(
+        JsonObject document,
+        List<Finding> findings,
+        FindingBudget budget
+    )
     {
-        WalkMedia(document, string.Empty, findings);
-    }
-
-    private static void WalkMedia(JsonNode? node, string path, List<Finding> findings)
-    {
-        if (node is JsonObject obj)
+        var walk = new NodeWalk();
+        foreach (var node in walk.Nodes(document))
         {
-            if (obj["content"] is JsonObject content)
+            if (node is not JsonObject { } obj || obj["content"] is not JsonObject content)
             {
-                foreach (var type in content.Select(p => p.Key))
+                continue;
+            }
+
+            foreach (var type in content.Select(p => p.Key))
+            {
+                if (MediaType().IsMatch(type) || type == "*/*")
                 {
-                    if (!MediaType().IsMatch(type) && type != "*/*")
-                    {
-                        findings.Add(
-                            new Finding(
-                                "invalid-media-type",
-                                path + "/content/" + CatalogChecker.Escape(type),
-                                $"'{type}' is not a media type (OT-OAS-006)"
-                            )
-                        );
-                    }
+                    continue;
                 }
-            }
 
-            foreach (var (key, child) in obj)
-            {
-                WalkMedia(child, path + "/" + CatalogChecker.Escape(key), findings);
-            }
-        }
-        else if (node is JsonArray array)
-        {
-            var index = 0;
-            foreach (var child in array)
-            {
-                WalkMedia(
-                    child,
-                    path + "/" + index.ToString(CultureInfo.InvariantCulture),
-                    findings
+                if (
+                    !budget.TryTake(
+                        walk.PointerLength + "/content".Length + NodeWalk.SegmentLength(type)
+                    )
+                )
+                {
+                    return;
+                }
+
+                findings.Add(
+                    new Finding(
+                        "invalid-media-type",
+                        walk.Pointer() + "/content/" + CatalogChecker.Escape(type),
+                        $"'{CatalogSchema.Quoted(type)}' is not a media type (OT-OAS-006)"
+                    )
                 );
-                index++;
             }
         }
     }
 
-    private static IEnumerable<(string Pointer, JsonObject Operation)> Operations(
+    /// <summary>The place of an operation: the section (<c>paths</c> or <c>webhooks</c>), the key of the path item and the method.</summary>
+    private readonly record struct OperationAt(string Section, string Key, string Method)
+    {
+        public int PointerLength =>
+            1 + Section.Length + NodeWalk.SegmentLength(Key) + 1 + Method.Length;
+
+        public string Pointer() => "/" + Section + "/" + CatalogChecker.Escape(Key) + "/" + Method;
+    }
+
+    private static IEnumerable<(OperationAt Place, JsonObject Operation)> Operations(
         JsonObject document
     )
     {
@@ -555,10 +504,7 @@ internal sealed partial class OpenApiValidator
                 {
                     if (operation is JsonObject op && IsMethod(method))
                     {
-                        yield return (
-                            "/paths/" + CatalogChecker.Escape(template) + "/" + method,
-                            op
-                        );
+                        yield return (new OperationAt("paths", template, method), op);
                     }
                 }
             }
@@ -577,10 +523,7 @@ internal sealed partial class OpenApiValidator
                 {
                     if (operation is JsonObject op && IsMethod(method))
                     {
-                        yield return (
-                            "/webhooks/" + CatalogChecker.Escape(name) + "/" + method,
-                            op
-                        );
+                        yield return (new OperationAt("webhooks", name, method), op);
                     }
                 }
             }

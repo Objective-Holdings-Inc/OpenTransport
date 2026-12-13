@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -41,14 +42,14 @@ internal sealed partial class ServiceRules
     private readonly JsonObject _catalog;
     private readonly TypeRules _types;
     private readonly List<Finding> _findings;
-    private readonly Dictionary<string, string> _composedPaths = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _foldedPaths = new(StringComparer.Ordinal);
+    private readonly RouteTable _composedPaths = new(r => RouteKey.Normalize(Compose(r)));
+    private readonly RouteTable _foldedPaths = new(r => RouteKey.Fold(Compose(r)));
     private readonly HashSet<string> _noParameters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _mounts = new(StringComparer.Ordinal);
     private readonly List<(string Name, string Path)> _clientNames = [];
     private readonly HashSet<string> _serviceIds = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _reservedRoutes = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _hubRoots = new(StringComparer.Ordinal);
+    private readonly ReservedRoutes _reservedRoutes = new();
+    private readonly RouteTable _hubRoots = new(r => RouteKey.Fold(Join(r.Service, r.Hub)));
 
     /// <summary>Creates the rules over the services of a catalog.</summary>
     public ServiceRules(JsonObject catalog, TypeRules types, List<Finding> findings)
@@ -66,11 +67,7 @@ internal sealed partial class ServiceRules
         {
             foreach (var hub in service["hubs"]!.AsArray())
             {
-                _reservedRoutes.Add(
-                    RouteKey.Fold(
-                        Join((string?)service["pattern"], (string)hub!["pattern"]!, "client")
-                    )
-                );
+                _reservedRoutes.Add((string?)service["pattern"], (string)hub!["pattern"]!);
             }
         }
 
@@ -99,21 +96,33 @@ internal sealed partial class ServiceRules
     /// <summary>A mount, or the mount plus -ws, must not be a REST path (OT-CAT-070).</summary>
     private void CheckMountsAgainstPaths()
     {
-        var folded = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (route, owner) in _composedPaths)
+        // the routes of the mounts, and the first path that has each: a route is composed again only for the moment it is compared
+        var wanted = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var (mount, _) in _mounts)
         {
-            folded.TryAdd(RouteKey.Fold(route), owner);
+            wanted.TryAdd(RouteKey.Fold(mount), null);
+            wanted.TryAdd(RouteKey.Fold(mount + "-ws"), null);
         }
+
+        foreach (var route in _composedPaths.Routes)
+        {
+            var folded = RouteKey.Fold(Compose(route));
+            if (wanted.TryGetValue(folded, out var owner) && owner is null)
+            {
+                wanted[folded] = route.Owner;
+            }
+        }
+
         foreach (var (mount, path) in _mounts)
         {
             foreach (var route in new[] { mount, mount + "-ws" })
             {
-                if (folded.TryGetValue(RouteKey.Fold(route), out var restPath))
+                if (wanted[RouteKey.Fold(route)] is { } restPath)
                 {
                     Add(
                         "duplicate-mount",
                         path + "/mount",
-                        $"the route '{route}' of the session at '{mount}' is also the REST path of {restPath}, compared without regard to case (OT-CAT-070)"
+                        $"the route '{CatalogSchema.Quoted(route)}' of the session at '{CatalogSchema.Quoted(mount)}' is also the REST path of {restPath}, compared without regard to case (OT-CAT-070)"
                     );
                 }
             }
@@ -174,7 +183,7 @@ internal sealed partial class ServiceRules
             Add(
                 "invalid-pattern",
                 path + "/pattern",
-                $"'{servicePattern}' is not a path pattern (OT-CAT-070)"
+                $"'{CatalogSchema.Quoted(servicePattern)}' is not a path pattern (OT-CAT-070)"
             );
         }
 
@@ -250,7 +259,7 @@ internal sealed partial class ServiceRules
                 Add(
                     "duplicate-hub-id",
                     hubPath + "/id",
-                    $"the hub id '{hubId}' is already used at {hubIds[hubId]}"
+                    $"the hub id '{CatalogSchema.Quoted(hubId)}' is already used at {hubIds[hubId]}"
                 );
             }
 
@@ -260,7 +269,7 @@ internal sealed partial class ServiceRules
                 Add(
                     "reserved-pattern",
                     hubPath + "/pattern",
-                    $"the hub root '{Join(servicePattern, hubPattern)}' is the route of the client channel of another hub, which is reserved (OT-CAT-061)"
+                    $"the hub root '{CatalogSchema.Quoted(Join(servicePattern, hubPattern))}' is the route of the client channel of another hub, which is reserved (OT-CAT-061)"
                 );
             }
 
@@ -269,15 +278,21 @@ internal sealed partial class ServiceRules
                 Add(
                     "invalid-pattern",
                     hubPath + "/pattern",
-                    $"'{hubPattern}' is not a path pattern (OT-CAT-070)"
+                    $"'{CatalogSchema.Quoted(hubPattern)}' is not a path pattern (OT-CAT-070)"
                 );
             }
-            else if (!_hubRoots.TryAdd(RouteKey.Fold(Join(servicePattern, hubPattern)), hubPath))
+            else if (
+                !_hubRoots.TryAdd(
+                    RouteKey.Fold(Join(servicePattern, hubPattern)),
+                    new Route(servicePattern, hubPattern, null, hubPath),
+                    out var sameRoot
+                )
+            )
             {
                 Add(
                     "duplicate-path",
                     hubPath + "/pattern",
-                    $"the hub root '{Join(servicePattern, hubPattern)}' is the root of {_hubRoots[RouteKey.Fold(Join(servicePattern, hubPattern))]}, compared as a route template and without regard to case: a hub is identified by its root path (OT-CAT-070)"
+                    $"the hub root '{CatalogSchema.Quoted(Join(servicePattern, hubPattern))}' is the root of {sameRoot.Owner}, compared as a route template and without regard to case: a hub is identified by its root path (OT-CAT-070)"
                 );
             }
 
@@ -353,7 +368,7 @@ internal sealed partial class ServiceRules
             Add(
                 "invalid-pattern",
                 path + "/pattern",
-                $"'{pattern}' is not a path pattern (OT-CAT-070)"
+                $"'{CatalogSchema.Quoted(pattern)}' is not a path pattern (OT-CAT-070)"
             );
         }
 
@@ -361,7 +376,7 @@ internal sealed partial class ServiceRules
             '/',
             new[] { servicePattern, hubPattern, pattern }.Where(s => !string.IsNullOrEmpty(s))
         );
-        CheckComposedPath(composed, path);
+        CheckComposedPath(composed, new Route(servicePattern, hubPattern, pattern, path));
         if (!inHub && (string)operation["shape"]! == "push")
         {
             Add(
@@ -465,38 +480,183 @@ internal sealed partial class ServiceRules
     }
 
     /// <summary>OT-CAT-070: routes are compared as templates, ordinally, and a path that differs only in case is refused.</summary>
-    private void CheckComposedPath(string composed, string path)
+    private void CheckComposedPath(string composed, Route route)
     {
         var template = RouteKey.Normalize(composed);
         var folded = RouteKey.Fold(composed);
-        if (
-            _reservedRoutes.Any(r =>
-                folded == r || folded.StartsWith(r + "/", StringComparison.Ordinal)
-            )
-        )
+        var path = route.Owner;
+        if (IsReserved(folded))
         {
             Add(
                 "reserved-pattern",
                 path + "/pattern",
-                $"the composed path '{composed}' is the route of a hub's client channel or below it: the channel is protocol and a server-to-client call is a push operation, compared without regard to case (OT-CAT-061)"
+                $"the composed path '{CatalogSchema.Quoted(composed)}' is the route of a hub's client channel or below it: the channel is protocol and a server-to-client call is a push operation, compared without regard to case (OT-CAT-061)"
             );
         }
 
-        if (!_composedPaths.TryAdd(template, path))
+        if (!_composedPaths.TryAdd(template, route, out var sameTemplate))
         {
             Add(
                 "duplicate-path",
                 path + "/pattern",
-                $"the composed path '{composed}' is the route '{template}' of {_composedPaths[template]}: parameter names do not tell routes apart (OT-CAT-070)"
+                $"the composed path '{CatalogSchema.Quoted(composed)}' is the route '{CatalogSchema.Quoted(template)}' of {sameTemplate.Owner}: parameter names do not tell routes apart (OT-CAT-070)"
             );
         }
-        else if (!_foldedPaths.TryAdd(folded, template))
+        else if (!_foldedPaths.TryAdd(folded, route, out var sameFolded))
         {
             Add(
                 "path-case-collision",
                 path + "/pattern",
-                $"the composed path '{composed}' differs from the route '{_foldedPaths[folded]}' only in case: matching is ordinal, but a server that folds case would take them for one route (OT-CAT-070)"
+                $"the composed path '{CatalogSchema.Quoted(composed)}' differs from the route '{CatalogSchema.Quoted(RouteKey.Normalize(Compose(sameFolded)))}' only in case: matching is ordinal, but a server that folds case would take them for one route (OT-CAT-070)"
             );
+        }
+    }
+
+    /// <summary>True when the route is the client channel of a hub or below it.</summary>
+    private bool IsReserved(string folded) => _reservedRoutes.IsAtOrBelow(folded);
+
+    /// <summary>The patterns a route is composed of, strings the catalog holds, and what owns it: a route is never kept as its text.</summary>
+    private readonly record struct Route(
+        string? Service,
+        string? Hub,
+        string? Operation,
+        string Owner
+    );
+
+    private static string Compose(Route route) => Join(route.Service, route.Hub, route.Operation);
+
+    /// <summary>
+    /// The routes of the client channels of the hubs (<c>service/hub/client</c>, folded). A route is at or below one when a
+    /// prefix of it that ends at a segment end is one of them: the prefixes are hashed in one pass over the route, with a
+    /// base chosen at random for each instance, and the text of a channel route is composed again only to confirm a
+    /// match of the hash, so the work for a route is its length, and no text of a hub is kept.
+    /// </summary>
+    private sealed class ReservedRoutes
+    {
+        // a polynomial hash modulo the prime 2^61 - 1 with a random base: two different routes collide with a probability of their
+        // length over 2^61 whatever they are (a hash modulo 2^64 collides for every base on some pairs of routes)
+        private const ulong PRIME = (1UL << 61) - 1;
+        private readonly ulong _multiplier =
+            2UL + BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) % (PRIME - 3);
+        private readonly Dictionary<ulong, List<(string? Service, string Hub)>> _byHash = [];
+
+        public void Add(string? service, string hub)
+        {
+            var hash = Hash(Text(service, hub));
+            if (!_byHash.TryGetValue(hash, out var bucket))
+            {
+                _byHash[hash] = bucket = [];
+            }
+
+            bucket.Add((service, hub));
+        }
+
+        /// <summary>True when the route is the channel route of a hub, as a whole.</summary>
+        public bool Contains(string folded) => Matches(Hash(folded), folded);
+
+        /// <summary>True when the route is a channel route, or one below it.</summary>
+        public bool IsAtOrBelow(string folded)
+        {
+            ulong hash = 0;
+            for (var i = 0; i < folded.Length; i++)
+            {
+                hash = Step(hash, folded[i]);
+                if (
+                    (i + 1 == folded.Length || folded[i + 1] == '/')
+                    && _byHash.ContainsKey(hash)
+                    && Matches(hash, folded.AsSpan(0, i + 1))
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private ulong Step(ulong hash, char c) =>
+            (ulong)(((UInt128)hash * _multiplier + (c + 1UL)) % PRIME);
+
+        private ulong Hash(string text)
+        {
+            ulong hash = 0;
+            foreach (var c in text)
+            {
+                hash = Step(hash, c);
+            }
+
+            return hash;
+        }
+
+        private bool Matches(ulong hash, ReadOnlySpan<char> text)
+        {
+            if (_byHash.TryGetValue(hash, out var bucket))
+            {
+                foreach (var (service, hub) in bucket)
+                {
+                    if (text.SequenceEqual(Text(service, hub)))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static string Text(string? service, string hub) =>
+            RouteKey.Fold(Join(service, hub, "client"));
+    }
+
+    /// <summary>
+    /// Routes found by the text they compose. The text of a route is as long as its three patterns together (24,578
+    /// characters at the most), and a catalog of 200,000 operations under a service and a hub of 8,192 characters would
+    /// hold 13 GB of it: a table keeps the hash of the text and the patterns, and composes the text again to compare two
+    /// routes of one hash.
+    /// </summary>
+    private sealed class RouteTable(Func<Route, string> text)
+    {
+        private readonly List<Route> _routes = [];
+        private readonly Dictionary<int, List<int>> _byHash = [];
+
+        /// <summary>The routes added, in the order they were added.</summary>
+        public IReadOnlyList<Route> Routes => _routes;
+
+        /// <summary>Adds the route, or gives the route that has the text already.</summary>
+        public bool TryAdd(string key, Route route, out Route existing)
+        {
+            var at = Find(key);
+            if (at >= 0)
+            {
+                existing = _routes[at];
+                return false;
+            }
+
+            existing = default;
+            _routes.Add(route);
+            if (!_byHash.TryGetValue(key.GetHashCode(StringComparison.Ordinal), out var bucket))
+            {
+                _byHash[key.GetHashCode(StringComparison.Ordinal)] = bucket = [];
+            }
+
+            bucket.Add(_routes.Count - 1);
+            return true;
+        }
+
+        private int Find(string key)
+        {
+            if (_byHash.TryGetValue(key.GetHashCode(StringComparison.Ordinal), out var bucket))
+            {
+                foreach (var at in bucket)
+                {
+                    if (string.Equals(text(_routes[at]), key, StringComparison.Ordinal))
+                    {
+                        return at;
+                    }
+                }
+            }
+
+            return -1;
         }
     }
 
@@ -584,7 +744,7 @@ internal sealed partial class ServiceRules
             Add(
                 "duplicate-path-parameter",
                 path + "/parameters",
-                $"the path '{composed}' names a parameter twice: a generated method would have two parameters of one name (OT-CAT-062)"
+                $"the path '{CatalogSchema.Quoted(composed)}' names a parameter twice: a generated method would have two parameters of one name (OT-CAT-062)"
             );
         }
         else if (!braces.SequenceEqual(names, StringComparer.Ordinal))
@@ -592,7 +752,7 @@ internal sealed partial class ServiceRules
             Add(
                 "path-parameter-mismatch",
                 path + "/parameters",
-                $"the path '{composed}' has the braces [{string.Join(", ", braces)}] and the parameters are [{string.Join(", ", names)}]: they must match in order (OT-CAT-062)"
+                $"the path '{CatalogSchema.Quoted(composed)}' has the braces [{CatalogSchema.Quoted(string.Join(", ", braces))}] and the parameters are [{CatalogSchema.Quoted(string.Join(", ", names))}]: they must match in order (OT-CAT-062)"
             );
         }
 

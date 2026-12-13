@@ -39,10 +39,11 @@ public sealed class SpecValidator
         ArgumentNullException.ThrowIfNull(text);
         if (
             _options.MaxDocumentBytes > 0
-            && Encoding.UTF8.GetByteCount(text) > _options.MaxDocumentBytes
+            && DocumentGate.Utf8Length(text) is var bytes
+            && bytes > _options.MaxDocumentBytes
         )
         {
-            return TooLarge(Encoding.UTF8.GetByteCount(text));
+            return TooLarge(bytes);
         }
 
         // an unpaired surrogate in a string value is the catalog's own rule, so this gate lets it through
@@ -72,37 +73,13 @@ public sealed class SpecValidator
     public ValidationResult Validate(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using var buffer = new MemoryStream();
-        if (_options.MaxDocumentBytes > 0)
-        {
-            // read at most one byte past the limit: enough to know the document is too large
-            var chunk = new byte[(int)Math.Min(81_920, _options.MaxDocumentBytes + 1L)];
-            int read;
-            while (
-                (
-                    read = stream.Read(
-                        chunk,
-                        0,
-                        (int)Math.Min(chunk.Length, _options.MaxDocumentBytes + 1L - buffer.Length)
-                    )
-                ) > 0
-            )
-            {
-                buffer.Write(chunk, 0, read);
-                if (buffer.Length > _options.MaxDocumentBytes)
-                {
-                    return Refused(
-                        $"the document is more than {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
-                    );
-                }
-            }
-        }
-        else
-        {
-            stream.CopyTo(buffer);
-        }
-
-        return Validate(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        // read at most one byte past the limit: enough to know the document is too large
+        var limit = DocumentGate.ReadLimit(_options.MaxDocumentBytes);
+        return DocumentGate.ReadAtMost(stream, limit) is { } bytes
+            ? Validate(bytes)
+            : Refused(
+                $"the document is more than {limit.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {limit.ToString(CultureInfo.InvariantCulture)}"
+            );
     }
 
     /// <summary>
@@ -123,7 +100,7 @@ public sealed class SpecValidator
     private static ValidationResult Refused(string fault) =>
         new(DocumentKind.Unknown, [new Finding("schema", string.Empty, fault)]);
 
-    private ValidationResult TooLarge(int bytes) =>
+    private ValidationResult TooLarge(long bytes) =>
         Refused(
             $"the document is {bytes.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
         );
@@ -210,8 +187,11 @@ public sealed class SpecValidator
             return _catalog.CheckWellFormed(text);
         }
 
-        var openApi = _openApi.Check(text);
-        var merged = MergedDocumentRules.CheckMergedOpenApi(text);
+        // one budget for both checks: the result lists at most MaxFindings findings, not that many from each
+        var budget = FindingBudget.For(_options, text.Length);
+        var openApi = _openApi.Check(text, budget);
+        // the references are walked by the OpenAPI check: the same finding is not made twice
+        var merged = MergedDocumentRules.CheckMergedOpenApi(text, budget, checkReferences: false);
         return
         [
             .. openApi
@@ -219,6 +199,7 @@ public sealed class SpecValidator
                 .OrderBy(f => f.Path, StringComparer.Ordinal)
                 .ThenBy(f => f.Code, StringComparer.Ordinal)
                 .ThenBy(f => f.Message, StringComparer.Ordinal),
+            .. CatalogChecker.Summary(budget),
         ];
     }
 }

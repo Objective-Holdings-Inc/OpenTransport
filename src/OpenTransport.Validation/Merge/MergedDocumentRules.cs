@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -21,6 +23,19 @@ public static class MergedDocumentRules
     public static IReadOnlyList<Finding> CheckMergedOpenApi(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var budget = FindingBudget.For(ValidationOptions.Default, text.Length);
+        var findings = CheckMergedOpenApi(text, budget, checkReferences: true);
+        return [.. findings, .. CatalogChecker.Summary(budget)];
+    }
+
+    /// <summary>The faults of a merged OpenAPI document that fit the budget, without the finding that says the rest are not listed.</summary>
+    internal static IReadOnlyList<Finding> CheckMergedOpenApi(
+        string text,
+        FindingBudget budget,
+        bool checkReferences
+    )
+    {
+        ArgumentNullException.ThrowIfNull(text);
         var findings = new List<Finding>();
         var document = ParseObject(text, DocumentGateMode.Strict, out var fault);
         if (document is null)
@@ -28,9 +43,13 @@ public static class MergedDocumentRules
             return [NotAnObject(string.Empty, "the document", fault, "OT-OAS-001")];
         }
 
-        CheckDuplicateDtoShapes(document, findings);
-        CheckRefs(document, findings);
-        CheckDanglingSections(document, findings);
+        CheckDuplicateDtoShapes(document, findings, budget);
+        CheckDanglingSections(document, findings, budget);
+        if (checkReferences)
+        {
+            CheckRefs(document, findings, budget);
+        }
+
         return Sorted(findings);
     }
 
@@ -48,6 +67,8 @@ public static class MergedDocumentRules
         }
 
         var findings = new List<Finding>();
+        // one budget for the call: the number faults of every fragment share it, and its summary is one finding at the document
+        var budget = FindingBudget.For(ValidationOptions.Default, fragments.Sum(f => f.Length));
         var parsed = new List<JsonObject>();
         for (var i = 0; i < fragments.Count; i++)
         {
@@ -66,7 +87,7 @@ public static class MergedDocumentRules
             }
 
             findings.AddRange(
-                NumberFaults(fragments[i], "/" + i.ToString(CultureInfo.InvariantCulture))
+                NumberFaults(fragments[i], "/" + i.ToString(CultureInfo.InvariantCulture), budget)
             );
             findings.AddRange(
                 PatternFaults(fragment, "/" + i.ToString(CultureInfo.InvariantCulture))
@@ -76,7 +97,7 @@ public static class MergedDocumentRules
 
         if (findings.Count > 0)
         {
-            return Sorted(findings);
+            return Finished(findings, budget);
         }
 
         var format = StringOf(parsed[0]["format"]);
@@ -85,11 +106,13 @@ public static class MergedDocumentRules
             var other = StringOf(parsed[i]["format"]);
             if (other != format)
             {
-                findings.Add(
+                AddWithin(
+                    budget,
+                    findings,
                     new Finding(
                         "merge-format",
                         $"/{i.ToString(CultureInfo.InvariantCulture)}/format",
-                        $"fragment {i.ToString(CultureInfo.InvariantCulture)} has format '{other}' and fragment 0 has '{format}' (OT-CAT-090)"
+                        $"fragment {i.ToString(CultureInfo.InvariantCulture)} has format '{CatalogSchema.Quoted(other ?? string.Empty)}' and fragment 0 has '{CatalogSchema.Quoted(format ?? string.Empty)}' (OT-CAT-090)"
                     )
                 );
             }
@@ -115,11 +138,13 @@ public static class MergedDocumentRules
                     && !JsonNode.DeepEquals(previous.Entry, type)
                 )
                 {
-                    findings.Add(
+                    AddWithin(
+                        budget,
+                        findings,
                         new Finding(
                             "merge-type-conflict",
                             $"/{i.ToString(CultureInfo.InvariantCulture)}/types/{k.ToString(CultureInfo.InvariantCulture)}",
-                            $"type '{name}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
+                            $"type '{CatalogSchema.Quoted(name)}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
                         )
                     );
                 }
@@ -155,11 +180,13 @@ public static class MergedDocumentRules
                     && !JsonNode.DeepEquals(previous.Entry, service)
                 )
                 {
-                    findings.Add(
+                    AddWithin(
+                        budget,
+                        findings,
                         new Finding(
                             "merge-service-conflict",
                             pointer,
-                            $"service '{id}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
+                            $"service '{CatalogSchema.Quoted(id)}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
                         )
                     );
                 }
@@ -170,14 +197,19 @@ public static class MergedDocumentRules
 
                 foreach (var composed in ComposedPaths(service))
                 {
-                    var key = RouteKey.Fold(composed);
+                    // the key is the hash of the folded path: a path of 24,000 characters is not kept for each operation of each fragment
+                    var key = Convert.ToHexString(
+                        SHA256.HashData(Encoding.UTF8.GetBytes(RouteKey.Fold(composed)))
+                    );
                     if (paths.TryGetValue(key, out var owner) && owner.Service != id)
                     {
-                        findings.Add(
+                        AddWithin(
+                            budget,
+                            findings,
                             new Finding(
                                 "merge-path-conflict",
                                 pointer,
-                                $"composed path '{composed}' of service '{id}' in fragment {i.ToString(CultureInfo.InvariantCulture)} is already used by '{owner.Service}' (OT-CAT-090)"
+                                $"composed path '{CatalogSchema.Quoted(composed)}' of service '{CatalogSchema.Quoted(id)}' in fragment {i.ToString(CultureInfo.InvariantCulture)} is already used by '{CatalogSchema.Quoted(owner.Service)}' (OT-CAT-090)"
                             )
                         );
                     }
@@ -189,7 +221,7 @@ public static class MergedDocumentRules
             }
         }
 
-        return Sorted(findings);
+        return Finished(findings, budget);
     }
 
     /// <summary>
@@ -201,6 +233,7 @@ public static class MergedDocumentRules
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(current);
         var findings = new List<Finding>();
+        var budget = FindingBudget.For(ValidationOptions.Default, previous.Length + current.Length);
         var older = ParseObject(previous, CATALOG_FRAGMENT, out var previousFault);
         if (older is null)
         {
@@ -208,7 +241,7 @@ public static class MergedDocumentRules
         }
         else
         {
-            findings.AddRange(NumberFaults(previous, "/previous"));
+            findings.AddRange(NumberFaults(previous, "/previous", budget));
         }
 
         var newer = ParseObject(current, CATALOG_FRAGMENT, out var currentFault);
@@ -218,12 +251,12 @@ public static class MergedDocumentRules
         }
         else
         {
-            findings.AddRange(NumberFaults(current, "/current"));
+            findings.AddRange(NumberFaults(current, "/current", budget));
         }
 
         if (older is null || newer is null || findings.Count > 0)
         {
-            return Sorted(findings);
+            return Finished(findings, budget);
         }
 
         var oldMajor = Major(StringOf((older["info"] as JsonObject)?["version"]));
@@ -235,10 +268,14 @@ public static class MergedDocumentRules
 
         CheckTypesNotRemovedOrChanged(older, newer, findings);
         CheckServicesNotRemovedOrChanged(older, newer, findings);
-        return Sorted(findings);
+        return Finished(findings, budget);
     }
 
-    private static void CheckDuplicateDtoShapes(JsonObject document, List<Finding> findings)
+    private static void CheckDuplicateDtoShapes(
+        JsonObject document,
+        List<Finding> findings,
+        FindingBudget budget
+    )
     {
         if (
             document["components"] is not JsonObject components
@@ -248,10 +285,10 @@ public static class MergedDocumentRules
             return;
         }
 
-        var byName = new Dictionary<string, (string Pointer, string Shape)>(StringComparer.Ordinal);
+        // the first schema of each DTO name: its pointer is built only for a finding
+        var byName = new Dictionary<string, (string Name, string Shape)>(StringComparer.Ordinal);
         foreach (var (name, schema) in schemas)
         {
-            var pointer = "/components/schemas/" + CatalogChecker.Escape(name);
             var shape = ShapeOf(schema);
             var key = name;
             if (schema is JsonObject obj && StringOf(obj["title"]) is { } title)
@@ -259,73 +296,66 @@ public static class MergedDocumentRules
                 key = title;
             }
 
-            if (byName.TryGetValue(key, out var previous) && previous.Shape != shape)
+            if (!byName.TryGetValue(key, out var previous) || previous.Shape == shape)
             {
+                byName.TryAdd(key, (name, shape));
+                continue;
+            }
+
+            const string PREFIX = "/components/schemas/";
+            if (!budget.TryTake(PREFIX.Length + NodeWalk.SegmentLength(name) - 1))
+            {
+                return;
+            }
+
+            var pointer = PREFIX + CatalogChecker.Escape(name);
+            findings.Add(
+                new Finding(
+                    "duplicate-dto-shape",
+                    pointer,
+                    $"DTO '{CatalogSchema.Quoted(key)}' at {CatalogSchema.Quoted(pointer)} has a different shape than {CatalogSchema.Quoted(PREFIX + CatalogChecker.Escape(previous.Name))} (OT-OAS-020)"
+                )
+            );
+        }
+    }
+
+    internal static void CheckRefs(
+        JsonObject document,
+        List<Finding> findings,
+        FindingBudget budget
+    )
+    {
+        var walk = new NodeWalk();
+        foreach (var node in walk.Nodes(document))
+        {
+            if (
+                node is JsonObject obj
+                && StringOf(obj["$ref"]) is { } target
+                && target.StartsWith('#')
+                && Resolve(document, target) is null
+            )
+            {
+                if (!budget.TryTake(walk.PointerLength + "/$ref".Length))
+                {
+                    return;
+                }
+
                 findings.Add(
                     new Finding(
-                        "duplicate-dto-shape",
-                        pointer,
-                        $"DTO '{key}' at {pointer} has a different shape than {previous.Pointer} (OT-OAS-020)"
+                        "unresolved-ref",
+                        walk.Pointer() + "/$ref",
+                        $"$ref '{CatalogSchema.Quoted(target)}' does not resolve inside the document (OT-OAS-003)"
                     )
                 );
             }
-            else
-            {
-                byName.TryAdd(key, (pointer, shape));
-            }
         }
     }
 
-    private static void CheckRefs(JsonObject document, List<Finding> findings)
-    {
-        Walk(document, string.Empty, document, findings);
-    }
-
-    private static void Walk(JsonNode? node, string path, JsonObject root, List<Finding> findings)
-    {
-        switch (node)
-        {
-            case JsonObject obj:
-                if (StringOf(obj["$ref"]) is { } target)
-                {
-                    if (target.StartsWith('#') && Resolve(root, target) is null)
-                    {
-                        findings.Add(
-                            new Finding(
-                                "unresolved-ref",
-                                path + "/$ref",
-                                $"$ref '{target}' does not resolve inside the document (OT-OAS-003)"
-                            )
-                        );
-                    }
-                }
-
-                foreach (var (key, child) in obj)
-                {
-                    Walk(child, path + "/" + CatalogChecker.Escape(key), root, findings);
-                }
-
-                break;
-            case JsonArray array:
-                var index = 0;
-                foreach (var child in array)
-                {
-                    Walk(
-                        child,
-                        path + "/" + index.ToString(CultureInfo.InvariantCulture),
-                        root,
-                        findings
-                    );
-                    index++;
-                }
-
-                break;
-            default:
-                break;
-        }
-    }
-
-    private static void CheckDanglingSections(JsonObject document, List<Finding> findings)
+    private static void CheckDanglingSections(
+        JsonObject document,
+        List<Finding> findings,
+        FindingBudget budget
+    )
     {
         if (document["paths"] is not JsonObject paths)
         {
@@ -353,11 +383,16 @@ public static class MergedDocumentRules
             );
             if (!hasOperation && obj["$ref"] is null)
             {
+                if (!budget.TryTake("/paths".Length + NodeWalk.SegmentLength(template)))
+                {
+                    return;
+                }
+
                 findings.Add(
                     new Finding(
                         "dangling-sub-path",
                         "/paths/" + CatalogChecker.Escape(template),
-                        $"path '{template}' is a section with no operation and no $ref (OT-OAS-021)"
+                        $"path '{CatalogSchema.Quoted(template)}' is a section with no operation and no $ref (OT-OAS-021)"
                     )
                 );
             }
@@ -542,7 +577,7 @@ public static class MergedDocumentRules
     }
 
     /// <summary>OT-CAT-001: the numbers of a catalog are integers in canonical text of at most 40 characters, in a fragment too.</summary>
-    private static List<Finding> NumberFaults(string text, string prefix)
+    private static List<Finding> NumberFaults(string text, string prefix, FindingBudget budget)
     {
         var found = new List<Finding>();
         using var document = JsonDocument.Parse(
@@ -553,9 +588,22 @@ public static class MergedDocumentRules
                 MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
             }
         );
-        CatalogChecker.CheckNumbers(document.RootElement, prefix, found);
+        CatalogChecker.CheckNumbers(document.RootElement, prefix, found, budget);
         return found;
     }
+
+    /// <summary>Adds the finding when the budget has room for it; once there is none, no later finding is added.</summary>
+    private static void AddWithin(FindingBudget budget, List<Finding> findings, Finding finding)
+    {
+        if (budget.TryTake(finding.Path.Length))
+        {
+            findings.Add(finding);
+        }
+    }
+
+    /// <summary>The findings in order, and the one that says the rest are not listed when the budget ran out.</summary>
+    private static IReadOnlyList<Finding> Finished(List<Finding> findings, FindingBudget budget) =>
+        [.. Sorted(findings), .. CatalogChecker.Summary(budget)];
 
     private static IReadOnlyList<Finding> Sorted(List<Finding> findings) =>
         [
@@ -728,7 +776,7 @@ public static class MergedDocumentRules
                     new Finding(
                         $"removed-{kind}",
                         oldElement,
-                        $"{kind} '{name}' was removed within a major (OT-CAT-100)"
+                        $"{kind} '{CatalogSchema.Quoted(name)}' was removed within a major (OT-CAT-100)"
                     )
                 );
                 continue;
@@ -746,7 +794,7 @@ public static class MergedDocumentRules
                     new Finding(
                         $"changed-{kind}",
                         newElement,
-                        $"{kind} '{name}' changed something that is frozen within a major (OT-CAT-100)"
+                        $"{kind} '{CatalogSchema.Quoted(name)}' changed something that is frozen within a major (OT-CAT-100)"
                     )
                 );
             }

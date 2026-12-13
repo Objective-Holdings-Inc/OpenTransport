@@ -16,6 +16,30 @@ The page refuses a document larger than 16 MiB from the file input, a paste or a
 `ValidationOptions.MaxDocumentBytes` above 0 also bounds `SpecValidator.Validate(Stream)`: it reads
 at most one byte past the limit before refusing. The default of 0 applies no limit.
 
+The memory of a validation is the document, plus the pointers of its findings. A pointer is as long as the
+member names on its way, which a document may make as long as itself, so a result is limited by two numbers
+(`ValidationOptions.MaxFindings`, 1,000 by default; 0 lists everything): its findings, and the characters of
+their pointers, twice the length of the document plus 64 Ki in all. Once one finding does not fit, none does,
+and one more finding at the document says the rest are not listed, so the findings listed are the first ones
+of the order of the checks: for a catalog, the numbers, the texts, the schema, then the rules; for an OpenAPI
+document, the schema, the operation ids, the component names, the path parameters, the references and the media
+types, and for a merged document the DTO shapes and the dangling sub-paths after them. The numbers, texts,
+operation ids, component names, path parameters, references, media types, DTO shapes and dangling sub-paths take
+room before they build a pointer. The findings of the schema engine and of the catalog rules are made first and cut
+afterwards, so the budget does not bound their work; a message quotes at most 64 UTF-16 code units of a name, an id or a value
+of the document and the length of the whole where it quotes one, and no message is longer than `Finding.MAX_MESSAGE_LENGTH`. The schema engine collects its own
+results before they are counted. The walks over a document for numbers, texts, references, media types and
+the line and column of a finding are iterative, so the stack they take does not grow with the depth of the
+document, and they build a pointer only for a value that has a finding. The rules of a merged document copy
+schemas, which recurses, so a merged document is read at 256 levels at most. A text is measured and a stream is
+read in bytes without the encoder, which throws for a text over what a string holds (1 Gi characters), so a
+document too large for a validator is a finding, not an exception.
+
+`MergedDocumentRules.CheckMergedOpenApi` and `CheckCatalogMerge` take no options and list at most 1,000 findings (the
+default of `ValidationOptions.MaxFindings`) of the kinds the budget counts, for the whole call, fragments together, with
+one finding at the document when the rest are not listed; `CheckCatalogDrift` lists one finding for each type, service,
+hub or operation of its documents at the most.
+
 `ValidationResult.IsValid` is true when no finding has error severity. A finding of
 `FindingSeverity.Warning` is advice and does not fail the document; no rule emits one yet.
 

@@ -83,7 +83,8 @@ public sealed partial class CatalogChecker
         ArgumentNullException.ThrowIfNull(catalogText);
         if (
             _options.MaxDocumentBytes > 0
-            && Encoding.UTF8.GetByteCount(catalogText) > _options.MaxDocumentBytes
+            && DocumentGate.Utf8Length(catalogText) is var bytes
+            && bytes > _options.MaxDocumentBytes
         )
         {
             return
@@ -91,7 +92,7 @@ public sealed partial class CatalogChecker
                 new Finding(
                     "schema",
                     string.Empty,
-                    $"the document is {Encoding.UTF8.GetByteCount(catalogText).ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
+                    $"the document is {bytes.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {_options.MaxDocumentBytes.ToString(CultureInfo.InvariantCulture)}"
                 ),
             ];
         }
@@ -111,31 +112,35 @@ public sealed partial class CatalogChecker
     /// <summary>The checks after <see cref="DocumentGate"/> has passed the text.</summary>
     internal IReadOnlyList<Finding> CheckWellFormed(string catalogText)
     {
+        var budget = FindingBudget.For(_options, catalogText.Length);
         using (var document = JsonDocument.Parse(catalogText, _documentOptions))
         {
             var numbers = new List<Finding>();
-            CheckNumbers(document.RootElement, string.Empty, numbers);
+            CheckNumbers(document.RootElement, string.Empty, numbers, budget);
             var texts = new List<Finding>();
-            var readable = TextRules.Check(document.RootElement, texts);
-            IReadOnlyList<Finding> shape = readable
+            var readable = TextRules.Check(document.RootElement, texts, budget);
+            // the schema is read when the document is readable and the findings so far left room for its findings
+            var schemaRuns = readable && !budget.Exhausted;
+            IReadOnlyList<Finding> shape = schemaRuns
                 ? _schema.Validate(document.RootElement, _documentOptions.MaxDepth)
                 : [];
-            if (readable && shape.Count == 0 && _packedShape is not null)
+            if (schemaRuns && shape.Count == 0 && _packedShape is not null)
             {
                 shape = _packedShape.Validate(document.RootElement, _documentOptions.MaxDepth);
             }
 
-            if (numbers.Count > 0 || texts.Count > 0 || shape.Count > 0)
+            shape = budget.Take(shape);
+            if (numbers.Count > 0 || texts.Count > 0 || shape.Count > 0 || budget.Exhausted)
             {
-                return
-                [
-                    .. numbers
-                        .Concat(texts)
-                        .Concat(shape)
-                        .OrderBy(f => f.Path, StringComparer.Ordinal)
-                        .ThenBy(f => f.Code, StringComparer.Ordinal)
-                        .ThenBy(f => f.Message, StringComparer.Ordinal),
-                ];
+                var early = numbers
+                    .Concat(texts)
+                    .Concat(shape)
+                    .OrderBy(f => f.Path, StringComparer.Ordinal)
+                    .ThenBy(f => f.Code, StringComparer.Ordinal)
+                    .ThenBy(f => f.Message, StringComparer.Ordinal)
+                    .ToList();
+                early.AddRange(Summary(budget));
+                return early;
             }
         }
 
@@ -162,14 +167,19 @@ public sealed partial class CatalogChecker
             ServiceExpressions(catalog)
         );
         ClientDefaultRules.Check(catalog, findings, types);
-        return
-        [
-            .. findings
+        var sorted = budget.Take(
+            findings
                 .OrderBy(f => f.Path, StringComparer.Ordinal)
                 .ThenBy(f => f.Code, StringComparer.Ordinal)
-                .ThenBy(f => f.Message, StringComparer.Ordinal),
-        ];
+                .ThenBy(f => f.Message, StringComparer.Ordinal)
+        );
+        sorted.AddRange(Summary(budget));
+        return sorted;
     }
+
+    /// <summary>The one finding that says the rest are not listed, or none.</summary>
+    internal static IEnumerable<Finding> Summary(FindingBudget budget) =>
+        budget.Summary() is { } summary ? [summary] : [];
 
     /// <summary>The parameter, request and response types of every operation of every service and hub.</summary>
     private static List<string> ServiceExpressions(JsonObject catalog) =>
@@ -204,55 +214,46 @@ public sealed partial class CatalogChecker
     internal const int MAX_INTEGER_CHARACTERS = 40;
 
     /// <summary>A catalog holds integers only, written without a fraction, an exponent or a leading zero.</summary>
-    internal static void CheckNumbers(JsonElement element, string path, List<Finding> findings)
+    /// <param name="root">The document, or the catalog inside one.</param>
+    /// <param name="prefix">The pointer of <paramref name="root"/> in the document the findings are given for.</param>
+    /// <param name="findings">Where the findings go.</param>
+    /// <param name="budget">What a finding takes before its pointer is built.</param>
+    internal static void CheckNumbers(
+        JsonElement root,
+        string prefix,
+        List<Finding> findings,
+        FindingBudget budget
+    )
     {
-        switch (element.ValueKind)
+        var walk = new ElementWalk();
+        foreach (var element in walk.Values(root))
         {
-            case JsonValueKind.Number:
-                var raw = element.GetRawText();
-                if (raw.Length > MAX_INTEGER_CHARACTERS)
-                {
-                    findings.Add(
-                        new Finding(
-                            "schema",
-                            path,
-                            $"the number '{CatalogSchema.Quoted(raw)}' has {raw.Length.ToString(CultureInfo.InvariantCulture)} characters and the most is {MAX_INTEGER_CHARACTERS.ToString(CultureInfo.InvariantCulture)}: the widest value a catalog holds is the minimum of an int128 (OT-CAT-001)"
-                        )
-                    );
-                }
-                else if (!CanonicalInteger().IsMatch(raw))
-                {
-                    findings.Add(
-                        new Finding(
-                            "schema",
-                            path,
-                            $"the number '{raw}' is not an integer in canonical text: a catalog holds no fraction, exponent or leading zero (OT-CAT-001)"
-                        )
-                    );
-                }
+            if (element.ValueKind != JsonValueKind.Number)
+            {
+                continue;
+            }
 
-                break;
-            case JsonValueKind.Object:
-                foreach (var property in element.EnumerateObject())
-                {
-                    CheckNumbers(property.Value, path + "/" + Escape(property.Name), findings);
-                }
+            var raw = element.GetRawText();
+            var tooLong = raw.Length > MAX_INTEGER_CHARACTERS;
+            if (!tooLong && CanonicalInteger().IsMatch(raw))
+            {
+                continue;
+            }
 
-                break;
-            case JsonValueKind.Array:
-                var index = 0;
-                foreach (var item in element.EnumerateArray())
-                {
-                    CheckNumbers(
-                        item,
-                        path + "/" + (index++).ToString(CultureInfo.InvariantCulture),
-                        findings
-                    );
-                }
+            if (!budget.TryTake(prefix.Length + walk.PointerLength))
+            {
+                return;
+            }
 
-                break;
-            default:
-                break;
+            findings.Add(
+                new Finding(
+                    "schema",
+                    prefix + walk.Pointer(),
+                    tooLong
+                        ? $"the number '{CatalogSchema.Quoted(raw)}' has {raw.Length.ToString(CultureInfo.InvariantCulture)} characters and the most is {MAX_INTEGER_CHARACTERS.ToString(CultureInfo.InvariantCulture)}: the widest value a catalog holds is the minimum of an int128 (OT-CAT-001)"
+                        : $"the number '{raw}' is not an integer in canonical text: a catalog holds no fraction, exponent or leading zero (OT-CAT-001)"
+                )
+            );
         }
     }
 
@@ -288,9 +289,17 @@ public sealed partial class CatalogChecker
     public IReadOnlyList<Finding> Check(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return Check(buffer.ToArray().AsSpan());
+        var limit = DocumentGate.ReadLimit(_options.MaxDocumentBytes);
+        return DocumentGate.ReadAtMost(stream, limit) is { } bytes
+            ? Check(bytes.AsSpan())
+            :
+            [
+                new Finding(
+                    "schema",
+                    string.Empty,
+                    $"the document is more than {limit.ToString(CultureInfo.InvariantCulture)} bytes and the limit is {limit.ToString(CultureInfo.InvariantCulture)}"
+                ),
+            ];
     }
 
     /// <summary>A member name as a segment of a JSON pointer.</summary>

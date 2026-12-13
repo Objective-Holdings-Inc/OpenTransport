@@ -57,7 +57,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "non-regular-generic",
                         $"/types/{Ordinal(template.Index)}{path}",
-                        $"'{template.Name}' names '{TypeInterner.Describe(use)}' on a path back to itself with arguments other than its own parameters <{string.Join(",", template.Parameters)}>: closing it would never end (OT-CAT-022)"
+                        $"'{CatalogSchema.Quoted(template.Name)}' names '{TypeInterner.Describe(use)}' on a path back to itself with arguments other than its own parameters <{string.Join(",", template.Parameters)}>: closing it would never end (OT-CAT-022)"
                     )
                 );
             }
@@ -329,7 +329,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "uninhabitable-type",
                         "/types/" + Ordinal(o.Index),
-                        $"'{o.Name}' has no finite value: its required members lead back to itself"
+                        $"'{CatalogSchema.Quoted(o.Name)}' has no finite value: its required members lead back to itself"
                     )
                 );
             }
@@ -345,7 +345,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "uninhabitable-type",
                     "/types/" + Ordinal(u.Index),
-                    $"'{u.Name}' has no finite value: none of its cases has one"
+                    $"'{CatalogSchema.Quoted(u.Name)}' has no finite value: none of its cases has one"
                 )
             );
         }

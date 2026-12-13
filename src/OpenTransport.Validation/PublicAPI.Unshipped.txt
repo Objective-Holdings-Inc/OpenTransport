@@ -53,6 +53,8 @@ OpenTransport.Validation.ValidationOptions.MaxDescriptionLength.get -> int
 OpenTransport.Validation.ValidationOptions.MaxDescriptionLength.init -> void
 OpenTransport.Validation.ValidationOptions.MaxDocumentBytes.get -> int
 OpenTransport.Validation.ValidationOptions.MaxDocumentBytes.init -> void
+OpenTransport.Validation.ValidationOptions.MaxFindings.get -> int
+OpenTransport.Validation.ValidationOptions.MaxFindings.init -> void
 OpenTransport.Validation.ValidationOptions.MaxJsonDepth.get -> int
 OpenTransport.Validation.ValidationOptions.MaxJsonDepth.init -> void
 OpenTransport.Validation.ValidationOptions.MaxTitleLength.get -> int

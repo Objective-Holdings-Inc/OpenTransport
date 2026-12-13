@@ -147,6 +147,7 @@ internal sealed class CatalogSchema
     public IReadOnlyList<Finding> Validate(JsonElement catalog, int maxDepth)
     {
         var findings = new List<Finding>();
+        var values = new ValueResolver(catalog);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // required is reported at each missing key; the fault is the object's, one finding naming every key.
         var missing = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
@@ -187,7 +188,7 @@ internal sealed class CatalogSchema
             var path = failure.InstanceLocation;
             var (code, text) = unknownKey
                 ? ("schema", "this key is not allowed here (OT-CAT-001)")
-                : Describe(catalog, failure.SchemaLocation, path, failure.Message);
+                : Describe(values, failure.SchemaLocation, path, failure.Message);
             if (seen.Add($"{code}|{path}|{text}"))
             {
                 findings.Add(new Finding(code, path, text));
@@ -214,7 +215,7 @@ internal sealed class CatalogSchema
     }
 
     private static (string Code, string Message) Describe(
-        JsonElement catalog,
+        ValueResolver catalog,
         string schemaLocation,
         string path,
         string libraryMessage
@@ -226,7 +227,7 @@ internal sealed class CatalogSchema
             {
                 return (
                     code,
-                    message.Replace("{0}", Quoted(ValueAt(catalog, path)), StringComparison.Ordinal)
+                    message.Replace("{0}", Quoted(catalog.TextAt(path)), StringComparison.Ordinal)
                 );
             }
         }
@@ -251,39 +252,62 @@ internal sealed class CatalogSchema
         return $"{value[..cut]}... ({value.Length.ToString(CultureInfo.InvariantCulture)} UTF-16 code units)";
     }
 
-    /// <summary>The text of the value at a JSON pointer, or the pointer itself when it does not resolve.</summary>
-    private static string ValueAt(JsonElement root, string pointer)
+    /// <summary>
+    /// Finds the values of a document by JSON pointer. An element of an array is found by its index, which the document
+    /// reader counts from the start of the array for every call, so an array is read into a list once, and many pointers into
+    /// one array (a finding for each of a million types) cost the length of the array once and not once for each.
+    /// </summary>
+    private sealed class ValueResolver(JsonElement root)
     {
-        var current = root;
-        foreach (var segment in pointer.Split('/', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var key = segment
-                .Replace("~1", "/", StringComparison.Ordinal)
-                .Replace("~0", "~", StringComparison.Ordinal);
-            if (
-                current.ValueKind == JsonValueKind.Object
-                && current.TryGetProperty(key, out var member)
-            )
-            {
-                current = member;
-            }
-            else if (
-                current.ValueKind == JsonValueKind.Array
-                && int.TryParse(key, CultureInfo.InvariantCulture, out var index)
-                && index < current.GetArrayLength()
-            )
-            {
-                current = current[index];
-            }
-            else
-            {
-                return pointer;
-            }
-        }
+        private readonly Dictionary<string, JsonElement[]> _arrays = new(StringComparer.Ordinal);
 
-        return current.ValueKind == JsonValueKind.String
-            ? current.GetString()!
-            : current.GetRawText();
+        /// <summary>The text of the value at a JSON pointer, or the pointer itself when it does not resolve.</summary>
+        public string TextAt(string pointer)
+        {
+            var current = root;
+            var prefix = string.Empty;
+            foreach (var segment in pointer.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var key = segment
+                    .Replace("~1", "/", StringComparison.Ordinal)
+                    .Replace("~0", "~", StringComparison.Ordinal);
+                if (
+                    current.ValueKind == JsonValueKind.Object
+                    && current.TryGetProperty(key, out var member)
+                )
+                {
+                    current = member;
+                }
+                else if (
+                    current.ValueKind == JsonValueKind.Array
+                    && int.TryParse(key, CultureInfo.InvariantCulture, out var index)
+                    && index >= 0
+                )
+                {
+                    if (!_arrays.TryGetValue(prefix, out var items))
+                    {
+                        _arrays[prefix] = items = [.. current.EnumerateArray()];
+                    }
+
+                    if (index >= items.Length)
+                    {
+                        return pointer;
+                    }
+
+                    current = items[index];
+                }
+                else
+                {
+                    return pointer;
+                }
+
+                prefix = prefix + "/" + segment;
+            }
+
+            return current.ValueKind == JsonValueKind.String
+                ? current.GetString() ?? pointer
+                : current.GetRawText();
+        }
     }
 
     /// <summary>Checks the schema itself: valid under the 2020-12 meta-schema, closed, resolved, described.</summary>

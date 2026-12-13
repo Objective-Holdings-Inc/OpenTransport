@@ -55,10 +55,32 @@ internal static class TextRules
     /// string holds a surrogate escape with no partner, which no reader can turn into text (the rest of the document
     /// cannot be read safely then).
     /// </summary>
-    public static bool Check(JsonElement root, List<Finding> findings)
+    public static bool Check(JsonElement root, List<Finding> findings, FindingBudget budget)
     {
         ArgumentNullException.ThrowIfNull(findings);
-        return Walk(root, string.Empty, null, findings);
+        ArgumentNullException.ThrowIfNull(budget);
+        var walk = new ElementWalk();
+        var readable = true;
+        foreach (var element in walk.Values(root))
+        {
+            if (element.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            if (!CheckString(element, walk, findings, budget, out var stopped))
+            {
+                readable = false;
+            }
+
+            if (stopped)
+            {
+                // the rest of the document is not read, so it is not known to be readable: the schema does not read it either
+                return false;
+            }
+        }
+
+        return readable;
     }
 
     /// <summary>
@@ -145,53 +167,16 @@ internal static class TextRules
         return false;
     }
 
-    private static bool Walk(JsonElement element, string path, string? key, List<Finding> findings)
-    {
-        var readable = true;
-        switch (element.ValueKind)
-        {
-            case JsonValueKind.Object:
-                foreach (var property in element.EnumerateObject())
-                {
-                    readable &= Walk(
-                        property.Value,
-                        path + "/" + CatalogChecker.Escape(property.Name),
-                        property.Name,
-                        findings
-                    );
-                }
-
-                break;
-            case JsonValueKind.Array:
-                var index = 0;
-                foreach (var item in element.EnumerateArray())
-                {
-                    readable &= Walk(
-                        item,
-                        path + "/" + (index++).ToString(CultureInfo.InvariantCulture),
-                        null,
-                        findings
-                    );
-                }
-
-                break;
-            case JsonValueKind.String:
-                readable = CheckString(element, path, key, findings);
-                break;
-            default:
-                break;
-        }
-
-        return readable;
-    }
-
+    // False when the string holds a surrogate escape with no partner. `stopped` is true when a finding did not fit the budget.
     private static bool CheckString(
         JsonElement element,
-        string path,
-        string? key,
-        List<Finding> findings
+        ElementWalk walk,
+        List<Finding> findings,
+        FindingBudget budget,
+        out bool stopped
     )
     {
+        stopped = false;
         string text;
         try
         {
@@ -199,22 +184,35 @@ internal static class TextRules
         }
         catch (InvalidOperationException)
         {
-            findings.Add(
-                new Finding(
-                    "invalid-text",
-                    path,
-                    "holds a surrogate escape with no partner: a catalog string is well-formed UTF-16 (OT-CAT-011)"
-                )
-            );
+            if (budget.TryTake(walk.PointerLength))
+            {
+                findings.Add(
+                    new Finding(
+                        "invalid-text",
+                        walk.Pointer(),
+                        "holds a surrogate escape with no partner: a catalog string is well-formed UTF-16 (OT-CAT-011)"
+                    )
+                );
+            }
+            else
+            {
+                stopped = true;
+            }
+
             return false;
         }
 
-        (int Max, bool SingleLine, bool RefuseEveryControl)? limit = key switch
+        (int Max, bool SingleLine, bool RefuseEveryControl)? limit = walk.Key switch
         {
             "description" or "obsolete" => (MAX_DESCRIPTION_LENGTH, false, false),
             "summary" => (MAX_TITLE_LENGTH, true, false),
-            "title" when path == "/info/title" => (MAX_TITLE_LENGTH, true, false),
-            "$schema" when path == "/$schema" => (MAX_TITLE_LENGTH, true, false),
+            // /info/title and /$schema: the member of the root's member info, and a member of the root
+            "title" when walk.Depth == 2 && walk.NameAt(0) == "info" => (
+                MAX_TITLE_LENGTH,
+                true,
+                false
+            ),
+            "$schema" when walk.Depth == 1 => (MAX_TITLE_LENGTH, true, false),
             // A string clientDefault is one literal. The cap is the one-line cap, and every control is refused.
             "clientDefault" => (MAX_TITLE_LENGTH, true, true),
             _ => null,
@@ -224,7 +222,14 @@ internal static class TextRules
             && Fault(text, rule.Max, rule.SingleLine, rule.RefuseEveryControl) is { } fault
         )
         {
-            findings.Add(new Finding("invalid-text", path, fault));
+            if (budget.TryTake(walk.PointerLength))
+            {
+                findings.Add(new Finding("invalid-text", walk.Pointer(), fault));
+            }
+            else
+            {
+                stopped = true;
+            }
         }
 
         return true;

@@ -18,8 +18,8 @@ public sealed class ValidationOptions
     public int MaxDocumentBytes { get; init; }
 
     /// <summary>
-    /// JSON parser maximum depth. Spec default 256. A value above 1,024 is lowered to 1,024, because the checks walk
-    /// the document recursively and a deeper limit would let a document overflow the stack.
+    /// JSON parser maximum depth. Spec default 256. A value above 1,024 is lowered to 1,024, because the schema
+    /// engine recurses and holds a document of that depth on a stack of 512 KiB.
     /// </summary>
     public int MaxJsonDepth
     {
@@ -32,6 +32,17 @@ public sealed class ValidationOptions
 
     /// <summary>Most UTF-16 code units of a title, summary or <c>$schema</c> URI (OT-CAT-011). Spec default 256.</summary>
     public int MaxTitleLength { get; init; } = 256;
+
+    /// <summary>
+    /// Most findings a validation lists, and (with them) at most twice the length of the document plus 64 Ki characters of
+    /// JSON pointer in all, because a pointer is as long as the member names on its way and a document may make those
+    /// as long as itself. The checks run in a fixed order (a catalog: the numbers, the texts, the schema, the rules; an OpenAPI
+    /// document: the schema, the operation ids, the component names, the path parameters, the references, the media types;
+    /// a merged document adds its own rules) and, once one finding does not fit, none does: the findings listed are the first ones
+    /// of that order, and one more finding at the document says the rest are not listed. The findings of the schema engine and
+    /// of the catalog rules are made before they are counted. 0 lists them all. Default 1,000.
+    /// </summary>
+    public int MaxFindings { get; init; } = 1000;
 
     /// <summary>When true, each finding carries the 1-based line and column of its JSON pointer.</summary>
     public bool IncludeLineColumn { get; init; } = true;

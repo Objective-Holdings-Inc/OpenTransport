@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -2014,6 +2015,134 @@ internal sealed class CatalogCheckTests
         await Assert.That(findings.Count).IsEqualTo(1);
         await Assert.That(findings[0].Code).IsEqualTo("schema");
         await Assert.That(findings[0].Message.Length).IsLessThan(400);
+    }
+
+    // A service and a hub with patterns of the longest length (OT-CAT-071: 8,192 characters) and many operations: the composed
+    // path of an operation is 16,000 characters or more, and a rule that kept it would hold the text of the service and of the hub
+    // again for each operation (65 KB for each with the template and the folded text, 13 GB for 200,000 operations). The rules
+    // keep the patterns, which the catalog holds once, and what they retain is a few bytes for each operation.
+    // the memory of the process is measured, so no other test runs beside this one
+    [Test]
+    [NotInParallel]
+    [Timeout(120_000)]
+    public async Task TheRulesOfTheServicesRetainNoComposedPathForAServiceAndAHubOfTheLongestPatterns(
+        CancellationToken cancellationToken
+    )
+    {
+        const int Operations = 2_000;
+        var segments = string.Concat(Enumerable.Repeat("seg/", 2_047)) + "seg";
+        var operations = string.Join(
+            ',',
+            Enumerable
+                .Range(0, Operations)
+                .Select(i =>
+                    $$"""{"name":"Op{{i}}","pattern":"o{{i}}","shape":"duplex","method":"GET","transports":["websocket","webtransport"],"parameters":[],"request":"Req","response":"Req","problems":[]}"""
+                )
+        );
+        var text =
+            $$"""{"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Req","entry":"object","members":[]}],"services":[{"id":"s","mount":"s/session","pattern":"{{segments}}","hubs":[{"id":"h","pattern":"{{segments}}","operations":[{{operations}}]}],"operations":[]}]}""";
+        var catalog = JsonNode.Parse(text)!.AsObject();
+        var findings = new List<Finding>();
+        var types = new TypeRules(CatalogModel.Read(catalog), findings);
+        types.Run();
+        var rules = new ServiceRules(catalog, types, findings);
+
+        var before = GC.GetTotalMemory(forceFullCollection: true);
+        rules.Run();
+        var retained = GC.GetTotalMemory(forceFullCollection: true) - before;
+        GC.KeepAlive(rules);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // 2,000 composed paths of 16,000 characters kept as template and folded text are 130 MB; the patterns, the owners and the hashes
+        // of 2,000 routes are a few MB: the line is 16 MB
+        await Assert.That(retained).IsLessThan(16L * 1024 * 1024);
+    }
+
+    // The reserved routes (the client channel of each hub) are looked for in every composed path: a service and a hub whose patterns
+    // are made of `client` segments have as many candidates as the path has characters over 7, and a lookup of each prefix of the
+    // path is quadratic in its length. Twice the length is twice the time when the path is read once, four times when it is not:
+    // the least of three times of each is compared, and the line is at 3 times.
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheTimeOfTheReservedRouteSearchGrowsWithTheLengthOfAPathAndNotWithItsSquare(
+        CancellationToken cancellationToken
+    )
+    {
+        TimeSpan Fastest(int segments)
+        {
+            var pattern = string.Concat(Enumerable.Repeat("client/", segments)) + "client";
+            var operations = string.Join(
+                ',',
+                Enumerable
+                    .Range(0, 300)
+                    .Select(i =>
+                        $$"""{"name":"Op{{i}}","pattern":"o{{i}}","shape":"duplex","method":"GET","transports":["websocket","webtransport"],"parameters":[],"request":"Req","response":"Req","problems":[]}"""
+                    )
+            );
+            var text =
+                $$"""{"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Req","entry":"object","members":[]}],"services":[{"id":"s","mount":"s/session","pattern":"{{pattern}}","hubs":[{"id":"h","pattern":"{{pattern}}","operations":[{{operations}}]}],"operations":[]}]}""";
+            var fastest = TimeSpan.MaxValue;
+            for (var run = 0; run < 3; run++)
+            {
+                var catalog = JsonNode.Parse(text)!.AsObject();
+                var findings = new List<Finding>();
+                var types = new TypeRules(CatalogModel.Read(catalog), findings);
+                types.Run();
+                var rules = new ServiceRules(catalog, types, findings);
+                var started = Stopwatch.GetTimestamp();
+                rules.Run();
+                fastest = TimeSpan.FromTicks(
+                    Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks)
+                );
+            }
+
+            return fastest;
+        }
+
+        _ = Fastest(100);
+        var shorter = Fastest(500);
+        var longer = Fastest(1_000);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(longer.TotalMilliseconds).IsLessThan(shorter.TotalMilliseconds * 3);
+    }
+
+    // Every type of a catalog whose name is invalid has a finding that quotes the name, found by its place in the array of types: an
+    // element of an array is found by counting from the start of the array, so a finding for each of N types would cost N times N
+    // unless the array is read once. Four times the types is 4 times the time, or 16 times when each finding counts again: the least
+    // of three times of each is compared, and the line is at 8 times.
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheTimeOfTheFindingsOfManyTypesGrowsWithTheirNumberAndNotWithItsSquare(
+        CancellationToken cancellationToken
+    )
+    {
+        TimeSpan Fastest(int types)
+        {
+            var text = Catalog(
+                Enumerable
+                    .Range(0, types)
+                    .Select(i => $$"""{"name":"a{{i}}","entry":"object","members":[]}""")
+            );
+            var fastest = TimeSpan.MaxValue;
+            for (var run = 0; run < 3; run++)
+            {
+                var started = Stopwatch.GetTimestamp();
+                _ = Checker.Check(text);
+                fastest = TimeSpan.FromTicks(
+                    Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks)
+                );
+            }
+
+            return fastest;
+        }
+
+        _ = Fastest(1_000);
+        var fewer = Fastest(25_000);
+        var more = Fastest(100_000);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(more.TotalMilliseconds).IsLessThan(fewer.TotalMilliseconds * 8);
     }
 
     [Test]

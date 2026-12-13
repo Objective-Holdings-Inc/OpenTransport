@@ -213,7 +213,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "duplicate-member-name",
                     $"{path}/members/{Ordinal(m.Index)}/name",
-                    $"'{o.Name}.{m.Name}' hides the member of '{level}': a wire name occurs once in a chain (OT-WIRE-523)"
+                    $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' hides the member of '{CatalogSchema.Quoted(level)}': a wire name occurs once in a chain (OT-WIRE-523)"
                 )
             );
         }
@@ -243,7 +243,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "invalid-position",
                         $"{path}/members/{Ordinal(m.Index)}/position",
-                        $"'{o.Name}.{m.Name}' has the position {m.Position}, its rank under OT-WIRE-523 is {rankOf[i]}"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' has the position {m.Position}, its rank under OT-WIRE-523 is {rankOf[i]}"
                     )
                 );
             }

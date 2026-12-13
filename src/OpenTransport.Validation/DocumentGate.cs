@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Unicode;
@@ -28,32 +29,124 @@ internal static class DocumentGate
     /// <summary>The depth of a document when the caller sets none (spec/catalog.md).</summary>
     public const int DEFAULT_MAX_DEPTH = 256;
 
-    /// <summary>The deepest limit an option may ask for: the checks recurse, so the stack bounds the depth.</summary>
+    /// <summary>The deepest limit an option may ask for: the schema engine recurses, and holds a document of that depth on a stack of 512 KiB.</summary>
     public const int MAX_SUPPORTED_DEPTH = 1024;
 
+    /// <summary>
+    /// The most bytes of UTF-8 a document may have: the most characters a string holds (UTF-8 never decodes to more characters
+    /// than it has bytes), which is less than what an array of bytes holds.
+    /// </summary>
+    public const int MAX_BYTES = 0x3FFFFFDF;
+
     /// <summary>The refusal of a document given as text, or null when it is well formed.</summary>
-    public static string? Check(string text, int maxDepth, DocumentGateMode mode)
+    public static string? Check(string text, int maxDepth, DocumentGateMode mode) =>
+        Check(text, maxDepth, mode, MAX_BYTES);
+
+    /// <summary>The refusal of a document given as text that may have at most <paramref name="maxBytes"/> bytes of UTF-8, or null when it is well formed.</summary>
+    internal static string? Check(string text, int maxDepth, DocumentGateMode mode, long maxBytes)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // the encoder throws for a text over what an array holds, so the length is counted first, with the pairs
+        long bytes = 0;
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
             if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
             {
                 i++;
+                bytes += 4;
             }
             else if (char.IsSurrogate(c))
             {
                 return $"not JSON text: the text has an unpaired surrogate (U+{((int)c).ToString("X4", CultureInfo.InvariantCulture)}) at UTF-16 index {i.ToString(CultureInfo.InvariantCulture)}";
             }
+            else
+            {
+                bytes +=
+                    c < 0x80 ? 1
+                    : c < 0x800 ? 2
+                    : 3;
+            }
+        }
+
+        if (bytes > maxBytes)
+        {
+            return $"the document is {bytes.ToString(CultureInfo.InvariantCulture)} bytes of UTF-8 and the most is {maxBytes.ToString(CultureInfo.InvariantCulture)}";
         }
 
         return Check(Encoding.UTF8.GetBytes(text), maxDepth, mode);
     }
 
-    /// <summary>The refusal of a document given as UTF-8 bytes, or null when it is well formed.</summary>
-    public static string? Check(ReadOnlySpan<byte> utf8, int maxDepth, DocumentGateMode mode)
+    /// <summary>The most bytes a stream is read for: the limit of the caller, and never more than a text holds.</summary>
+    public static int ReadLimit(int maxDocumentBytes) =>
+        maxDocumentBytes > 0 ? Math.Min(maxDocumentBytes, MAX_BYTES) : MAX_BYTES;
+
+    /// <summary>
+    /// Reads a stream, at most one byte past <paramref name="limit"/>: the bytes, or null when the stream has more than
+    /// <paramref name="limit"/> bytes.
+    /// </summary>
+    public static byte[]? ReadAtMost(Stream stream, int limit)
     {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[(int)Math.Min(81_920, limit + 1L)];
+        int read;
+        while (
+            (read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, limit + 1L - buffer.Length)))
+            > 0
+        )
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > limit)
+            {
+                return null;
+            }
+        }
+
+        return buffer.ToArray();
+    }
+
+    /// <summary>The bytes of UTF-8 of a text, counted without the encoder, which throws for more than an array holds.</summary>
+    /// <remarks>A text with an unpaired surrogate counts each as three bytes, as the encoder replaces it.</remarks>
+    public static long Utf8Length(string text)
+    {
+        long bytes = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+                bytes += 4;
+            }
+            else
+            {
+                bytes +=
+                    c < 0x80 ? 1
+                    : c < 0x800 ? 2
+                    : 3;
+            }
+        }
+
+        return bytes;
+    }
+
+    /// <summary>The refusal of a document given as UTF-8 bytes, or null when it is well formed.</summary>
+    public static string? Check(ReadOnlySpan<byte> utf8, int maxDepth, DocumentGateMode mode) =>
+        Check(utf8, maxDepth, mode, MAX_BYTES);
+
+    /// <summary>The refusal of a document given as UTF-8 bytes that may be at most <paramref name="maxBytes"/> long, or null when it is well formed.</summary>
+    internal static string? Check(
+        ReadOnlySpan<byte> utf8,
+        int maxDepth,
+        DocumentGateMode mode,
+        int maxBytes
+    )
+    {
+        if (utf8.Length > maxBytes)
+        {
+            return $"the document is {utf8.Length.ToString(CultureInfo.InvariantCulture)} bytes of UTF-8 and the most is {maxBytes.ToString(CultureInfo.InvariantCulture)}";
+        }
+
         // the reader checks the structure and the escapes, not the UTF-8 inside a string, so the bytes are checked first
         if (!Utf8.IsValid(utf8))
         {
@@ -163,9 +256,15 @@ internal static class DocumentGate
         return offset;
     }
 
-    /// <summary>The depth limit the options ask for.</summary>
-    public static int DepthOf(ValidationOptions options) =>
-        options.MaxJsonDepth > 0 ? options.MaxJsonDepth : DEFAULT_MAX_DEPTH;
+    /// <summary>
+    /// The depth limit the options ask for. The rules of a merged document compare schemas by copying them, which recurses, so a
+    /// merged document is read at 256 levels at most.
+    /// </summary>
+    public static int DepthOf(ValidationOptions options)
+    {
+        var depth = options.MaxJsonDepth > 0 ? options.MaxJsonDepth : DEFAULT_MAX_DEPTH;
+        return options.Kind == DocumentKind.Merged ? Math.Min(depth, DEFAULT_MAX_DEPTH) : depth;
+    }
 
     /// <summary>True when a string of the document, read as raw JSON text, holds a surrogate escape with no partner.</summary>
     public static bool HasUnpairedSurrogateEscape(ReadOnlySpan<byte> raw)

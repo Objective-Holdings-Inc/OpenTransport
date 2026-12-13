@@ -960,7 +960,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-type-name",
                         path + "/name",
-                        $"the type name '{name}' is already declared at {firstPath[name]}"
+                        $"the type name '{CatalogSchema.Quoted(name)}' is already declared at {CatalogSchema.Quoted(firstPath[name])}"
                     )
                 );
                 return;
@@ -972,7 +972,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "name-case-collision",
                         path + "/name",
-                        $"the type name '{name}' differs from '{folded[name.ToLowerInvariant()]}' only in case: both would be one file or one identifier in generated code (OT-CAT-010)"
+                        $"the type name '{CatalogSchema.Quoted(name)}' differs from '{CatalogSchema.Quoted(folded[name.ToLowerInvariant()])}' only in case: both would be one file or one identifier in generated code (OT-CAT-010)"
                     )
                 );
             }
@@ -983,7 +983,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-word",
                         path + "/name",
-                        $"'{name}' is a built-in identifier of Dart and cannot be declared as a type (OT-CAT-093)"
+                        $"'{CatalogSchema.Quoted(name)}' is a built-in identifier of Dart and cannot be declared as a type (OT-CAT-093)"
                     )
                 );
             }
@@ -994,7 +994,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-type-name",
                         path + "/name",
-                        $"'{name}' shadows a core type of C# or Dart in generated code (OT-CAT-091)"
+                        $"'{CatalogSchema.Quoted(name)}' shadows a core type of C# or Dart in generated code (OT-CAT-091)"
                     )
                 );
             }
@@ -1136,7 +1136,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "generic-argument-is-collection",
                         path,
-                        $"'{argument.Text}' is a collection and cannot be an argument of '{named.Name}': a generated DTO owns and freezes its collections, which it cannot do for a member typed by a type parameter; wrap the collection in an object type (OT-CAT-054)"
+                        $"'{argument.Text}' is a collection and cannot be an argument of '{CatalogSchema.Quoted(named.Name)}': a generated DTO owns and freezes its collections, which it cannot do for a member typed by a type parameter; wrap the collection in an object type (OT-CAT-054)"
                     )
                 );
             }
@@ -1152,7 +1152,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "arity-mismatch",
                         path,
-                        $"the type parameter '{named.Name}' takes no type argument"
+                        $"the type parameter '{CatalogSchema.Quoted(named.Name)}' takes no type argument"
                     )
                 );
             }
@@ -1168,7 +1168,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "arity-mismatch",
                         path,
-                        $"'{obj.Name}' takes {obj.Parameters.Count} type argument(s), '{named.Text}' gives {named.Args.Count}"
+                        $"'{CatalogSchema.Quoted(obj.Name)}' takes {obj.Parameters.Count} type argument(s), '{named.Text}' gives {named.Args.Count}"
                     )
                 );
                 return;
@@ -1180,7 +1180,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "abstract-type-used",
                         path,
-                        $"'{obj.Name}' is abstract and may only be named as a parent"
+                        $"'{CatalogSchema.Quoted(obj.Name)}' is abstract and may only be named as a parent"
                     )
                 );
             }
@@ -1201,7 +1201,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "arity-mismatch",
                         path,
-                        $"'{named.Name}' takes no type argument, '{named.Text}' gives {named.Args.Count}"
+                        $"'{CatalogSchema.Quoted(named.Name)}' takes no type argument, '{named.Text}' gives {named.Args.Count}"
                     )
                 );
             }
@@ -1213,7 +1213,7 @@ internal sealed partial class TypeRules
             new Finding(
                 "unknown-type",
                 path,
-                $"'{named.Name}' is not a kind, a declared type or a type parameter here"
+                $"'{CatalogSchema.Quoted(named.Name)}' is not a kind, a declared type or a type parameter here"
             )
         );
     }
@@ -1283,7 +1283,7 @@ internal sealed partial class TypeRules
                         new Finding(
                             "type-nesting-too-deep",
                             path,
-                            $"closing '{TypeInterner.Describe(currentUse)}' makes '{current.Name}.{member.Name}' nest {depth.ToString(CultureInfo.InvariantCulture)} levels and the most is {MAX_NESTING.ToString(CultureInfo.InvariantCulture)} (OT-CAT-053)"
+                            $"closing '{TypeInterner.Describe(currentUse)}' makes '{CatalogSchema.Quoted(current.Name)}.{CatalogSchema.Quoted(member.Name)}' nest {depth.ToString(CultureInfo.InvariantCulture)} levels and the most is {MAX_NESTING.ToString(CultureInfo.InvariantCulture)} (OT-CAT-053)"
                         )
                     );
                 }
@@ -1475,7 +1475,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-type-parameter-name",
                         $"{path}/parameters/{Ordinal(k)}",
-                        $"the type parameter '{o.Parameters[k]}' has the name of a type that generated code uses unqualified, so inside the generic it would stand for the parameter and not for that type (OT-CAT-094)"
+                        $"the type parameter '{CatalogSchema.Quoted(o.Parameters[k])}' has the name of a type that generated code uses unqualified, so inside the generic it would stand for the parameter and not for that type (OT-CAT-094)"
                     )
                 );
             }
@@ -1499,7 +1499,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "parent-cycle",
                     path + "/parent",
-                    $"the parent chain of '{o.Name}' loops: {string.Join(" > ", WalkNames(o))}"
+                    $"the parent chain of '{CatalogSchema.Quoted(o.Name)}' loops: {string.Join(" > ", WalkNames(o))}"
                 )
             );
             return;
@@ -1520,7 +1520,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "union-subtype-not-case",
                         path + "/parent",
-                        $"'{o.Name}' derives from the union '{chain.Root.Name}' and is not one of its cases: a slot of the union that holds it has no tag to write (OT-CAT-040)"
+                        $"'{CatalogSchema.Quoted(o.Name)}' derives from the union '{CatalogSchema.Quoted(chain.Root.Name)}' and is not one of its cases: a slot of the union that holds it has no tag to write (OT-CAT-040)"
                     )
                 );
             }
@@ -1541,7 +1541,7 @@ internal sealed partial class TypeRules
                         new Finding(
                             "parent-not-abstract",
                             path,
-                            $"'{baseType.Name}' is named as the parent of '{o.Name}' and is not abstract: a slot of the base type would drop the members of the subtype (OT-CAT-021)"
+                            $"'{CatalogSchema.Quoted(baseType.Name)}' is named as the parent of '{CatalogSchema.Quoted(o.Name)}' and is not abstract: a slot of the base type would drop the members of the subtype (OT-CAT-021)"
                         )
                     );
                 }
@@ -1581,7 +1581,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-member-name",
                         memberPath + "/name",
-                        $"'{o.Name}' declares the wire name '{m.Name}' twice"
+                        $"'{CatalogSchema.Quoted(o.Name)}' declares the wire name '{CatalogSchema.Quoted(m.Name)}' twice"
                     )
                 );
             }
@@ -1592,7 +1592,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-word",
                         memberPath + "/name",
-                        $"'{o.Name}.{m.Name}' is a reserved word of Dart, which has no escape (C# writes @{m.Name}) (OT-CAT-093)"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' is a reserved word of Dart, which has no escape (C# writes @{CatalogSchema.Quoted(m.Name)}) (OT-CAT-093)"
                     )
                 );
             }
@@ -1602,7 +1602,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-word",
                         memberPath + "/name",
-                        $"'{o.Name}.{m.Name}' has the name of a core type of Dart, which a field of that name hides inside its class: final {m.Name} {m.Name}; does not compile, and Dart has no escape (OT-CAT-093)"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' has the name of a core type of Dart, which a field of that name hides inside its class: final {CatalogSchema.Quoted(m.Name)} {CatalogSchema.Quoted(m.Name)}; does not compile, and Dart has no escape (OT-CAT-093)"
                     )
                 );
             }
@@ -1612,7 +1612,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "member-named-as-type-parameter",
                         memberPath + "/name",
-                        $"'{o.Name}.{m.Name}' has the name of a type parameter of '{o.Name}' in another first-letter case: a C# member cannot (CS0102) (OT-CAT-092)"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' has the name of a type parameter of '{CatalogSchema.Quoted(o.Name)}' in another first-letter case: a C# member cannot (CS0102) (OT-CAT-092)"
                     )
                 );
             }
@@ -1622,7 +1622,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-member-name",
                         memberPath + "/name",
-                        $"'{o.Name}.{m.Name}' is a member that C# or Dart defines on every object: a generated member of that name would not compile (OT-CAT-092)"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' is a member that C# or Dart defines on every object: a generated member of that name would not compile (OT-CAT-092)"
                     )
                 );
             }
@@ -1632,7 +1632,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "member-named-as-its-type",
                         memberPath + "/name",
-                        $"'{o.Name}.{m.Name}' has the name of its enclosing type in another first-letter case: a C# member cannot (CS0542) (OT-CAT-092)"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' has the name of its enclosing type in another first-letter case: a C# member cannot (CS0542) (OT-CAT-092)"
                     )
                 );
             }
@@ -1643,7 +1643,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-order",
                         memberPath + "/order",
-                        $"'{o.Name}.{m.Name}' has the order {order} of '{orders[order]}' in one level (OT-WIRE-523)"
+                        $"'{CatalogSchema.Quoted(o.Name)}.{CatalogSchema.Quoted(m.Name)}' has the order {order} of '{CatalogSchema.Quoted(orders[order])}' in one level (OT-WIRE-523)"
                     )
                 );
             }
@@ -1666,7 +1666,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-enum-name",
                         memberPath + "/name",
-                        $"'{e.Name}' declares the member '{m.Name}' twice"
+                        $"'{CatalogSchema.Quoted(e.Name)}' declares the member '{CatalogSchema.Quoted(m.Name)}' twice"
                     )
                 );
             }
@@ -1676,7 +1676,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-word",
                         memberPath + "/name",
-                        $"'{e.Name}.{m.Name}' is, with its first letter lowered, a reserved word of Dart (OT-CAT-093)"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' is, with its first letter lowered, a reserved word of Dart (OT-CAT-093)"
                     )
                 );
             }
@@ -1688,7 +1688,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-word",
                         memberPath + "/name",
-                        $"'{e.Name}.{m.Name}' is, with its first letter lowered, the name of a core type of Dart, which a constant of that name hides inside the enum (OT-CAT-093)"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' is, with its first letter lowered, the name of a core type of Dart, which a constant of that name hides inside the enum (OT-CAT-093)"
                     )
                 );
             }
@@ -1700,7 +1700,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "reserved-member-name",
                         memberPath + "/name",
-                        $"'{e.Name}.{m.Name}' is a member that a Dart enum defines itself (values, index, name, hashCode, toString, runtimeType, noSuchMethod) (OT-CAT-092)"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' is a member that a Dart enum defines itself (values, index, name, hashCode, toString, runtimeType, noSuchMethod) (OT-CAT-092)"
                     )
                 );
             }
@@ -1710,7 +1710,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "name-case-collision",
                         memberPath + "/name",
-                        $"'{e.Name}.{m.Name}' differs from '{folded[m.Name.ToLowerInvariant()]}' only in case: both would be one identifier in generated code (OT-CAT-010)"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' differs from '{CatalogSchema.Quoted(folded[m.Name.ToLowerInvariant()])}' only in case: both would be one identifier in generated code (OT-CAT-010)"
                     )
                 );
             }
@@ -1721,7 +1721,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-enum-value",
                         memberPath + "/value",
-                        $"'{e.Name}.{m.Name}' has the value {m.Value} of '{values[m.Value]}'"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' has the value {m.Value} of '{CatalogSchema.Quoted(values[m.Value])}'"
                     )
                 );
             }
@@ -1732,7 +1732,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "enum-value-range",
                         memberPath + "/value",
-                        $"'{e.Name}.{m.Name}' = {m.Value} is outside the range of {e.Underlying} ({min} to {max})"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' = {m.Value} is outside the range of {CatalogSchema.Quoted(e.Underlying)} ({min} to {max})"
                     )
                 );
             }
@@ -1742,7 +1742,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "flags-negative-value",
                         memberPath + "/value",
-                        $"'{e.Name}.{m.Name}' = {m.Value} is negative: a flags value is a set of bits"
+                        $"'{CatalogSchema.Quoted(e.Name)}.{CatalogSchema.Quoted(m.Name)}' = {m.Value} is negative: a flags value is a set of bits"
                     )
                 );
             }
@@ -1770,7 +1770,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-case-id",
                         casePath + "/id",
-                        $"'{u.Name}' declares the case id '{c.Id}' twice"
+                        $"'{CatalogSchema.Quoted(u.Name)}' declares the case id '{CatalogSchema.Quoted(c.Id)}' twice"
                     )
                 );
             }
@@ -1781,7 +1781,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "case-of-two-unions",
                         casePath + "/type",
-                        $"'{c.Type}' is a case of '{owner}' and of '{u.Name}': a type has one parent, so it derives from one union only (OT-CAT-040)"
+                        $"'{CatalogSchema.Quoted(c.Type)}' is a case of '{CatalogSchema.Quoted(owner)}' and of '{CatalogSchema.Quoted(u.Name)}': a type has one parent, so it derives from one union only (OT-CAT-040)"
                     )
                 );
             }
@@ -1796,7 +1796,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "duplicate-case-type",
                         casePath + "/type",
-                        $"'{u.Name}' has the case type '{c.Type}' for '{c.Id}' and '{caseTypes[c.Type]}'"
+                        $"'{CatalogSchema.Quoted(u.Name)}' has the case type '{CatalogSchema.Quoted(c.Type)}' for '{CatalogSchema.Quoted(c.Id)}' and '{CatalogSchema.Quoted(caseTypes[c.Type])}'"
                     )
                 );
             }
@@ -1807,7 +1807,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "case-id-not-type-name",
                         casePath + "/id",
-                        $"the case id '{c.Id}' of '{u.Name}' is not its case type '{c.Type}' with the first letter lowered: a C# generator derives the id from the type (OT-CAT-040)"
+                        $"the case id '{CatalogSchema.Quoted(c.Id)}' of '{CatalogSchema.Quoted(u.Name)}' is not its case type '{CatalogSchema.Quoted(c.Type)}' with the first letter lowered: a C# generator derives the id from the type (OT-CAT-040)"
                     )
                 );
             }
@@ -1836,7 +1836,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "union-tag",
                     $"{path}/cases/{Ordinal(c.Index)}/tag",
-                    $"'{u.Name}.{c.Id}' has the tag {c.Tag}, the rank of its id by UTF-8 bytes is {rankOf[c.Id]} (OT-WIRE-530)"
+                    $"'{CatalogSchema.Quoted(u.Name)}.{CatalogSchema.Quoted(c.Id)}' has the tag {c.Tag}, the rank of its id by UTF-8 bytes is {rankOf[c.Id]} (OT-WIRE-530)"
                 )
             );
         }
@@ -1847,7 +1847,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "case-order",
                     path + "/cases",
-                    $"the cases of '{u.Name}' are not listed ascending by tag"
+                    $"the cases of '{CatalogSchema.Quoted(u.Name)}' are not listed ascending by tag"
                 )
             );
         }
@@ -1863,7 +1863,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "case-not-object",
                         path,
-                        $"the case type '{c.Type}' of '{u.Name}.{c.Id}' must be a concrete, non-generic object type"
+                        $"the case type '{CatalogSchema.Quoted(c.Type)}' of '{CatalogSchema.Quoted(u.Name)}.{CatalogSchema.Quoted(c.Id)}' must be a concrete, non-generic object type"
                     )
                 );
             }
@@ -1873,7 +1873,7 @@ internal sealed partial class TypeRules
                     new Finding(
                         "union-case-not-derived",
                         path,
-                        $"the case type '{c.Type}' of '{u.Name}.{c.Id}' must have the union '{u.Name}' in its parent chain: a union is the abstract base of its cases (OT-CAT-040)"
+                        $"the case type '{CatalogSchema.Quoted(c.Type)}' of '{CatalogSchema.Quoted(u.Name)}.{CatalogSchema.Quoted(c.Id)}' must have the union '{CatalogSchema.Quoted(u.Name)}' in its parent chain: a union is the abstract base of its cases (OT-CAT-040)"
                     )
                 );
             }
@@ -1884,7 +1884,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "case-not-object",
                     path,
-                    $"the case type '{c.Type}' of '{u.Name}.{c.Id}' is not an object type"
+                    $"the case type '{CatalogSchema.Quoted(c.Type)}' of '{CatalogSchema.Quoted(u.Name)}.{CatalogSchema.Quoted(c.Id)}' is not an object type"
                 )
             );
         }
@@ -1894,7 +1894,7 @@ internal sealed partial class TypeRules
                 new Finding(
                     "unknown-type",
                     path,
-                    $"the case type '{c.Type}' of '{u.Name}.{c.Id}' is not declared"
+                    $"the case type '{CatalogSchema.Quoted(c.Type)}' of '{CatalogSchema.Quoted(u.Name)}.{CatalogSchema.Quoted(c.Id)}' is not declared"
                 )
             );
         }

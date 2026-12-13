@@ -155,7 +155,7 @@ internal static class ClientDefaultRules
                 new Finding(
                     "client-default-ineligible",
                     PathOf(marked),
-                    $"'{marked.TypeName}.{marked.Member.Name}' is a member of a union or of a union case, and a client default stops at the case constructor, so it is not eligible in v1 (OT-CAT-110)"
+                    $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' is a member of a union or of a union case, and a client default stops at the case constructor, so it is not eligible in v1 (OT-CAT-110)"
                 )
             );
             return;
@@ -168,7 +168,7 @@ internal static class ClientDefaultRules
                 new Finding(
                     "client-default-ineligible",
                     PathOf(marked),
-                    $"'{marked.TypeName}.{marked.Member.Name}' is not a slot a client default can carry: clientDefault is a boolean, an integer, a plain enum integer, a string, or null of one of those, and not a flags member (OT-CAT-110)"
+                    $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' is not a slot a client default can carry: clientDefault is a boolean, an integer, a plain enum integer, a string, or null of one of those, and not a flags member (OT-CAT-110)"
                 )
             );
             return;
@@ -189,7 +189,7 @@ internal static class ClientDefaultRules
                 new Finding(
                     "client-default-not-constant",
                     PathOf(marked),
-                    $"'{marked.TypeName}.{marked.Member.Name}' clientDefault is a collection or an object, not a constant of the slot (OT-CAT-110)"
+                    $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' clientDefault is a collection or an object, not a constant of the slot (OT-CAT-110)"
                 )
             );
             return;
@@ -203,7 +203,7 @@ internal static class ClientDefaultRules
                     new Finding(
                         "client-default-missing",
                         PathOf(marked),
-                        $"'{marked.TypeName}.{marked.Member.Name}' is marked with clientDefault and the value is null, and the member is not nullable, so there is no constant default (OT-CAT-110)"
+                        $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' is marked with clientDefault and the value is null, and the member is not nullable, so there is no constant default (OT-CAT-110)"
                     )
                 );
             }
@@ -259,7 +259,7 @@ internal static class ClientDefaultRules
                 new Finding(
                     "client-default-range",
                     PathOf(marked),
-                    $"'{marked.TypeName}.{marked.Member.Name}' clientDefault {Text(value)} is outside the range of {kind} ({Text(min)} to {Text(max)}) (OT-CAT-110)"
+                    $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' clientDefault {Text(value)} is outside the range of {kind} ({Text(min)} to {Text(max)}) (OT-CAT-110)"
                 )
             );
         }
@@ -286,7 +286,7 @@ internal static class ClientDefaultRules
                 new Finding(
                     "client-default-range",
                     PathOf(marked),
-                    $"'{marked.TypeName}.{marked.Member.Name}' clientDefault {Text(value)} is outside the range of {decl.Underlying} ({Text(min)} to {Text(max)}) (OT-CAT-110)"
+                    $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' clientDefault {Text(value)} is outside the range of {CatalogSchema.Quoted(decl.Underlying)} ({Text(min)} to {Text(max)}) (OT-CAT-110)"
                 )
             );
             return;
@@ -304,7 +304,7 @@ internal static class ClientDefaultRules
             new Finding(
                 "client-default-undeclared",
                 PathOf(marked),
-                $"'{marked.TypeName}.{marked.Member.Name}' clientDefault {Text(value)} is not a declared value of {decl.Name} (OT-CAT-110)"
+                $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' clientDefault {Text(value)} is not a declared value of {CatalogSchema.Quoted(decl.Name)} (OT-CAT-110)"
             )
         );
     }
@@ -317,7 +317,7 @@ internal static class ClientDefaultRules
                 new Finding(
                     "client-default-on-read",
                     PathOf(marked),
-                    $"'{marked.TypeName}.{marked.Member.Name}' has a clientDefault and '{marked.TypeName}' is reachable from a response, a push, a record, or a closed use, so a generated client would hide a missing member (OT-CAT-111)"
+                    $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' has a clientDefault and '{CatalogSchema.Quoted(marked.TypeName)}' is reachable from a response, a push, a record, or a closed use, so a generated client would hide a missing member (OT-CAT-111)"
                 )
             );
             return;
@@ -332,7 +332,7 @@ internal static class ClientDefaultRules
             new Finding(
                 "client-default-not-request",
                 PathOf(marked),
-                $"'{marked.TypeName}.{marked.Member.Name}' has a clientDefault and '{marked.TypeName}' is not reachable from a request or a parameter (OT-CAT-111)"
+                $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' has a clientDefault and '{CatalogSchema.Quoted(marked.TypeName)}' is not reachable from a request or a parameter (OT-CAT-111)"
             )
         );
     }
@@ -407,7 +407,7 @@ internal static class ClientDefaultRules
             new Finding(
                 "client-default-kind",
                 PathOf(marked),
-                $"'{marked.TypeName}.{marked.Member.Name}' clientDefault is a {Shape(node)}, not {expected} (OT-CAT-110)"
+                $"'{CatalogSchema.Quoted(marked.TypeName)}.{CatalogSchema.Quoted(marked.Member.Name)}' clientDefault is a {Shape(node)}, not {expected} (OT-CAT-110)"
             )
         );
 
