@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 # Canonical texts: grammars and algorithms
 
 Status: normative. `protocol.md` section 4 refers here for the exact text of every number kind

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -143,6 +146,8 @@ internal sealed class ConsumerBuildTests
             var entries = package.Entries.Select(e => e.FullName).ToHashSet(StringComparer.Ordinal);
             string[] required =
             [
+                "LICENSE.md",
+                "SPEC-LICENSE.md",
                 "THIRD-PARTY-NOTICES.md",
                 "licenses/Apache-2.0.txt",
                 "licenses/MIT-dotnet-runtime.txt",
@@ -151,6 +156,16 @@ internal sealed class ConsumerBuildTests
             ];
             var missing = required.Where(name => !entries.Contains(name));
             await Assert.That(string.Join(", ", missing)).IsEqualTo(string.Empty);
+
+            var nuspecEntry = package.Entries.Single(e => e.FullName == project + ".nuspec");
+            using var reader = new StreamReader(
+                await nuspecEntry.OpenAsync().ConfigureAwait(false)
+            );
+            var nuspec = await reader.ReadToEndAsync().ConfigureAwait(false);
+            await Assert.That(nuspec).Contains("<license type=\"file\">LICENSE.md</license>");
+            await Assert
+                .That(nuspec)
+                .Contains("<requireLicenseAcceptance>true</requireLicenseAcceptance>");
         }
         finally
         {

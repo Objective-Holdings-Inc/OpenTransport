@@ -2,7 +2,7 @@
 
 ## catalog.schema.json
 
-Copy of `spec/catalog.schema.json` in this repository (MIT). Packed so a WASM host and a NuGet
+Copy of `spec/catalog.schema.json` in this repository (Objective Holdings Specification License 1.0, `SPEC-LICENSE.md`). Packed so a WASM host and a NuGet
 consumer do not need the spec tree on disk.
 
 ## openapi-3.2.schema.json
