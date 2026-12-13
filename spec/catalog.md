@@ -23,7 +23,11 @@ option, no naming policy and no switch (design lock D10): the form of every kind
 `protocol.md` section 4 and `slots.json`, so two readers of one catalog can never disagree about a byte.
 
 A catalog is a JSON document in UTF-8 with no duplicate member name. Every number in it is an integer in
-canonical text (no fraction, no exponent, no leading zero); a reader refuses another number (`schema`). A
+canonical text (no fraction, no exponent, no leading zero) of at most 40 characters, sign included; a reader refuses
+another number (`schema`). Forty is the length of the widest value that a catalog can hold, the minimum of an `int128`
+(`-170141183460469231731687303715884105728`; the maximum of a `uint128` has 39), so a longer token has no legal value and
+is refused before any reader turns it into a big integer, which takes time in proportion to the square of its length
+(point P125). A
 document with a fault of the document layer, a number that is not canonical (`schema`), a text that is refused
 (`invalid-text`, OT-CAT-011) or a shape that the schema refuses (`schema`), has those findings and no other: the
 rules of the sections below read the typed content that this layer has not accepted, so none of them is judged and
@@ -145,7 +149,8 @@ and no generator has to guess.
   - a control character (category Cc, U+0000 to U+001F and U+007F to U+009F) other than U+000A (line feed) and
     U+0009 (tab): so no CR, no NUL, no ESC and no U+0085 (next line);
   - U+2028 or U+2029 (categories Zl and Zp);
-  - a format character (category Cf): U+00AD, U+0600 to U+0605, U+061C, U+06DD, U+070F, U+0890 to U+0891, U+08E2,
+  - a format character (category Cf), except the two joiners in the places below: U+00AD, U+0600 to U+0605, U+061C,
+    U+06DD, U+070F, U+0890 to U+0891, U+08E2,
     U+180E, U+200B to U+200F (zero-width and directional marks), U+202A to U+202E (bidirectional embeddings and
     overrides), U+2060 to U+2064 (word joiner and invisible operators), U+2066 to U+206F (bidirectional isolates and
     the deprecated controls), U+FEFF (byte order mark), U+FFF9 to U+FFFB, U+110BD, U+110CD, U+13430 to U+1343F,
@@ -153,6 +158,25 @@ and no generator has to guess.
   - a private-use code point (category Co: U+E000 to U+F8FF, U+F0000 to U+FFFFD and U+100000 to U+10FFFD) or a
     noncharacter (U+FDD0 to U+FDEF and the last two code points of every plane, U+FFFE, U+FFFF, U+1FFFE and so on);
   - a surrogate code unit that has no partner (a lone surrogate); a pair is one code point and is allowed.
+
+  U+200C (the zero-width non-joiner) and U+200D (the zero-width joiner) are format characters that a script needs and
+  that a person can read, and they are allowed in exactly these places (point P117), in every free text, a string
+  `clientDefault` included, and refused in every other place with the same finding:
+  - U+200C and U+200D directly after a virama (a code point with the canonical combining class 9: the sign that
+    ends a consonant in Devanagari, Bengali, Tamil and the other Indic scripts, and in Khmer, Myanmar and the other
+    scripts of that kind), where the first stops a conjunct and the second asks for a half form;
+  - U+200C between two code points that join in a cursive script (Arabic, as Persian, Urdu and Kurdish write it,
+    Syriac, N'Ko, Mongolian and the others whose joining type `DerivedJoiningType.txt` gives): the one before it joins
+    to the next letter (joining type left or dual) and the one after it to the previous letter (joining type right or
+    dual), with no other code point between them, a mark included;
+  - U+200D inside an emoji sequence (UAX 29, rule GB11): after an emoji (Extended_Pictographic) that is followed by any number of emoji
+    modifiers (U+1F3FB to U+1F3FF) and emoji variation selectors (U+FE0F), in any order, and directly before an emoji.
+
+  So `a<U+200D>b`, a joiner at the start of a text, a joiner at its end that does not follow a virama, two joiners in a row (after a virama too), a non-joiner between Latin
+  letters and a joiner between an emoji and a letter are refused. The sets are the lists of
+  `spec/free-text-joiners.json` (Unicode 17.0, with the source and the licence named in the file), and
+  `conformance/catalog/joiners.catalog.json` holds descriptions that are accepted and
+  `refusals.json` the cases `invalid-text.joiner-*` that are refused.
 
   `info.title`, `$schema` and `summary` are one line, so U+000A is refused in them too. A reader reports the first
   fault of a field once, as `invalid-text` at the pointer of the field. A lone surrogate in any other string of the
@@ -316,7 +340,10 @@ wire members are the members of the whole chain in the order of OT-WIRE-523.
   whose positions differ from the ranks. `order` is a sort key, not an index.
 - **OT-CAT-021 (inheritance).** `parent` MUST name a declared object type or a union with matching arity
   (`unknown-type`, `parent-not-object`, `arity-mismatch`), and the chain MUST NOT contain a cycle
-  (`parent-cycle`). A type named as a `parent` MUST be abstract, a union being abstract by nature
+  (`parent-cycle`), and a type MUST NOT have more than 64 ancestors (`parent-chain-too-deep`, at the `parent` of the type with
+  65 ancestors, the first over the limit of its chain, so a chain is reported once). The limit is that of OT-CAT-053
+  and of a value, because a generator writes the members of the whole chain into each leaf type, so the output grows
+  with the leaves times the chain (point P125). A type named as a `parent` MUST be abstract, a union being abstract by nature
   (`parent-not-abstract`): a slot of a concrete base type that holds a subtype would be written with the
   base's members and silently drop the subtype's, and a generated record that is neither sealed nor an
   abstract base cannot be expressed by the generators (S2 refuses it as `not-sealed`). A value is therefore
@@ -362,7 +389,9 @@ wire members are the members of the whole chain in the order of OT-WIRE-523.
   `parent-cycle` refuses is not followed. So the findings of OT-CAT-022 and of the rules that refuse a name stand
   next to the `uninhabitable-type` findings of the rest of the catalog, and none of them adds or removes one. A
   union is reported once, when none of its cases has a value; a case whose own members need that case, or need
-  its union, does not have one.
+  its union, does not have one. `conformance/catalog/finite-unions.catalog.json` is a union with one case that has a value and
+  one that needs the union, which is accepted; the cases `uninhabitable-type.union-*` of `refusals.json` are a union
+  whose cases need each other, whose only case needs its union, and whose own member needs its case.
 
 ### 4.2 `enum`
 
@@ -582,22 +611,33 @@ An operation is one call. It lives in a service (a literal, non-hub endpoint) or
 | `name` | required operation name; unique within its hub, or within the service's own operations |
 | `pattern` | required string, may be empty (exactly the parent path); a path pattern (section 8.1) |
 | `shape` | required: `unary`, `server-stream`, `client-stream`, `duplex` or `push` |
-| `method` | required: `GET`, `DELETE`, `POST` or `PATCH`, uppercase; no other |
+| `method` | present exactly when `rest` is listed: `GET`, `DELETE`, `POST` or `PATCH`, uppercase; no other (OT-CAT-060) |
 | `transports` | required non-empty array, unique, ascending: a subset of `rest`, `websocket`, `webtransport` |
 | `parameters` | required array of path parameters `{ name, type, description? }`; empty when the path has no braces |
-| `request` | optional type expression: the body of a unary POST or PATCH, the frame type the client sends on a stream |
+| `request` | optional type expression: the body of a unary POST or PATCH, the frame type the client sends on a stream; a `push` has none (OT-CAT-060) |
 | `response` | required type expression: the body of a unary call, the frame type the server sends on a stream |
-| `problems` | required array of unique HTTP status integers from the vocabulary of OT-CAT-063; may be empty |
+| `problems` | required array of unique HTTP status integers from the vocabulary of OT-CAT-063, ascending; may be empty |
 | `security` | optional `{ anonymous: true }`: the operation can be called without a principal (section 8.2); absent: it needs one |
 | `summary`, `description`, `obsolete` | optional |
+
+The REST projection and the OpenAPI document of an operation are not defined here. They are `session.md` section 10,
+and a generator or an emitter takes from it, and does not invent: which operations have a route (10.1), the URL text of
+a path parameter and its percent-encoding (10.2), the media types of a body and of a stream (10.3), the success status
+and the problem statuses, and how 405 is documented (10.4 and 10.7).
 
 `shape` follows `protocol.md` section 5. `push` is the server-initiated shape, and a server-to-client call of a
 hub is a `push` operation (point P36); `datagram` is not in the catalog (point P39). The per-connection client
 channel that carries those calls is protocol (`protocol.md` section 6), not an operation of the catalog.
 
-- **OT-CAT-060 (request).** A unary operation with `GET` or `DELETE` has no `request` (`request-not-allowed`).
-  A unary operation with `POST` or `PATCH` has one (`request-required`). A streaming operation (every other
-  shape) has one: the frame type (`request-required`). The `request` and `response` of a stream are frame
+- **OT-CAT-060 (request, method).** The `method` is the method of the REST route, so an operation has one exactly when
+  it lists `rest`, and a duplex, a push or a session-only operation of a hub has none: a key with no meaning would be a
+  second spelling of one operation, and OT-CAT-100 would count a change between the two spellings as a break
+  (`invalid-method`, at the operation when it is missing and at the key when it is there). A unary operation that
+  lists `rest` with `GET` or `DELETE` has no `request` (`request-not-allowed`). A unary operation that lists `rest` with
+  `POST` or `PATCH` has one (`request-required`); a unary operation that lists no `rest` has a `request` or has none,
+  as it has frames to send or not. A streaming operation (`server-stream`, `client-stream` and `duplex`) has one: the
+  frame type the client sends (`request-required`). A `push` has none (`request-not-allowed`): the server initiates it
+  and sends `PUSH` frames of the `response` type, and the client sends nothing per call (OT-SES-611; points P60 and P121). The `request` and `response` of a stream are frame
   types, not HTTP bodies. An operation that lists `rest` and has a request carries a body, and `GET` and
   `DELETE` have none: a server stream or a client stream that lists `rest` uses `POST` or `PATCH`
   (`invalid-method`). There is no query, header or cookie parameter and no `PUT`.
@@ -619,8 +659,8 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
 - **OT-CAT-062 (parameters).** The braces of the composed path (section 8.1) and the `parameters` MUST name
   the same names in the same order (`path-parameter-mismatch`), and a name occurs once in a path
   (`duplicate-path-parameter`): a generated method has one parameter of each name. A path parameter is never nullable and its
-  type is one of the kinds with a canonical text in a URL path (the REST projection, `protocol.md`
-  section 7): the integer kinds, `boolean`, `string`, `uuid`, `date`, `time`, `datetime` or the name of an `enum` entry
+  type is one of the kinds with a canonical text in a URL path (the REST projection, `session.md`
+  section 10.2): the integer kinds, `boolean`, `string`, `uuid`, `date`, `time`, `datetime` or the name of an `enum` entry
   (`invalid-parameter-type`). Decimals, floats, `bytes`, `uri`, `duration`, `json`, lists, maps and objects never
   appear in a path: a `uri` holds `/`, `?`, `#` and `:`, which the path text would have to encode
   (`protocol.md` OT-WIRE-420, point P82). A `uri` is a member, a list item, a map value, a closed-generic
@@ -628,9 +668,13 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
   (OT-CAT-051).
 - **OT-CAT-063 (problems).** The vocabulary is 400, 401, 403, 404, 409, 413, 422, 429 and 503. The statuses
   405 (a call over REST to an operation that has no REST route) and 500 are implied and never listed. Another
-  number is refused (`schema`). Errors are RFC 9457 problem details on every transport (`protocol.md` section 8).
+  number is refused (`schema`). The array is a set and has one form: its statuses are in ascending numeric order
+  (`problems-order`, at the array), as `transports` is in ascending order, so two producers of one API write one catalog (point P122). Errors are RFC 9457 problem details on every transport (`protocol.md` section 8).
 - **OT-CAT-064 (types).** Every type expression of an operation obeys section 5. A `request`, `response` or
-  parameter type MUST NOT name an abstract type (`abstract-type-used`).
+  parameter type MUST NOT name an abstract type (`abstract-type-used`). A `request` and a `response` MUST NOT be a
+  `nullable` (`nullable-operation-type`, at the key): a body or a frame that is null has no form on a stream, where
+  the end of the frames is `END` and no value, and no form on REST, where an empty body is no null. A `nullable` in a
+  member, a list item, a map value or a closed-generic argument of the body is allowed (point P119).
 
 A response is never null: an operation that returns nothing returns an object type without members, whose
 MessagePack form is `90`.
@@ -687,7 +731,15 @@ the session and no route on REST.
   case would take them for one route (`path-case-collision`). A `mount` MUST be unique in a catalog, no mount
   may equal another mount plus `-ws`, and neither a mount nor its `-ws` route may be the composed REST path of
   an operation, all compared without regard to case (`m/x` and `M/x` are one endpoint to a server that folds case;
-  `duplicate-mount`): two sessions on one endpoint cannot be routed.
+  `duplicate-mount`): two sessions on one endpoint cannot be routed. The root of a hub, the join of its service's
+  `pattern` and its own, is the identity of the hub (design lock D1), so no two hubs of a catalog have one root,
+  compared as a route template and without regard to case (`duplicate-path`, at the `pattern` of the second hub; point P122); that `h/client` is no operation of a hub is OT-CAT-061 and stays.
+- **OT-CAT-071 (pattern length).** The `pattern` of a service, of a hub and of an operation has at most 8,192
+  code points (a surrogate pair is one, as `maxLength` of JSON Schema counts; `schema`, at the key): the shape layer refuses a longer one before any rule reads it. 8,192 is the size of the request line that a server or a proxy reads by default, so no route needs a longer part, and the longest pattern of the other catalog fixtures has 49 characters. The limit is on a part and not on the composed path
+  because a tool that merges catalogs composes the pattern of a service with that of every operation, and a
+  pattern of a megabyte, with the operations of a service, took time and memory in the product of the two (point
+  P127). `conformance/catalog/pattern-limits.catalog.json` holds the four patterns at the limit (a service, a hub, an operation and an operation of a hub), and
+  `refusals.json` the cases `schema.*-pattern-one-over`.
 
 ### 8.2 Security
 
@@ -724,6 +776,10 @@ inheritance to learn who may call an operation.
   with an empty `roles` on the hub that holds the anonymous operations. The own operations of a service have the
   service's roles, so a service with a role gate has no anonymous operation of its own.
 
+- **OT-CAT-122 (roles order).** The `roles` of a service and of a hub are a set and have one form: the names are
+  in ascending order of their UTF-8 bytes (`roles-order`, at the array), so two producers of one API write one
+  catalog (OT-CAT-004 does the same for `closedUses`; point P122).
+
 A generator writes the marker only where the contract marks the operation and never infers it. The OpenAPI
 document of an anonymous operation carries the empty security requirement `security: []` and every other
 operation the bearer requirement (`session.md` section 10.7). A generated client calls an anonymous
@@ -738,7 +794,7 @@ OT-SES-316).
   "pattern": "notes",
   "record": { "type": "Note", "patch": "NotePatch" },
   "operations": [
-    { "name": "Open", "pattern": "open/{id}", "shape": "duplex", "method": "GET",
+    { "name": "Open", "pattern": "open/{id}", "shape": "duplex",
       "transports": ["websocket", "webtransport"],
       "parameters": [ { "name": "id", "type": "uuid" } ],
       "request": "NotePatch", "response": "Note", "problems": [401, 403, 404] }
@@ -762,13 +818,24 @@ never a partly filled record (design lock D19): the two names differ. The `id` i
 ## 9. Merging
 
 A merge tool joins the catalogs of several services into one. A merged catalog is itself a catalog and
-passes every rule above. `tools/CatalogCheck` checks one catalog; OT-CAT-090 and OT-CAT-100 compare two, so
-the merge tool and the drift guard check them.
+passes every rule above. A catalog reader judges one catalog; OT-CAT-090 and OT-CAT-100 compare several, so the
+merge tool and the drift guard check them, and `conformance/catalog/pairs.json` holds their cases (checked by
+`tools/CatalogCheck` against `CheckCatalogMerge` and `CheckCatalogDrift` of the validation library).
 
 - **OT-CAT-090.** The fragments MUST have the same `format`. A type name that occurs in two fragments MUST
   have identical content (a type shared by two services is declared once); two fragments MUST NOT declare
   the same service id or the same composed path, unless the services are identical. Otherwise the merge
-  fails and names the entry.
+  fails and names the entry. Identical is equal as a JSON value: the members of an object in any order, the items of
+  an array in the order they have, and every text the same, a `description` included, so a type that two services
+  describe differently is a conflict and the author of one of them changes the text. Composed paths are compared
+  as OT-CAT-070 compares them, as route templates and without regard to ASCII case. The merge reports
+  `merge-format` (at `/<i>/format`, for each fragment `i` whose format differs from that of fragment 0),
+  `merge-type-conflict`, `merge-service-conflict` and `merge-path-conflict` (at the pointer, preceded by the index
+  of its fragment, `/<i>/types/<k>`, of the type or the service that differs from the first one met under that name or
+  takes a path that another service has), and, for a fragment that is no JSON object, `schema` at `/<i>`. A fragment
+  holds the number rules of OT-CAT-001 (a number that is not an integer in canonical text, or has more than 40
+  characters, is `schema` at its pointer under `/<i>`), so that two fragments that spell one number differently never pass as equal, and the length of OT-CAT-071 (a `pattern` of more than 8,192 code points is `schema` at its pointer under `/<i>`), so that the merge never composes a longer one. An entry of `services`, `hubs` or `operations` that is no JSON object gives no finding of the merge, which copies it unchanged into the result, after the entries it orders and in fragment order, and never drops it, so the catalog check of the result refuses it (`schema`). The pairs of `conformance/catalog/pairs.json` hold
+  the merges that pass and the ones that fail, for every implementation of the merge (point P123).
 
 The merged `info.title` comes from the merge configuration. The merge writes its collections in the
 order of sections 4 and 8: types ascending by name, services ascending by id, hubs ascending by id,
@@ -788,6 +855,7 @@ another; none changes a wire form.
 | service client | `Pascal(service.id)` + `Client` |
 | hub client | `Pascal(hub.id)` + `HubClient` |
 | a method | the operation's `name`; a Dart generator lowers its first letter |
+| a closed generic, where a document or a report needs one name for it | `Name_Arg_Arg` (OT-CAT-096) |
 
 `Pascal(s)` splits `s` at each `-`, uppercases the first letter of each part and joins the parts. A generator
 changes the first letter of a name and no other letter, with one exception: a wire name that is a keyword of C#
@@ -852,6 +920,42 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   class mean the parameter (`final String label` then binds to it). A type parameter MUST NOT be one of the names of
   the list of OT-CAT-091 or `Function` (`reserved-type-parameter-name`, at the parameter). The pattern of a parameter
   name (OT-CAT-010) has a capital letter first, so the lower-case names of OT-CAT-093 never meet it.
+- **OT-CAT-095 (names a generator adds).** A generator adds parameters to the method of an operation and members to
+  the client of a service or a hub, and a name that the catalog chooses MUST NOT be one of them. The names, with
+  their source (the code that the generators of this specification's language repositories write for every
+  catalog), are:
+
+  | Added name | Where it is added | A catalog name that clashes |
+  | --- | --- | --- |
+  | `request` | the parameter that holds the body of an operation that has a `request`, after the path parameters, in every call shape | a path parameter `request` |
+  | `cancellationToken` | the last parameter of every C# client method and every C# stub method | a path parameter `cancellationToken` |
+  | `call` | the parameter that holds the open call of a C# stub method | a path parameter `call` |
+  | `session` | the field that holds the session in a Dart client of a service or a hub, which every generated method calls | an operation named `Session`, and a path parameter `session`, which would hide the field |
+  | `OpenClientChannel` | the method that opens the client channel in the client of a hub that has a `push` operation | an operation of that hub named `OpenClientChannel` |
+
+  A path parameter that is `request`, `cancellationToken`, `call` or `session` is refused at its `name`
+  (`reserved-parameter-name`), for every operation whether or not it has a request or lists the session transports:
+  the check reads the names and no transport. An operation that clashes with a member of the table is refused at its
+  `name` (`generated-name-collision`); the push itself is never a method of the client, so it is not refused for its
+  own name. The locals of a generated method body are not on the list: a catalog name that a generator cannot write
+  without hiding a local of its own is that generator's diagnostic (a diagnostic outside this specification) and never a
+  catalog finding, the same as the names of a runtime package that one generator imports (OT-CAT-091, point P47). A
+  language that adds a parameter or a member adds it to this table in a minor format version. The generated
+  client has no base class; a base-class member that a generator adds is a row of this table (point P118).
+
+- **OT-CAT-096 (the name of a closed generic).** A closed generic has no entry (section 4.4), and a document that
+  holds one entry per closed generic (the components of an OpenAPI document, the types of a merged document, a
+  report of a tool) needs one name for it, the same for every emitter, so that a merge of the output of two of them
+  joins the same type (OT-CAT-090). The name is the name of the template, then, for each argument in order, `_` and
+  the name of the argument. The name of an argument is: a kind as the catalog spells it (`int32`, `uuid`, `datetime`: a
+  type name begins with a capital letter, so a kind never has the name of a type, and `Date` and `date` are two
+  names), the name of a declared type, its own name for a closed generic, and `Nullable_` followed by the name of what a
+  `nullable` wraps. So `Page<int32>` is `Page_int32`, `Pair<string,uuid>` is `Pair_string_uuid`,
+  `Outer<Page<Item>>` is `Outer_Page_Item` and `Page<nullable<int32>>` is `Page_Nullable_int32`. A list and a map are never an argument (OT-CAT-054), so they have no name here. The `_`
+  is in no type name (OT-CAT-010), so a derived name is never the name of a declared type, and the arity of a
+  template fixes how a name reads back, so two closed generics never have one name. The language of a generator keeps
+  its own spelling for a generic class, which has no name in this sense; this rule is for the names in a document. The cases of `conformance/catalog/derived-names.json` are the
+  vectors (point P120).
 
 ## 11. Versions
 
@@ -859,14 +963,23 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
 (design lock D14), and an OpenAPI emitter writes it as `info.version`. The format field is separate
 (OT-CAT-002): a minor API version never changes it, and no reader refuses an API version for being new.
 
-- **OT-CAT-100.** Within a major of `info.version`, the members of an existing object type (their positions, names, types and
-  nullability), the members of an existing enum or flags type, and the cases of an existing union MUST NOT
-  change (OT-WIRE-528). A minor version MAY add types, services, hubs, operations and closed uses
-  (`closedUses`, OT-CAT-004), and MAY change
-  `description`, `summary` and `obsolete`; it MUST NOT change the signature of an existing operation
-  (`shape`, `method`, `pattern`, `transports`, `parameters`, `request`, `response`, `problems`, `security`), nor remove
-  anything. Adding a member to an object, a case to a union or a value to an enum is a new major, because an
-  older reader would refuse the new value (`protocol.md` 4.12, design lock D19).
+- **OT-CAT-100.** Within a major of `info.version` everything a catalog says is frozen, except the texts for people
+  (`description`, `summary` and `obsolete` of any element, and `info.title`) and what a minor adds. A minor version
+  MAY add types, services, hubs of an existing service, operations of an existing service or hub, and closed uses
+  (`closedUses`, OT-CAT-004). It MUST NOT remove anything, and for every element that the last released catalog of the
+  major has, every other key and value is the same: of an object type its `abstract`, `parent`, `parameters` and its
+  members (their positions, names, types, `order` and `clientDefault`, OT-WIRE-528); of an enum or flags type its
+  `underlying`, `flags` and members; of a union its cases and their types; of a service its `id`, `pattern`, `mount` and
+  `security`; of a hub its `id`, `pattern`, `security` and `record`; of an operation its `name`, `shape`, `method`,
+  `pattern`, `transports`, `parameters`, `request`, `response`, `problems` and `security`. Adding a member to an object, a
+  case to a union or a value to an enum is a new major, because an older reader would refuse the new value
+  (`protocol.md` 4.12, design lock D19). `closedUses` is not compared: what it names is reached again by what
+  stays. The drift guard reports `removed-type`, `removed-service`, `removed-hub` and `removed-operation` at the
+  pointer of the element in the last released catalog, and `changed-type`, `changed-service`, `changed-hub` and
+  `changed-operation` at the pointer of the element in the new catalog (a service or a hub is changed when a key
+  other than its operations, or its hubs, is, and each operation is judged on its own); it finds nothing between two
+  majors, and for a catalog that is no JSON object it reports `schema` at `/previous` or `/current`, and for a number that breaks OT-CAT-001 `schema` at its pointer under them; it then compares nothing. The cases of
+  `conformance/catalog/pairs.json` hold the pairs that pass and the ones that fail (point P123).
 - A change of the catalog that is not allowed in a minor changes the major. The drift guard compares a
   catalog with the last released one and fails a build that breaks this rule within a major
   (`CatalogBreakingDiff` of the serialization design; it is the producer's tool, not part of this
@@ -893,6 +1006,7 @@ file assigns them.
 `invalid-record-operation`, `union-subtype-not-case`, `case-of-two-unions`, `push-outside-hub`,
 `reserved-member-name`, `member-named-as-its-type`, `member-named-as-type-parameter`, `reserved-word`,
 `case-id-not-type-name`, `invalid-text`, `type-nesting-too-deep`, `reserved-type-parameter-name`,
+`reserved-parameter-name`, `nullable-operation-type`, `parent-chain-too-deep`, `problems-order`, `roles-order`,
 `invalid-closed-use`, `duplicate-closed-use`, `closed-use-order`, `redundant-closed-use`,
 `generic-argument-is-collection`, `nullable-type-parameter`, `client-default-ineligible`,
 `client-default-not-constant`, `client-default-missing`, `client-default-kind`, `client-default-range`,
@@ -902,6 +1016,19 @@ file assigns them.
 The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
 `invalid-position` and `invalid-map-key` are the generator diagnostics of
 `vectors/generator-diagnostics.json`; a catalog reader and a generator report one fault under one code.
+
+- **OT-CAT-013 (findings).** A reader judges a catalog in layers and reports the findings of the first layer that has
+  any, and no finding of a later layer: the document layer first (text that is not JSON, a repeated key, a number
+  that is not canonical, a text that is refused, a shape that the schema refuses: section 1); then the format
+  (`unsupported-format` at `/format`, OT-CAT-002: the rules of the other sections are written against the format
+  this specification reads, so none is judged for another); then every other rule of this specification, all of them, so that
+  one fix does not show the next fault. A finding is a code of this section and the JSON pointer
+  of the element at fault. The findings of one catalog are reported in ascending order of the pointer, compared
+  as text by UTF-16 code unit (so `/types/10` comes before `/types/9`), and for one pointer in ascending order of the
+  code, compared the same way; the message is no part of the order or of the finding. A reader whose findings
+  come in another order, or that reports a finding of a later layer, does not conform (`refusals.json` is read in this
+  order; `unsupported-format.rule-faults-are-not-judged`, `findings-order.pointer-text-not-index` and
+  `client-default-ineligible-and-on-read.list-member-of-a-response-type`, two codes at one pointer, pin it; point P124).
 
 ## 13. Worked catalogs
 

@@ -25,7 +25,7 @@ public static class MergedDocumentRules
         var document = ParseObject(text, DocumentGateMode.Strict, out var fault);
         if (document is null)
         {
-            return [NotAnObject("the document", fault, "OT-OAS-001")];
+            return [NotAnObject(string.Empty, "the document", fault, "OT-OAS-001")];
         }
 
         CheckDuplicateDtoShapes(document, findings);
@@ -56,6 +56,7 @@ public static class MergedDocumentRules
             {
                 findings.Add(
                     NotAnObject(
+                        "/" + i.ToString(CultureInfo.InvariantCulture),
                         $"fragment {i.ToString(CultureInfo.InvariantCulture)}",
                         fault,
                         "OT-CAT-090"
@@ -64,6 +65,12 @@ public static class MergedDocumentRules
                 continue;
             }
 
+            findings.AddRange(
+                NumberFaults(fragments[i], "/" + i.ToString(CultureInfo.InvariantCulture))
+            );
+            findings.AddRange(
+                PatternFaults(fragment, "/" + i.ToString(CultureInfo.InvariantCulture))
+            );
             parsed.Add(fragment);
         }
 
@@ -81,14 +88,14 @@ public static class MergedDocumentRules
                 findings.Add(
                     new Finding(
                         "merge-format",
-                        "/format",
+                        $"/{i.ToString(CultureInfo.InvariantCulture)}/format",
                         $"fragment {i.ToString(CultureInfo.InvariantCulture)} has format '{other}' and fragment 0 has '{format}' (OT-CAT-090)"
                     )
                 );
             }
         }
 
-        var types = new Dictionary<string, (int Index, string Json)>(StringComparer.Ordinal);
+        var types = new Dictionary<string, (int Index, JsonObject Entry)>(StringComparer.Ordinal);
         for (var i = 0; i < parsed.Count; i++)
         {
             if (parsed[i]["types"] is not JsonArray array)
@@ -96,38 +103,36 @@ public static class MergedDocumentRules
                 continue;
             }
 
-            foreach (var entry in array)
+            for (var k = 0; k < array.Count; k++)
             {
-                if (entry is not JsonObject type)
+                if (array[k] is not JsonObject type || StringOf(type["name"]) is not { } name)
                 {
                     continue;
                 }
 
-                var name = StringOf(type["name"]);
-                if (name is null)
-                {
-                    continue;
-                }
-
-                var json = type.ToJsonString();
-                if (types.TryGetValue(name, out var previous) && previous.Json != json)
+                if (
+                    types.TryGetValue(name, out var previous)
+                    && !JsonNode.DeepEquals(previous.Entry, type)
+                )
                 {
                     findings.Add(
                         new Finding(
                             "merge-type-conflict",
-                            "/types",
+                            $"/{i.ToString(CultureInfo.InvariantCulture)}/types/{k.ToString(CultureInfo.InvariantCulture)}",
                             $"type '{name}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
                         )
                     );
                 }
                 else
                 {
-                    types.TryAdd(name, (i, json));
+                    types.TryAdd(name, (i, type));
                 }
             }
         }
 
-        var services = new Dictionary<string, (int Index, string Json)>(StringComparer.Ordinal);
+        var services = new Dictionary<string, (int Index, JsonObject Entry)>(
+            StringComparer.Ordinal
+        );
         var paths = new Dictionary<string, (int Index, string Service)>(StringComparer.Ordinal);
         for (var i = 0; i < parsed.Count; i++)
         {
@@ -136,50 +141,49 @@ public static class MergedDocumentRules
                 continue;
             }
 
-            foreach (var entry in array)
+            for (var k = 0; k < array.Count; k++)
             {
-                if (entry is not JsonObject service)
+                if (array[k] is not JsonObject service || StringOf(service["id"]) is not { } id)
                 {
                     continue;
                 }
 
-                var id = StringOf(service["id"]);
-                if (id is null)
-                {
-                    continue;
-                }
-
-                var json = service.ToJsonString();
-                if (services.TryGetValue(id, out var previous) && previous.Json != json)
+                var pointer =
+                    $"/{i.ToString(CultureInfo.InvariantCulture)}/services/{k.ToString(CultureInfo.InvariantCulture)}";
+                if (
+                    services.TryGetValue(id, out var previous)
+                    && !JsonNode.DeepEquals(previous.Entry, service)
+                )
                 {
                     findings.Add(
                         new Finding(
                             "merge-service-conflict",
-                            "/services",
+                            pointer,
                             $"service '{id}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
                         )
                     );
                 }
                 else
                 {
-                    services.TryAdd(id, (i, json));
+                    services.TryAdd(id, (i, service));
                 }
 
                 foreach (var composed in ComposedPaths(service))
                 {
-                    if (paths.TryGetValue(composed, out var owner) && owner.Service != id)
+                    var key = RouteKey.Fold(composed);
+                    if (paths.TryGetValue(key, out var owner) && owner.Service != id)
                     {
                         findings.Add(
                             new Finding(
                                 "merge-path-conflict",
-                                "/services",
+                                pointer,
                                 $"composed path '{composed}' of service '{id}' in fragment {i.ToString(CultureInfo.InvariantCulture)} is already used by '{owner.Service}' (OT-CAT-090)"
                             )
                         );
                     }
                     else
                     {
-                        paths.TryAdd(composed, (i, id));
+                        paths.TryAdd(key, (i, id));
                     }
                 }
             }
@@ -200,16 +204,24 @@ public static class MergedDocumentRules
         var older = ParseObject(previous, CATALOG_FRAGMENT, out var previousFault);
         if (older is null)
         {
-            findings.Add(NotAnObject("previous", previousFault, "OT-CAT-100"));
+            findings.Add(NotAnObject("/previous", "previous", previousFault, "OT-CAT-100"));
+        }
+        else
+        {
+            findings.AddRange(NumberFaults(previous, "/previous"));
         }
 
         var newer = ParseObject(current, CATALOG_FRAGMENT, out var currentFault);
         if (newer is null)
         {
-            findings.Add(NotAnObject("current", currentFault, "OT-CAT-100"));
+            findings.Add(NotAnObject("/current", "current", currentFault, "OT-CAT-100"));
+        }
+        else
+        {
+            findings.AddRange(NumberFaults(current, "/current"));
         }
 
-        if (older is null || newer is null)
+        if (older is null || newer is null || findings.Count > 0)
         {
             return Sorted(findings);
         }
@@ -449,8 +461,101 @@ public static class MergedDocumentRules
         return node as JsonObject;
     }
 
-    private static Finding NotAnObject(string subject, string fault, string rule) =>
-        new("schema", string.Empty, $"{subject} is not a JSON object: {fault} ({rule})");
+    private static Finding NotAnObject(string path, string subject, string fault, string rule) =>
+        new("schema", path, $"{subject} is not a JSON object: {fault} ({rule})");
+
+    /// <summary>
+    /// OT-CAT-071: the <c>pattern</c> of a service, a hub and an operation of a fragment has at most
+    /// <see cref="CatalogSchema.MAX_PATTERN_LENGTH"/> characters, so that the merge never composes a longer one.
+    /// </summary>
+    private static List<Finding> PatternFaults(JsonObject fragment, string prefix)
+    {
+        var found = new List<Finding>();
+
+        void Check(JsonObject owner, string path)
+        {
+            // the schema counts characters (code points), so a text of at most that many code units is never over
+            if (
+                StringOf(owner["pattern"]) is { Length: > CatalogSchema.MAX_PATTERN_LENGTH } pattern
+                && pattern.EnumerateRunes().Count() is var characters
+                && characters > CatalogSchema.MAX_PATTERN_LENGTH
+            )
+            {
+                found.Add(
+                    new Finding(
+                        "schema",
+                        path + "/pattern",
+                        $"the pattern has {characters.ToString(CultureInfo.InvariantCulture)} characters and the most is {CatalogSchema.MAX_PATTERN_LENGTH.ToString(CultureInfo.InvariantCulture)} (OT-CAT-071)"
+                    )
+                );
+            }
+        }
+
+        void Operations(JsonNode? operations, string path)
+        {
+            if (operations is not JsonArray array)
+            {
+                return;
+            }
+
+            for (var j = 0; j < array.Count; j++)
+            {
+                if (array[j] is JsonObject operation)
+                {
+                    Check(operation, $"{path}/{j.ToString(CultureInfo.InvariantCulture)}");
+                }
+            }
+        }
+
+        if (fragment["services"] is not JsonArray services)
+        {
+            return found;
+        }
+
+        for (var k = 0; k < services.Count; k++)
+        {
+            if (services[k] is not JsonObject service)
+            {
+                continue;
+            }
+
+            var servicePath = $"{prefix}/services/{k.ToString(CultureInfo.InvariantCulture)}";
+            Check(service, servicePath);
+            Operations(service["operations"], servicePath + "/operations");
+            if (service["hubs"] is not JsonArray hubs)
+            {
+                continue;
+            }
+
+            for (var h = 0; h < hubs.Count; h++)
+            {
+                if (hubs[h] is JsonObject hub)
+                {
+                    var hubPath = $"{servicePath}/hubs/{h.ToString(CultureInfo.InvariantCulture)}";
+                    Check(hub, hubPath);
+                    Operations(hub["operations"], hubPath + "/operations");
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>OT-CAT-001: the numbers of a catalog are integers in canonical text of at most 40 characters, in a fragment too.</summary>
+    private static List<Finding> NumberFaults(string text, string prefix)
+    {
+        var found = new List<Finding>();
+        using var document = JsonDocument.Parse(
+            text,
+            new JsonDocumentOptions
+            {
+                AllowDuplicateProperties = false,
+                MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
+            }
+        );
+        CatalogChecker.CheckNumbers(document.RootElement, prefix, found);
+        return found;
+    }
 
     private static IReadOnlyList<Finding> Sorted(List<Finding> findings) =>
         [
@@ -518,135 +623,149 @@ public static class MergedDocumentRules
         JsonObject older,
         JsonObject newer,
         List<Finding> findings
-    )
-    {
-        var oldTypes = IndexTypes(older);
-        var newTypes = IndexTypes(newer);
-        foreach (var (name, oldEntry) in oldTypes)
-        {
-            if (!newTypes.TryGetValue(name, out var newEntry))
-            {
-                findings.Add(
-                    new Finding(
-                        "removed-type",
-                        "/types",
-                        $"type '{name}' was removed within a major (OT-CAT-100)"
-                    )
-                );
-                continue;
-            }
-
-            if (ContractOf(oldEntry) != ContractOf(newEntry))
-            {
-                findings.Add(
-                    new Finding(
-                        "changed-type",
-                        "/types",
-                        $"type '{name}' changed members, values or cases within a major (OT-CAT-100)"
-                    )
-                );
-            }
-        }
-    }
+    ) =>
+        Compare(
+            "type",
+            "name",
+            "/types",
+            older["types"] as JsonArray,
+            newer["types"] as JsonArray,
+            findings,
+            [],
+            null
+        );
 
     private static void CheckServicesNotRemovedOrChanged(
         JsonObject older,
         JsonObject newer,
         List<Finding> findings
+    ) =>
+        Compare(
+            "service",
+            "id",
+            "/services",
+            older["services"] as JsonArray,
+            newer["services"] as JsonArray,
+            findings,
+            ["operations", "hubs"],
+            (before, after, oldPointer, newPointer) =>
+            {
+                Compare(
+                    "operation",
+                    "name",
+                    oldPointer + "/operations",
+                    before["operations"] as JsonArray,
+                    after["operations"] as JsonArray,
+                    findings,
+                    [],
+                    null,
+                    newPointer + "/operations"
+                );
+                Compare(
+                    "hub",
+                    "id",
+                    oldPointer + "/hubs",
+                    before["hubs"] as JsonArray,
+                    after["hubs"] as JsonArray,
+                    findings,
+                    ["operations"],
+                    (oldHub, newHub, oldHubPointer, newHubPointer) =>
+                        Compare(
+                            "operation",
+                            "name",
+                            oldHubPointer + "/operations",
+                            oldHub["operations"] as JsonArray,
+                            newHub["operations"] as JsonArray,
+                            findings,
+                            [],
+                            null,
+                            newHubPointer + "/operations"
+                        ),
+                    newPointer + "/hubs"
+                );
+            }
+        );
+
+    /// <summary>
+    /// OT-CAT-100: the elements of <paramref name="before"/> (found by <paramref name="key"/>) are all in
+    /// <paramref name="after"/> (removed: the pointer of the old element) and each has the same content but for the texts
+    /// and the collections that are compared one level down (changed: the pointer of the new element); what only
+    /// <paramref name="after"/> has is an addition and is never a finding.
+    /// </summary>
+    private static void Compare(
+        string kind,
+        string key,
+        string oldPointer,
+        JsonArray? before,
+        JsonArray? after,
+        List<Finding> findings,
+        string[] collections,
+        Action<JsonObject, JsonObject, string, string>? descend,
+        string? newPointer = null
     )
     {
-        var oldServices = IndexBy(older["services"] as JsonArray, "id");
-        var newServices = IndexBy(newer["services"] as JsonArray, "id");
-        foreach (var (id, oldService) in oldServices)
+        newPointer ??= oldPointer;
+        var index = new Dictionary<string, (int Index, JsonObject Entry)>(StringComparer.Ordinal);
+        for (var k = 0; after is not null && k < after.Count; k++)
         {
-            if (!newServices.TryGetValue(id, out var newService))
+            if (after[k] is JsonObject entry && StringOf(entry[key]) is { } name)
+            {
+                index.TryAdd(name, (k, entry));
+            }
+        }
+
+        for (var k = 0; before is not null && k < before.Count; k++)
+        {
+            if (before[k] is not JsonObject oldEntry || StringOf(oldEntry[key]) is not { } name)
+            {
+                continue;
+            }
+
+            var oldElement = $"{oldPointer}/{k.ToString(CultureInfo.InvariantCulture)}";
+            if (!index.TryGetValue(name, out var current))
             {
                 findings.Add(
                     new Finding(
-                        "removed-service",
-                        "/services",
-                        $"service '{id}' was removed within a major (OT-CAT-100)"
+                        $"removed-{kind}",
+                        oldElement,
+                        $"{kind} '{name}' was removed within a major (OT-CAT-100)"
                     )
                 );
                 continue;
             }
 
-            if (SignatureOf(oldService) != SignatureOf(newService))
+            var newElement = $"{newPointer}/{current.Index.ToString(CultureInfo.InvariantCulture)}";
+            if (
+                !JsonNode.DeepEquals(
+                    Frozen(oldEntry, collections),
+                    Frozen(current.Entry, collections)
+                )
+            )
             {
                 findings.Add(
                     new Finding(
-                        "changed-service",
-                        "/services",
-                        $"service '{id}' changed an operation signature within a major (OT-CAT-100)"
+                        $"changed-{kind}",
+                        newElement,
+                        $"{kind} '{name}' changed something that is frozen within a major (OT-CAT-100)"
                     )
                 );
             }
+
+            descend?.Invoke(oldEntry, current.Entry, oldElement, newElement);
         }
     }
 
-    private static Dictionary<string, JsonObject> IndexTypes(JsonObject catalog)
+    /// <summary>A copy of the element without the texts for people and without the collections compared one level down.</summary>
+    private static JsonObject Frozen(JsonObject element, string[] collections)
     {
-        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-        if (catalog["types"] is not JsonArray array)
+        var copy = element.DeepClone().AsObject();
+        foreach (var collection in collections)
         {
-            return map;
+            copy.Remove(collection);
         }
 
-        foreach (var entry in array)
-        {
-            if (entry is JsonObject obj && StringOf(obj["name"]) is { } name)
-            {
-                map.TryAdd(name, obj);
-            }
-        }
-
-        return map;
-    }
-
-    private static Dictionary<string, JsonObject> IndexBy(JsonArray? array, string key)
-    {
-        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-        if (array is null)
-        {
-            return map;
-        }
-
-        foreach (var entry in array)
-        {
-            if (entry is JsonObject obj && StringOf(obj[key]) is { } id)
-            {
-                map.TryAdd(id, obj);
-            }
-        }
-
-        return map;
-    }
-
-    private static string ContractOf(JsonObject type)
-    {
-        var copy = type.DeepClone().AsObject();
-        copy.Remove("description");
-        copy.Remove("obsolete");
-        if (copy["members"] is JsonArray members)
-        {
-            foreach (var member in members)
-            {
-                if (member is JsonObject m)
-                {
-                    m.Remove("description");
-                    m.Remove("obsolete");
-                }
-            }
-        }
-
-        return copy.ToJsonString();
-    }
-
-    private static string SignatureOf(JsonObject service)
-    {
-        var copy = service.DeepClone().AsObject();
         StripText(copy);
-        return copy.ToJsonString();
+        return copy;
     }
 
     private static void StripText(JsonObject obj)

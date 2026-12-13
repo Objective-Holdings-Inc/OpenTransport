@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/spec/free-text-joiners.schema.json",
+  "title": "Joiner contexts of free text",
+  "description": "The sets of code points that decide where U+200C and U+200D may occur in the free text of a catalog (OT-CAT-011).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec",
+    "unicode",
+    "source",
+    "virama",
+    "joinsToNext",
+    "joinsToPrevious",
+    "pictographic",
+    "emojiModifiers",
+    "emojiPresentationSelector"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-free-text-joiners/1" },
+    "unicode": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "source": { "type": "string", "minLength": 1 },
+    "virama": { "$ref": "#/$defs/ranges" },
+    "joinsToNext": { "$ref": "#/$defs/ranges" },
+    "joinsToPrevious": { "$ref": "#/$defs/ranges" },
+    "pictographic": { "$ref": "#/$defs/ranges" },
+    "emojiModifiers": { "$ref": "#/$defs/ranges" },
+    "emojiPresentationSelector": { "$ref": "#/$defs/codePoint" }
+  },
+  "$defs": {
+    "codePoint": { "type": "string", "pattern": "^[0-9A-F]{4,6}$" },
+    "range": { "type": "string", "pattern": "^[0-9A-F]{4,6}(\\.\\.[0-9A-F]{4,6})?$" },
+    "ranges": {
+      "description": "Inclusive ranges, ascending, with no overlap and no two that touch (checked by tools/CatalogCheck).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/range" }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/conformance/catalog/pairs.schema.json",
+  "title": "Catalog pair cases",
+  "description": "The format of pairs.json: sets of catalogs that a merge tool (OT-CAT-090) or a drift guard (OT-CAT-100) judges, each with the findings it must report.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-catalog-pairs/1" },
+    "cases": {
+      "description": "One case per merge or per comparison.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "path": {
+          "description": "The JSON pointer of the faulty element, in the catalog that holds it (a merge: its own fragment; a removal: the previous catalog; a change: the current catalog).",
+          "type": "string"
+        },
+        "message": { "type": "string" }
+      }
+    },
+    "case": {
+      "oneOf": [
+        {
+          "description": "A merge of the fragments, in this order.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "rules", "kind", "fragments", "expect"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "rules": { "$ref": "#/$defs/rules" },
+            "kind": { "const": "merge" },
+            "fragments": { "type": "array", "minItems": 1 },
+            "refusedByDesign": { "$ref": "#/$defs/refusedByDesign" },
+            "expect": { "$ref": "#/$defs/expect" }
+          }
+        },
+        {
+          "description": "The last released catalog of a major and a catalog that follows it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "rules", "kind", "previous", "current", "expect"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "rules": { "$ref": "#/$defs/rules" },
+            "kind": { "const": "drift" },
+            "previous": {},
+            "current": {},
+            "refusedByDesign": { "$ref": "#/$defs/refusedByDesign" },
+            "expect": { "$ref": "#/$defs/expect" }
+          }
+        }
+      ]
+    },
+    "refusedByDesign": {
+      "description": "The indexes of the catalogs of the case that the catalog rules refuse on purpose (a format that no reader reads, a number that is not canonical, a pattern that is too long, a value that is no object; for a drift, 0 is the previous and 1 the current catalog). Each of them must be refused with at least one finding and every other catalog must have none.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "id": {
+      "description": "A unique id: <what>.<variant>.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+    },
+    "rules": {
+      "description": "The OT-CAT rules the case proves.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^OT-CAT-[0-9]{3}$" }
+    },
+    "expect": {
+      "description": "The findings, in the order of the path, then the code; empty when the merge or the next catalog is accepted.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    }
+  }
+}

@@ -194,7 +194,7 @@
     {
       "id": "trailing-bytes-in-payload",
       "summary": "A MESSAGE payload holds exactly one value: a byte after it is 400 invalid-data (trailing-bytes).",
-      "rules": ["OT-SES-103", "OT-SES-341", "OT-WIRE-004"],
+      "rules": ["OT-SES-103", "OT-SES-341", "OT-SES-332", "OT-WIRE-004"],
       "transports": ["webtransport", "websocket"],
       "codecs": ["msgpack"],
       "subject": "server",
@@ -202,13 +202,14 @@
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
         { "actor": "client", "stream": 1, "frameHex": "1103910100" },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "trailing-bytes" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "trailing-bytes" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
       "id": "json-whitespace-in-payload",
       "summary": "A JSON payload with whitespace outside strings is 400 invalid-data (syntax), design lock D16.",
-      "rules": ["OT-SES-103", "OT-SES-341", "OT-WIRE-020"],
+      "rules": ["OT-SES-103", "OT-SES-341", "OT-SES-332", "OT-WIRE-020"],
       "transports": ["webtransport", "websocket"],
       "codecs": ["json"],
       "subject": "server",
@@ -216,7 +217,8 @@
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
         { "actor": "client", "stream": 1, "frameHex": "110b7b22636f756e74223a20317d" },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "syntax" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "syntax" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {

@@ -243,7 +243,7 @@ internal sealed class SchemaEngineTests
         var actual = CatalogFindings(Path.Combine(Root(), "conformance", "catalog"));
         var expected = await File.ReadAllTextAsync(Path.Combine(folder, "catalog-findings.txt"))
             .ConfigureAwait(false);
-        // OT_RECORD_CATALOG_FINDINGS=1 records the new list after a reviewed engine upgrade; nothing else writes it.
+        // OT_RECORD_CATALOG_FINDINGS=1 records the new list after a reviewed change of the engine or of a fixture, and nothing else writes it.
         if (Environment.GetEnvironmentVariable("OT_RECORD_CATALOG_FINDINGS") == "1")
         {
             await File.WriteAllTextAsync(Path.Combine(folder, "catalog-findings.txt"), actual)
@@ -300,20 +300,35 @@ internal sealed class SchemaEngineTests
         return blocks;
     }
 
+    private static ulong NameHash(string name)
+    {
+        var hash = 14695981039346656037UL;
+        foreach (var c in name)
+        {
+            hash = (hash ^ c) * 1099511628211UL;
+        }
+
+        return hash;
+    }
+
     // One line per document: its label, then the code and the pointer of each finding. The library's own
     // message is left out: its wording is not part of the contract, the codes and pointers are.
     private static string CatalogFindings(string fixtures)
     {
         var checker = new CatalogChecker();
         var documents = new List<(string Label, string Text)>();
-        var random = new SeededSource(CORPUS_SEED);
         var seeds = CorpusFixtures
             .Select(name => (name, File.ReadAllText(Path.Combine(fixtures, name))))
             .ToArray();
-        for (var i = 0; i < CORPUS_DOCUMENTS; i++)
+        // one stream of mutations per fixture, seeded by its name: a change of one fixture changes the mutations of
+        // that fixture only, so the recorded list stays reviewable
+        foreach (var (name, seed) in seeds)
         {
-            var (name, seed) = seeds[i % seeds.Length];
-            documents.Add(($"{name} mutation {i}", DocumentMutator.Mutate(seed, random).Text));
+            var random = new SeededSource(CORPUS_SEED ^ NameHash(name));
+            for (var i = 0; i < CORPUS_DOCUMENTS / seeds.Length; i++)
+            {
+                documents.Add(($"{name} mutation {i}", DocumentMutator.Mutate(seed, random).Text));
+            }
         }
 
         foreach (var (name, seed) in seeds)

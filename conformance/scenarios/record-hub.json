@@ -43,7 +43,7 @@
     {
       "id": "open-unknown-id",
       "summary": "Opening an id that does not exist (or that the principal may not read) is 404 record-not-found; a set id never creates.",
-      "rules": ["OT-SES-700", "OT-SES-706"],
+      "rules": ["OT-SES-700", "OT-SES-706", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -56,7 +56,7 @@
     {
       "id": "open-forbidden",
       "summary": "A principal without the record hub's role is 403 forbidden and sees no record.",
-      "rules": ["OT-SES-312", "OT-SES-700"],
+      "rules": ["OT-SES-312", "OT-SES-700", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -108,7 +108,7 @@
     {
       "id": "patch-validation",
       "summary": "A patch that fails validation ends the stream with 422 and a member path.",
-      "rules": ["OT-SES-703", "OT-SES-400"],
+      "rules": ["OT-SES-703", "OT-SES-400", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",

@@ -16,7 +16,13 @@ internal sealed record CatalogFiles(
     string RefusalsText,
     string RefusalsSchemaText,
     string DiagnosticsText,
-    string LegacyFixtureText
+    string LegacyFixtureText,
+    string PairsText,
+    string PairsSchemaText,
+    string JoinersText,
+    string JoinersSchemaText,
+    string DerivedNamesText,
+    string DerivedNamesSchemaText
 )
 {
     private const string FIXTURE_FOLDER = "conformance/catalog";
@@ -39,7 +45,13 @@ internal sealed record CatalogFiles(
             File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "refusals.json")),
             File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "refusals.schema.json")),
             File.ReadAllText(Path.Combine(root, "vectors", "generator-diagnostics.json")),
-            File.ReadAllText(Path.Combine(root, "vectors", "fixture.opentransport.json"))
+            File.ReadAllText(Path.Combine(root, "vectors", "fixture.opentransport.json")),
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "pairs.json")),
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "pairs.schema.json")),
+            File.ReadAllText(Path.Combine(root, "spec", "free-text-joiners.json")),
+            File.ReadAllText(Path.Combine(root, "spec", "free-text-joiners.schema.json")),
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "derived-names.json")),
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "derived-names.schema.json"))
         );
     }
 
@@ -67,14 +79,10 @@ internal static partial class RepositoryCheck
 {
     private const string SCHEMA = "spec/catalog.schema.json";
     private const string REFUSALS = "conformance/catalog/refusals.json";
+    private const string PAIRS = "conformance/catalog/pairs.json";
+    private const string JOINERS = "spec/free-text-joiners.json";
+    private const string DERIVED_NAMES = "conformance/catalog/derived-names.json";
     private const string OBJECTS_FIXTURE = "objects.catalog.json";
-
-    /// <summary>Rules that compare two catalogs: the merge tool and the drift guard check them, not this tool.</summary>
-    private static readonly HashSet<string> RulesOfTwoCatalogs = new(StringComparer.Ordinal)
-    {
-        "OT-CAT-090",
-        "OT-CAT-100",
-    };
 
     /// <summary>Runs every check; empty when the repository is consistent.</summary>
     public static IReadOnlyList<string> Run(CatalogFiles files)
@@ -97,7 +105,10 @@ internal static partial class RepositoryCheck
             problems.AddRange(checker.Check(text).Select(f => $"conformance/catalog/{name}: {f}"));
         }
 
-        CheckRefusals(checker, files, problems);
+        problems.AddRange(CheckJoiners(files));
+        var otherRules = CheckPairs(checker, files, problems);
+        otherRules.UnionWith(CheckDerivedNames(files, problems));
+        CheckRefusals(checker, files, problems, otherRules);
         CheckDiagnostics(checker, files.DiagnosticsText, problems);
         if (files.Catalogs.TryGetValue(OBJECTS_FIXTURE, out var objects))
         {
@@ -144,13 +155,14 @@ internal static partial class RepositoryCheck
     private static void CheckRefusals(
         CatalogChecker checker,
         CatalogFiles files,
-        List<string> problems
+        List<string> problems,
+        IReadOnlySet<string> otherRules
     )
     {
         var codes = SpecCodes(files.SpecText);
         var rules = SpecRules(files.SpecText);
         var coveredCodes = new HashSet<string>(StringComparer.Ordinal);
-        var coveredRules = new HashSet<string>(StringComparer.Ordinal);
+        var coveredRules = new HashSet<string>(otherRules, StringComparer.Ordinal);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(files.RefusalsText);
         if (
@@ -225,13 +237,219 @@ internal static partial class RepositoryCheck
         }
 
         foreach (
-            var rule in rules
-                .Where(r => !coveredRules.Contains(r) && !RulesOfTwoCatalogs.Contains(r))
-                .Order(StringComparer.Ordinal)
+            var rule in rules.Where(r => !coveredRules.Contains(r)).Order(StringComparer.Ordinal)
         )
         {
             problems.Add($"{REFUSALS}: no case covers {rule}");
         }
+    }
+
+    /// <summary>
+    /// The joiner sets of <c>spec/free-text-joiners.json</c> match their schema, and each set is a list of ranges in
+    /// ascending order that neither overlap nor touch, so the packed copy of the library reads one set one way.
+    /// </summary>
+    private static IEnumerable<string> CheckJoiners(CatalogFiles files)
+    {
+        if (
+            !CompiledSchema
+                .FromText(files.JoinersSchemaText)
+                .IsValid(files.JoinersText, DocumentGate.DEFAULT_MAX_DEPTH)
+        )
+        {
+            yield return $"{JOINERS}: does not match free-text-joiners.schema.json";
+            yield break;
+        }
+
+        using var document = JsonDocument.Parse(files.JoinersText);
+        foreach (
+            var name in new[]
+            {
+                "virama",
+                "joinsToNext",
+                "joinsToPrevious",
+                "pictographic",
+                "emojiModifiers",
+            }
+        )
+        {
+            var last = -1;
+            foreach (var item in document.RootElement.GetProperty(name).EnumerateArray())
+            {
+                var text = item.GetString()!;
+                var dots = text.IndexOf("..", StringComparison.Ordinal);
+                var first = Convert.ToInt32(dots < 0 ? text : text[..dots], 16);
+                var end = dots < 0 ? first : Convert.ToInt32(text[(dots + 2)..], 16);
+                if (first <= last + 1 || end < first || end > 0x10FFFF)
+                {
+                    yield return $"{JOINERS}: {name} has the range '{text}' out of order, touching the one before it, or past U+10FFFF";
+                }
+
+                last = end;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The cases of derived-names.json: every expression parses, has no collection argument and gets the name the case
+    /// states. Returns the rules the cases cover.
+    /// </summary>
+    private static HashSet<string> CheckDerivedNames(CatalogFiles files, List<string> problems)
+    {
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+        if (
+            !CompiledSchema
+                .FromText(files.DerivedNamesSchemaText)
+                .IsValid(files.DerivedNamesText, DocumentGate.DEFAULT_MAX_DEPTH)
+        )
+        {
+            problems.Add($"{DERIVED_NAMES}: does not match derived-names.schema.json");
+            return covered;
+        }
+
+        using var document = JsonDocument.Parse(files.DerivedNamesText);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in document.RootElement.GetProperty("cases"u8).EnumerateArray())
+        {
+            var id = item.GetProperty("id"u8).GetString()!;
+            if (!ids.Add(id))
+            {
+                problems.Add($"{DERIVED_NAMES}: the case id '{id}' appears twice");
+            }
+
+            foreach (var rule in item.GetProperty("rules"u8).EnumerateArray())
+            {
+                covered.Add(rule.GetString()!);
+            }
+
+            var expression = TypeExpressions.TryParse(
+                item.GetProperty("expression"u8).GetString()!,
+                out var fault
+            );
+            if (expression is null)
+            {
+                problems.Add($"{DERIVED_NAMES}: {id} does not parse: {fault}");
+                continue;
+            }
+
+            var expected = item.GetProperty("name"u8).GetString();
+            string actual;
+            try
+            {
+                actual = TypeExpressions.DerivedName(expression);
+            }
+            catch (ArgumentException e)
+            {
+                problems.Add($"{DERIVED_NAMES}: {id} has no derived name: {e.Message}");
+                continue;
+            }
+
+            if (actual != expected)
+            {
+                problems.Add(
+                    $"{DERIVED_NAMES}: {id} is '{actual}' and the case states '{expected}'"
+                );
+            }
+        }
+
+        return covered;
+    }
+
+    /// <summary>
+    /// The cases of pairs.json: every catalog of a pair conforms, and the merge or the drift guard reports exactly the
+    /// findings the case states. Returns the rules the cases cover.
+    /// </summary>
+    private static HashSet<string> CheckPairs(
+        CatalogChecker checker,
+        CatalogFiles files,
+        List<string> problems
+    )
+    {
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+        if (
+            !CompiledSchema
+                .FromText(files.PairsSchemaText)
+                .IsValid(files.PairsText, DocumentGate.DEFAULT_MAX_DEPTH)
+        )
+        {
+            problems.Add($"{PAIRS}: does not match pairs.schema.json");
+            return covered;
+        }
+
+        using var document = JsonDocument.Parse(files.PairsText);
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pair in document.RootElement.GetProperty("cases"u8).EnumerateArray())
+        {
+            var id = pair.GetProperty("id"u8).GetString()!;
+            if (!ids.Add(id))
+            {
+                problems.Add($"{PAIRS}: the case id '{id}' appears twice");
+            }
+
+            foreach (var rule in pair.GetProperty("rules"u8).EnumerateArray())
+            {
+                covered.Add(rule.GetString()!);
+            }
+
+            var merge = pair.GetProperty("kind"u8).GetString() == "merge";
+            var catalogs = merge
+                ? pair.GetProperty("fragments"u8)
+                    .EnumerateArray()
+                    .Select(c => c.GetRawText())
+                    .ToList()
+                : new List<string>
+                {
+                    pair.GetProperty("previous"u8).GetRawText(),
+                    pair.GetProperty("current"u8).GetRawText(),
+                };
+            var refused = pair.TryGetProperty("refusedByDesign"u8, out var listed)
+                ? listed.EnumerateArray().Select(e => e.GetInt32()).ToHashSet()
+                : [];
+            foreach (var index in refused.Where(n => n >= catalogs.Count))
+            {
+                problems.Add(
+                    $"{PAIRS}: {id} lists catalog {index} as refused and the case has {catalogs.Count} catalogs"
+                );
+            }
+
+            for (var i = 0; i < catalogs.Count; i++)
+            {
+                var own = checker.Check(catalogs[i]);
+                if (refused.Contains(i) && own.Count == 0)
+                {
+                    problems.Add(
+                        $"{PAIRS}: {id} lists catalog {i} as refused and no rule refuses it"
+                    );
+                }
+
+                if (!refused.Contains(i))
+                {
+                    problems.AddRange(
+                        own.Select(f => $"{PAIRS}: {id} catalog {i} is refused with {f}")
+                    );
+                }
+            }
+
+            var expected = pair.GetProperty("expect"u8)
+                .EnumerateArray()
+                .Select(e =>
+                    (
+                        Code: e.GetProperty("code"u8).GetString()!,
+                        Path: e.GetProperty("path"u8).GetString()!,
+                        Message: e.TryGetProperty("message"u8, out var m) ? m.GetString() : null
+                    )
+                )
+                .ToList();
+            var actual = merge
+                ? MergedDocumentRules.CheckCatalogMerge(catalogs)
+                : MergedDocumentRules.CheckCatalogDrift(catalogs[0], catalogs[1]);
+            problems.AddRange(
+                Compare(id, expected, actual)
+                    .Select(p => p.Replace(REFUSALS, PAIRS, StringComparison.Ordinal))
+            );
+        }
+
+        return covered;
     }
 
     private static IEnumerable<string> Compare(
@@ -264,6 +482,16 @@ internal static partial class RepositoryCheck
         foreach (var extra in remaining)
         {
             yield return $"{REFUSALS}: {id} is also refused with {extra}, which it does not expect";
+        }
+
+        if (
+            remaining.Count == 0
+            && !expected
+                .Select(e => (e.Code, e.Path))
+                .SequenceEqual(actual.Select(f => (f.Code, f.Path)))
+        )
+        {
+            yield return $"{REFUSALS}: {id} gives its findings in another order than the order of the pointer, then the code (OT-CAT-013)";
         }
     }
 

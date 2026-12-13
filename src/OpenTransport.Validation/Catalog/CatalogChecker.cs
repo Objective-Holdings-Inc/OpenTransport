@@ -132,7 +132,9 @@ public sealed partial class CatalogChecker
                     .. numbers
                         .Concat(texts)
                         .Concat(shape)
-                        .OrderBy(f => f.Path, StringComparer.Ordinal),
+                        .OrderBy(f => f.Path, StringComparer.Ordinal)
+                        .ThenBy(f => f.Code, StringComparer.Ordinal)
+                        .ThenBy(f => f.Message, StringComparer.Ordinal),
                 ];
             }
         }
@@ -198,19 +200,33 @@ public sealed partial class CatalogChecker
             && minor <= SUPPORTED_MINOR;
     }
 
+    /// <summary>The most characters of an integer token, sign included: <c>-170141183460469231731687303715884105728</c>, the minimum of an <c>int128</c>.</summary>
+    internal const int MAX_INTEGER_CHARACTERS = 40;
+
     /// <summary>A catalog holds integers only, written without a fraction, an exponent or a leading zero.</summary>
-    private static void CheckNumbers(JsonElement element, string path, List<Finding> findings)
+    internal static void CheckNumbers(JsonElement element, string path, List<Finding> findings)
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Number:
-                if (!CanonicalInteger().IsMatch(element.GetRawText()))
+                var raw = element.GetRawText();
+                if (raw.Length > MAX_INTEGER_CHARACTERS)
                 {
                     findings.Add(
                         new Finding(
                             "schema",
                             path,
-                            $"the number '{element.GetRawText()}' is not an integer in canonical text: a catalog holds no fraction, exponent or leading zero (OT-CAT-001)"
+                            $"the number '{CatalogSchema.Quoted(raw)}' has {raw.Length.ToString(CultureInfo.InvariantCulture)} characters and the most is {MAX_INTEGER_CHARACTERS.ToString(CultureInfo.InvariantCulture)}: the widest value a catalog holds is the minimum of an int128 (OT-CAT-001)"
+                        )
+                    );
+                }
+                else if (!CanonicalInteger().IsMatch(raw))
+                {
+                    findings.Add(
+                        new Finding(
+                            "schema",
+                            path,
+                            $"the number '{raw}' is not an integer in canonical text: a catalog holds no fraction, exponent or leading zero (OT-CAT-001)"
                         )
                     );
                 }

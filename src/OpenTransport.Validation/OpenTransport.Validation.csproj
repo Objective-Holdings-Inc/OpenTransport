@@ -33,6 +33,11 @@
       LogicalName="OpenTransport.Validation.Schemas.catalog.schema.json"
     />
     <EmbeddedResource
+      Include="..\..\spec\free-text-joiners.json"
+      Link="Schemas\free-text-joiners.json"
+      LogicalName="OpenTransport.Validation.Spec.free-text-joiners.json"
+    />
+    <EmbeddedResource
       Include="Schemas\openapi-3.2.schema.json"
       LogicalName="OpenTransport.Validation.Schemas.openapi-3.2.schema.json"
     />

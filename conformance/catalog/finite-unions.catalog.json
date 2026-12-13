@@ -1,0 +1,44 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Finite unions",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "A",
+      "entry": "object",
+      "parent": "U",
+      "members": []
+    },
+    {
+      "name": "B",
+      "entry": "object",
+      "parent": "U",
+      "members": [
+        {
+          "name": "back",
+          "type": "U",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "name": "U",
+      "entry": "union",
+      "cases": [
+        {
+          "id": "a",
+          "type": "A",
+          "tag": 0
+        },
+        {
+          "id": "b",
+          "type": "B",
+          "tag": 1
+        }
+      ]
+    }
+  ],
+  "services": []
+}

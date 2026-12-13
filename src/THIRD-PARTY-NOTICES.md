@@ -5,9 +5,18 @@ texts are in `licenses/` next to this file, verbatim from the source commit name
 
 | Artifact | Third-party software in it |
 | --- | --- |
-| `OpenTransport.Validation` package | `Schemas/openapi-3.2.schema.json`; depends on Corvus.Text.Json (NuGet dependency, not inside the package) |
-| `OpenTransport.Validation.Testing` package | in `tasks/`: Corvus.Text.Json, Corvus.Regex.Ecma262, NodaTime, Microsoft.Build.Framework, Microsoft.Build.Utilities.Core, Microsoft.NET.StringTools, System.Configuration.ConfigurationManager, System.Diagnostics.EventLog, System.Security.Cryptography.ProtectedData |
-| `tools/ValidatorWeb` published site | Corvus.Text.Json, Corvus.Regex.Ecma262, NodaTime, the .NET runtime and libraries |
+| `OpenTransport.Validation` package | `Schemas/openapi-3.2.schema.json`; `Spec/free-text-joiners.json` (data derived from the Unicode Character Database 17.0.0, below); depends on Corvus.Text.Json (NuGet dependency, not inside the package) |
+| `OpenTransport.Validation.Testing` package | in `tasks/`: `OpenTransport.Validation` with `free-text-joiners.json` (below), Corvus.Text.Json, Corvus.Regex.Ecma262, NodaTime, Microsoft.Build.Framework, Microsoft.Build.Utilities.Core, Microsoft.NET.StringTools, System.Configuration.ConfigurationManager, System.Diagnostics.EventLog, System.Security.Cryptography.ProtectedData |
+| `tools/ValidatorWeb` published site | `free-text-joiners.json` (below), Corvus.Text.Json, Corvus.Regex.Ecma262, NodaTime, the .NET runtime and libraries |
+
+## Unicode Character Database 17.0.0
+
+`spec/free-text-joiners.json`, packed as `OpenTransport.Validation.Spec.free-text-joiners.json`, lists code points of
+Unicode 17.0.0 (the virama signs: Canonical_Combining_Class 9 of `UnicodeData.txt`; the Joining_Type values of
+`extracted/DerivedJoiningType.txt`; the Extended_Pictographic values of `emoji/emoji-data.txt`). Copyright (c) 1991-2026
+Unicode, Inc. Unicode License V3 (SPDX `Unicode-3.0`): `licenses/Unicode-3.0.txt`, the text of
+<https://www.unicode.org/license.txt>, which also travels next to the file in the specification
+(`spec/LICENSE-Unicode-3.0.txt`).
 
 ## Corvus.Text.Json 5.8.14
 

@@ -1,0 +1,57 @@
+{
+  "format": "1.0",
+  "info": { "title": "Joiners in free text", "version": "1.0" },
+  "types": [
+    { "name": "Ack", "entry": "object", "members": [] },
+    {
+      "name": "Arabic",
+      "entry": "object",
+      "members": [],
+      "description": "Persian: \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 has a non-joiner between a letter that joins forward and a letter that joins back, and a Syriac word, beth with a non-joiner between two letters that join: \u0712\u200c\u0712."
+    },
+    {
+      "name": "Draft",
+      "entry": "object",
+      "members": [
+        {
+          "name": "label",
+          "type": "string",
+          "position": 0,
+          "clientDefault": "\u0915\u094d\u200d\u0937"
+        }
+      ],
+      "description": "A string clientDefault is free text under the same rule: a joiner after a virama is allowed in it."
+    },
+    {
+      "name": "Emoji",
+      "entry": "object",
+      "members": [],
+      "description": "Emoji sequences: \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 a family, \ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb with a skin tone modifier, \u2764\ufe0f\u200d\ud83d\udd25 with a variation selector, \u2764\ufe0f\ud83c\udffd\u200d\ud83d\udd25 with both, and a modifier before the variation selector: \ud83d\udc69\ud83c\udffd\ufe0f\u200d\ud83d\udcbb."
+    },
+    {
+      "name": "Indic",
+      "entry": "object",
+      "members": [],
+      "description": "Devanagari: \u0915\u094d\u200d\u0937 a half form with a joiner and \u0915\u094d\u200c\u0937 a stopped conjunct with a non-joiner, both directly after a virama, and a text that ends with a joiner after a virama: \u0915\u094d\u200d"
+    }
+  ],
+  "services": [
+    {
+      "id": "notes",
+      "operations": [
+        {
+          "name": "Create",
+          "pattern": "create",
+          "shape": "unary",
+          "method": "POST",
+          "transports": ["rest"],
+          "parameters": [],
+          "request": "Draft",
+          "response": "Ack",
+          "problems": []
+        }
+      ],
+      "hubs": []
+    }
+  ]
+}

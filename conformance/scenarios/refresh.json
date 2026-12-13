@@ -225,14 +225,14 @@
     {
       "id": "refresh-promotes-roles",
       "summary": "New roles apply to later calls: a hub refused before the refresh opens after it.",
-      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-612"],
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-612", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
         { "actor": "clock", "advanceMs": 60000 },
         { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-promoted" } },
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
@@ -245,7 +245,7 @@
     {
       "id": "refresh-demotes-ends-stream",
       "summary": "A renewed principal that lost the role of an open stream loses that stream (403); a stream it still may hold goes on.",
-      "rules": ["OT-SES-253", "OT-SES-312"],
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -259,6 +259,7 @@
         { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
         { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 3 } },
         { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 3 } } }
       ]
@@ -527,7 +528,7 @@
     {
       "id": "refresh-demote-unary-finishes",
       "summary": "A unary call in flight keeps the principal it started with: after a demoting refresh it still finishes; only streams that live on are re-judged.",
-      "rules": ["OT-SES-253"],
+      "rules": ["OT-SES-253", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -543,9 +544,8 @@
         { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "a": 1 } } },
         { "actor": "server", "stream": 1, "frame": { "type": "end" } },
         { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/echo", "parameters": {} } },
-        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "a": 2 } } },
-        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" }
       ]
     },
     {
@@ -593,7 +593,7 @@
     {
       "id": "refresh-demote-deadline-expires",
       "summary": "A demote whose handler ignores cancellation does not finish within rejudgeDeadline (five seconds when unset). The reset is absent after 4999 ms and present once the remaining 1 ms has elapsed, and no PROBLEM is written, because the handler has not returned: a PROBLEM written while that handler is still outstanding fails. The control loop then accepts another REFRESH. A later call whose handler returns when cancelled is followed by exactly one PROBLEM 403, and that PROBLEM is not written before the return. Both language runtimes.",
-      "rules": ["OT-SES-259", "OT-SES-501", "OT-SES-253"],
+      "rules": ["OT-SES-259", "OT-SES-501", "OT-SES-253", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -615,13 +615,14 @@
         { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
         { "actor": "app", "side": "server", "do": "expect-returned", "operation": "v1/boards/open/{id}" },
-        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" }
       ]
     },
     {
       "id": "refresh-hook-throw-closes",
       "summary": "A throw from onCredentialRefreshed after REFRESHED leaves the credential committed, the re-judge still writes 403, and the session then closes internal-error with the code name only. Both language runtimes.",
-      "rules": ["OT-SES-260", "OT-SES-253", "OT-SES-240"],
+      "rules": ["OT-SES-260", "OT-SES-253", "OT-SES-240", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -634,6 +635,7 @@
         { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
         { "actor": "server", "close": "internal-error" }
       ]
     },

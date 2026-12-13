@@ -200,7 +200,7 @@ payload = length bytes
   operation stream, `MESSAGE` on the control stream, `PUSH` on a stream that is not a client channel, `PROBLEM` or `PUSH`
   from the client, `AUTHENTICATE` or `REFRESH` from the server, `AUTHENTICATED` or `REFRESHED` from the client, a
   `REFRESH` before readiness, a `REFRESHED` or a control `PROBLEM` that answers no `REFRESH` (OT-SES-262), any frame
-  after the terminal frame of its direction, and `RESET` on WebTransport.
+  other than a `RESET` (OT-SES-920) after the terminal frame of its direction, and `RESET` on WebTransport.
 
 ### 3.3 Protocol objects
 
@@ -581,7 +581,7 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   truncated stream, never a complete one.
 - **OT-SES-332.** A side that has ended its own direction and will not read the other one any more sends `STOP_SENDING`
   with `cancel` on WebTransport (a `RESET` with `cancel` on the WebSocket); the other side then stops sending without a
-  terminal frame. A server MUST do so after a `PROBLEM` sent before the client's `END`.
+  terminal frame. A server MUST do so after a `PROBLEM` sent before the client's `END`, and a server that answers the `OPEN` of a stream as soon as it reads it (a refused client channel, OT-SES-312 and OT-SES-612) is in that case, whatever the client sends next; a server that read the client's `END` before it sent the `PROBLEM` has nothing left to stop.
 - **OT-SES-333.** A stream is over when both directions have ended (terminal frame and FIN) or when it was reset.
 - **OT-SES-334 (a handler that returns).** A handler of an operation never has to end its call. When it returns normally
   and the server direction of its call has no terminal frame and was not reset, the server ends that direction itself:
@@ -752,8 +752,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
   is ready: `OPEN` with the key `<hub path>/client` (where `<hub path>` is `join(service.pattern, hub.pattern)`) and no
   parameters, then `END`.
 - **OT-SES-611.** The server sends each server-to-client call as one `PUSH` whose `operation` is the key of a `push`
-  operation of that hub and whose `value` is of that operation's `response` type, in the order the hub sent them. The
-  `request` a catalog lists for a `push` is not carried (point P60). A client MUST refuse a `PUSH` whose `operation` is
+  operation of that hub and whose `value` is of that operation's `response` type, in the order the hub sent them. A `push` has no `request` and a client sends nothing per call (`catalog.md` OT-CAT-060, point P60). A client MUST refuse a `PUSH` whose `operation` is
   not a `push` operation of that hub by resetting the channel with `frame-error`.
 - **OT-SES-612.** A hub has at most one open client channel per session: an `OPEN` of it while one is open is 409
   `client-already-open`. Once a channel has fully ended (a terminal frame and FIN both ways, or a reset), the client MAY
@@ -961,8 +960,8 @@ the document is a JSON number and never a quoted text.
 
 - **OT-SES-910.** A direction ends with its terminal frame (there is no FIN). A stream whose two directions ended is over,
   and its id is never used again. A frame for an id that is over, or that was never opened, MUST close the session
-  (`protocol-violation`, `unknown-stream`), except the frames of 11.3. A frame that follows the terminal frame of its
-  own direction on a stream that is not over (a `MESSAGE` after the `END` of the same sender, the other direction still
+  (`protocol-violation`, `unknown-stream`), except a `RESET` for an id that is over (OT-SES-922). A frame other than a
+  `RESET` that follows the terminal frame of its own direction on a stream that is not over (a `MESSAGE` after the `END` of the same sender, the other direction still
   open) is `frame-order` (OT-SES-105) and the receiver resets the stream with `frame-error` (OT-SES-340, OT-SES-342),
   never `overloaded`, which is the code of a buffer cap.
 
@@ -973,6 +972,15 @@ the document is a JSON number and never a quoted text.
   id (with `cancel`) and send nothing more on it. A side that sent a `RESET` MUST discard the frames of that id that
   arrive until it reads the answer, or the peer's terminal frame of the direction it reset, and then forgets the id.
 - **OT-SES-921.** A `RESET` with a code the table does not hold is read as `internal-error` (OT-SES-500).
+- **OT-SES-922.** A `RESET` is answered at most once, and an answer is never answered: the `RESET` that a side reads
+  after it sent its own is the answer (two `RESET` that cross are the answer of each other), and no side sends a third.
+  A `RESET` for an id that this side holds no stream for, because the stream is over (OT-SES-910) or was already reset
+  and answered, is dropped: it is not answered, it changes no code that the stream recorded, it raises no reset a
+  second time, and the session goes on (this is the exception of OT-SES-910 for an id that is over, not a second
+  reading of `unknown-stream`). A `RESET` for an id that was never opened, an id greater than the last id that the client opened, closes the session on either side (`protocol-violation`, `unknown-stream`, OT-SES-901 and OT-SES-910):
+  a side tells the two apart with the one number it keeps for OT-SES-901, and no table of ids. A conforming peer can lose one race that sends it, a cancel that crosses the end
+  of the call, so a side that closed the session for it would let a caller end a session by cancelling, and a side that
+  answered it would have two sides answering each other's answers for ever (point P126).
 
 ### 11.4 Buffers
 
@@ -987,7 +995,8 @@ the document is a JSON number and never a quoted text.
   receiver has not judged those closes the session (`overloaded`). A stream in that queue does not yet count toward the
   operation cap of OT-SES-951: the protocol layer makes that check when it resolves the `OPEN`. Every frame a side holds,
   received or to send, is charged to the per-session byte budget at its payload length plus 64 bytes, the object that
-  holds it, from its first byte read (or its enqueue) until it is decoded and handed to the application, refused, or
+  holds it, from its first byte read (or its enqueue) until it is decoded and handed to the application, refused, dropped
+  (OT-SES-922), or
   fully written, so that a peer that sends many frames of one byte is bounded in objects as well as in payload bytes. What
   a server keeps for its application is charged for each value it holds, on every transport (OT-SES-353). A side MAY hold back its own producers
   instead of queuing what they write. The term "session cap" is the number of sessions (`maxSessions`, OT-SES-005) and

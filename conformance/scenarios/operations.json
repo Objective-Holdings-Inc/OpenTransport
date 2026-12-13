@@ -158,59 +158,59 @@
     {
       "id": "unknown-operation",
       "summary": "A key that names no operation of the service is 404 unknown-operation.",
-      "rules": ["OT-SES-310", "OT-SES-400"],
+      "rules": ["OT-SES-310", "OT-SES-400", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/nothing", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
       "id": "rest-only-operation",
       "summary": "An operation that lists only rest is not on the session: 404 unknown-operation.",
-      "rules": ["OT-SES-003", "OT-SES-310"],
+      "rules": ["OT-SES-003", "OT-SES-310", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/ping", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
       "id": "operation-key-is-exact",
       "summary": "The key compares byte for byte: another case, a leading slash or a value in place of the placeholder is 404.",
-      "rules": ["OT-SES-301", "OT-SES-310"],
+      "rules": ["OT-SES-301", "OT-SES-310", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/Items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
         { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "/v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
-        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
         { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" },
         { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "parameters": {} } },
-        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 3, "stopSending": "cancel" }
       ]
     },
     {
       "id": "open-push-operation",
       "summary": "A push is the server's: an OPEN that names one is 405 not-allowed.",
-      "rules": ["OT-SES-310"],
+      "rules": ["OT-SES-310", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/notify", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 405, "title": "not-allowed" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 405, "title": "not-allowed" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
@@ -245,15 +245,15 @@
     {
       "id": "bad-parameter",
       "summary": "A uuid parameter in uppercase is 400 invalid-data (non-canonical-text).",
-      "rules": ["OT-SES-311", "OT-WIRE-405"],
+      "rules": ["OT-SES-311", "OT-WIRE-405", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "codecs": ["json"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0B9E3F2A-4C1D-4E8F-9A7B-1C2D3E4F5A6B" } } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
@@ -336,16 +336,15 @@
     {
       "id": "forbidden",
       "summary": "A principal without a role of the service is 403 forbidden, before the request is read.",
-      "rules": ["OT-SES-312"],
+      "rules": ["OT-SES-312", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "principal": "outsider",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/echo", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "a": 1 } } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
         { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/echo" }
       ]
     },

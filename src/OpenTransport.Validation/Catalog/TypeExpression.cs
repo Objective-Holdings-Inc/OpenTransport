@@ -308,6 +308,29 @@ internal static class TypeExpressions
     };
 
     /// <summary>
+    /// OT-CAT-096: the name of an expression that an emitter or a merge writes where a closed generic needs one:
+    /// the name of a declared type, the name of the template followed by <c>_</c> and the name of each argument, a kind
+    /// as the catalog spells it (a type name begins with a capital letter, so it never equals a kind), and
+    /// <c>Nullable_</c> before the name of what a <c>nullable</c> wraps.
+    /// </summary>
+    /// <exception cref="ArgumentException">The expression is a <c>list</c> or a <c>map</c>, which is never an argument (OT-CAT-054).</exception>
+    public static string DerivedName(TypeExpr expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        return expression switch
+        {
+            KindExpr kind => kind.Kind,
+            NamedExpr named => named.Name
+                + string.Concat(named.Args.Select(argument => "_" + DerivedName(argument))),
+            NullableExpr nullable => "Nullable_" + DerivedName(nullable.Inner),
+            _ => throw new ArgumentException(
+                $"'{TypeInterner.Describe(expression)}' is a collection, which is never a closed-generic argument and has no derived name (OT-CAT-054)",
+                nameof(expression)
+            ),
+        };
+    }
+
+    /// <summary>
     /// The nesting of an expression (OT-CAT-053): each <c>list</c>, each <c>map</c> and each closed generic adds one
     /// level to the deepest of its arguments; <c>nullable</c>, a kind and a bare name add none. It never counts more
     /// levels than a value of the type needs, so a fault is a type that no value can fill to its innermost slot.

@@ -1,0 +1,53 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Integer limits",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "Ack",
+      "entry": "object",
+      "members": []
+    },
+    {
+      "name": "Wide",
+      "entry": "object",
+      "members": [
+        {
+          "name": "high",
+          "type": "uint128",
+          "position": 0,
+          "clientDefault": 340282366920938463463374607431768211455
+        },
+        {
+          "name": "low",
+          "type": "int128",
+          "position": 1,
+          "clientDefault": -170141183460469231731687303715884105728
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "numbers",
+      "hubs": [],
+      "operations": [
+        {
+          "name": "Create",
+          "pattern": "create",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [],
+          "request": "Wide",
+          "response": "Ack",
+          "problems": []
+        }
+      ]
+    }
+  ]
+}

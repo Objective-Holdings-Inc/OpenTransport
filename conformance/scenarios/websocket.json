@@ -142,6 +142,69 @@
       ]
     },
     {
+      "id": "ws-reset-after-its-answer-is-dropped",
+      "summary": "A RESET for a stream that was reset and answered is dropped: it is not answered, it changes nothing the stream recorded, and the session goes on (OT-SES-922).",
+      "rules": ["OT-SES-922", "OT-SES-920"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frameHex": "200100" },
+        { "actor": "server", "stream": 1, "frameHex": "200100" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frameHex": "200100" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "ws-reset-after-the-end-of-the-call-is-dropped",
+      "summary": "A RESET that crosses the end of a call (the stream is over on the server) is dropped, not answered and not a protocol violation: a cancel can lose that race (OT-SES-922, the exception of OT-SES-910).",
+      "rules": ["OT-SES-922", "OT-SES-910"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 1, "frameHex": "200100" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "ws-reset-for-an-id-never-opened-closes-the-server",
+      "summary": "A RESET for an id that the client never opened is not a dropped RESET of OT-SES-922: the server closes the session (unknown-stream).",
+      "rules": ["OT-SES-922", "OT-SES-901", "OT-SES-910"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frameHex": "200100" },
+        { "actor": "server", "close": "protocol-violation", "reason": "unknown-stream" }
+      ]
+    },
+    {
+      "id": "ws-reset-for-an-id-never-opened-closes-the-client",
+      "summary": "A RESET from the server for an id that the client never opened closes the session on the client side too (unknown-stream).",
+      "rules": ["OT-SES-922", "OT-SES-910"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "server", "stream": 5, "frameHex": "200100" },
+        { "actor": "client", "close": "protocol-violation", "reason": "unknown-stream" }
+      ]
+    },
+    {
       "id": "ws-close-code",
       "summary": "A session close on the WebSocket uses 4000 plus the code and the code's name as the reason (here 4002 version-mismatch).",
       "rules": ["OT-SES-941", "OT-SES-240"],

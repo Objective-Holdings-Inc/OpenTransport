@@ -416,7 +416,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 - **Alternatives.** One stream per push (no order across pushes, which ADR 0059 rejected); a call union per hub as one
   item type (the catalog has one operation per server-to-client call); a join message (no evidence; the hub is the
   session's).
-- **Catalog finding.** A `push` must carry a `request` (OT-CAT-060) that nothing on the wire uses (P60).
+- **Catalog finding.** A `push` carried a `request` (OT-CAT-060) that nothing on the wire uses (P60); a `push` has none now (P60, P121).
 - **If flipped.** To ADR 0059's open request: the catalog needs a type for it (P67).
 
 ### S14. Record hubs

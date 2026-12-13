@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/conformance/catalog/derived-names.schema.json",
+  "title": "Derived names of closed generics",
+  "description": "The format of derived-names.json: a type expression of a catalog and the name that every emitter and merge tool writes for it (OT-CAT-096).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-derived-names/1" },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rules", "expression", "name"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^OT-CAT-[0-9]{3}$" }
+          },
+          "expression": {
+            "description": "A type expression of section 5 whose arguments are no collection.",
+            "type": "string",
+            "maxLength": 4096
+          },
+          "name": { "description": "The derived name.", "type": "string", "pattern": "^[A-Za-z0-9_]+$" }
+        }
+      }
+    }
+  }
+}

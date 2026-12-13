@@ -659,9 +659,8 @@ Status: **assumed**.
 - **Escaping.** The rule keeps catalog text inside its comment; it does not make it XML. A C# generator XML-escapes `&`, `<` and `>`
   (and quotes in an attribute) in `///` documentation, a Dart generator writes the text as it is; `Tick` of the `rich` fixture
   is the test input (`generator-requirements.md`).
-- **If flipped.** Allow LF in the title and summary: generators must split or collapse them. Allow U+200C and U+200D (Persian
-  text and emoji sequences need them): they leave the Cf list and the generators must keep them out of any identifier, which
-  they never write text into. Other limits: only the two numbers of the rule and their refusal cases change. Allow CR: no, a
+- **If flipped.** Allow LF in the title and summary: generators must split or collapse them. U+200C and U+200D (Persian
+  text and emoji sequences need them) are allowed where a script needs them and refused elsewhere (P117). Other limits: only the two numbers of the rule and their refusal cases change. Allow CR: no, a
   generator would have to neutralise it everywhere, which is the bug the rule removes.
 
 ## P46. Nesting limit of a type expression (work package C1)
@@ -913,9 +912,9 @@ hot, modelled on the authentication refresh of SignalR in .NET 11).
 
 ## P60. A `push` operation carries a `request` and a `method` that nothing uses (work package P1; catalog change)
 
-Status: **assumed**; **catalog change needed**.
+Status: **adopted**, option (a), with P121 (design lock C24); the text below is the state before the change.
 
-- **State.** OT-CAT-060 requires a `request` of every streaming shape, `push` included, and the schema a `method` of every
+- **State.** OT-CAT-060 required a `request` of every streaming shape, `push` included, and the schema a `method` of every
   operation (the `rich` fixture's `Notify` has `request: Empty`, `method: GET`). On the wire a `push` is one `PUSH` frame
   with a value of its `response` type on the hub's client channel (OT-SES-611); the client sends nothing per call. The
   adopter's ADR 0059 does not build client replies ("the client answers by invoking a hub operation").
@@ -1595,3 +1594,91 @@ P15 and O1 to O5 were answered yes, as recommended, on 2026-12-01 (lock D19, cha
 - **O3, what `Order` means.** A sort key, not an index (OT-WIRE-524): `[Order = 5]` on the only member is position 0. If flipped to an index: holes appear in the array, and OT-WIRE-520, 521, 523 and 524 and the order vectors change.
 - **O4, partial record-hub updates.** They become their own patch type, not a partly filled record (the record-hub section of the protocol is still an outline). If flipped: the patch type is not written and a partial update would need an absent-member rule, which OT-WIRE-551 forbids.
 - **O5, REST JSON key order.** The change of JSON key order for REST bodies belongs to the single cut that moves every wire to its strict form, never to a piecemeal change. If flipped: a REST-only migration step is added and one body would have two forms for a while, which OT-WIRE-001 forbids.
+
+## P117 to P127. Lock 15: the joiners of free text, the names a generator adds, the shape rules and the comparisons (issues 10, 12 and 14)
+
+Status: **adopted** under the maintainer's rule that every open issue of this version is fixed (design lock C24); each is reversible as its own line says.
+
+- **P117, U+200C and U+200D in free text (issue 14, P45).** The first rule refused every format character, so Persian and
+  Indic text, and every emoji sequence with a joiner, could not be written in a `description`. Options: (a) keep refusing
+  (the first default: a person who needs them writes the text another way); (b) allow both anywhere (a generator then
+  writes an invisible character that can sit inside any word of a comment, with no use for it); (c) allow them only where
+  a script needs them, and refuse them anywhere else. Default: (c). The places are those of the Unicode standard, not an
+  invention: after a virama, a non-joiner between two letters of a cursive-script word that join (Arabic, Syriac, N'Ko, Mongolian and the others of `DerivedJoiningType.txt`; the contexts of RFC 5892 appendix A.1 and A.2, which the IDNA registry uses for the same two characters, without the transparent marks between the letters), a joiner inside an emoji sequence (UAX 29 rule GB11, with the emoji modifiers and the variation selector 16
+  that the sequences use). The sets are the Unicode 17.0 data in `spec/free-text-joiners.json`, with their source and
+  licence in the file. The refusals stay the same finding (`invalid-text`). Cost: a reader needs those tables, as it
+  needs the list of the format characters. If flipped to (a): the two characters return to the list of OT-CAT-011 and
+  the accepted file `joiners.catalog.json` goes; to (b): the contexts go and so do the cases `invalid-text.*joiner*`.
+  What this does not allow: a joiner or a non-joiner between Latin letters, at the start or the end of a text, twice in a
+  row, or between an emoji and a letter; a mark between the letter and a non-joiner in a cursive word (it is refused, and the first catalog that needs it adds the transparent marks of the RFC to the rule); a joiner at the end of a text is allowed only after a virama.
+- **P118, the names a generator adds (issue 10).** A path parameter named `request`, `cancellationToken`, `call` or `session` would be a second parameter of that name in a generated method (or would hide the `session` field that every Dart client method calls), and an operation named `Session`, or `OpenClientChannel` in a hub that has a push, clashes with a member of the generated client. (An operation `Read` plus the name of a push is no clash: the C# reader of a push takes a channel and so has another signature, and the Dart client has no such member.) Options: (a) list them in the catalog rules
+  (OT-CAT-095), with their source, and refuse a clash; (b) leave each generator to refuse (what each does now, with its own
+  list, so one catalog was valid for one generator and refused by another); (c) also list the locals of a method body.
+  Default: (a), without the locals: a local that a generator cannot keep apart from a catalog name is that generator's
+  diagnostic, as the names of a runtime package that only it imports are (P47), so `item`, `message` and `end` stay legal
+  path parameters. If flipped to (c): about thirty names more are refused in every catalog, for ever. The generated client
+  has no base class today; a base-class member is a row of the table when it exists.
+- **P119, a nullable request or response (issue 12, N5).** The text said a response is never null and the checker accepted
+  `nullable<string>`. Options: refuse a `nullable` as the whole `request` or `response` (`nullable-operation-type`), or say
+  what null means on each transport. Default: refuse: a null frame has no form on a stream (the end is `END`, no value)
+  and an empty REST body is no null. A nullable member, item or argument is allowed. If flipped: a rule per transport and
+  a form for an empty stream item.
+- **P120, the name of a closed generic (issue 12, N2).** A document with one entry per closed generic needs one name for it.
+  Two spellings existed: `Name_Arg_Arg` (the default of the OpenAPI emitter) and `NameOfArgAndArg` (its profile setting, and
+  the codec names of the C# generator). Default: `Name_Arg_Arg` (OT-CAT-096), the one a document shows, because `_` is in
+  no type name, so a derived name is never the name of a declared type and needs no escape; a kind is written as the catalog spells it (`uuid`, `int32`; a type name begins with a capital letter, so `Page<date>` and `Page<Date>` are two names), and `nullable<T>` is `Nullable_` plus the name of `T`. A class name that a generator keeps
+  for itself is outside the rule. If flipped to `Of`/`And`: `Pair<A,B>` is `PairOfAAndB`, with the same cases rewritten, and
+  `Of` and `And` become unusable inside a type name where they would be read as the separators.
+- **P121, `method` and the `request` of a `push` (issue 12, N3, and P60).** `method` was required on every operation
+  and meant nothing on a duplex, a push and a session-only operation of a hub, so `GET` and `POST` were two spellings of one
+  operation, and OT-CAT-100 called a change between them a break. Options: fix a value for such operations, or make `method`
+  exist exactly when `rest` is listed. Default: the second (`invalid-method` for both faults); a unary operation that lists
+  no `rest` has a `request` or has none. P60 option (a) is taken with it: a `push` has no `request`
+  (`request-not-allowed`), because the server sends the `response` and nothing is sent back. If flipped to a fixed value:
+  every writer of a catalog writes a value nobody reads.
+- **P122, sets in a stable order, and the identity of a hub (issue 12, N10 and N11).** `problems` and `roles` are sets, and
+  `transports` and `closedUses` are written in order, so two producers of one API wrote two catalogs: both are now ascending
+  (`problems-order`, `roles-order`; OT-CAT-063 and OT-CAT-122). Two hubs of a catalog must not have one root path, compared as
+  a route template and without regard to case (OT-CAT-070, `duplicate-path`), because the root is the identity of a hub (D1).
+  If flipped: the two orders go, and a diff of two catalogs of one API reports an order.
+- **P123, what a merge and a drift guard compare (issue 12, N4 and N9).** Identical content in OT-CAT-090 is equality as a
+  JSON value (object members in any order, array items in order, every text included). OT-CAT-100 is stated as what is
+  frozen: everything but the texts and `info.title`, with what a minor adds (types, services, hubs, operations); `closedUses`
+  is not compared. Options for a text that differs in a shared type: a conflict (default) or the first one wins (the merged
+  file then depends on the order of the fragments). The cases are `conformance/catalog/pairs.json`; the checks that were in
+  the library compared a whole service and refused the addition of an operation to a service, which the text of OT-CAT-100
+  always allowed.
+- **P124, the layers and the order of findings (issue 12, N8).** OT-CAT-013: the document layer, then the format, then every
+  rule, with the findings of the first layer that has any and no other, ascending by pointer (compared by UTF-16 code
+  unit) and then by code. Options: compare refusal cases as sets (what `refusals.json` did, so another implementation could
+  report any order). Default: one order, because a reader that lists and a reader that streams then give one report. If
+  flipped: `expect` is a set, and OT-CAT-013 loses its last sentence.
+- **P125, the length of an integer token and the depth of a parent chain (raised by the Dart reader review).** (1) A catalog
+  integer had no bound on its text, and a reader that parses it as a big integer spends time in proportion to the square of its
+  length (a token of 16 MB takes minutes). Options: no bound (a reader parses with a bound of its own), a bound in the
+  format. Default: at most 40 characters, sign included, a `schema` refusal at the document layer, so no later rule reads it.
+  40 is exact, not a round number: the widest legal value is the minimum of an `int128` (40 characters; the maximum of a
+  `uint128` has 39, an enum value or a position at most 20), so no legal catalog is refused. If flipped: every reader carries
+  its own bound and two readers disagree about a catalog with a 100-digit position. (2) A parent chain had no depth bound
+  (only a cycle was refused), and a generator writes the members of the whole chain into each leaf type. Nothing else bounds
+  it (the 64 levels of OT-CAT-053 are those of a type expression, and the closed-use budget of OT-CAT-022 counts uses, not
+  parents). Default: at most 64 ancestors (`parent-chain-too-deep`, reported once per chain at the first type over the limit), the limit of a value and of an expression. If flipped to
+  a larger or no limit: the size of generated code is the number of leaves times the length of the longest chain.
+- **P126, a `RESET` for an id that is already answered or over (OpenTransport.NET issue 139, WebSocket).** OT-SES-920 says what
+  a side does with the first `RESET` of an id and with the answer, and was silent about a further one. Options: (a) close the
+  session `protocol-violation` (`frame-order`, OT-SES-105): the proposal of that issue, with the argument that a conforming
+  peer never sends one; (b) answer it (two sides answer each other for ever); (c) drop it. Default: (c) (OT-SES-922). A
+  conforming peer can send one: a cancel that crosses the last frame of the call finds the stream over, and OT-SES-910 already
+  lets a `RESET` through for that case, so (a) would let a caller end a session of its own by cancelling a call at the wrong
+  moment, and a side cannot tell an id that was answered from one that completed without a table of every id it has ever used
+  (the text forgets them). The first code recorded for a stream is kept. If flipped to (a): the table must keep every id
+  that was reset, for ever, or the rule is a guess, and the cancel race ends sessions. A `RESET` for an id that was never opened (an id greater than the last one the client opened) closes the session on either side, `unknown-stream`: one number tells it from an id that is over. The four scenarios are `ws-reset-after-its-answer-is-dropped`, `ws-reset-after-the-end-of-the-call-is-dropped`, `ws-reset-for-an-id-never-opened-closes-the-server` and `ws-reset-for-an-id-never-opened-closes-the-client`.
+- **P127, the length of a path pattern (found by the security review of the tools that merge catalogs).** The merge composes
+  the `pattern` of a service with that of every operation of it, so a service pattern of a megabyte and many operations cost
+  the product of the two in time and memory. Options: no bound (each tool bounds itself and two tools disagree), a bound on
+  the composed path (a check after the join, which a tool cannot make before it has composed), a bound on each part in the
+  shape layer. Default: at most 8,192 characters for the `pattern` of a service, a hub and an operation, a `maxLength` of the
+  schema, so that the refusal is `schema` at the key (OT-CAT-071). 8,192 is the request line that servers and proxies read by
+  default, so no route needs a longer part, and the longest pattern of the other catalog fixtures has 49 characters. The product is then
+  bounded by 8,192 times the number of operations, and a tool that wants less bounds the document. If flipped to a lower
+  number (2,048 would still hold every route of a common server): only the three limit cases change.

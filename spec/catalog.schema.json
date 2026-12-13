@@ -289,9 +289,10 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "pattern": {
-          "description": "The path prefix of every operation of the service; absent means none.",
+          "description": "The path prefix of every operation of the service; absent means none (OT-CAT-071: at most 8,192 characters).",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 8192
         },
         "mount": {
           "description": "The relative path of the service's WebTransport session; the WebSocket fallback is the same path plus -ws. Not part of the path join.",
@@ -335,9 +336,10 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "pattern": {
-          "description": "The hub's path segment.",
+          "description": "The hub's path segment (OT-CAT-071: at most 8,192 characters).",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 8192
         },
         "security": { "$ref": "#/$defs/security" },
         "record": { "$ref": "#/$defs/record" },
@@ -371,19 +373,20 @@
       "description": "One call (OT-CAT-060 to 064).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "pattern", "shape", "method", "transports", "parameters", "response", "problems"],
+      "required": ["name", "pattern", "shape", "transports", "parameters", "response", "problems"],
       "properties": {
         "name": { "$ref": "#/$defs/operationName" },
         "pattern": {
-          "description": "The path segment of the operation: literals and {name} parameters joined by /; empty means exactly the parent path.",
-          "type": "string"
+          "description": "The path segment of the operation: literals and {name} parameters joined by /; empty means exactly the parent path (OT-CAT-071: at most 8,192 characters).",
+          "type": "string",
+          "maxLength": 8192
         },
         "shape": {
           "description": "The call shape (protocol section 5).",
           "enum": ["unary", "server-stream", "client-stream", "duplex", "push"]
         },
         "method": {
-          "description": "The HTTP method of the REST projection; the channel opener of a stream.",
+          "description": "The HTTP method of the REST projection, present exactly when the operation lists rest (OT-CAT-060); the channel opener of a stream.",
           "enum": ["GET", "DELETE", "POST", "PATCH"]
         },
         "transports": {

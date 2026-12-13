@@ -1,0 +1,463 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Parent chain",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "T00",
+      "entry": "object",
+      "members": [],
+      "abstract": true
+    },
+    {
+      "name": "T01",
+      "entry": "object",
+      "members": [],
+      "parent": "T00",
+      "abstract": true
+    },
+    {
+      "name": "T02",
+      "entry": "object",
+      "members": [],
+      "parent": "T01",
+      "abstract": true
+    },
+    {
+      "name": "T03",
+      "entry": "object",
+      "members": [],
+      "parent": "T02",
+      "abstract": true
+    },
+    {
+      "name": "T04",
+      "entry": "object",
+      "members": [],
+      "parent": "T03",
+      "abstract": true
+    },
+    {
+      "name": "T05",
+      "entry": "object",
+      "members": [],
+      "parent": "T04",
+      "abstract": true
+    },
+    {
+      "name": "T06",
+      "entry": "object",
+      "members": [],
+      "parent": "T05",
+      "abstract": true
+    },
+    {
+      "name": "T07",
+      "entry": "object",
+      "members": [],
+      "parent": "T06",
+      "abstract": true
+    },
+    {
+      "name": "T08",
+      "entry": "object",
+      "members": [],
+      "parent": "T07",
+      "abstract": true
+    },
+    {
+      "name": "T09",
+      "entry": "object",
+      "members": [],
+      "parent": "T08",
+      "abstract": true
+    },
+    {
+      "name": "T10",
+      "entry": "object",
+      "members": [],
+      "parent": "T09",
+      "abstract": true
+    },
+    {
+      "name": "T11",
+      "entry": "object",
+      "members": [],
+      "parent": "T10",
+      "abstract": true
+    },
+    {
+      "name": "T12",
+      "entry": "object",
+      "members": [],
+      "parent": "T11",
+      "abstract": true
+    },
+    {
+      "name": "T13",
+      "entry": "object",
+      "members": [],
+      "parent": "T12",
+      "abstract": true
+    },
+    {
+      "name": "T14",
+      "entry": "object",
+      "members": [],
+      "parent": "T13",
+      "abstract": true
+    },
+    {
+      "name": "T15",
+      "entry": "object",
+      "members": [],
+      "parent": "T14",
+      "abstract": true
+    },
+    {
+      "name": "T16",
+      "entry": "object",
+      "members": [],
+      "parent": "T15",
+      "abstract": true
+    },
+    {
+      "name": "T17",
+      "entry": "object",
+      "members": [],
+      "parent": "T16",
+      "abstract": true
+    },
+    {
+      "name": "T18",
+      "entry": "object",
+      "members": [],
+      "parent": "T17",
+      "abstract": true
+    },
+    {
+      "name": "T19",
+      "entry": "object",
+      "members": [],
+      "parent": "T18",
+      "abstract": true
+    },
+    {
+      "name": "T20",
+      "entry": "object",
+      "members": [],
+      "parent": "T19",
+      "abstract": true
+    },
+    {
+      "name": "T21",
+      "entry": "object",
+      "members": [],
+      "parent": "T20",
+      "abstract": true
+    },
+    {
+      "name": "T22",
+      "entry": "object",
+      "members": [],
+      "parent": "T21",
+      "abstract": true
+    },
+    {
+      "name": "T23",
+      "entry": "object",
+      "members": [],
+      "parent": "T22",
+      "abstract": true
+    },
+    {
+      "name": "T24",
+      "entry": "object",
+      "members": [],
+      "parent": "T23",
+      "abstract": true
+    },
+    {
+      "name": "T25",
+      "entry": "object",
+      "members": [],
+      "parent": "T24",
+      "abstract": true
+    },
+    {
+      "name": "T26",
+      "entry": "object",
+      "members": [],
+      "parent": "T25",
+      "abstract": true
+    },
+    {
+      "name": "T27",
+      "entry": "object",
+      "members": [],
+      "parent": "T26",
+      "abstract": true
+    },
+    {
+      "name": "T28",
+      "entry": "object",
+      "members": [],
+      "parent": "T27",
+      "abstract": true
+    },
+    {
+      "name": "T29",
+      "entry": "object",
+      "members": [],
+      "parent": "T28",
+      "abstract": true
+    },
+    {
+      "name": "T30",
+      "entry": "object",
+      "members": [],
+      "parent": "T29",
+      "abstract": true
+    },
+    {
+      "name": "T31",
+      "entry": "object",
+      "members": [],
+      "parent": "T30",
+      "abstract": true
+    },
+    {
+      "name": "T32",
+      "entry": "object",
+      "members": [],
+      "parent": "T31",
+      "abstract": true
+    },
+    {
+      "name": "T33",
+      "entry": "object",
+      "members": [],
+      "parent": "T32",
+      "abstract": true
+    },
+    {
+      "name": "T34",
+      "entry": "object",
+      "members": [],
+      "parent": "T33",
+      "abstract": true
+    },
+    {
+      "name": "T35",
+      "entry": "object",
+      "members": [],
+      "parent": "T34",
+      "abstract": true
+    },
+    {
+      "name": "T36",
+      "entry": "object",
+      "members": [],
+      "parent": "T35",
+      "abstract": true
+    },
+    {
+      "name": "T37",
+      "entry": "object",
+      "members": [],
+      "parent": "T36",
+      "abstract": true
+    },
+    {
+      "name": "T38",
+      "entry": "object",
+      "members": [],
+      "parent": "T37",
+      "abstract": true
+    },
+    {
+      "name": "T39",
+      "entry": "object",
+      "members": [],
+      "parent": "T38",
+      "abstract": true
+    },
+    {
+      "name": "T40",
+      "entry": "object",
+      "members": [],
+      "parent": "T39",
+      "abstract": true
+    },
+    {
+      "name": "T41",
+      "entry": "object",
+      "members": [],
+      "parent": "T40",
+      "abstract": true
+    },
+    {
+      "name": "T42",
+      "entry": "object",
+      "members": [],
+      "parent": "T41",
+      "abstract": true
+    },
+    {
+      "name": "T43",
+      "entry": "object",
+      "members": [],
+      "parent": "T42",
+      "abstract": true
+    },
+    {
+      "name": "T44",
+      "entry": "object",
+      "members": [],
+      "parent": "T43",
+      "abstract": true
+    },
+    {
+      "name": "T45",
+      "entry": "object",
+      "members": [],
+      "parent": "T44",
+      "abstract": true
+    },
+    {
+      "name": "T46",
+      "entry": "object",
+      "members": [],
+      "parent": "T45",
+      "abstract": true
+    },
+    {
+      "name": "T47",
+      "entry": "object",
+      "members": [],
+      "parent": "T46",
+      "abstract": true
+    },
+    {
+      "name": "T48",
+      "entry": "object",
+      "members": [],
+      "parent": "T47",
+      "abstract": true
+    },
+    {
+      "name": "T49",
+      "entry": "object",
+      "members": [],
+      "parent": "T48",
+      "abstract": true
+    },
+    {
+      "name": "T50",
+      "entry": "object",
+      "members": [],
+      "parent": "T49",
+      "abstract": true
+    },
+    {
+      "name": "T51",
+      "entry": "object",
+      "members": [],
+      "parent": "T50",
+      "abstract": true
+    },
+    {
+      "name": "T52",
+      "entry": "object",
+      "members": [],
+      "parent": "T51",
+      "abstract": true
+    },
+    {
+      "name": "T53",
+      "entry": "object",
+      "members": [],
+      "parent": "T52",
+      "abstract": true
+    },
+    {
+      "name": "T54",
+      "entry": "object",
+      "members": [],
+      "parent": "T53",
+      "abstract": true
+    },
+    {
+      "name": "T55",
+      "entry": "object",
+      "members": [],
+      "parent": "T54",
+      "abstract": true
+    },
+    {
+      "name": "T56",
+      "entry": "object",
+      "members": [],
+      "parent": "T55",
+      "abstract": true
+    },
+    {
+      "name": "T57",
+      "entry": "object",
+      "members": [],
+      "parent": "T56",
+      "abstract": true
+    },
+    {
+      "name": "T58",
+      "entry": "object",
+      "members": [],
+      "parent": "T57",
+      "abstract": true
+    },
+    {
+      "name": "T59",
+      "entry": "object",
+      "members": [],
+      "parent": "T58",
+      "abstract": true
+    },
+    {
+      "name": "T60",
+      "entry": "object",
+      "members": [],
+      "parent": "T59",
+      "abstract": true
+    },
+    {
+      "name": "T61",
+      "entry": "object",
+      "members": [],
+      "parent": "T60",
+      "abstract": true
+    },
+    {
+      "name": "T62",
+      "entry": "object",
+      "members": [],
+      "parent": "T61",
+      "abstract": true
+    },
+    {
+      "name": "T63",
+      "entry": "object",
+      "members": [],
+      "parent": "T62",
+      "abstract": true
+    },
+    {
+      "name": "T64",
+      "entry": "object",
+      "members": [],
+      "parent": "T63"
+    }
+  ],
+  "services": []
+}

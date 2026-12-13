@@ -524,7 +524,8 @@ with the same characters. The grammars are in `number-text.md` section 7.
 ### 4.10 Enumerations
 
 - **OT-WIRE-500.** An `enum` MUST be written as its declared integer value in the form of its
-  declared underlying integer kind (`int32` when none is declared). A reader MUST refuse an
+  underlying integer kind, which every enum declares (`catalog.md` OT-CAT-030: a catalog holds no
+  default, so no kind is assumed). A reader MUST refuse an
   undeclared value (`undeclared-enum`) and a member name as text (`wrong-type`). A writer MUST
   refuse an undeclared value (`undeclared-enum`).
 - **OT-WIRE-501.** A `flags` value MUST be written as the integer of its set bits in the form of

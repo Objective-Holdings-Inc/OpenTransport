@@ -562,6 +562,27 @@
       "description": "Decimals and a binary float."
     },
     {
+      "name": "More",
+      "entry": "object",
+      "members": [
+        {
+          "name": "clockMap",
+          "type": "map<time>",
+          "position": 0
+        },
+        {
+          "name": "dates",
+          "type": "list<date>",
+          "position": 1
+        },
+        {
+          "name": "wrapped",
+          "type": "Wrapper<int32>",
+          "position": 2
+        }
+      ]
+    },
+    {
       "name": "Note",
       "entry": "object",
       "members": [
@@ -986,6 +1007,25 @@
         }
       ],
       "description": "Enums, flags, unions, dates, durations and decimals as list and map elements and as generic arguments."
+    },
+    {
+      "name": "Wrapper",
+      "entry": "object",
+      "parameters": [
+        "T"
+      ],
+      "members": [
+        {
+          "name": "inner",
+          "type": "Pair<string,T>",
+          "position": 0
+        },
+        {
+          "name": "many",
+          "type": "list<Page<T>>",
+          "position": 1
+        }
+      ]
     }
   ],
   "services": [
@@ -995,8 +1035,8 @@
       "mount": "atlas/.well-known/atlas",
       "security": {
         "roles": [
-          "Reader",
-          "Editor"
+          "Editor",
+          "Reader"
         ]
       },
       "hubs": [
@@ -1144,7 +1184,6 @@
               "name": "Chat",
               "pattern": "chat/{id}",
               "shape": "duplex",
-              "method": "GET",
               "transports": [
                 "websocket",
                 "webtransport"
@@ -1166,13 +1205,11 @@
               "name": "Notify",
               "pattern": "notify",
               "shape": "push",
-              "method": "GET",
               "transports": [
                 "websocket",
                 "webtransport"
               ],
               "parameters": [],
-              "request": "Empty",
               "response": "Tick",
               "problems": [
                 401
@@ -1238,7 +1275,6 @@
               "name": "Open",
               "pattern": "open/{id}",
               "shape": "duplex",
-              "method": "GET",
               "transports": [
                 "websocket",
                 "webtransport"
@@ -1472,6 +1508,21 @@
             }
           ],
           "response": "string",
+          "problems": [
+            400
+          ]
+        },
+        {
+          "name": "Forget",
+          "pattern": "forget",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest"
+          ],
+          "parameters": [],
+          "request": "uuid",
+          "response": "Empty",
           "problems": [
             400
           ]

@@ -99,16 +99,21 @@ analyzers, and the generator writes nothing unless the consumer asks it to.
 throws on a document that is not JSON or not an object: the finding has code `schema`, an empty
 path, and names the document (`fragment 1`, `previous`, `current`).
 
-| API                                                  | Rule                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------- |
-| `CheckCatalogMerge(IReadOnlyList<string>)`           | OT-CAT-090: the catalog fragments of one merge agree          |
-| `CheckCatalogDrift(string previous, string current)` | OT-CAT-100: nothing is removed or changed within a major      |
-| `CheckMergedOpenApi(string)`                         | OT-OAS-003, OT-OAS-020, OT-OAS-021 on one merged OpenAPI file |
+| API                                                  | Rule                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| `CheckCatalogMerge(IReadOnlyList<string>)`           | OT-CAT-090: the catalog fragments of one merge agree                        |
+| `CheckCatalogDrift(string previous, string current)` | OT-CAT-100: nothing is removed or changed within a major, a minor only adds |
+| `CheckMergedOpenApi(string)`                         | OT-OAS-003, OT-OAS-020, OT-OAS-021 on one merged OpenAPI file               |
 
 `ValidationOptions.Kind = DocumentKind.Merged` validates one document. For an OpenAPI document it
 runs the OpenAPI rules and `CheckMergedOpenApi`. For a catalog it runs the catalog rules: the
 output of a catalog merge is a catalog, and OT-CAT-090 compares fragments, so it needs
 `CheckCatalogMerge` with the fragments themselves.
+
+The findings of the two comparisons have the codes and the pointers of `spec/catalog.md` section 9 and 11
+(`merge-format`, `merge-type-conflict`, `merge-service-conflict`, `merge-path-conflict`; `removed-` and `changed-` plus
+`type`, `service`, `hub` or `operation`; a merge finding is at a pointer that begins with the index of its fragment, `/1/types/0`, and a drift `schema` finding is at a pointer that begins with `/previous` or `/current`), and `conformance/catalog/pairs.json` holds the cases that every implementation
+of a merge or a drift guard must give. `tools/CatalogCheck` runs them against this library.
 
 ## SpecAssert (any test framework)
 

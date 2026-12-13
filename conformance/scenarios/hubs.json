@@ -38,8 +38,8 @@
     },
     {
       "id": "client-channel-second-open",
-      "summary": "An OPEN of a hub's client channel while one is open is 409 client-already-open.",
-      "rules": ["OT-SES-313", "OT-SES-612"],
+      "summary": "An OPEN of a hub's client channel while one is open is 409 client-already-open. The server answers when it reads the OPEN, before the client's END, so the server stops the client's sending after its PROBLEM (OT-SES-332).",
+      "rules": ["OT-SES-313", "OT-SES-612", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
@@ -47,8 +47,8 @@
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
         { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
-        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 409, "title": "client-already-open" } } }
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 409, "title": "client-already-open" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" }
       ]
     },
     {
@@ -71,15 +71,15 @@
     },
     {
       "id": "client-channel-forbidden",
-      "summary": "An unauthorized hub join: the client channel of a hub whose roles the principal lacks is 403 forbidden.",
-      "rules": ["OT-SES-312", "OT-SES-612"],
+      "summary": "An unauthorized hub join: the client channel of a hub whose roles the principal lacks is 403 forbidden. The server answers when it reads the OPEN, before the client's END, so the server stops the client's sending after its PROBLEM (OT-SES-332).",
+      "rules": ["OT-SES-312", "OT-SES-612", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
@@ -100,14 +100,14 @@
     {
       "id": "client-channel-of-hub-without-push",
       "summary": "A hub that declares no push has no client channel: 404 unknown-operation.",
-      "rules": ["OT-SES-310"],
+      "rules": ["OT-SES-310", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/client", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     },
     {
@@ -238,7 +238,7 @@
     {
       "id": "hub-session-only-needs-a-principal",
       "summary": "A session-only hub operation the catalog does not mark anonymous is judged like any other: 401 unauthenticated on an anonymous session.",
-      "rules": ["OT-CAT-061", "OT-SES-316", "OT-SES-226"],
+      "rules": ["OT-CAT-061", "OT-SES-316", "OT-SES-226", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "connected",
@@ -248,8 +248,8 @@
         { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
         { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/local/latest", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
       ]
     }
   ]

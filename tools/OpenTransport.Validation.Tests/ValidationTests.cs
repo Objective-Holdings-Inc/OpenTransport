@@ -24,6 +24,21 @@ internal sealed class ValidationTests
         Path.Combine(Root, "spec", "catalog.schema.json")
     );
 
+    [Test]
+    public async Task TheJoinerDataIsPackedInTheAssemblyAndJudgesTheJoinersCatalog()
+    {
+        var names = typeof(CatalogChecker).Assembly.GetManifestResourceNames();
+        var joiners = await File.ReadAllTextAsync(
+                Path.Combine(Root, "conformance", "catalog", "joiners.catalog.json")
+            )
+            .ConfigureAwait(false);
+
+        var findings = new CatalogChecker().Check(joiners);
+
+        await Assert.That(names).Contains(JoinerContexts.RESOURCE_NAME);
+        await Assert.That(findings.Count).IsEqualTo(0);
+    }
+
     private const string MINIMAL_OPEN_API = """
         {
           "openapi": "3.2.0",
@@ -274,7 +289,7 @@ internal sealed class ValidationTests
 
         await Assert
             .That(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)))
-            .IsEqualTo("changed-service@/services");
+            .IsEqualTo("changed-operation@/services/1/operations/0");
         await Assert.That(findings[0].RuleId).IsEqualTo("OT-CAT-100");
     }
 
@@ -285,7 +300,7 @@ internal sealed class ValidationTests
 
         await Assert
             .That(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)))
-            .IsEqualTo("changed-service@/services");
+            .IsEqualTo("changed-operation@/services/1/operations/0");
     }
 
     [Test]

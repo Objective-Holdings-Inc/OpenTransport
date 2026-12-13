@@ -1,0 +1,70 @@
+{
+  "format": "1.0",
+  "info": { "title": "Names that stay clear of generated names", "version": "1.0" },
+  "types": [
+    { "name": "Empty", "entry": "object", "members": [] },
+    {
+      "name": "Tick",
+      "entry": "object",
+      "members": [{ "name": "count", "type": "int32", "position": 0 }]
+    }
+  ],
+  "services": [
+    {
+      "id": "gauges",
+      "pattern": "v1",
+      "mount": "gauges/session",
+      "operations": [
+        {
+          "name": "Sessions",
+          "pattern": "sessions/{requestId}/{callId}/{token}/{sessionId}",
+          "shape": "unary",
+          "method": "GET",
+          "transports": ["rest", "websocket", "webtransport"],
+          "parameters": [
+            { "name": "requestId", "type": "string" },
+            { "name": "callId", "type": "string" },
+            { "name": "token", "type": "string" },
+            { "name": "sessionId", "type": "string" }
+          ],
+          "response": "Empty",
+          "problems": [],
+          "description": "A path parameter that only contains a generated name is no clash, and neither is an operation named Sessions, whose lowered name is not the field session."
+        }
+      ],
+      "hubs": [
+        {
+          "id": "plain",
+          "pattern": "plain",
+          "operations": [
+            {
+              "name": "OpenClientChannel",
+              "pattern": "open",
+              "shape": "unary",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "response": "Empty",
+              "problems": [],
+              "description": "A hub with no push has no client channel method, so this name is free."
+            }
+          ]
+        },
+        {
+          "id": "ticks",
+          "pattern": "ticks",
+          "operations": [
+            {
+              "name": "Tick",
+              "pattern": "tick",
+              "shape": "push",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "response": "Tick",
+              "problems": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

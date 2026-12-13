@@ -26,6 +26,9 @@ internal sealed partial class TypeRules
         /// <summary>The members of all the levels above the type itself: the position of its first member.</summary>
         public int AncestorMembers { get; init; }
 
+        /// <summary>The number of ancestors the type has: 0 for a root.</summary>
+        public int Depth { get; init; }
+
         /// <summary>The members the level of the type itself declares.</summary>
         public int LevelMembers { get; init; }
 
@@ -36,6 +39,9 @@ internal sealed partial class TypeRules
     private readonly Dictionary<ObjectDecl, ChainInfo> _chains = new(
         ReferenceEqualityComparer.Instance
     );
+
+    /// <summary>The most ancestors a type has (OT-CAT-021): the depth limit of OT-CAT-053 and of a value.</summary>
+    private const int MAX_PARENT_CHAIN = 64;
 
     /// <summary>The most names a message about a loop of parents lists.</summary>
     private const int MAX_LOOP_NAMES = 16;
@@ -128,6 +134,7 @@ internal sealed partial class TypeRules
                 FaultAtOrAbove = (above?.FaultAtOrAbove ?? false) || HasLocalFault(node),
                 AncestorMembers = above is null ? 0 : above.AncestorMembers + above.LevelMembers,
                 LevelMembers = node.Members.Count,
+                Depth = above is null ? 0 : above.Depth + 1,
             };
             if (valid)
             {
@@ -189,6 +196,17 @@ internal sealed partial class TypeRules
     /// <summary>Reports the members that hide a member of a level above, and the positions that are not the ranks of OT-WIRE-524.</summary>
     private void CheckChain(ObjectDecl o, ChainInfo info, string path)
     {
+        if (info.Depth == MAX_PARENT_CHAIN + 1)
+        {
+            _findings.Add(
+                new Finding(
+                    "parent-chain-too-deep",
+                    path + "/parent",
+                    $"'{o.Name}' has {Ordinal(info.Depth)} ancestors and the most is {Ordinal(MAX_PARENT_CHAIN)}: a generator writes the members of the whole chain into every leaf type (OT-CAT-021)"
+                )
+            );
+        }
+
         foreach (var (m, level) in info.Hidden)
         {
             _findings.Add(

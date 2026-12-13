@@ -1,0 +1,158 @@
+{
+  "$schema": "./derived-names.schema.json",
+  "spec": "opentransport-derived-names/1",
+  "cases": [
+    {
+      "id": "closed-use.kind",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<int32>",
+      "name": "Page_int32"
+    },
+    {
+      "id": "closed-use.declared-type",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<Item>",
+      "name": "Page_Item"
+    },
+    {
+      "id": "closed-use.two-arguments",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Pair<string,uuid>",
+      "name": "Pair_string_uuid"
+    },
+    {
+      "id": "closed-use.closed-generic-argument",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Outer<Page<int32>>",
+      "name": "Outer_Page_int32"
+    },
+    {
+      "id": "closed-use.two-closed-generic-arguments",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Pair<Page<Item>,Page<uint8>>",
+      "name": "Pair_Page_Item_Page_uint8"
+    },
+    {
+      "id": "closed-use.nullable-argument",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<nullable<int32>>",
+      "name": "Page_Nullable_int32"
+    },
+    {
+      "id": "closed-use.nullable-closed-generic",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Outer<nullable<Page<Item>>>",
+      "name": "Outer_Nullable_Page_Item"
+    },
+    {
+      "id": "kind.datetime",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<datetime>",
+      "name": "Page_datetime"
+    },
+    {
+      "id": "kind.decimal128",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<decimal128>",
+      "name": "Page_decimal128"
+    },
+    {
+      "id": "kind.binary32",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<binary32>",
+      "name": "Page_binary32"
+    },
+    {
+      "id": "kind.int128",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<int128>",
+      "name": "Page_int128"
+    },
+    {
+      "id": "kind.json",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<json>",
+      "name": "Page_json"
+    },
+    {
+      "id": "kind.boolean",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<boolean>",
+      "name": "Page_boolean"
+    },
+    {
+      "id": "kind.uri",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<uri>",
+      "name": "Page_uri"
+    },
+    {
+      "id": "kind.date-and-a-type-named-date",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<date>",
+      "name": "Page_date"
+    },
+    {
+      "id": "name.a-type-named-date",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<Date>",
+      "name": "Page_Date"
+    },
+    {
+      "id": "name.digits",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Page<Item2>",
+      "name": "Page_Item2"
+    },
+    {
+      "id": "name.of-a-declared-type",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "Item",
+      "name": "Item"
+    },
+    {
+      "id": "name.of-a-kind",
+      "rules": [
+        "OT-CAT-096"
+      ],
+      "expression": "uuid",
+      "name": "uuid"
+    }
+  ]
+}

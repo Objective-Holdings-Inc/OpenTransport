@@ -28,6 +28,9 @@ internal sealed class CatalogSchema
     /// </remarks>
     internal const int MAX_SCHEMA_BYTES = 48 * 1024;
 
+    /// <summary>The most characters of the <c>pattern</c> of a service, a hub and an operation (OT-CAT-071, <c>maxLength</c> of the schema).</summary>
+    internal const int MAX_PATTERN_LENGTH = 8192;
+
     /// <summary>The most UTF-16 code units of a document value that a finding message quotes.</summary>
     internal const int MAX_QUOTED_LENGTH = 64;
 

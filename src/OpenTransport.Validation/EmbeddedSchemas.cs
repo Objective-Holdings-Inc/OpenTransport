@@ -17,12 +17,13 @@ internal static class EmbeddedSchemas
     /// <summary>The official OpenAPI 3.2 schema (2025-09-17), vendored with provenance.</summary>
     internal static string OpenApi32 => Load(OPEN_API32_NAME);
 
-    private static string Load(string name)
+    /// <summary>The text of a file packed in this assembly under its logical name.</summary>
+    internal static string Load(string name)
     {
         var assembly = typeof(EmbeddedSchemas).GetTypeInfo().Assembly;
         using var stream =
             assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidOperationException("missing embedded schema " + name);
+            ?? throw new InvalidOperationException("missing embedded file " + name);
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

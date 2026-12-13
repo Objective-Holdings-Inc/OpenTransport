@@ -20,6 +20,24 @@ internal sealed partial class ServiceRules
         ["websocket", "webtransport"],
     ];
 
+    /// <summary>OT-CAT-095: the field that a generated Dart client holds, which an operation method must not hide.</summary>
+    private const string SESSION_MEMBER = "session";
+
+    /// <summary>OT-CAT-095: the method of a generated client of a hub with a push that opens the client channel.</summary>
+    private const string OPEN_CHANNEL_OPERATION = "OpenClientChannel";
+
+    /// <summary>
+    /// OT-CAT-095: the parameters that every generated method of an operation adds to its path parameters: the
+    /// request body, the cancellation token, the call of a server stub, and the session field that every client method calls.
+    /// </summary>
+    private static readonly HashSet<string> GeneratedParameters = new(StringComparer.Ordinal)
+    {
+        "request",
+        "cancellationToken",
+        "call",
+        SESSION_MEMBER,
+    };
+
     private readonly JsonObject _catalog;
     private readonly TypeRules _types;
     private readonly List<Finding> _findings;
@@ -30,6 +48,7 @@ internal sealed partial class ServiceRules
     private readonly List<(string Name, string Path)> _clientNames = [];
     private readonly HashSet<string> _serviceIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _reservedRoutes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _hubRoots = new(StringComparer.Ordinal);
 
     /// <summary>Creates the rules over the services of a catalog.</summary>
     public ServiceRules(JsonObject catalog, TypeRules types, List<Finding> findings)
@@ -195,6 +214,7 @@ internal sealed partial class ServiceRules
         {
             _clientNames.Add((Pascal(id) + "Client", path + "/id"));
         }
+        CheckRolesOrder(service, path);
         var sessionOperations = 0;
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var operations = service["operations"]!.AsArray();
@@ -252,7 +272,16 @@ internal sealed partial class ServiceRules
                     $"'{hubPattern}' is not a path pattern (OT-CAT-070)"
                 );
             }
+            else if (!_hubRoots.TryAdd(RouteKey.Fold(Join(servicePattern, hubPattern)), hubPath))
+            {
+                Add(
+                    "duplicate-path",
+                    hubPath + "/pattern",
+                    $"the hub root '{Join(servicePattern, hubPattern)}' is the root of {_hubRoots[RouteKey.Fold(Join(servicePattern, hubPattern))]}, compared as a route template and without regard to case: a hub is identified by its root path (OT-CAT-070)"
+                );
+            }
 
+            CheckRolesOrder(hub, hubPath);
             var hubNames = new Dictionary<string, string>(StringComparer.Ordinal);
             var hubOperations = hub["operations"]!.AsArray();
             var hubGated = hub["security"] is null ? serviceGated : HasRoles(hub);
@@ -271,6 +300,7 @@ internal sealed partial class ServiceRules
                 );
             }
 
+            CheckHubClientNames(hubOperations, hubPath);
             if (hub["record"] is JsonObject record)
             {
                 CheckRecord(hub, record, hubPath);
@@ -344,7 +374,47 @@ internal sealed partial class ServiceRules
         CheckAnonymous(operation, path, name, gated, inRecordHub);
         CheckParameters(operation, path, composed);
         CheckFrames(operation, path);
+        CheckProblemsOrder(operation["problems"]!.AsArray(), path + "/problems");
         return CheckTransports(operation, path, inHub, name) ? 1 : 0;
+    }
+
+    /// <summary>OT-CAT-063: the statuses of <c>problems</c> are unique, so a set, and ascending.</summary>
+    private void CheckProblemsOrder(JsonArray problems, string path)
+    {
+        for (var k = 1; k < problems.Count; k++)
+        {
+            if ((int)problems[k]! < (int)problems[k - 1]!)
+            {
+                Add(
+                    "problems-order",
+                    path,
+                    $"the statuses {(int)problems[k - 1]!} and {(int)problems[k]!} are not in ascending order: the array is a set and has one form (OT-CAT-063)"
+                );
+                return;
+            }
+        }
+    }
+
+    /// <summary>OT-CAT-120 and 121 name the roles; the roles of a service or a hub are unique and ascending.</summary>
+    private void CheckRolesOrder(JsonObject element, string path)
+    {
+        if (element["security"]?["roles"] is not JsonArray roles)
+        {
+            return;
+        }
+
+        for (var k = 1; k < roles.Count; k++)
+        {
+            if (string.CompareOrdinal((string)roles[k]!, (string)roles[k - 1]!) < 0)
+            {
+                Add(
+                    "roles-order",
+                    path + "/security/roles",
+                    $"the roles '{(string)roles[k - 1]!}' and '{(string)roles[k]!}' are not in ascending order of their UTF-8 bytes: the array is a set and has one form (OT-CAT-122)"
+                );
+                return;
+            }
+        }
     }
 
     /// <summary>A service or a hub that names at least one role: its operations need a principal that holds one.</summary>
@@ -466,6 +536,42 @@ internal sealed partial class ServiceRules
                 $"the operation name '{name}' is the name of its generated client: a C# method cannot have the name of its class (CS0542) (OT-CAT-092)"
             );
         }
+        else if (lowered == SESSION_MEMBER)
+        {
+            Add(
+                "generated-name-collision",
+                path,
+                $"the operation name '{name}' is, with its first letter lowered, the field '{SESSION_MEMBER}' that a generated Dart client holds (OT-CAT-095)"
+            );
+        }
+    }
+
+    /// <summary>
+    /// OT-CAT-095: the client of a hub that has a <c>push</c> operation adds the method that opens the client
+    /// channel, and an operation of the hub must not have its name.
+    /// </summary>
+    private void CheckHubClientNames(JsonArray operations, string hubPath)
+    {
+        if (!operations.Any(o => (string)o!["shape"]! == "push"))
+        {
+            return;
+        }
+
+        for (var j = 0; j < operations.Count; j++)
+        {
+            var operation = operations[j]!;
+            if (
+                (string)operation["shape"]! != "push"
+                && (string)operation["name"]! == OPEN_CHANNEL_OPERATION
+            )
+            {
+                Add(
+                    "generated-name-collision",
+                    $"{hubPath}/operations/{Ordinal(j)}/name",
+                    $"the operation name '{OPEN_CHANNEL_OPERATION}' is the method that a generated client of a hub with a push opens the client channel with (OT-CAT-095)"
+                );
+            }
+        }
     }
 
     private void CheckParameters(JsonObject operation, string path, string composed)
@@ -492,7 +598,15 @@ internal sealed partial class ServiceRules
 
         for (var k = 0; k < parameters.Count; k++)
         {
-            if (TypeRules.DartReservedWords.Contains(names[k]))
+            if (GeneratedParameters.Contains(names[k]))
+            {
+                Add(
+                    "reserved-parameter-name",
+                    $"{path}/parameters/{Ordinal(k)}/name",
+                    $"the path parameter '{names[k]}' is a parameter that every generated method of an operation adds itself: the method would have two parameters of one name (OT-CAT-095)"
+                );
+            }
+            else if (TypeRules.DartReservedWords.Contains(names[k]))
             {
                 Add(
                     "reserved-word",
@@ -540,10 +654,27 @@ internal sealed partial class ServiceRules
     private void CheckFrames(JsonObject operation, string path)
     {
         var shape = (string)operation["shape"]!;
-        var method = (string)operation["method"]!;
+        var method = (string?)operation["method"];
         var request = (string?)operation["request"];
         var unary = shape == "unary";
         var rest = operation["transports"]!.AsArray().Any(t => (string)t! == "rest");
+        if (rest && method is null)
+        {
+            Add(
+                "invalid-method",
+                path,
+                "an operation that lists rest has the HTTP method of its route (OT-CAT-060)"
+            );
+        }
+        else if (!rest && method is not null)
+        {
+            Add(
+                "invalid-method",
+                path + "/method",
+                $"'{method}' is the HTTP method of a REST route, and the operation lists no rest, so it has none: one operation has one spelling (OT-CAT-060)"
+            );
+        }
+
         if (rest && shape is "server-stream" or "client-stream" && method is "GET" or "DELETE")
         {
             Add(
@@ -553,7 +684,7 @@ internal sealed partial class ServiceRules
             );
         }
 
-        if (unary && method is "GET" or "DELETE" && request is not null)
+        if (rest && unary && method is "GET" or "DELETE" && request is not null)
         {
             Add(
                 "request-not-allowed",
@@ -562,7 +693,16 @@ internal sealed partial class ServiceRules
             );
         }
 
-        if (request is null && (!unary || method is "POST" or "PATCH"))
+        if (shape == "push" && request is not null)
+        {
+            Add(
+                "request-not-allowed",
+                path + "/request",
+                "a push has no request: the server sends the response and the client sends nothing per call (OT-CAT-060)"
+            );
+        }
+
+        if (request is null && shape != "push" && (!unary || (rest && method is "POST" or "PATCH")))
         {
             Add(
                 "request-required",
@@ -575,10 +715,33 @@ internal sealed partial class ServiceRules
 
         if (request is not null)
         {
-            _types.CheckExpression(request, path + "/request", _noParameters);
+            CheckNotNullable(
+                _types.CheckExpression(request, path + "/request", _noParameters),
+                path + "/request"
+            );
         }
 
-        _types.CheckExpression((string)operation["response"]!, path + "/response", _noParameters);
+        CheckNotNullable(
+            _types.CheckExpression(
+                (string)operation["response"]!,
+                path + "/response",
+                _noParameters
+            ),
+            path + "/response"
+        );
+    }
+
+    /// <summary>OT-CAT-064: the body of an operation and the frame of a stream is never null.</summary>
+    private void CheckNotNullable(TypeExpr? expression, string path)
+    {
+        if (expression is NullableExpr)
+        {
+            Add(
+                "nullable-operation-type",
+                path,
+                $"'{expression.Text}' is a nullable: the request and the response of an operation, and the frames of a stream, are never null (OT-CAT-064)"
+            );
+        }
     }
 
     private bool CheckTransports(JsonObject operation, string path, bool inHub, string name)

@@ -115,7 +115,6 @@
               "name": "Stream",
               "pattern": "stream",
               "shape": "duplex",
-              "method": "GET",
               "transports": ["websocket", "webtransport"],
               "parameters": [],
               "request": "AccountStreamMessage",
