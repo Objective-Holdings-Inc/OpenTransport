@@ -2760,6 +2760,33 @@
       ]
     },
     {
+      "id": "decimal128.golden.from-fixed96-negative-zero",
+      "kind": "decimal128",
+      "expect": "golden",
+      "rules": [
+        "OT-WIRE-700"
+      ],
+      "op": "convert",
+      "operands": [
+        {
+          "sign": 1,
+          "coefficient": "0",
+          "exponent": 0
+        }
+      ],
+      "from": "fixed96",
+      "to": "decimal128",
+      "result": {
+        "sign": 1,
+        "coefficient": "0",
+        "exponent": 0
+      },
+      "checkedAgainst": [
+        "dotnet",
+        "java"
+      ]
+    },
+    {
       "id": "decimal128.golden.from-fixed96-min-value",
       "kind": "decimal128",
       "expect": "golden",

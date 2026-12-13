@@ -94,6 +94,9 @@ internal abstract record TypeRef
         {
             ("list", 1) => new ListRef(arguments[0]),
             ("map", 1) => new MapRef(new KindRef("string"), arguments[0]),
+            ("map", 2) when arguments[0] is KindRef { Kind: "string" } => throw new FormatException(
+                "a map with string keys is written map<V>, never map<string,V>: " + text
+            ),
             ("map", 2) => new MapRef(arguments[0], arguments[1]),
             ("nullable", 1) => new NullableRef(arguments[0]),
             _ when arguments.Count == 0 && LeafKinds.Contains(name) => new KindRef(name),

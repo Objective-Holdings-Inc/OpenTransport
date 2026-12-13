@@ -20,11 +20,11 @@ when it drifts.
 | `ieee.json` | integers (8 to 128 bits), binary16/32/64/128, `duration`: MessagePack goldens (each with its JSON text), MessagePack refusals (every integer format edge included) and write refusals | 488 |
 | `decimal.json` | decimal32/64/128: goldens, MessagePack refusals, write refusals, the negative-zero fold | 180 |
 | `json-numbers.json` | JSON number-text refusals for every numeric kind, and the whitespace refusals of design lock D16 | 170 |
-| `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 117 |
+| `decimal-arith.json` | decimal128 conversions and arithmetic, byte-identical in every language | 118 |
 | `objects.json` | enums, flags, objects, closed generics, unions, `json` trees and nullable slots against `fixture.opentransport.json` | 295 |
-| `wire.json` | booleans, strings, bytes, uuid, uri, dates and times, lists, maps (string and uuid keys), nullable | 671 |
+| `wire.json` | booleans, strings, bytes, uuid, uri, dates and times, lists, maps (string and uuid keys), nullable | 683 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
-| `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 30 |
+| `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 34 |
 | `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 81 |
 <!-- vector-counts:end -->
 
@@ -95,7 +95,7 @@ tool writes nothing and exits 1.
 | --- | --- |
 | `id` | `<kind>.<expect>.<name>`, unique across all files |
 | `kind` | a kind id from `spec/slots.json` |
-| `slot` | the type expression of the slot when it is not the plain kind: `list<int32>`, `nullable<string>`, a fixture type, a closed generic such as `Page<int32>`; a map is `map<V>` with `string` keys and `map<uuid,V>` with `uuid` keys (OT-WIRE-511, 513) |
+| `slot` | the type expression of the slot when it is not the plain kind: `list<int32>`, `nullable<string>`, a fixture type, a closed generic such as `Page<int32>`; a map is `map<V>` with `string` keys and `map<uuid,V>` with `uuid` keys (OT-WIRE-511, 513); `tools/VectorGen` refuses `map<string,V>`, the second spelling that the catalog refuses as `non-canonical-type-expression` |
 | `expect` | `golden`, `refuse`, `write-refuse` or `write-fold` (below) |
 | `rules` | the `OT-WIRE` ids the case proves |
 | `groups` | the design-lock guard groups the case belongs to (`decimal.json::negative-zero` is the group `negative-zero` of `decimal.json`); `golden-and-refusal` and `refusal-vectors` are file-level (the file holds both) and have no per-case tag |

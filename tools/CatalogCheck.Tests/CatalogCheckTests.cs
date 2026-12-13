@@ -81,6 +81,53 @@ internal sealed class CatalogCheckTests
             .Single(t => (string)t["name"]! == name);
 
     [Test]
+    public async Task TheRichCatalogHoldsAUuidInEveryPositionOfTheStrongTypeRule()
+    {
+        // OT-WIRE-407: a generator test finds a string uuid in a list, a nullable, a map key or value, a closed
+        // generic argument or a union case only when the catalog it generates from holds one there.
+        var rich = Rich();
+        var types = rich["types"]!.AsArray().Select(t => t!.AsObject()).ToList();
+        var memberTypes = types
+            .Where(t => (string)t["entry"]! == "object")
+            .SelectMany(t => t["members"]!.AsArray().Select(m => (string)m!["type"]!))
+            .ToList();
+        var unionCaseTypes = types
+            .Where(t => (string)t["entry"]! == "union")
+            .SelectMany(t => t["cases"]!.AsArray().Select(c => (string)c!["type"]!))
+            .ToHashSet(StringComparer.Ordinal);
+        var unionCaseHoldsAUuid = types
+            .Where(t => unionCaseTypes.Contains((string)t["name"]!))
+            .SelectMany(t => t["members"]!.AsArray().Select(m => (string)m!["type"]!))
+            .Any(type => type.Contains("uuid", StringComparison.Ordinal));
+        var closedUses = rich["closedUses"]!.AsArray().Select(u => (string)u!).ToList();
+        var missing = new List<string>();
+        void Require(string position, bool held)
+        {
+            if (!held)
+            {
+                missing.Add(position);
+            }
+        }
+
+        Require("a member", memberTypes.Contains("uuid"));
+        Require("a list item", memberTypes.Contains("list<uuid>"));
+        Require("a nullable", memberTypes.Contains("nullable<uuid>"));
+        Require("a nullable list item", memberTypes.Contains("list<nullable<uuid>>"));
+        Require(
+            "a map key",
+            memberTypes.Any(t => t.StartsWith("map<uuid,", StringComparison.Ordinal))
+        );
+        Require("a map value", memberTypes.Contains("map<uuid,uuid>"));
+        Require(
+            "a closed generic argument",
+            closedUses.Any(u => u.Contains("uuid", StringComparison.Ordinal))
+        );
+        Require("a union case", unionCaseHoldsAUuid);
+
+        await Assert.That(Joined(missing)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
     public async Task TheCheckedInRepositoryIsConsistent()
     {
         var problems = RepositoryCheck.Run(Repository);

@@ -1,6 +1,6 @@
 ---
-lockVersion: 14
-date: 2026-12-07
+lockVersion: 15
+date: 2026-12-13
 owner: the repository owner
 built: false
 ---
@@ -9,7 +9,8 @@ built: false
 
 Decisions here change only with the owner's say-so. A change needs `lockVersion + 1`, a new
 change record with the owner's quoted instruction, and the guard tests kept. The bump of C16 was made
-once, at publication, for every change accepted since lockVersion 12. `built: false`
+once, at publication, for every change accepted since lockVersion 12 (14 is the same kind of single bump, and
+C20 is the single bump to 15). `built: false`
 means no guard exists yet; each guard is the test the implementation must create with exactly
 that name.
 
@@ -48,7 +49,7 @@ that name.
 - Owner words: "every type has exactly one strict wire form, the same in and out, on every wire ... readers refuse every other form" (the owner, 2026-11-15)
 - Date: 2026-11-15
 - Ports: none
-- Guard: `vectors/wire.json::refusal-vectors`
+- Guard: `tools/SlotsCheck.Tests::TheManifestHoldsTheGuardGroupOfTheDesignLockAndTheFileRefusesEveryKind` (the group `refusal-vectors` of `wire.json`, and a refusal case for every kind it holds)
 - Status: LOCKED
 
 ### D5. Releases from beta and production, published automatically after an approval
@@ -57,7 +58,7 @@ that name.
 - Owner words: "release automation from branches Beta and Production (Beta always promoted to Production) and AUTOMATIC publishing to NuGet, pub.dev, etc." (relayed, 2026-11-30)
 - Date: 2026-11-30
 - Ports: none
-- Guard: `.github/workflows/release-production.yml::requires-beta-tag`
+- Guard: `tools/SlotsCheck.Tests::ProductionIsPromotedOnlyFromABetaCommit` (`tools/SlotsCheck.Tests::EveryWorkflowIsExactlyTheOneTheDesignLockGuards` pins `.github/workflows/release-production.yml` exactly: the gate step that fails the job unless HEAD carries a `vX.Y.Z-beta.N` tag, before the step that tags)
 - Status: LOCKED
 
 ### D6. CI yes, automated PR review no
@@ -66,7 +67,7 @@ that name.
 - Owner words: "CI (GitHub Actions) YES for build, test, benchmarks, release but NOT for PR review" (relayed, 2026-11-30)
 - Date: 2026-11-30
 - Ports: none
-- Guard: `.github/workflows/ci.yml::no-review-bot`
+- Guard: `tools/SlotsCheck.Tests::EveryWorkflowIsExactlyTheOneTheDesignLockGuards`; `tools/SlotsCheck.Tests::TheFilesOfDotGithubAreTheOnesTheDesignLockGuards` (read the four files of `.github/workflows`, each pinned byte for byte: no review step, action, permission or event can be added without changing the pin)
 - Status: LOCKED
 
 ### D7. Record hubs are in scope
@@ -111,7 +112,7 @@ that name.
 - Owner words: "No. Use Decimal128, support all of the DecimalXX for ieee standards. You'll have to convert for RavenDb." and "make sure you have a good solid surface area for all major languages of data types fully supported on IEEE standards." (relayed by the Orchestrator, 2026-11-30)
 - Date: 2026-11-30
 - Ports: none
-- Guard: `vectors/decimal.json::golden-and-refusal`; `vectors/ieee.json::golden-and-refusal`
+- Guard: `tools/SlotsCheck.Tests::TheManifestHoldsTheGuardGroupOfTheDesignLockAndTheFileRefusesEveryKind` (the group `golden-and-refusal` of `decimal.json` and `ieee.json`, and a refusal case for every kind)
 - Status: LOCKED
 
 ### D12. JSON: only text and dates are text; every other kind is a real number
@@ -120,7 +121,7 @@ that name.
 - Owner words: "No text things except for text and dates/times. Everything else goes as real numbers." (relayed by the Orchestrator, 2026-11-30)
 - Date: 2026-11-30
 - Ports: none
-- Guard: `vectors/json-numbers.json::golden-and-refusal`
+- Guard: `tools/SlotsCheck.Tests::TheManifestHoldsTheGuardGroupOfTheDesignLockAndTheFileRefusesEveryKind` (the group `golden-and-refusal` of `json-numbers.json`, and a refusal case for every kind)
 - Status: LOCKED
 
 ### D13. No wire profiles
@@ -174,7 +175,7 @@ that name.
 - Owner words: the owner approved the design defaults on 2026-11-30, including "Dart may adopt before #815 via an ADR 0056 amendment" (relayed by the Orchestrator, 2026-11-30; the question was "may Dart adopt the public package and do the type sweep before #815 despite the interim freeze on Dart date fields", answered yes, as an ADR 0056 amendment).
 - Date: 2026-11-30
 - Ports: ADR 0056 amendment 1 (draft in the adopter's planning notes)
-- Guard: `vectors/ieee.json::refuse-second-form`
+- Guard: `tools/SlotsCheck.Tests::TheIeeeVectorsRefuseEveryOtherFormOfAnInteger` (`ieee.json` refuses `non-shortest`, `range` and `wrong-type`, the other forms of an integer)
 - Status: LOCKED
 
 ### D19. MessagePack objects are positional arrays, unions are `[case rank, members]`
@@ -197,7 +198,7 @@ that name.
 
 ### D21. Generated DTOs are immutable
 
-- Decision: every DTO a generator builds from the catalog, the slot table or an OpenAPI document (an object, a closed generic, a case of a union) is an immutable value in every language that can express it (OT-WIRE-408). C#: a `sealed record` (a `record` where inheritance needs it) with init-only properties or positional parameters, `required` where the spec requires a member, collections typed `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `IReadOnlyDictionary<K, V>` or `IReadOnlySet<T>` as the shape needs, over an immutable or read-only backing, no public setter and no mutable field. There is no default value on the wire and none when a member is read (OT-WIRE-552). A generated client constructor may omit a member only where the catalog gives that member a clientDefault and the member's type is reachable only from requests (OT-CAT-110, OT-CAT-111); the writer still writes the member, and a reader still refuses a frame that omits it. The C# client keeps the member required and init-only and keeps the initializer; the Dart client takes the member as a named parameter with that default. Dart: immutable classes with `final` fields and `const` constructors where possible, `@MappableClass` of `dart_mappable` generating `copyWith`, equality, `hashCode` and `toString` (as `swagger_parser` does), with the generated methods limited so that `toMap`, `fromMap` and JSON of `dart_mappable` are not a second serialization form (the wire stays the strict OpenTransport codecs, D10), and collections as unmodifiable lists, sets and maps that throw on mutation. The generator test suites assert that a generated DTO has no public setter, no mutable collection type and no non-final Dart field (`docs/design/generator-requirements.md`). The runtimes' own value types (`UuidValue`, `System.Guid`, the wrappers) are immutable too.
+- Decision: every DTO a generator builds from the catalog, the slot table or an OpenAPI document (an object, a closed generic, a case of a union) is an immutable value in every language that can express it (OT-WIRE-408). C#: a `sealed record` (a `record` where inheritance needs it) with init-only properties or positional parameters, `required` where the spec requires a member, collections typed `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, or `IReadOnlyDictionary<K, V>` as the shape needs (no set type: the wire has no set kind, point P30), over an immutable or read-only backing, no public setter and no mutable field. There is no default value on the wire and none when a member is read (OT-WIRE-552). A generated client constructor may omit a member only where the catalog gives that member a clientDefault and the member's type is reachable only from requests (OT-CAT-110, OT-CAT-111); the writer still writes the member, and a reader still refuses a frame that omits it. The C# client keeps the member required and init-only and keeps the initializer; the Dart client takes the member as a named parameter with that default. Dart: immutable classes with `final` fields and `const` constructors where possible, `@MappableClass` of `dart_mappable` generating `copyWith`, equality, `hashCode` and `toString` (as `swagger_parser` does), with the generated methods limited so that `toMap`, `fromMap` and JSON of `dart_mappable` are not a second serialization form (the wire stays the strict OpenTransport codecs, D10) and so that the `toString` of a DTO prints no `uri` member (OT-WIRE-423; C#: the `PrintMembers` of the record leaves it out), and collections as unmodifiable lists and maps that throw on mutation. The generator test suites assert that a generated DTO has no public setter, no mutable collection type and no non-final Dart field (`docs/design/generator-requirements.md`). The runtimes' own value types (`UuidValue`, `System.Guid`, the wrappers) are immutable too.
 - Owner words: "All DTOs in all languages that can should be records: on C# IReadOnlyCollection<> (IReadOnlyList/IReadOnlyDictionary as the shape needs) and init-only fields. The same is true for Dart, and in Dart you need to use generators: dart_mappable for copyWith etc., just like swagger_parser. DTOs are always immutable." (relayed by the Orchestrator, 2026-12-01; owner words as relayed)
 - Date: 2026-12-01
 - Ports: the generators of `OpenTransport.NET` (S2) and `OpenTransport.Dart`, and the adopters' generators
@@ -338,3 +339,18 @@ that name.
 - Owner instruction: "Owner decision (2026-12-08): publication plan accepted" (relayed by the Orchestrator, 2026-12-08; the relay gives the decision, not a longer sentence to quote): the beta plan as recommended: twelve NuGet packages plus the OpenSerializers and OpenEndpoints packages now, the Dart packages without the native one, ONE lockstep release procedure, no author signing, provenance attestation in the first beta and an SBOM before 0.1.0, the beta before the post-beta items; nothing is published without the owner's approval click, and no credential for a package registry stays on an agent host.
 - Change: D5 amended (its title and decision text). Under `lockVersion` 14 (the single bump of C17). Packages are published by the release train of `OpenTransport.NET` (`.github/workflows/release.yml`, `Scripts/ReleaseTrain.cs`, `docs/release.md` there) for all five repositories, in dependency order with one version, in the environment `nuget-publish`; the Dart packages by the workflow of `OpenTransport.Dart` in the environment `pub-publish`. The release workflows of OpenTransport.Quic, OpenSerializers and OpenEndpoints are deleted; the workflows of this repository keep the tag and the GitHub Release and no longer push to a registry. The spec workflows still attach the packed `.nupkg` files to the spec repository's GitHub Release, although the repository rule above says a tarball (no tarball is built); that is the existing behaviour and the owner kept it (2026-12-08).
 - Evidence: `OpenTransport.NET` commit `b880f8e3086b6ce34f28f117addd6912646a9bc0`; `OpenTransport.Dart` commit `cf037c2b9ead463aba556476fe08e536e4909ce8`; the removals in this repository (`def4b2c`), `OpenTransport.Quic` (`1993035`), `OpenSerializers` (`2a3533f`) and `OpenEndpoints` (`9893781`).
+
+### C20. lockVersion 15: the wire rules of the pre-beta review
+
+- Date: 2026-12-13
+- Owner instruction: "lockVersion 15 lands in beta.1" and "He allows the spec rule changes, the lockVersion 15 bump and the one new public API line (OperationCall.TryRetain, OpenTransport.NET issue 150) in beta.1, so the version is finished and the beta is cut after." (owner decision of 2026-12-13, relayed by the Orchestrator; the relay gives the decision, not a longer sentence to quote)
+- Change: `lockVersion` 14 to 15. 15 is the single bump for every change of this version: the later records (C21 and any after it) say "lockVersion stays 15" and add their own text, as C18 did under 14. This record holds the first set, the wire and uri rules of the specification, the corrected guards of the lock and the strike of sets from D21; none of them changes a form that a conforming reader accepts, and each refusal is pinned by vectors:
+  - OT-WIRE-601 (issue 6, point P83): a reader MUST NOT reserve storage from a declared length or count. The reservation is the rule's own subject for an `array` and a `map`; a `str` or `bin` may be read into storage of its checked length. The two minimums of the check (n bytes for an array, 2n for a map) are the check itself and stay; the per-entry minimum of a `uuid` key was considered and rejected because it would change the first fault of four existing vectors, the new `fixext 1` case and the passing boundary vector for no accepted body, and the boundary vectors `map.refuse.uuid-keys-count-passes-two-bytes-per-entry` and `map.refuse.uuid-keys-count-above-two-bytes-per-entry` pin the numbers. The header vectors `map.refuse.map32-count-exceeds-body` and `map.refuse.uuid-keys-map32-count-exceeds-body` pin the check only: that no storage is reserved from a count is not a property of bytes, and the allocation test of each language repository asserts it (`docs/design/generator-requirements.md`).
+  - OT-WIRE-513 and OT-WIRE-012 (point P83 notes, issue 1): the wording of the ext refusals of a `uuid` map key, and of any ext slot, follows OT-WIRE-007 step 3 (a `fixext 1`, an `ext 8`, an `ext 16` and an `ext 32` are `ext-mismatch` whatever their code). OT-WIRE-512 (issue 179 of OpenTransport.NET): a key is judged where it ends, before the colon after it. Vectors: `map.refuse.uuid-key-fixext-1-format`, `.uuid-key-ext16-format`, `.uuid-key-ext32-format`, `map.refuse.uuid-key-out-of-order-before-the-colon-json`, `.uuid-key-repeated-before-the-colon-json`, `.uuid-key-not-canonical-before-the-colon-json`, `map.refuse.key-out-of-order-before-the-colon-json`, `.key-repeated-before-the-colon-json`.
+  - OT-WIRE-514 (issue 2): a type parameter is refused as a map key where the generic declares it, and a closed generic is refused as a key (the diagnostics cases now carry the `parameters` of a generic). Cases of `generator-diagnostics.json`: `invalid-map-key.type-parameter`, `.type-parameter-closed-with-uuid`, `.closed-generic`, and `accept.type-parameter-as-a-map-value`.
+  - OT-WIRE-422 (issue 63) and new OT-WIRE-423 (issue 65, point P84): no refusal exists for a text a platform URI type cannot hold (the tripwire is the harness and the SDK pin); a failure that happens anyway is contained to the call and its message, which holds the text, is passed on nowhere; no text of a `uri` value is put in a refusal reason, finding, exception message or log, a generated `toString` included (D21 says so). OT-WIRE-420 names the browser and operating-system URL handler as a consumer that parses again. OT-WIRE-007 now requires a reader to write escaped any segment of a path in a refusal that holds a `map` key or a `json` member name (peer text); like OT-WIRE-423 it is a property of code, asserted by the second test of `docs/design/generator-requirements.md`, section OT-WIRE-423 and OT-WIRE-601.
+  - `decimal-arith.json` gains `decimal128.golden.from-fixed96-negative-zero` (issue 42, 118 cases). The key kind of the OpenAPI `map` row stays the presence of `propertyNames` (issue 4, point P85); the Dart `decimal128` note names a conversion to the `Decimal` of package:decimal a convenience outside the conformance surface (issue 44, point P86).
+  - Issue 5 (point P89): the `uuid` positions the generator guard of OT-WIRE-407 needs are in `conformance/catalog/rich.catalog.json`, asserted by `tools/CatalogCheck.Tests`; the vector fixture does not change.
+  - D21 amended (issue 8, point P30, option (a), already the recorded default): there is no set type in a generated DTO; `IReadOnlySet<T>` and Dart sets leave the decision text. The wire is unchanged.
+  - Guards (issue 55, point P88): the six guard lines (seven markers) whose marker occurs in no file name tests that read the property: the guard groups and the refusals of the vector files (D4, D11, D12, D18) and the four workflow files, each pinned byte for byte, comments included (D5: the gate step of `release-production.yml`; D6: no workflow reviews a pull request). The guard lines of D4, D5, D6, D11, D12 and D18 now name tests of `tools/SlotsCheck.Tests` that read the workflow files and the vector files and fail when the property is gone (a marker word alone would stay green when the property was removed). `slots-check guards` runs in the default run of `tools/SlotsCheck` and a test reads the real DESIGN-LOCK.md.
+- Evidence: `vectors/wire.json`, `vectors/decimal-arith.json`, `vectors/generator-diagnostics.json` (the ids above); `tools/SlotsCheck.Tests`; `tools/VectorGen.Tests`.

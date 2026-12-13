@@ -470,6 +470,7 @@ internal static class ArithCases
         );
         G("from-fixed96-scale-28", "fixed96", "decimal128", new VDec(0, 1, -28), "1E-28");
         G("from-fixed96-zero", "fixed96", "decimal128", new VDec(0, 0, 0), "0");
+        G("from-fixed96-negative-zero", "fixed96", "decimal128", new VDec(1, 0, 0), "-0");
         G(
             "from-fixed96-min-value",
             "fixed96",

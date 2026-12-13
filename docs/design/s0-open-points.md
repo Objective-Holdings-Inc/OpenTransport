@@ -346,9 +346,9 @@ for every uuid; the key form below is the adopted default, reversible).
   `objects.json`, the nine `invalid-map-key` and accept cases of `generator-diagnostics.json` and the key kinds of
   the `map` row go, and OT-WIRE-407 would have to forbid a uuid-keyed collection in a generated client.
 
-## P30. `IReadOnlySet<T>` has no wire kind (design lock D21)
+## P30. `IReadOnlySet<T>` has no wire kind (design lock D21, before lock 15)
 
-Status: **assumed**.
+Status: **resolved** (option (a), lock 15: D21 no longer names a set type; issue 8).
 
 - **State.** D21 lists `IReadOnlySet<T>` among the read-only collection types a C# DTO may hold "as the shape
   needs", and Dart sets as unmodifiable sets. The slot table has `list` and `map` only: no `set` kind.
@@ -1387,7 +1387,7 @@ the rules and vectors, and a different answer is a known edit.
   - **Swapped members of one kind.** Two adjacent members of the same kind written in each other's places read back without a refusal on MessagePack, because the positional layout cannot see it (`ref.golden.pair2-adjacent-strings` is a golden; the cost is named in the layout note). No refusal is possible without names; a vector that states it as accepted would make the cost a decision. Default: accepted, no vector. If flipped: the layout carries names or a check, which reverses D19.
 
 - **P29, uuid keys in a `map`.** May a `map` have `uuid` keys, as the `uuid` kind on each wire, ascending by the 16 bytes? Default: yes, `string` or `uuid` only (OT-WIRE-511, 513, 514). If flipped: see P29.
-- **P30, a set collection.** Is there a `set` wire kind? Default: no; generated DTOs hold `IReadOnlyList<T>` and unmodifiable lists. If flipped: a new row, rules and vectors (P30).
+- **P30, a set collection.** Is there a `set` wire kind? Resolved in lock 15: no; generated DTOs hold `IReadOnlyList<T>` and unmodifiable lists, and D21 names no set type. If flipped: a new row, rules and vectors (P30).
 
 - **P31 to P44, the catalog format (work package C0, round 2 included).** `format` `"1.0"` and `info.version` are two fields (the producer's own version is `"1.0"`, not 3); a union is the abstract base and a parent is abstract; case-folded and reserved names are refused; routes compare as templates;
   no serializer fields; the redundant and derivable fields of the pre-specification catalog are dropped;
@@ -1401,6 +1401,52 @@ the rules and vectors, and a different answer is a known edit.
 - **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77, P79 and P80).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
 - **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
 - **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner-acknowledged 2026-12-08).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
+
+## P83 to P89. Lock 15: wire rules, uri text, key kind, guards, fixtures
+
+Status: **adopted** by the owner decision of 2026-12-13 (design lock C20); each is reversible as its own line says.
+
+- **P83, the map header and what a reader reserves (OT-WIRE-601, OT-WIRE-512, OT-WIRE-513).** A `map` header claims a count that
+  a reader must not trust: `df 00 3f ff fb` before a body of 16 MiB claims 4,194,299 entries and passes the check. Options. (a) A per-entry
+  minimum per key kind in the check (19 bytes for a `uuid` key: the 18 bytes of a `fixext 16` and a one-byte value),
+  refused at the header. (b) The check stays (n and 2n) and a reader MUST NOT reserve storage from a declared count, so
+  the storage is bounded by the bytes it has read. Default: (b). (a) puts `under-read` before the fault of the first entry
+  in `uuid-key-fixext-8-width`, `uuid-key-timestamp-ext`, `uuid-key-integer` and `uuid-key-nil` (their bodies are shorter
+  than 19 bytes), which changes the reasons of six vectors (the four named, the new `fixext 1` case and the passing boundary vector) and refuses no body that was
+  accepted; and (b) bounds the same memory. The residual constant of memory per item read (an empty container is
+  one object per byte of `90`) is the implementation's; a shared empty instance is a SHOULD. Also decided here: a key is judged where it ends, before the colon (JSON `{"b":1,"a"}` is `unsorted-key`),
+  as OT-WIRE-007 already implies for the bytes of a key, and the ext refusals of a `uuid` key are worded as OT-WIRE-007
+  step 3 words them. If flipped to (a): OT-WIRE-601 gives 19 for a `uuid` key, and the six vectors change their reasons.
+- **P84, a `uri` can carry a secret (OT-WIRE-423).** Options: say nothing; say a refusal never quotes the text and a log
+  should not; say a library never holds it. Default: the middle: MUST NOT quote it in a reason, finding or message
+  (checkable per language), a path segment that holds a map key or a `json` member name is written escaped (OT-WIRE-007), and a library MUST NOT log it or put it in a telemetry attribute. The consumer-risk paragraph of OT-WIRE-420 names a browser or an operating-system URL
+  handler beside a fetch. The related question of OT-WIRE-422 (which reason a platform type that cannot hold an accepted text
+  reports): none; there is no refusal, the tripwire is `tools/UriHoldCheck` at every SDK pin, a failure that happens
+  anyway is contained to the call with its message passed on nowhere, and a new reason would be a second form that
+  depends on the platform (D4). A generated `toString` prints no `uri` member either (a C# record prints every property by
+  default, so D21 names the `PrintMembers` override). If flipped: a new reason code and vectors.
+- **P85, the key kind of an OpenAPI `map` (issue 4).** Options: an extension member `x-opentransport-key-kind`; or the
+  presence of `propertyNames` as it is. Default: `propertyNames` only. A second member would state the same fact twice
+  (one form), and every JSON Schema consumer reads `propertyNames`. The row's note says so exactly. If flipped: a member in
+  every emitter and a SlotsCheck rule.
+- **P86, the Dart conversion of `decimal128` to `Decimal` of package:decimal (issue 44).** Options: a conformance rule with a
+  pinned cohort and vectors, or a library convenience. Default: a convenience outside the conformance surface; the wire
+  carries the datum of the `Decimal128` value (OT-WIRE-303). If flipped: the cohort rule of the plain text of the value and
+  vectors in `decimal-arith.json`.
+- **P87, the vector tool and `map<string,V>` (issue 3).** The catalog refuses it (`non-canonical-type-expression`); the
+  reference parser of `tools/VectorGen` now refuses it too, so no slot of a vector spells a map with string keys twice.
+- **P88, the guards of the lock (issue 55).** The six lines (seven markers) name tests that read the property (the guard groups and refusals of the
+  vector files, and the four workflow files, each pinned byte for byte, comments included). The alternative, adding markers to the workflow files, would touch the release
+  workflow. `slots-check` runs the guard check by default, and a test reads the real lock; the D4, D5, D6, D11, D12 and D18
+  lines name tests that read the manifest and the workflows, because a marker word occurring anywhere in a file would
+  stay green when the property was removed.
+- **P89, the fixture and the uuid positions (issue 5).** The fixture `vectors/fixture.opentransport.json` holds a `uuid` only at
+  `Root.id` and `Registry.byId`. Options: extend it (changes the counts and positions of `objects.json`, which every language
+  pins, for no new wire form: `wire.json` already holds `uuid` in a list, a map key and value and a nullable) or name the
+  catalog the generator guard of OT-WIRE-407 reads. Default: the second. `conformance/catalog/rich.catalog.json` holds a `uuid`
+  as a member, a list item, a nullable, a nullable list item, a map key and a map value, a closed generic argument
+  (`Pair<string,uuid>`) and in a union case, and `tools/CatalogCheck.Tests` asserts each position, so a generator suite that
+  generates from it can fail on a string `uuid` in any of them. If flipped: the fixture, `objects.json` and its pins change.
 
 ### Answered by the owner
 

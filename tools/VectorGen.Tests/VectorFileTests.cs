@@ -217,6 +217,14 @@ internal sealed class VectorFileTests
     }
 
     [Test]
+    public async Task AMapWithStringKeysIsNeverSpelledWithItsKey()
+    {
+        await Assert.That(TypeRef.Parse("map<int32>").Text).IsEqualTo("map<int32>");
+        await Assert.That(() => TypeRef.Parse("map<string,int32>")).Throws<FormatException>();
+        await Assert.That(TypeRef.Parse("map<uuid,int32>").Text).IsEqualTo("map<uuid,int32>");
+    }
+
+    [Test]
     public async Task SlotsCheckPassesOnTheWholeRepository()
     {
         var findings = SlotChecks.Run(SpecSet.Load(Root));

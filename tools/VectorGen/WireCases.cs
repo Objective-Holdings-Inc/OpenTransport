@@ -771,6 +771,36 @@ internal static class WireCases
                 slot: "map<int32>"
             )
         );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "map32-count-exceeds-body",
+                "df007ffffb",
+                "under-read",
+                R("OT-WIRE-003", "OT-WIRE-601"),
+                slot: "map<int32>"
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "key-out-of-order-before-the-colon-json",
+                "{\"b\":1,\"a\"}",
+                "unsorted-key",
+                R("OT-WIRE-007", "OT-WIRE-512"),
+                slot: "map<int32>"
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "key-repeated-before-the-colon-json",
+                "{\"a\":1,\"a\"}",
+                "duplicate-key",
+                R("OT-WIRE-007", "OT-WIRE-512"),
+                slot: "map<int32>"
+            )
+        );
     }
 
     /// <summary>
@@ -956,6 +986,66 @@ internal static class WireCases
         cases.Add(
             b.RefuseMp(
                 "map",
+                "uuid-key-fixext-1-format",
+                "81d411" + "00" + "01",
+                "ext-mismatch",
+                R("OT-WIRE-010", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-ext16-format",
+                "81c8001011" + zero16 + "01",
+                "ext-mismatch",
+                R("OT-WIRE-010", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-key-ext32-format",
+                "81c900000010" + "11" + zero16 + "01",
+                "ext-mismatch",
+                R("OT-WIRE-010", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-map32-count-exceeds-body",
+                "df007ffffb",
+                "under-read",
+                R("OT-WIRE-003", "OT-WIRE-601"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-count-passes-two-bytes-per-entry",
+                "84d4110001d4110001",
+                "ext-mismatch",
+                R("OT-WIRE-010", "OT-WIRE-513", "OT-WIRE-601"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
+                "uuid-keys-count-above-two-bytes-per-entry",
+                "84d4110001d41100",
+                "under-read",
+                R("OT-WIRE-003", "OT-WIRE-513", "OT-WIRE-601"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseMp(
+                "map",
                 "uuid-key-under-read",
                 "81d811" + new string('0', 30),
                 "under-read",
@@ -1111,6 +1201,36 @@ internal static class WireCases
                 "{\"" + MAX + "\":1,\"00000000-0000-0000-0000-00000000000A\":2}",
                 "non-canonical-text",
                 R("OT-WIRE-405", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-out-of-order-before-the-colon-json",
+                "{\"" + MAX + "\":1,\"" + NIL + "\"}",
+                "unsorted-key",
+                R("OT-WIRE-007", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-repeated-before-the-colon-json",
+                "{\"" + V4 + "\":1,\"" + V4 + "\"}",
+                "duplicate-key",
+                R("OT-WIRE-007", "OT-WIRE-512", "OT-WIRE-513"),
+                slot: SLOT
+            )
+        );
+        cases.Add(
+            b.RefuseJs(
+                "map",
+                "uuid-key-not-canonical-before-the-colon-json",
+                "{\"123E4567-E89B-42D3-A456-426614174000\"}",
+                "non-canonical-text",
+                R("OT-WIRE-007", "OT-WIRE-405", "OT-WIRE-512", "OT-WIRE-513"),
                 slot: SLOT
             )
         );

@@ -224,6 +224,41 @@ internal static class DiagnosticCases
             [Obj("A", null, MT("a", "map<uuid,map<int64,string>>"))]
         ),
         new(
+            "invalid-map-key.type-parameter",
+            MapKey,
+            "invalid-map-key",
+            [new ObjectDef("Page", null, ["T"], [MT("byKey", "map<T,int32>")])]
+        ),
+        new(
+            "invalid-map-key.type-parameter-closed-with-uuid",
+            MapKey,
+            "invalid-map-key",
+            [
+                new ObjectDef("Page", null, ["T"], [MT("byKey", "map<T,int32>")]),
+                Obj("A", null, MT("page", "Page<uuid>")),
+            ]
+        ),
+        new(
+            "invalid-map-key.closed-generic",
+            MapKey,
+            "invalid-map-key",
+            [
+                new ObjectDef("Page", null, ["T"], [MT("item", "T")]),
+                Obj("A", null, MT("a", "map<Page<string>,int32>")),
+            ]
+        ),
+        new(
+            "accept.type-parameter-as-a-map-value",
+            MapKey,
+            null,
+            [
+                new ObjectDef("Page", null, ["T"], [MT("byId", "map<uuid,T>")]),
+                Obj("A", null, MT("page", "Page<uuid>")),
+            ],
+            null,
+            "A"
+        ),
+        new(
             "accept.map-keys-string-and-uuid",
             MapKey,
             null,
@@ -353,6 +388,17 @@ internal static class DiagnosticCases
         if (type.Base is not null)
         {
             w.WriteString("parent", type.Base);
+        }
+
+        if (type.Parameters.Count > 0)
+        {
+            w.WriteStartArray("parameters");
+            foreach (var parameter in type.Parameters)
+            {
+                w.WriteStringValue(parameter);
+            }
+
+            w.WriteEndArray();
         }
 
         w.WriteStartArray("members");

@@ -102,7 +102,10 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   replaces a value by an equal one.
 - **OT-WIRE-007.** When one token or header has more than one fault, a reader MUST report the first
   of them in the order below, and the vectors check the reason. The order covers the faults of one
-  token.
+  token. A path that names a value in a refusal (a finding, a message, a log line) holds peer text wherever it holds the
+  key of a `map` or the name of a `json` object member: a reader MUST write such a segment escaped (a control
+  character, U+2028, U+2029 and a format character as an escape, never raw), and `session.md` section 14 requires a server to
+  escape every peer-controlled string it logs.
 
   When a body has faults in different tokens, the first faulty token in text order decides,
   whatever kind of fault the later ones are: a reader reports it and reads nothing after it. A
@@ -160,8 +163,9 @@ and `slots.json`. Nothing (a catalog field, an option, an attribute or a negotia
   `bin 32`; fixarray up to 15 items, then `array 16`, `array 32`; fixmap up to 15 entries, then
   `map 16`, `map 32`. A reader MUST refuse a longer header (`non-shortest`).
 - **OT-WIRE-012.** A slot whose form is a `fixext` MUST be written with that exact `fixext` width
-  and ext code. A reader MUST refuse another ext code (`ext-mismatch`) and the right code in
-  another `fixext` width (`length`).
+  and ext code. A reader MUST refuse another ext code (`ext-mismatch`) and the right code in a
+  `fixext 2`, `4`, `8` or `16` of another width (`length`); a `fixext 1` and the `ext` formats are
+  `ext-mismatch` whatever their code (OT-WIRE-010).
 - **OT-WIRE-013.** The ext codes are:
 
   | Code | Kind | Header |
@@ -428,7 +432,8 @@ members of one cohort, and they are distinct data.
   and three more schemes) and a percent-encoded control character in a path, a query or a fragment
   (`%00`, `%0d%0a`), and it decodes nothing; `number-text.md` section 9 and point P82 list what each
   platform does. A
-  consumer that follows, fetches or redirects to a `uri` MUST parse it with its own parser, then
+  consumer that follows, fetches or redirects to a `uri`, or hands it to a browser or to an
+  operating-system URL handler (which parses it again, by rules of its own), MUST parse it with its own parser, then
   allow-list the scheme and the host of that parse (and judge the path of that parse, never the path of
   the text), and never match the text by prefix. A `uri` is a slot like a `string`: a member, a list
   item, a map value, a closed-generic argument or the inner kind of a `nullable`; it is never a map key
@@ -464,9 +469,27 @@ members of one cohort, and they are distinct data.
   a text (the `languages` column of `slots.json` names each) MUST keep the original text beside it and
   MUST write that text, never the normalized form, so that `write(read(bytes)) == bytes` holds
   (OT-WIRE-001). A language type that cannot be built from a text the grammar accepts is a defect to report against
-  this specification (the vectors are where it shows, and `tools/UriHoldCheck` where it is found): until
-  the specification adds the shape or the name, the implementation fails that text, and it never refuses
-  it with another reason or lets the platform's exception escape.
+  this specification (the vectors are where it shows, and `tools/UriHoldCheck` where it is found), and
+  not a case a reader handles: until the specification adds the shape or the name, the implementation is
+  not conformant for that text and its conformance run fails on it. A reader has no refusal for it: every
+  reason of OT-WIRE-421 names a fault of the text, and this one is a fault of the platform, so there is
+  no reason to give, and the reader does not turn the failure into a refusal, a null, a default or a
+  repaired text (OT-WIRE-005, OT-WIRE-006) or let the platform decide what the grammar accepts. If the
+  failure happens anyway (a runtime newer than the pinned SDK), it is a fault of the implementation, not a
+  fault of the value: it is contained to the call or the read it happens in (a server answers the call
+  `internal-error` with a null `detail`, `session.md` section 6.2; a client reports the call failed), it
+  never ends the connection loop or the process, and the message of the platform's exception, which holds
+  the text, is neither logged, wrapped nor passed on (OT-WIRE-423). The tripwire is `tools/UriHoldCheck`,
+  which a language repository runs again with every change of the SDK it pins. (Point P82.)
+- **OT-WIRE-423.** A `uri` can carry a secret (a one-time code, a state value, a token in the query). A
+  reader or a writer MUST NOT put the text of a `uri` value, or any part of it, in a refusal reason, a
+  finding, an exception message or any other text it produces or passes on about a refusal or a failure:
+  the reason is a code (OT-WIRE-421, OT-WIRE-422) and the position of the value is its path. A segment of
+  that path that is a map key is peer text too (the general rule is OT-WIRE-007). A library MUST NOT write the text of a `uri` value to a log or to a telemetry attribute (a
+  payload is never logged, `session.md` section 14); an application that does writes it as a peer-controlled
+  string, escaped. A generated type that has a `uri` member MUST NOT print the text of it in a text it
+  builds for diagnostics, the `ToString` or `toString` a language derives for a record or a class included.
+  (Point P84.)
 
 ### 4.9 Dates, times and durations
 
@@ -535,7 +558,11 @@ with the same characters. The grammars are in `number-text.md` section 7.
   of the keys it has read. On JSON a key MUST be a string: any other token where a key begins
   (`{1:2}`, `{null:1}`, `{a:1}`) is `syntax`, because the text is not JSON. On MessagePack a key
   that is not of the map's key form is `wrong-type`, and a `c0` key is `null-not-allowed`
-  (OT-WIRE-007). The empty string is a key like any other in a `map` with `string` keys.
+  (OT-WIRE-007). The empty string is a key like any other in a `map` with `string` keys. A key is
+  judged where it ends, before the reader reads what follows it, because the bytes of the key come
+  before the bytes after it (OT-WIRE-007): on JSON `{"b":1,"a"}` is `unsorted-key` and `{"a":1,"a"}` is
+  `duplicate-key`, not `syntax` for the colon that is missing after the second key, and a `uuid` key
+  that is not the canonical text is `non-canonical-text` there too.
 - **OT-WIRE-513.** A `map` whose key kind is `uuid` (the form `map<uuid,V>`) MUST be written on
   MessagePack as a `map` whose keys are `fixext 16` code `0x11` with the 16 bytes in RFC 9562 order
   (OT-WIRE-404), and on JSON as a JSON object whose key strings are the lowercase canonical text of
@@ -546,9 +573,10 @@ with the same characters. The grammars are in `number-text.md` section 7.
   the digits' values, so the first differing digit decides both comparisons the same way. One order
   therefore serves both wires. A reader MUST judge a key under the rules of the `uuid` kind and
   refuse a key in any other form: on MessagePack a `str` (the text form), an integer, `bin` or any
-  other token is `wrong-type`, `c0` is `null-not-allowed`, another ext code or an ext of a format
-  other than `fixext` is `ext-mismatch`, the right code in another `fixext` width is `length`, and
-  a payload that ends early is `under-read` (OT-WIRE-007, 012); on JSON a key that is not the
+  other token is `wrong-type`, `c0` is `null-not-allowed`, a `fixext 1`, an `ext 8`, an `ext 16` and
+  an `ext 32` are `ext-mismatch` whatever their code (the timestamp extension included), a `fixext 2`,
+  `4`, `8` or `16` with another code is `ext-mismatch` and with the code `0x11` in a width other than 16
+  is `length`, and a payload that ends early is `under-read` (OT-WIRE-007 step 3, OT-WIRE-012); on JSON a key that is not the
   canonical text, or holds an escape (OT-WIRE-028), is `non-canonical-text`, and the empty key is
   too. Then OT-WIRE-512 judges the order: duplicates are `duplicate-key` and descending keys are
   `unsorted-key`. A writer writes the keys in this order. Values are in the form of their kind. The wire form of a `map` with `string` keys does not
@@ -556,7 +584,9 @@ with the same characters. The grammars are in `number-text.md` section 7.
 - **OT-WIRE-514.** A generator MUST refuse to build a catalog in which a `map` has a key of any
   kind other than `string` or `uuid` (`invalid-map-key`): an integer, a `bytes`, a `json`, a
   nullable `uuid`, a list, an object or a type parameter, anywhere in the type expressions of the
-  members, nested lists, maps and closed generics included. It is a diagnostic of the generator, not
+  members, nested lists, maps and closed generics included. A type parameter is refused as a key where
+  the generic declares it, even when every closing of that generic names `uuid`, and a closed generic is
+  refused as a key like any other named type. It is a diagnostic of the generator, not
   a wire refusal; its vectors are in `vectors/generator-diagnostics.json`.
 
 ### 4.12 Objects and generics
@@ -734,6 +764,18 @@ members of one level with `[Order = 5]` are refused (`duplicate-order`).
 - **OT-WIRE-601.** A reader MUST refuse a `str`, `bin`, `array` or `map` header whose declared
   length or count needs more bytes than remain in the body (`under-read`), before it allocates
   storage for it. An array of n items needs at least n bytes, and a map of n entries at least 2n.
+  These two numbers are the check and a reader uses no other: a larger bound for an entry with a `uuid`
+  key (19 bytes) would put `under-read` before the fault of the first entry that OT-WIRE-007 gives, so
+  the reason a body is refused for would depend on the reader. A reader MUST NOT reserve storage for the
+  items of an `array` or the entries of a `map` from the declared count, not even after the check above:
+  what it builds grows as it reads and judges each item, so that what it holds follows the items it has
+  read and never what a header claims. (A `str` or `bin` whose length passed the check may be read into
+  storage of exactly that length: the bytes are there.) A `map` header `df 00 3f ff fb` in front of a body
+  of 16 MiB passes the check, claims 4,194,299 entries, and a reader that reserved room for them before it
+  read the first key would hold some 32 MiB (8 bytes an entry) for a body whose first key is refused. What a reader holds
+  for each item it has read is its own constant; a reader SHOULD hold an empty `array`, an empty `map` and
+  an empty `str` as one shared immutable instance, because a body of n one-byte tokens (`90`, `80`, `a0`)
+  would otherwise make n objects. (Point P83.)
 - **OT-WIRE-602.** The body length limits of section 2 (the 16 MiB protocol ceiling and the
   per-operation limit) apply to every value. This section sets no other size limit, except the 8,192 bytes of a `uri` (OT-WIRE-421).
 - **OT-WIRE-603.** A reader judges the depth of a container where the container opens. On

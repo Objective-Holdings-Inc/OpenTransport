@@ -744,6 +744,124 @@
       ]
     },
     {
+      "id": "invalid-map-key.type-parameter",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "Page",
+          "parameters": [
+            "T"
+          ],
+          "members": [
+            {
+              "name": "byKey",
+              "type": "map\u003CT,int32\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.type-parameter-closed-with-uuid",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "Page",
+          "parameters": [
+            "T"
+          ],
+          "members": [
+            {
+              "name": "byKey",
+              "type": "map\u003CT,int32\u003E"
+            }
+          ]
+        },
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "page",
+              "type": "Page\u003Cuuid\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invalid-map-key.closed-generic",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "diagnostic": "invalid-map-key",
+      "types": [
+        {
+          "name": "Page",
+          "parameters": [
+            "T"
+          ],
+          "members": [
+            {
+              "name": "item",
+              "type": "T"
+            }
+          ]
+        },
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "a",
+              "type": "map\u003CPage\u003Cstring\u003E,int32\u003E"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "accept.type-parameter-as-a-map-value",
+      "expect": "accept",
+      "rules": [
+        "OT-WIRE-514"
+      ],
+      "types": [
+        {
+          "name": "Page",
+          "parameters": [
+            "T"
+          ],
+          "members": [
+            {
+              "name": "byId",
+              "type": "map\u003Cuuid,T\u003E"
+            }
+          ]
+        },
+        {
+          "name": "A",
+          "members": [
+            {
+              "name": "page",
+              "type": "Page\u003Cuuid\u003E"
+            }
+          ]
+        }
+      ],
+      "positionsOf": "A",
+      "positions": [
+        "page"
+      ]
+    },
+    {
       "id": "accept.map-keys-string-and-uuid",
       "expect": "accept",
       "rules": [

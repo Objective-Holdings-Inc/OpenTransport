@@ -37,6 +37,16 @@ internal sealed class GuardPathsTests
     }
 
     [Test]
+    public async Task EveryGuardOfTheRealDesignLockResolves()
+    {
+        var root =
+            SpecSet.FindRoot(AppContext.BaseDirectory)
+            ?? throw new InvalidOperationException("no spec/slots.json above the test binary");
+
+        await Assert.That(string.Join('\n', GuardPaths.Check(root))).IsEqualTo(string.Empty);
+    }
+
+    [Test]
     public async Task AGuardWhoseFileAndNameExistIsClean()
     {
         var findings = Check(

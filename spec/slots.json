@@ -420,7 +420,7 @@
       "rules": ["OT-WIRE-012", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-302", "OT-WIRE-303", "OT-WIRE-304", "OT-WIRE-305", "OT-WIRE-306", "OT-WIRE-307", "OT-WIRE-308"],
       "languages": {
         "csharp": { "type": "System.Numerics.Decimal128", "native": true, "note": "System.Decimal also maps here, converted at the edge under the fixed96 convert of decimal-arith.json (OT-WIRE-700): the write keeps the datum, scale included, and the read refuses (range) a datum outside a 96-bit coefficient and a scale of 0 to 28, as the write-refuse fixed96 convert cases of decimal-arith.json pin" },
-        "dart": { "type": "Decimal128", "native": false, "note": "wrapper over BID bits (two 64-bit ints)" },
+        "dart": { "type": "Decimal128", "native": false, "note": "wrapper over BID bits (two 64-bit ints); a conversion to or from the Decimal of package:decimal is a convenience of the Dart library, outside the conformance surface: no rule or vector of this specification covers it, the wire carries the datum of the Decimal128 value, scale included (OT-WIRE-303), and the cohort a conversion writes is the library's own (point P86)" },
         "java": { "type": "java.math.BigDecimal", "native": true, "note": "encoder refuses precision above 34, an out-of-range exponent and an unclamped top-range scale" },
         "rust": { "type": "Decimal128", "native": false, "note": "wrapper over u128 BID bits" },
         "typescript": { "type": "Decimal128", "native": false, "note": "wrapper over bigint BID bits" }
@@ -527,7 +527,7 @@
       "readRefusals": ["wrong-type", "under-read", "non-shortest", "invalid-utf8", "syntax", "too-long", "non-canonical-text"],
       "writeRefusals": ["unpaired-surrogate", "too-long", "non-canonical-text"],
       "writeFolds": [],
-      "rules": ["OT-WIRE-011", "OT-WIRE-014", "OT-WIRE-022", "OT-WIRE-024", "OT-WIRE-026", "OT-WIRE-028", "OT-WIRE-420", "OT-WIRE-421", "OT-WIRE-422"],
+      "rules": ["OT-WIRE-011", "OT-WIRE-014", "OT-WIRE-022", "OT-WIRE-024", "OT-WIRE-026", "OT-WIRE-028", "OT-WIRE-420", "OT-WIRE-421", "OT-WIRE-422", "OT-WIRE-423"],
       "languages": {
         "csharp": { "type": "System.Uri", "native": true, "note": "built from the wire text with UriKind.Absolute (every text of the grammar builds one: tools/UriHoldCheck, 1,000,000 generated texts and the vectors) and written from OriginalString, never from ToString, AbsoluteUri or GetComponents, which normalize (ToString of https://example.com is https://example.com/); a value whose OriginalString is outside the grammar (a relative reference, a space, a non-ASCII character, no authority) is refused on write. System.Uri.Equals is not the equality of the value (it ignores the userinfo, the fragment and the case of the host); compare OriginalString. The evidence is .NET SDK 11.0.100 with its registered parsers; an application that registers a UriParser for a scheme, or a later .NET, changes what System.Uri holds and is outside it. The parsers of ftp, gopher, telnet and nntp read the query as part of the path" },
         "dart": { "type": "Uri", "native": false, "note": "an OpenTransport wrapper that holds the wire text beside a dart:core Uri: Uri.parse accepts a space and normalizes (HTTP://EXAMPLE.com/a%7e becomes http://example.com/a~), so Uri.toString is never the text that is written, and the reader judges the text with the grammar before it builds the Uri (every text of the grammar parses: tools/UriHoldCheck, 1,000,000 generated texts)" },
@@ -711,7 +711,7 @@
         "rust": { "type": "BTreeMap<K, V>", "native": true, "note": "K is String or Uuid; ordered by bytes, which matches the wire order for both key kinds" },
         "typescript": { "type": "Map<K, V>", "native": true, "note": "K is string or Uuid (the branded wrapper)" }
       },
-      "openapi": { "schema": { "type": "object", "additionalProperties": { "$slot": "value" }, "x-opentransport-kind": "map" }, "notes": "a map with uuid keys adds propertyNames with the pattern of the uuid row" },
+      "openapi": { "schema": { "type": "object", "additionalProperties": { "$slot": "value" }, "x-opentransport-kind": "map" }, "notes": "the key kind of a map is the presence of propertyNames and nothing else (point P85): a map with string keys has none; a map with uuid keys has propertyNames whose schema is exactly an object with the pattern member of the uuid row and no other member, so an emitter reads the kind from the schema it writes and a reader of the document from propertyNames; there is no member that names the kind a second time" },
       "vectors": ["wire.json", "objects.json"]
     },
     {

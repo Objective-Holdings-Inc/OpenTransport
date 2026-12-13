@@ -8067,6 +8067,54 @@
       ]
     },
     {
+      "id": "map.refuse.map32-count-exceeds-body",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "df007ffffb",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.key-out-of-order-before-the-colon-json",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-512"
+      ],
+      "wire": "json",
+      "input": "{\u0022b\u0022:1,\u0022a\u0022}",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.key-repeated-before-the-colon-json",
+      "kind": "map",
+      "slot": "map\u003Cint32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-512"
+      ],
+      "wire": "json",
+      "input": "{\u0022a\u0022:1,\u0022a\u0022}",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "map.golden.uuid-keys-empty",
       "kind": "map",
       "slot": "map\u003Cuuid,int32\u003E",
@@ -8557,6 +8605,104 @@
       ]
     },
     {
+      "id": "map.refuse.uuid-key-fixext-1-format",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-010",
+        "OT-WIRE-513"
+      ],
+      "wire": "msgpack",
+      "input": "81d4110001",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-key-ext16-format",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-010",
+        "OT-WIRE-513"
+      ],
+      "wire": "msgpack",
+      "input": "81c80010110000000000000000000000000000000001",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-key-ext32-format",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-010",
+        "OT-WIRE-513"
+      ],
+      "wire": "msgpack",
+      "input": "81c900000010110000000000000000000000000000000001",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-keys-map32-count-exceeds-body",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "df007ffffb",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-keys-count-passes-two-bytes-per-entry",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-010",
+        "OT-WIRE-513",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "84d4110001d4110001",
+      "reason": "ext-mismatch",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-keys-count-above-two-bytes-per-entry",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-003",
+        "OT-WIRE-513",
+        "OT-WIRE-601"
+      ],
+      "wire": "msgpack",
+      "input": "84d4110001d41100",
+      "reason": "under-read",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
       "id": "map.refuse.uuid-key-under-read",
       "kind": "map",
       "slot": "map\u003Cuuid,int32\u003E",
@@ -8922,6 +9068,58 @@
       ],
       "wire": "json",
       "input": "{\u0022ffffffff-ffff-ffff-ffff-ffffffffffff\u0022:1,\u002200000000-0000-0000-0000-00000000000A\u0022:2}",
+      "reason": "non-canonical-text",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-key-out-of-order-before-the-colon-json",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-512",
+        "OT-WIRE-513"
+      ],
+      "wire": "json",
+      "input": "{\u0022ffffffff-ffff-ffff-ffff-ffffffffffff\u0022:1,\u002200000000-0000-0000-0000-000000000000\u0022}",
+      "reason": "unsorted-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-key-repeated-before-the-colon-json",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-512",
+        "OT-WIRE-513"
+      ],
+      "wire": "json",
+      "input": "{\u0022123e4567-e89b-42d3-a456-426614174000\u0022:1,\u0022123e4567-e89b-42d3-a456-426614174000\u0022}",
+      "reason": "duplicate-key",
+      "checkedAgainst": [
+        "dotnet"
+      ]
+    },
+    {
+      "id": "map.refuse.uuid-key-not-canonical-before-the-colon-json",
+      "kind": "map",
+      "slot": "map\u003Cuuid,int32\u003E",
+      "expect": "refuse",
+      "rules": [
+        "OT-WIRE-007",
+        "OT-WIRE-405",
+        "OT-WIRE-512",
+        "OT-WIRE-513"
+      ],
+      "wire": "json",
+      "input": "{\u0022123E4567-E89B-42D3-A456-426614174000\u0022}",
       "reason": "non-canonical-text",
       "checkedAgainst": [
         "dotnet"

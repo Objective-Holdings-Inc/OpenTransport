@@ -10,7 +10,7 @@ that can run at the spec level are in `tools/SlotsCheck` (the language columns o
 and the text of the rules); the checks on generated code are tests of each generator, listed below.
 
 Each generator keeps a test suite that generates code from a fixture catalog (`conformance/catalog/objects.catalog.json`, the catalog form of `vectors/fixture.opentransport.json`, and
-`conformance/catalog/rich.catalog.json` have a uuid member, a uuid-keyed map, a list, a closed generic
+`conformance/catalog/rich.catalog.json` (which holds a uuid in every position that OT-WIRE-407 names: `tools/CatalogCheck.Tests` asserts them, point P89) have a uuid member, a uuid-keyed map, a list, a closed generic
 and a union) and asserts every line below on the generated code or on the types it builds. A line
 that fails is a defect of the generator, never a reason to relax the line.
 
@@ -49,9 +49,9 @@ Generated DTOs are immutable. The generator test suites assert it.
   `final`: there is no non-final field.
 - A generated DTO has no mutable collection type: a `list` member is a read-only list or collection
   type (C#: `IReadOnlyList<T>`, or `IReadOnlyCollection<T>` where the shape needs no index) and a
-  `map` member is a read-only dictionary type (C#: `IReadOnlyDictionary<K, V>`; a set type
-  `IReadOnlySet<T>` is for a shape that needs it, point P30); the backing is an immutable or
-  read-only collection. In Dart the lists, sets and maps of a DTO are unmodifiable and throw when
+  `map` member is a read-only dictionary type (C#: `IReadOnlyDictionary<K, V>`; there is no set type,
+  point P30); the backing is an immutable or read-only collection. In Dart the lists and maps of a DTO
+  are unmodifiable and throw when
   something tries to change them. A test mutates each collection member through every route the
   language offers (a cast to the mutable interface, `add`, `remove`, `clear`, an index assignment)
   and expects an exception or a compile error.
@@ -70,6 +70,28 @@ Generated DTOs are immutable. The generator test suites assert it.
   of `spec/slots.json`); nothing in a generated DTO exposes a mutable value.
 - The wire form does not change: every generated DTO round-trips through the strict codecs and
   every vector of `vectors/objects.json` holds for it.
+
+## OT-WIRE-423 and OT-WIRE-601
+
+What a library writes about a value and how it allocates for one are properties of code, not of a value on the wire, so
+the vectors cannot hold them. The test suite of each language repository (the runtime library, not only a generator)
+asserts both on its own reader and writer.
+
+- No text a library produces or passes on about a refusal or a failure (a finding, a reason, an exception message, the
+  `ToString` or `toString` of a generated DTO) holds the text of a `uri` value or a part of it, and neither does a
+  log line: a test reads and writes a `uri` text that carries a marker (`https://example.com/?state=marker`), refuses
+  it (too long, a bad character), makes the platform URI type fail on it where the language lets a test do that, and asserts
+  that the marker is in none of those texts (OT-WIRE-423). A second test refuses the value of a `map<int32>` whose key
+  holds a line feed and an escape character (value `c0`, `null-not-allowed`) and asserts that the key is in no finding,
+  message or log line unescaped (OT-WIRE-007).
+- A reader that is given a header that claims more than the body can hold refuses it with `under-read`
+  (`map.refuse.map32-count-exceeds-body` and `map.refuse.uuid-keys-map32-count-exceeds-body`). The test of OT-WIRE-601
+  is the other half, a count that passes the check: a body of 1 MiB made of `df 00 07 ff fd` (524,285 entries, which
+  need 1,048,570 bytes at 2n) and a first key that is refused (`c0`, `null-not-allowed`), once with the slot `map<int32>`
+  and once with `list<int32>` and `dd 00 07 ff fd` followed by a first item that is refused (`c0` in a slot that is not
+  nullable). The test measures the bytes the reader allocates while it reads (the managed bytes allocated by the thread, or
+  the native bytes of the allocator) and asserts that they stay below the length of the body, 1 MiB, which a reader that
+  reserves room for the claimed entries (at least 4 bytes an item, about 2 MiB, for `list<int32>`; at least 8 bytes an entry, about 4 MiB, for the map) does not meet.
 
 ## Client defaults (OT-CAT-110, OT-CAT-111)
 
