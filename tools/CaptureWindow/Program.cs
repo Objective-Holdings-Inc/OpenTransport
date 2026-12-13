@@ -17,6 +17,11 @@ using System.Threading.Tasks;
 //   GET  /captures          names of the capture files written so far
 //   GET  /captures/{name}   one capture file (JSON only)
 //
+// Every endpoint of the control API answers anyone who can reach the address, with no token, on purpose: the capture ports
+// are open to the same address because the client under test must connect to them, so a token would not make a capture
+// trustworthy on a network you do not control. Use a window on a network you control only (tools/DraftCapture/README.md,
+// "Trust model of the capture window").
+//
 // The window ends when every run is finished or the overall time limit passes; every child process is stopped.
 var options = WindowOptions.Parse(args);
 Directory.CreateDirectory(options.OutDirectory);

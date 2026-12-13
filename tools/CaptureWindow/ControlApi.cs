@@ -18,6 +18,12 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 internal static class ControlApi
 {
+    /// <summary>The most characters of the body of <c>POST /done/{label}</c> that are kept and read.</summary>
+    private const int MAX_RESULT_CHARACTERS = 200;
+
+    /// <summary>The most bytes of any request body the control API reads.</summary>
+    private const int MAX_REQUEST_BYTES = 64 * 1024;
+
     public static WebApplication Build(
         WindowOptions options,
         IReadOnlyList<RunState> runs,
@@ -26,9 +32,14 @@ internal static class ControlApi
         Lock gate
     )
     {
+        // the file may also hold the private key: what the window serves is the certificate alone
+        var publicPem = DraftCaptureRun.PublicPemOf(certificatePem);
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            // the control API takes a label and at most a short result: no request body of a peer is read past 64 KiB
+            kestrel.Limits.MaxRequestBodySize = MAX_REQUEST_BYTES;
             kestrel.Listen(
                 options.Address,
                 options.ControlPort,
@@ -50,8 +61,8 @@ internal static class ControlApi
                         );
                     }
                 }
-            )
-        );
+            );
+        });
         var app = builder.Build();
 
         app.MapGet(
@@ -118,13 +129,18 @@ internal static class ControlApi
             }
         );
         app.MapGet("/safari", () => Results.Content(SafariPage.HTML, "text/html"));
-        app.MapGet("/cert.pem", () => Results.Text(certificatePem, "application/x-pem-file"));
+        app.MapGet("/cert.pem", () => Results.Text(publicPem, "application/x-pem-file"));
         app.MapPost(
             "/done/{label}",
             async (string label, HttpRequest request) =>
             {
+                // the result is its first 200 characters: no more of the body is read
                 using var reader = new StreamReader(request.Body);
-                var text = await reader.ReadToEndAsync().ConfigureAwait(false);
+                var buffer = new char[MAX_RESULT_CHARACTERS];
+                var read = await reader
+                    .ReadBlockAsync(buffer, 0, buffer.Length)
+                    .ConfigureAwait(false);
+                var text = new string(buffer, 0, read);
                 lock (gate)
                 {
                     var run = runs.FirstOrDefault(r => r.Label == label);
@@ -133,7 +149,13 @@ internal static class ControlApi
                         return Results.NotFound();
                     }
 
-                    run.ClientResult = text.Length > 200 ? text[..200] : text;
+                    // a run that is not running says nothing yet, and one that is over (or has been told it is) keeps its result
+                    if (run.State != RunStateKind.Ready || run.Done.Task.IsCompleted)
+                    {
+                        return Results.Conflict();
+                    }
+
+                    run.ClientResult = text;
                     run.Done.TrySetResult();
                     return Results.NoContent();
                 }

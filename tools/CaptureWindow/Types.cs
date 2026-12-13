@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -148,15 +149,30 @@ internal sealed class WindowOptions
                 ? int.Parse(value, CultureInfo.InvariantCulture)
                 : fallback;
 
+        // The checks read the address without its scope id (`::%1` is a wildcard) and an IPv4 address written as an IPv6 one
+        // (`::ffff:0.0.0.0`) as the IPv4 one: a socket bound to either wildcard listens on every interface. The window binds the
+        // address as it was written.
         var address = IPAddress.Parse(Required("--address"));
+        var compared = new IPAddress(address.GetAddressBytes());
+        if (compared.IsIPv4MappedToIPv6)
+        {
+            compared = compared.MapToIPv4();
+        }
+
         if (
-            IPAddress.IsLoopback(address)
-            || address.Equals(IPAddress.Any)
-            || address.Equals(IPAddress.IPv6Any)
+            IPAddress.IsLoopback(compared)
+            || compared.Equals(IPAddress.Any)
+            || compared.Equals(IPAddress.IPv6Any)
+            || compared.Equals(IPAddress.Broadcast)
+            || compared.IsIPv6Multicast
+            || (
+                compared.AddressFamily == AddressFamily.InterNetwork
+                && compared.GetAddressBytes()[0] is >= 224 and <= 239
+            )
         )
         {
             throw new ArgumentException(
-                "--address must be one concrete LAN address, not loopback or a wildcard."
+                "--address must be one concrete address of this machine, not loopback, a wildcard, the limited broadcast address or a multicast address."
             );
         }
 
@@ -190,6 +206,16 @@ internal sealed class WindowOptions
 /// <summary>Starts one DraftCapture server for one run and waits for the client's done signal.</summary>
 internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
 {
+    /// <summary>
+    /// The certificate of a PEM file as a PEM text of the certificate alone: a file that also holds the private key (a combined
+    /// PEM) is read for its certificate, and the key never reaches a text the window serves.
+    /// </summary>
+    public static string PublicPemOf(string pem)
+    {
+        using var certificate = X509Certificate2.CreateFromPem(pem);
+        return certificate.ExportCertificatePem();
+    }
+
     public static CertificateHash HashOf(string certificatePem)
     {
         using var certificate = X509Certificate2.CreateFromPem(certificatePem);

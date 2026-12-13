@@ -5,20 +5,12 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.Versioning;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using DraftCapture;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 [assembly: SupportedOSPlatform("linux")]
 [assembly: SupportedOSPlatform("macos")]
@@ -118,34 +110,11 @@ var captureServer = new CaptureServer(
 await using var captureServerScope = captureServer.ConfigureAwait(false);
 await captureServer.StartAsync().ConfigureAwait(false);
 
-var builder = WebApplication.CreateSlimBuilder();
-builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.WebHost.ConfigureKestrel(kestrel =>
-    kestrel.Listen(
-        IPAddress.Parse(options.PageAddress),
-        options.HttpPort,
-        listen =>
-        {
-            listen.Protocols = HttpProtocols.Http1;
-            if (options.PageHttps)
-            {
-                listen.UseHttps(certificate.Certificate);
-            }
-        }
-    )
-);
-var app = builder.Build();
-app.MapGet("/", () => Results.Content(CapturePage.HTML, "text/html"));
-app.MapPost(
-    "/report",
-    async (HttpRequest request) =>
-    {
-        using var document = await JsonDocument
-            .ParseAsync(request.Body, cancellationToken: request.HttpContext.RequestAborted)
-            .ConfigureAwait(false);
-        captureServer.AttachReport(document.RootElement);
-        return Results.NoContent();
-    }
+var app = PageHost.Build(
+    IPAddress.Parse(options.PageAddress),
+    options.HttpPort,
+    options.PageHttps ? certificate.Certificate : null,
+    captureServer.AttachReport
 );
 await app.StartAsync().ConfigureAwait(false);
 var httpPort = new Uri(

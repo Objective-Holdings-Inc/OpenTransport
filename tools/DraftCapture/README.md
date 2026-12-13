@@ -75,6 +75,21 @@ Only the public certificate is written out.
   default to 0. The control address is printed at start (`control <uri>/window`), `/window` lists every
   run with the ports it bound, and `/current` gives the ports and URL of the run that is ready.
   The capture ports change from run to run: a client reads them from `/current` for each run.
+- **Trust model of the capture window.** The window is for a network of machines you control. Every endpoint of
+  its control API answers anyone who can reach the address, with no token. The capture ports are open to the
+  same address by design, because the client under test has to connect to them. A peer that connects to one
+  is recorded with its `remoteEndPoint`, and a native client is run with `--exit-after-connections 1`, so a
+  peer that connects first can be the only capture of a run and the client under test is never recorded;
+  `POST /report` on the page attaches a client report that carries no source address. A token on the control
+  API would therefore not make a capture trustworthy on a network you do not control: do not run a window on
+  a shared or untrusted network, and treat a capture recorded on one as evidence of nothing.
+  `POST /done/{label}` ends a run that is running, once, and answers 409 to any other call; the control API
+  reads at most 64 KiB of any request body and keeps the first 200 characters of the result, and the capture
+  page server reads at most 1 MiB. `--address` is one address of this machine: the tool refuses loopback, the
+  wildcard addresses (`0.0.0.0` and `::`, also written as `::ffff:0.0.0.0` or with a scope such as `::%1`),
+  the limited broadcast address `255.255.255.255` and multicast; the socket refuses an address the machine
+  does not own, so the window listens only where you said. `/cert.pem` serves the certificate
+  alone, never a key, even when `--cert` names a file that holds both.
 - **Recorded evidence is not rewritten.** The captures under `conformance/captures/` name the ports
   (for example 4443) and the host their runs used. They are evidence of those runs, not a default of
   any tool.
