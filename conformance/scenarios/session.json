@@ -673,6 +673,96 @@
       "steps": [
         {"actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 30000, "expect": "accepted"}
       ]
+    },
+    {
+      "id": "maximum-credential-lifetime-below-30-seconds-refused",
+      "summary": "A maximum credential lifetime below 30 s cannot be refreshed inside the rate limit of OT-SES-256 and is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-224).",
+      "rules": ["OT-SES-224"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "maximumCredentialLifetime", "valueMs": 29999, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "maximum-credential-lifetime-above-24-hours-refused",
+      "summary": "A maximum credential lifetime above 24 hours is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-224).",
+      "rules": ["OT-SES-224"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "maximumCredentialLifetime", "valueMs": 86400001, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "stream-after-authenticated-is-served-when-the-write-completes-late",
+      "summary": "The transport of the server delivers AUTHENTICATED at once but reports that write complete only later. The client reads AUTHENTICATED and opens a stream while the report is outstanding: the server has sent AUTHENTICATED from the moment the transport accepted the frame, so it serves the stream and does not reset it with refused (OT-SES-223).",
+      "rules": ["OT-SES-223"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "delay-write-completion"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "authenticated"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "release-write-completion"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "authenticated-expires-in-at-the-ceiling-is-read",
+      "summary": "The server answers AUTHENTICATED with an expiresIn of exactly 86,400,000,000 microseconds (24 hours), the ceiling of OT-SES-111 and of the maximum credential lifetime of OT-SES-224: the client reads it and the session is ready.",
+      "rules": ["OT-SES-111", "OT-SES-224"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "authenticated", "expiresIn": 86400000000}},
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "authenticated-expires-in-above-the-ceiling-closes",
+      "summary": "The server answers AUTHENTICATED with an expiresIn of 86,400,000,001 microseconds, one above the ceiling of OT-SES-111: the client refuses the frame and closes the session protocol-violation (OT-SES-111, OT-SES-202).",
+      "rules": ["OT-SES-111", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "authenticated", "expiresIn": 86400000001}},
+        {"actor": "client", "close": "protocol-violation"}
+      ]
+    },
+    {
+      "id": "authenticated-expires-in-zero-closes",
+      "summary": "The server answers AUTHENTICATED with an expiresIn of zero, which OT-SES-111 refuses (it MUST be greater than zero): the client refuses the frame and closes the session protocol-violation (OT-SES-111, OT-SES-202).",
+      "rules": ["OT-SES-111", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "authenticated", "expiresIn": 0}},
+        {"actor": "client", "close": "protocol-violation"}
+      ]
     }
   ]
 }

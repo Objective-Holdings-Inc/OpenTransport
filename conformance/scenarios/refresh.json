@@ -670,6 +670,75 @@
         { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "unchanged" } } },
         { "actor": "server", "stream": 1, "frame": { "type": "end" } }
       ]
+    },
+    {
+      "id": "client-token-provider-throws-on-automatic-refresh",
+      "summary": "The token provider of the application throws the first three times the client asks it for the token of its automatic refresh. The client sends no REFRESH, reports each failed attempt, and tries again after 5 s, then 10 s, then 20 s; the fourth attempt gets a token and the client sends the REFRESH (OT-SES-263, OT-SES-258).",
+      "rules": ["OT-SES-263", "OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "throw-token-provider", "count": 3, "principal": "member-renewed"},
+        {"actor": "clock", "advanceMs": 149999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "app", "side": "client", "do": "expect-refresh-failed", "reason": "token-provider-failed"},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "app", "side": "client", "do": "expect-refresh-failed", "reason": "token-provider-failed"},
+        {"actor": "clock", "advanceMs": 9999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "app", "side": "client", "do": "expect-refresh-failed", "reason": "token-provider-failed"},
+        {"actor": "clock", "advanceMs": 19999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "client", "stream": 0, "frame": {"type": "refresh", "principal": "member-renewed"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "refreshed", "expiresIn": 300000000}},
+        {"actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000}
+      ]
+    },
+    {
+      "id": "client-loses-its-control-stream-and-ends-the-session",
+      "summary": "The transport of the client loses its control stream (no reset and no FIN from the server). The client ends the session as a lost connection: it closes its transport with no close code and reports the session closed going-away, and a call the application opens afterwards fails at once with that report and writes nothing (OT-SES-264, OT-SES-242).",
+      "rules": ["OT-SES-264", "OT-SES-242"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "network", "do": "lose-control-stream"},
+        {"actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away"},
+        {"actor": "network", "do": "expect-ended"},
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/get/{id}", "close": "going-away"}
+      ]
+    },
+    {
+      "id": "client-refresh-write-fails-ends-the-session",
+      "summary": "The writes of the client start to fail. The application asks for a refresh: the client does not rethrow the write error and does not keep the session open for the server to close it at expiry plus the grace; it ends the session as a lost connection, the refresh fails with the report of the closed session (going-away), and the session is reported closed going-away (OT-SES-264).",
+      "rules": ["OT-SES-264", "OT-SES-242"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "network", "do": "fail-writes"},
+        {"actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed"},
+        {"actor": "app", "side": "client", "do": "expect-refresh-failed", "close": "going-away"},
+        {"actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away"},
+        {"actor": "network", "do": "expect-ended"}
+      ]
+    },
+    {
+      "id": "client-refreshed-above-the-ceiling-closes",
+      "summary": "The server answers a REFRESH with a REFRESHED whose expiresIn is 86,400,000,001 microseconds, one above the ceiling of OT-SES-111: the client refuses the frame and closes the session protocol-violation.",
+      "rules": ["OT-SES-111", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed"},
+        {"actor": "client", "stream": 0, "frame": {"type": "refresh", "principal": "member-renewed"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "refreshed", "expiresIn": 86400000001}},
+        {"actor": "client", "close": "protocol-violation"}
+      ]
     }
   ]
 }

@@ -557,6 +557,140 @@
         {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 418, "title": "teapot"}}},
         {"actor": "client", "stream": 1, "reset": "frame-error"}
       ]
+    },
+    {
+      "id": "client-cannot-encode-its-request-opens-nothing",
+      "summary": "The application gives the client a request whose uri holds a space, which protocol.md section 4 refuses to write: the client encodes the request before it opens a stream, so it writes nothing, not even OPEN, and reports the call failed with the reason of the write refusal (OT-SES-343, OT-WIRE-422).",
+      "rules": ["OT-SES-343", "OT-WIRE-422"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/link", "request": {"label": "docs", "mirror": "https://example.com/a b", "target": "https://example.com/"}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/link", "reason": "non-canonical-text"}
+      ]
+    },
+    {
+      "id": "client-cannot-encode-a-later-message-resets-cancel",
+      "summary": "The second message of a client stream holds a uri with a space that the writer refuses: the first message was written, the client writes nothing of the second and resets the stream with cancel, the code of a sender that gives up the call, and reports the call failed with non-canonical-text (OT-SES-343, OT-SES-501).",
+      "rules": ["OT-SES-343", "OT-SES-501"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/links", "requests": [{"label": "docs", "mirror": null, "target": "https://example.com/"}, {"label": "docs", "mirror": "https://example.com/a b", "target": "https://example.com/"}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/links", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"label": "docs", "mirror": null, "target": "https://example.com/"}}},
+        {"actor": "client", "stream": 1, "reset": "cancel"},
+        {"actor": "server", "transports": ["websocket"], "stream": 1, "frame": {"type": "reset", "code": "cancel"}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/links", "reason": "non-canonical-text"}
+      ]
+    },
+    {
+      "id": "handler-returns-without-a-response-is-500",
+      "summary": "The handler of a unary call returns normally and wrote nothing: the server ends the call itself with PROBLEM 500 internal-error and a null detail, as for a handler that fails (OT-SES-334, OT-SES-410).",
+      "rules": ["OT-SES-334", "OT-SES-410"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return-without-ending", "operation": "v1/items/get/{id}"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 500, "title": "internal-error"}}}
+      ]
+    },
+    {
+      "id": "handler-returns-after-items-ends-the-stream",
+      "summary": "The handler of a server stream writes one message and returns normally with no terminal frame: the server ends the direction with END, the natural end of a stream (OT-SES-334).",
+      "rules": ["OT-SES-334", "OT-SES-320"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return-without-ending", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "handler-returns-before-the-client-ends-a-duplex-cancels-the-client-direction",
+      "summary": "The handler of a duplex call writes one message and returns normally while the client direction is still open: the server ends its own direction with END and, because nothing reads the client direction any more, sends STOP_SENDING cancel (OT-SES-334, OT-SES-332).",
+      "rules": ["OT-SES-334", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return-without-ending", "operation": "v1/items/chat/{id}", "values": [{"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "hi"}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/chat/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "hi"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "stopSending": "cancel"}
+      ]
+    },
+    {
+      "id": "client-stream-empty-message-refused-at-once",
+      "summary": "A MESSAGE frame with an empty payload on a client stream is a well-formed frame whose value is refused when the frame is read, before the client's END: PROBLEM 400 invalid-data with detail under-read (OT-SES-341, OT-WIRE-003: no value is empty), then the STOP_SENDING that OT-SES-332 requires of a server that answers before the client's END.",
+      "rules": ["OT-SES-341", "OT-SES-332", "OT-WIRE-003"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/upload", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frameHex": "1100"},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 400, "title": "invalid-data", "detail": "under-read"}}},
+        {"actor": "server", "stream": 1, "stopSending": "cancel"}
+      ]
+    },
+    {
+      "id": "client-stream-collected-messages-are-charged-to-the-budget",
+      "summary": "The server is built with a per-session byte budget of 4,096 bytes. The application layer collects every message of a client stream before the handler runs, and each collected message is charged its payload plus 64 bytes for each value in it until the call ends (OT-SES-353). A MessagePack message {count: 1} is 2 bytes and holds two values (the record and its member), so each is charged 2 + 2 x 64 = 130 bytes and 31 fit (4,030 bytes) and the session is still open after them: the 32nd message passes the budget, and the server closes the session overloaded before the client's END, not after the call.",
+      "rules": ["OT-SES-353", "OT-SES-930"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/upload", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "server", "close": "overloaded"}
+      ]
     }
   ]
 }

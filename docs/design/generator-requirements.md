@@ -121,6 +121,9 @@ asserts what the scenarios cannot.
 - A runtime that can preempt (OT-SES-227, OT-SES-261): a test builds the server with a validator that blocks its thread
   and ignores cancellation, as `stall-validation` does not (it yields), and asserts the close `internal-error` at the
   deadline, so that a runtime that runs the validator inline on its read loop fails the test.
+- A client that cannot encode (OT-SES-343): a test gives a record handle a patch that the writer refuses (a member that holds
+  a `uri` with a space, in a catalog that has one) and asserts that nothing is written, that the application is told, and
+  that the stream stays open and takes the next patch; the scenarios of `operations.json` cover the other shapes.
 - A record handle (OT-SES-705): the documentation of a generated record handle says that a paused or abandoned subscription
   holds one stream until the handle is disposed, and a test cancels a wait for the next change and asserts that the stream is
   not reset.

@@ -56,6 +56,23 @@
       "hex": "030691ce11e1a300"
     },
     {
+      "id": "frame.golden.authenticated-at-the-ceiling.msgpack",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-111",
+        "OT-SES-224"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "frame": {
+        "type": "authenticated",
+        "value": {
+          "expiresIn": 86400000000
+        }
+      },
+      "hex": "030a91cf000000141dd76000"
+    },
+    {
       "id": "frame.golden.refresh.msgpack",
       "expect": "golden",
       "rules": [
@@ -432,6 +449,23 @@
         }
       },
       "hex": "03177b2265787069726573496e223a3330303030303030307d"
+    },
+    {
+      "id": "frame.golden.authenticated-at-the-ceiling.json",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-111",
+        "OT-SES-224"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "frame": {
+        "type": "authenticated",
+        "value": {
+          "expiresIn": 86400000000
+        }
+      },
+      "hex": "03197b2265787069726573496e223a38363430303030303030307d"
     },
     {
       "id": "frame.golden.refresh.json",

@@ -1505,7 +1505,7 @@ Status: **adopted** by the owner decision of 2026-12-13 (design lock C22); each 
   OT-SES-402, vectors for it and a refusal in OT-SES-342.
 - **P99, the cost of a queued frame (issue 143 of OpenTransport.NET).** Options: a count cap per stream, or a fixed overhead
   per queued frame charged to the byte budget. Default: 64 bytes per frame on the per-session byte budget (one number,
-  no new close). If flipped to a count cap: a limits row and a reset per stream.
+  no new close). A message that a server keeps for its application (OT-SES-353) is charged 64 bytes for each value in it besides its payload, because a decoded value is an object too. If flipped to a count cap: a limits row and a reset per stream.
 - **P100, the address and the cleartext rule (issues 34 and 38).** Option 1: nothing normative (a convention of each language);
   2: one language-neutral sentence and the names only in the scenarios README; 3: the sentence and the runner contract.
   Default: 2, with the loopback classes of the rule (`127.0.0.0/8`, `::1`, the mapped form, `localhost`) and a refusal
@@ -1546,6 +1546,43 @@ Status: **adopted** by the owner decision of 2026-12-13 (design lock C22); each 
   for both (one option fewer, two meanings); (c) end the session (too hard a cut for one stream). The handler's own terminal frame
   is under the same deadline. The `PROBLEM` of a re-judge keeps OT-SES-259. If flipped to (b): the option name in the rule, the
   limits row and the option list; the scenarios do not change.
+
+## P109 to P115. Lock 15: the end of a call, a client that cannot encode, the OpenAPI text of a kind, readiness, the credential lifetime
+
+Status: **adopted** by the owner decision of 2026-12-13 (design lock C23); each is reversible as its own line says.
+
+- **P109, a handler that returns without ending the call (OpenTransport.NET issue 138).** Options: the dispatcher answers
+  500 `internal-error` for every such return, or a return completes the call when its shape allows. Default: the second: a
+  server stream or a duplex that wrote its items and returned is ended with `END`; a unary or a client stream that wrote no
+  response is 500. Generated read paths that reset `frame-error` and return are over and get nothing (OT-SES-501). If flipped
+  to 500 for every return: OT-SES-334 and the second scenario change.
+- **P110, the reset code of a client that cannot encode (OpenTransport.NET issue 154).** `cancel` (the sender gives up the
+  call) or `frame-error` (a refusal of a frame). Default: `cancel`: no frame of the peer was refused, the client gave up its
+  own call. A record patch that cannot be encoded resets nothing.
+- **P112, when a server has sent AUTHENTICATED (OT-SES-223).** The moment the transport accepts the frame for sending, or
+  the moment the write completes. Default: the first. A transport may report completion late, and a client that opens a
+  stream right after it reads the frame would be refused for a state it cannot see. If flipped to completion: a server may
+  refuse a stream that raced the report, and every client must wait.
+- **P113, the bounds of `maximumCredentialLifetime` (OT-SES-224).** A ceiling: none (a value near the largest duration
+  overflows the clock arithmetic of the handshake in a runtime), the 1 h default, or 24 h. A floor: zero, or 30 s. Default:
+  at most 24 h, because a session that outlives its credential needs a refresh (OT-SES-250) and a day is the longest a
+  bearer token should be valid without one, and at least 30 s, the floor the spec chooses for the refresh schedule, the number of the SHOULD of
+  OT-SES-224. If flipped: the row of section 12 and two scenarios.
+- **P114, a token provider that fails on an automatic refresh (OT-SES-263).** A failed refresh with the same retry as a
+  refusal (default), a closed session, or no retry. Default: the schedule 5, 10, 20, 40 s and then every 60 s, shared with
+  refused refreshes, a MUST for a client with automatic refresh (OT-SES-258 only allowed it). If flipped to closing the
+  session: a token source that fails once ends a session that still has its credential.
+- **P115, a client that loses its transport (OT-SES-264).** Close the session with a code, signal the host in another way,
+  or end the session as a lost connection reported `going-away` (default, the report OT-SES-242 already gives a connection
+  that ends with no code). One signal and no rethrow of the write error: a refresh that waits for its answer fails with the
+  closed session. If flipped to a close code: no code of the table fits a failure of the client's own transport.
+- **P111, the OpenAPI text of a kind (OpenEndpoints issue 52).** The three questions of that issue. (1) `format: time`
+  contradicts its pattern (RFC 3339 `full-time` needs an offset): drop `format` from `time` (default), keep it as an
+  annotation, or name another format. (2) A pattern cannot state every refusal (`-0`, `1.0`, `+00:00`, an out of range date):
+  the schema says it admits a superset and the reader refuses the rest, with no member that states the text again (one
+  form, D4), or an `x-opentransport-text` member. (3) A REST client must send `...T10:00:00.000000Z`: the strict form stays
+  (rule 3), the document is not a way to a looser one. The decimal128 projection is a JSON number only (owner decision of
+  2026-12-06, unchanged). If flipped on (2): a member in every emitter and a SlotsCheck rule.
 
 ### Answered by the owner
 

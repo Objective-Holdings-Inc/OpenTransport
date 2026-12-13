@@ -166,7 +166,7 @@
       "file": "session.json",
       "holds": "the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals",
       "covers": ["OT-SES-100", "OT-SES-101", "OT-SES-102", "OT-SES-103", "OT-SES-104", "OT-SES-105", "OT-SES-106", "OT-SES-110", "OT-SES-111", "OT-SES-900"],
-      "cases": 81
+      "cases": 83
     }
   ]
 }

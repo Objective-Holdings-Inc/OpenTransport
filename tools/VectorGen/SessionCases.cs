@@ -568,6 +568,12 @@ internal static class SessionCases
             ["OT-SES-221", "OT-SES-224"]
         );
         yield return (
+            "authenticated-at-the-ceiling",
+            FrameType.AUTHENTICATED,
+            SessionValues.Obj(("expiresIn", new SInt(86_400_000_000))),
+            ["OT-SES-111", "OT-SES-224"]
+        );
+        yield return (
             "refresh",
             FrameType.REFRESH,
             SessionValues.Obj(("token", new SStr("abc"))),

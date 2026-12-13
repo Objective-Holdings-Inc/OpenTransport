@@ -25,7 +25,7 @@ when it drifts.
 | `wire.json` | booleans, strings, bytes, uuid, uri, dates and times, lists, maps (string and uuid keys), nullable | 683 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 34 |
-| `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 81 |
+| `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 83 |
 <!-- vector-counts:end -->
 
 `session.json` holds the frames of the session protocol (`spec/session.md`): goldens of every frame type in both codecs,
@@ -39,7 +39,11 @@ of the session, not a property of the bytes (its scenarios: `client-unsolicited-
 `client-second-refreshed-after-the-answer` and `client-refreshed-after-a-refused-refresh` of
 `conformance/scenarios/refresh.json`). Other `frame-order` refusals that depend on the state of a stream or a session are
 scenario-only in the same way: `second-open`, `message-after-end` and `duplicate-end` (`framing.json`),
-`second-authenticate` and `anonymous-session` (`session.json`) and `refresh-before-ready` (`refresh.json`). The
+`second-authenticate` and `anonymous-session` (`session.json`) and `refresh-before-ready` (`refresh.json`). The bound
+of OT-SES-111 on `expiresIn` (greater than zero and at most 86,400,000,000 microseconds) is refused as a session
+(`protocol-violation`), which is no frame reason: `session.json::authenticated-expires-in-zero-closes`,
+`::authenticated-expires-in-above-the-ceiling-closes` and `refresh.json::client-refreshed-above-the-ceiling-closes` carry them, and
+the golden `frame.golden.authenticated-at-the-ceiling` is the largest value a frame holds. The
 reset code `internal-error` and the close code `internal-error` are already in the closed lists. The exchanges are
 `conformance/scenarios/refresh.json` (`refresh-demote-deadline-expires`, `refresh-hook-throw-closes`,
 `refresh-validation-deadline-expires`, `refresh-validation-refusal-keeps-session`) and
