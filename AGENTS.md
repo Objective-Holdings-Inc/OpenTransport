@@ -49,7 +49,8 @@ This is a process rule for how work in this repository is done, not specificatio
    are fixed, not deferred").
 6. **Language-neutral text.** No product, tenant or personal names, and no code of one language in
    normative text; examples are JSON or hex.
-7. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming.
+7. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming
+   (skill `ot-csharp-coding-standards`, read it before any `.cs` change).
 8. **Markdown** passes `markdownlint` with the repo config.
 9. **No secrets** in the repository, ever.
 10. **Implementations are Native AOT compatible** (see the design lock): the conformance matrix has an AOT column.

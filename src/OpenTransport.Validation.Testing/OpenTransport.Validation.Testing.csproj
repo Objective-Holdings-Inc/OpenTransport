@@ -13,6 +13,7 @@
     <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackTaskAssemblies</TargetsForTfmSpecificContentInPackage>
+    <!-- NU5100: the task assemblies are packed under tasks/ on purpose (PackTaskAssemblies), not under lib/. -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
 

@@ -28,6 +28,9 @@ internal sealed class CatalogSchema
     /// </remarks>
     internal const int MAX_SCHEMA_BYTES = 48 * 1024;
 
+    /// <summary>The most UTF-16 code units of a document value that a finding message quotes.</summary>
+    internal const int MAX_QUOTED_LENGTH = 64;
+
     /// <summary>The keywords whose failure is a fault of the value itself; the others only report that a child failed.</summary>
     private static readonly HashSet<string> LeafKeywords = new(StringComparer.Ordinal)
     {
@@ -220,12 +223,29 @@ internal sealed class CatalogSchema
             {
                 return (
                     code,
-                    message.Replace("{0}", ValueAt(catalog, path), StringComparison.Ordinal)
+                    message.Replace("{0}", Quoted(ValueAt(catalog, path)), StringComparison.Ordinal)
                 );
             }
         }
 
         return ("schema", libraryMessage);
+    }
+
+    /// <summary>
+    /// A value of the document as a message quotes it: at most <see cref="MAX_QUOTED_LENGTH"/> UTF-16 code units, never
+    /// half a surrogate pair, and the length of the whole value after a cut, so a finding is never as long as the text.
+    /// </summary>
+    internal static string Quoted(string value)
+    {
+        if (value.Length <= MAX_QUOTED_LENGTH)
+        {
+            return value;
+        }
+
+        var cut = char.IsHighSurrogate(value[MAX_QUOTED_LENGTH - 1])
+            ? MAX_QUOTED_LENGTH - 1
+            : MAX_QUOTED_LENGTH;
+        return $"{value[..cut]}... ({value.Length.ToString(CultureInfo.InvariantCulture)} UTF-16 code units)";
     }
 
     /// <summary>The text of the value at a JSON pointer, or the pointer itself when it does not resolve.</summary>
@@ -268,18 +288,44 @@ internal sealed class CatalogSchema
     {
         ArgumentNullException.ThrowIfNull(schemaText);
         var problems = new List<string>();
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(
+                schemaText,
+                documentOptions: new JsonDocumentOptions
+                {
+                    AllowDuplicateProperties = false,
+                    MaxDepth = SCHEMA_READ_DEPTH,
+                }
+            );
+        }
+        catch (JsonException e)
+        {
+            problems.Add($"the schema is not read: {e.Message}");
+            return problems;
+        }
+
+        if (parsed is not JsonObject root)
+        {
+            problems.Add("the schema is not read: it is not a JSON object");
+            return problems;
+        }
+
         if (!CompiledSchema.MetaSchema202012().IsValid(schemaText, SCHEMA_READ_DEPTH))
         {
             problems.Add("the schema is not valid under the JSON Schema 2020-12 meta-schema");
             return problems;
         }
 
-        var root = JsonNode.Parse(schemaText)!.AsObject();
         var referenced = new HashSet<string>(StringComparer.Ordinal);
         Walk(root, "#", root, referenced, problems);
-        foreach (var (name, _) in root["$defs"]!.AsObject().Where(d => !referenced.Contains(d.Key)))
+        if (root["$defs"] is JsonObject defs)
         {
-            problems.Add($"{DEFS_PREFIX}{name} is defined and never referenced");
+            foreach (var (name, _) in defs.Where(d => !referenced.Contains(d.Key)))
+            {
+                problems.Add($"{DEFS_PREFIX}{name} is defined and never referenced");
+            }
         }
 
         return problems;
@@ -342,7 +388,7 @@ internal sealed class CatalogSchema
             var name = target.StartsWith(DEFS_PREFIX, StringComparison.Ordinal)
                 ? target[DEFS_PREFIX.Length..]
                 : null;
-            if (name is null || root["$defs"]!.AsObject()[name] is null)
+            if (name is null || root["$defs"] is not JsonObject defs || defs[name] is null)
             {
                 problems.Add($"{path}: $ref '{target}' does not resolve to a $defs entry");
             }

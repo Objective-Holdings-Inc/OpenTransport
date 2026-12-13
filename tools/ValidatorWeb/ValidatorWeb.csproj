@@ -10,6 +10,7 @@
     <TrimMode>partial</TrimMode>
     <RunAOTCompilation>false</RunAOTCompilation>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- CA1515: Razor generates public component classes. CA2007: a Blazor WebAssembly page has no synchronization context that ConfigureAwait would leave. -->
     <NoWarn>$(NoWarn);CA1515;CA2007</NoWarn>
   </PropertyGroup>
 

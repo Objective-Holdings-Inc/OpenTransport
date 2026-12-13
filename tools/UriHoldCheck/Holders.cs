@@ -94,7 +94,7 @@ internal static class Holders
     private const string NONE = "<null>";
 
     /// <summary>Marks a query that .NET holds in the path (the first "?" of the text is "%3F" there).</summary>
-    private const string PathMark = "\u0001";
+    private const string PATH_MARK = "\u0001";
 
     public static IReadOnlyList<Held> Dotnet(IReadOnlyList<string> texts)
     {
@@ -147,7 +147,7 @@ internal static class Holders
         }
 
         var marker = uri.PathAndQuery.IndexOf("%3F", StringComparison.Ordinal);
-        return marker < 0 ? string.Empty : PathMark;
+        return marker < 0 ? string.Empty : PATH_MARK;
     }
 
     /// <summary>The version a tool prints (the given line of its output, or of its error output), for the result file.</summary>
@@ -286,7 +286,7 @@ internal static class Holders
         }
 
         // .NET holds the query of ftp, gopher, telnet and nntp in the path (and removes its dot segments): not compared
-        var inPath = h.Query.StartsWith(PathMark, StringComparison.Ordinal);
+        var inPath = h.Query.StartsWith(PATH_MARK, StringComparison.Ordinal);
         if (!inPath && e.Query.Length > 0 && Normalize(h.Query) != Normalize(e.Query))
         {
             reasons.Add($"query is '{h.Query}'");

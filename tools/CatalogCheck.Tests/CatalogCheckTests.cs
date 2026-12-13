@@ -1777,6 +1777,153 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
+    public async Task AFindingQuotesAtMostSixtyFourCodeUnitsOfAnInvalidName()
+    {
+        var name = "a" + new string('b', 100_000);
+        var catalog =
+            $$"""{"format":"1.0","info":{"title":"t","version":"1.0"},"types":[{"name":"{{name}}","entry":"object","members":[]}],"services":[]}""";
+
+        var findings = Checker.Check(catalog);
+
+        await Assert.That(findings.Count).IsGreaterThan(0);
+        await Assert
+            .That(
+                findings.Any(f =>
+                    f.Message.Contains(
+                        "'a" + new string('b', 63) + "... (100001 UTF-16 code units)'",
+                        StringComparison.Ordinal
+                    )
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task TheFormatOfAnUnsupportedCatalogIsQuotedWithACut()
+    {
+        var catalog =
+            $$"""{"format":"1.{{new string('9', 100_000)}}","info":{"title":"t","version":"1.0"},"types":[],"services":[]}""";
+
+        var findings = Checker.Check(catalog);
+
+        await Assert.That(findings.Single().Code).IsEqualTo("unsupported-format");
+        await Assert.That(findings.Single().Message.Length).IsLessThan(400);
+    }
+
+    [Test]
+    public async Task ASchemaTextThatRepeatsAMemberNameIsAProblemAndNeverAnException()
+    {
+        var problems = CatalogSchema.Lint(
+            """{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","type":"array"}"""
+        );
+
+        await Assert
+            .That(problems.Single())
+            .StartsWith("the schema is not read", StringComparison.Ordinal);
+    }
+
+    [Test]
+    [Arguments("{")]
+    [Arguments("true")]
+    [Arguments("[]")]
+    [Arguments("""{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}""")]
+    public async Task ASchemaTextThatIsNotASchemaOfTheRepositoryIsOneProblemAndNeverAnException(
+        string text
+    )
+    {
+        var problems = CatalogSchema.Lint(text);
+
+        await Assert.That(problems.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ASchemaTextNestedPastTheReadDepthIsOneProblemAndNeverAnException()
+    {
+        var text = string.Concat(Enumerable.Repeat("""{"a":""", 70)) + "1" + new string('}', 70);
+
+        var problems = CatalogSchema.Lint(text);
+
+        await Assert
+            .That(problems.Single())
+            .StartsWith("the schema is not read", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task AFindingMessageIsCappedAndKeepsItsRuleId()
+    {
+        var pattern = "x" + new string('y', 100_000);
+        var catalog =
+            $$"""{"format":"1.0","info":{"title":"t","version":"1.0"},"types":[],"services":[{"id":"s","pattern":"{{pattern}}!","hubs":[],"operations":[]}]}""";
+
+        var findings = Checker.Check(catalog);
+
+        await Assert.That(findings.Count).IsGreaterThan(0);
+        await Assert
+            .That(findings.Max(f => f.Message.Length))
+            .IsLessThanOrEqualTo(Finding.MAX_MESSAGE_LENGTH);
+        await Assert.That(findings.Any(f => f.RuleId == "OT-CAT-070")).IsTrue();
+    }
+
+    [Test]
+    public async Task AMessageOfTheCapIsKeptWholeAndOneUnitMoreIsCutKeepingItsTail()
+    {
+        var whole = new Finding("schema", string.Empty, new string('a', 1024));
+        var over = new Finding(
+            "schema",
+            string.Empty,
+            new string('a', 1000) + " (OT-CAT-001)" + new string('b', 12)
+        );
+
+        await Assert.That(whole.Message).IsEqualTo(new string('a', 1024));
+        await Assert.That(over.Message.Length).IsLessThanOrEqualTo(Finding.MAX_MESSAGE_LENGTH);
+        await Assert.That(over.Message).Contains("(1025 UTF-16 code units)");
+        await Assert.That(over.Message).EndsWith("(OT-CAT-001)" + new string('b', 12));
+        await Assert.That(over.RuleId).IsEqualTo("OT-CAT-001");
+    }
+
+    [Test]
+    public async Task AMessageIsNeverCutInsideASurrogatePairAtItsHeadOrItsTail()
+    {
+        var headCut = new string('a', 831) + "\ud83d\ude00" + new string('c', 400);
+        var tailCut =
+            new string('a', 400) + new string('c', 496) + "\ud83d\ude00" + new string('t', 127);
+
+        foreach (var text in new[] { headCut, tailCut })
+        {
+            var message = new Finding("schema", string.Empty, text).Message;
+
+            for (var i = 0; i < message.Length; i++)
+            {
+                var lone =
+                    (
+                        char.IsHighSurrogate(message[i])
+                        && (i + 1 == message.Length || !char.IsLowSurrogate(message[i + 1]))
+                    )
+                    || (
+                        char.IsLowSurrogate(message[i])
+                        && (i == 0 || !char.IsHighSurrogate(message[i - 1]))
+                    );
+                await Assert.That(lone).IsFalse();
+            }
+        }
+    }
+
+    [Test]
+    public async Task AQuotedValueIsNeverCutInsideASurrogatePair()
+    {
+        var value = new string('a', 63) + "\ud83d\ude00" + "tail";
+
+        await Assert
+            .That(CatalogSchema.Quoted(value))
+            .IsEqualTo(new string('a', 63) + "... (69 UTF-16 code units)");
+        await Assert
+            .That(CatalogSchema.Quoted(new string('a', 65)))
+            .IsEqualTo(new string('a', 64) + "... (65 UTF-16 code units)");
+        await Assert.That(CatalogSchema.Quoted(new string('a', 64))).IsEqualTo(new string('a', 64));
+        await Assert.That(CatalogSchema.Quoted("short")).IsEqualTo("short");
+    }
+
+    [Test]
     public async Task TheCodePointTablesAgreeWithTheUnicodeCategoriesOfTheRuntime()
     {
         var differences = new List<string>();

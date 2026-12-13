@@ -69,11 +69,14 @@ internal sealed class StaticSite : IAsyncDisposable
                 }
 
                 context.Response.ContentType = "application/json";
-                await using var input = file.CreateReadStream();
-                await input.CopyToAsync(context.Response.Body, context.RequestAborted);
+                var input = file.CreateReadStream();
+                await using var inputScope = input.ConfigureAwait(false);
+                await input
+                    .CopyToAsync(context.Response.Body, context.RequestAborted)
+                    .ConfigureAwait(false);
             }
         );
-        await app.StartAsync();
+        await app.StartAsync().ConfigureAwait(false);
         var address = app
             .Services.GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()!
@@ -83,7 +86,7 @@ internal sealed class StaticSite : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _app.StopAsync();
-        await _app.DisposeAsync();
+        await _app.StopAsync().ConfigureAwait(false);
+        await _app.DisposeAsync().ConfigureAwait(false);
     }
 }

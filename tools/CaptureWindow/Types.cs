@@ -250,8 +250,10 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
         using var child =
             Process.Start(info)
             ?? throw new InvalidOperationException("DraftCapture did not start.");
-        _ = child.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        _ = child.StandardError.ReadToEndAsync(CancellationToken.None);
+        var drained = Task.WhenAll(
+            child.StandardOutput.ReadToEndAsync(CancellationToken.None),
+            child.StandardError.ReadToEndAsync(CancellationToken.None)
+        );
         try
         {
             using var runLimit = CancellationTokenSource.CreateLinkedTokenSource(windowToken);
@@ -323,6 +325,7 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
                 await child.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             }
 
+            await drained.ConfigureAwait(false);
             Console.WriteLine($"finished {run.Label}: {run.State}");
         }
     }

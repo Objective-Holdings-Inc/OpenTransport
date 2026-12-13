@@ -20,7 +20,38 @@ public sealed class Finding : IEquatable<Finding>
         ArgumentNullException.ThrowIfNull(message);
         Code = code;
         Path = path;
-        Message = message;
+        Message = Capped(message);
+    }
+
+    /// <summary>The most UTF-16 code units of a message: a message quotes values of the document, and a finding never grows with them.</summary>
+    internal const int MAX_MESSAGE_LENGTH = 1024;
+
+    private const int KEPT_TAIL = 128;
+
+    /// <summary>
+    /// The message as it is kept: whole up to <see cref="MAX_MESSAGE_LENGTH"/>, else its head, the whole length and its
+    /// tail, which holds the rule id (<see cref="RuleId"/>). Neither cut splits a surrogate pair.
+    /// </summary>
+    private static string Capped(string message)
+    {
+        if (message.Length <= MAX_MESSAGE_LENGTH)
+        {
+            return message;
+        }
+
+        var head = MAX_MESSAGE_LENGTH - KEPT_TAIL - 64;
+        if (char.IsHighSurrogate(message[head - 1]))
+        {
+            head--;
+        }
+
+        var tail = message.Length - KEPT_TAIL;
+        if (char.IsLowSurrogate(message[tail]))
+        {
+            tail++;
+        }
+
+        return $"{message[..head]} ... ({message.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)} UTF-16 code units) ... {message[tail..]}";
     }
 
     /// <summary>The code, for example <c>invalid-position</c>.</summary>

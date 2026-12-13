@@ -146,7 +146,7 @@ public sealed partial class CatalogChecker
                 new Finding(
                     "unsupported-format",
                     "/format",
-                    $"'{version}' is not a catalog format this specification reads: the major is {SUPPORTED_MAJOR} and the highest minor is {SUPPORTED_MINOR.ToString(CultureInfo.InvariantCulture)} (OT-CAT-002)"
+                    $"'{CatalogSchema.Quoted(version)}' is not a catalog format this specification reads: the major is {SUPPORTED_MAJOR} and the highest minor is {SUPPORTED_MINOR.ToString(CultureInfo.InvariantCulture)} (OT-CAT-002)"
                 ),
             ];
         }
