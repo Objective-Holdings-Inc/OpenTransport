@@ -526,5 +526,5 @@ and the split-direction REST projection of a duplex (plan 0.1 ruling 6, "nice to
 ## Consumers
 
 The server pipeline (OpenEndpoints) implements sections 2 to 12 of the specification on the server side; the proxy
-(OpenProxy) routes a session by its mount and never reads frames beyond the WebSocket prefix; the C# client (S7b) and the
+routes a session by its mount and never reads frames beyond the WebSocket prefix; the C# client (S7b) and the
 Dart client (S5b) implement the client side; the OpenAPI emitter reads section 10.
