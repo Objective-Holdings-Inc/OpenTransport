@@ -509,6 +509,54 @@
         { "actor": "client", "stream": 1, "reset": "frame-error" },
         { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
       ]
+    },
+    {
+      "id": "client-reports-the-problem-of-a-unary-call",
+      "summary": "The server answers a call with an application PROBLEM 404 whose type, title and detail are the application's: the call fails, the application observes status, type, title and detail as received (OT-SES-403), and the text the client composes about the failure holds the status and none of the peer's text (OT-SES-404).",
+      "rules": ["OT-SES-403", "OT-SES-404", "OT-SES-330"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed", "detail": "line one\nline two"}}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/get/{id}", "problem": {"status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed", "detail": "line one\nline two"}},
+        {"actor": "app", "side": "client", "do": "expect-failure-text", "operation": "v1/items/get/{id}", "contains": ["404"], "excludes": ["Item removed", "line one", "item-removed"]}
+      ]
+    },
+    {
+      "id": "client-reports-the-problem-of-a-stream-after-its-items",
+      "summary": "A server stream yields one message and then ends with a PROBLEM 500 internal-error: the application receives the message and then the failure with the problem, never a clean end (OT-SES-403, OT-SES-330).",
+      "rules": ["OT-SES-403", "OT-SES-330"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}, "request": {}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 500, "title": "internal-error"}}},
+        {"actor": "app", "side": "client", "do": "expect-messages", "values": [{"count": 1}]},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "problem": {"status": 500, "title": "internal-error"}}
+      ]
+    },
+    {
+      "id": "client-refuses-a-problem-with-a-status-outside-the-table",
+      "summary": "The server answers a call with a PROBLEM whose status is 418, which OT-SES-401 does not list: the client refuses the frame, resets the stream frame-error and does not report that problem to its application (OT-SES-403, OT-SES-342).",
+      "rules": ["OT-SES-403", "OT-SES-401", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 418, "title": "teapot"}}},
+        {"actor": "client", "stream": 1, "reset": "frame-error"}
+      ]
     }
   ]
 }

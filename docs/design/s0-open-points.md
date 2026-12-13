@@ -1488,6 +1488,65 @@ Status: **adopted** by the owner decision of 2026-12-13 (design lock C21); each 
   Issue 49 (the Unknown-kind document is slower) is answered by the profile in the issue: no schema is evaluated for it and
   the time is the locator of line and column that every finding costs (an option, `IncludeLineColumn`).
 
+## P96 to P108 and P116. Lock 15: session limits, stalled writes, client rules, REST token
+
+Status: **adopted** by the owner decision of 2026-12-13 (design lock C22); each is reversible as its own line says.
+
+- **P96, the session cap (issue 39).** A default, a ceiling or a required option? Default: required, no default and no
+  ceiling: a server with no cap is a server a host forgot to size, and a number that suits one deployment is a denial of
+  service for another. If flipped to a default: a row with the number and the 503 scenario holds it.
+- **P97, a runtime that cannot preempt (issue 33).** A per-runtime class of scenarios, or one rule with a documented
+  exemption? Default: one rule: bound for every validator and hook that yields, a blocking one is documented as outside
+  it, the result is discarded and the session closes `internal-error` when control returns. The scenarios say `stall`
+  yields, so every runtime meets them. No scenario is limited to one runtime.
+- **P98, the client side of a problem (issues 31 and 32).** Options: a server rule for the characters and length of
+  `title` and `detail` with a client refusal (a wire change), or the text is untrusted and escaped. Default: untrusted,
+  escaped, and the text a client composes holds the status and the protocol code only. If flipped: a character rule in
+  OT-SES-402, vectors for it and a refusal in OT-SES-342.
+- **P99, the cost of a queued frame (issue 143 of OpenTransport.NET).** Options: a count cap per stream, or a fixed overhead
+  per queued frame charged to the byte budget. Default: 64 bytes per frame on the per-session byte budget (one number,
+  no new close). If flipped to a count cap: a limits row and a reset per stream.
+- **P100, the address and the cleartext rule (issues 34 and 38).** Option 1: nothing normative (a convention of each language);
+  2: one language-neutral sentence and the names only in the scenarios README; 3: the sentence and the runner contract.
+  Default: 2, with the loopback classes of the rule (`127.0.0.0/8`, `::1`, the mapped form, `localhost`) and a refusal
+  scenario; the allowed classes are not a scenario, because a client may refuse more.
+- **P101, a record open that races a change (issue 41).** The first message is the record as read at the open (the
+  reading of the first implementation), or a 404 when it is gone by the time the first message would go. Default: as read;
+  the deletion is never lost. A refused open reveals nothing.
+- **P102, a record client whose consumer stops listening (issue 28).** Keep following until the handle ends (cost bounded by
+  OT-SES-701), or stop following. Default: keep following. If flipped: a client resets on a cancelled subscription.
+- **P103, the REST token (issue 46).** 1 to 8,192 bytes as the session token, a server's header limit admits it. Default: the
+  one bound.
+- **P104, the control stream and the accept queue (issues 26 and 27).** A close `overloaded` for both (a cap of a buffer),
+  not `protocol-violation` (the peer sent nothing the protocol refuses). The control cap is the payload limit of one frame:
+  one frame being judged and one waiting fit.
+- **P105, a write in flight (issues 36 and 37).** The 2 s bound of the first implementation is normative for sending a
+  close frame; a frame the peer does not take ends the session at the 30 s of OT-SES-510 applied to sending, on the session
+  clock; the stream cancel never abandons a frame on the wire. If flipped to a progress rule: the row of section 12 and the
+  scenario change.
+- **P106, a frame after the peer's END, and silence (issue 40).** `frame-error`, as OT-SES-340 says (a host that answers
+  `overloaded` is a defect of that host); a partial message does not restart the silence timer.
+- **P107, a scenario on the duplex hub fixture (issue 29).** Closed with no scenario: `operations.json::duplex` and the generator
+  round trips of each language prove the shape, and a second served catalog with a `User` token in every runner would buy no
+  rule.
+- **P108, the re-judge deadline with a peer that does not read (issue 15).** The wire shape of the defect is a terminal
+  `PROBLEM` waiting in a full queue of the server, which no step of the scenario format can create without naming the queue of
+  an implementation, and on the WebSocket a frame whose write has started is never abandoned (OT-SES-943), so a held write
+  does not tell a server that has a deadline from one that has none. Options: (a) a harness step that fills the write queue
+  of one stream (implementation-defined), (b) say in OT-SES-259 what the deadline bounds on the WebSocket (the wait for the
+  writer, the handler and the start of the write; a started `PROBLEM` is finished) and hold each language to it with a test of
+  its own (`docs/design/generator-requirements.md`), (c) leave the two unit tests as they are. Default: (b). If flipped to
+  (a): a step, a scenario and a README paragraph.
+- **P116, the bound on a terminal frame the session writes itself (OT-SES-944; OpenTransport.NET issue 137).** A `PROBLEM` or an
+  `END` that the server writes on an operation stream and that a peer that never reads blocks (the refusal of a record open, the
+  `internal-error` after a failing handler, the `client-too-slow` of a client channel) kept its operation slot and its pump until
+  the session ended: OT-SES-259 bounds only the re-judge, OT-SES-510 only a read, OT-SES-613 states no bound, and OT-SES-943 is
+  the WebSocket's and ends the session. Options: (a) one deadline, a new option `terminalWriteDeadline` (default 5 s, at most 30 s),
+  reset `internal-error` and the slot released at the reset (the proposal of the NET issue, default); (b) reuse `rejudgeDeadline`
+  for both (one option fewer, two meanings); (c) end the session (too hard a cut for one stream). The handler's own terminal frame
+  is under the same deadline. The `PROBLEM` of a re-judge keeps OT-SES-259. If flipped to (b): the option name in the rule, the
+  limits row and the option list; the scenarios do not change.
+
 ### Answered by the owner
 
 P15 and O1 to O5 were answered yes, as recommended, on 2026-12-01 (lock D19, change record C9). Kept here with what a flip would have changed.

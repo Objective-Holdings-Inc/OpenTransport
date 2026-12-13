@@ -169,6 +169,102 @@
         { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
         { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/boards/open/{id}" }
       ]
+    },
+    {
+      "id": "open-race-change-during-the-open",
+      "summary": "The hub reads the record for an OPEN, and another writer changes it before the answer is sent. The first message is the record as the hub read it; the change follows it, in order, and neither is lost (OT-SES-700, OT-SES-701).",
+      "rules": ["OT-SES-700", "OT-SES-701"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "change-record", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}},
+        {"actor": "app", "side": "server", "do": "hold-open"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/boards/open/{id}", "parameters": {"id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50"}}},
+        {"actor": "app", "side": "server", "do": "expect-open-held"},
+        {"actor": "app", "side": "server", "do": "change-record", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 1}},
+        {"actor": "app", "side": "server", "do": "release-open"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 1}}}
+      ]
+    },
+    {
+      "id": "open-race-delete-during-the-open",
+      "summary": "The record is deleted by another writer after the hub read it for an OPEN: the first message is the record as read, then the deletion case and END (OT-SES-700, OT-SES-704); the deletion is never lost for a 404.",
+      "rules": ["OT-SES-700", "OT-SES-704"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "change-record", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}},
+        {"actor": "app", "side": "server", "do": "hold-open"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/boards/open/{id}", "parameters": {"id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50"}}},
+        {"actor": "app", "side": "server", "do": "expect-open-held"},
+        {"actor": "app", "side": "server", "do": "delete-record"},
+        {"actor": "app", "side": "server", "do": "release-open"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "boardDeleted", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "open-race-refused-open-reveals-nothing",
+      "summary": "An OPEN for a record that does not exist is refused 404 record-not-found, and a record is created under that id by another writer while the hub is still opening: the stream carries the PROBLEM and nothing before it, so the refusal reveals nothing about the change (OT-SES-700).",
+      "rules": ["OT-SES-700", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-open"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/boards/open/{id}", "parameters": {"id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50"}}},
+        {"actor": "app", "side": "server", "do": "expect-open-held"},
+        {"actor": "app", "side": "server", "do": "change-record", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}},
+        {"actor": "app", "side": "server", "do": "release-open"},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 404, "title": "record-not-found"}}},
+        {"actor": "server", "stream": 1, "stopSending": "cancel"}
+      ]
+    },
+    {
+      "id": "record-client-stops-listening-and-keeps-following",
+      "summary": "The application of the client stops consuming the changes of a record: the client does not reset the stream, and it resets the stream with cancel only when the application ends the handle (OT-SES-705, OT-SES-701). A record may skip a state (OT-SES-701), so the application receives the first record, the last one, and any of the states between.",
+      "rules": ["OT-SES-705", "OT-SES-701"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": {"id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/boards/open/{id}", "parameters": {"id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}}},
+        {"actor": "app", "side": "client", "do": "stop-reading"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 1}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 2}}},
+        {"actor": "app", "side": "client", "do": "resume-reading"},
+        {"actor": "app", "side": "client", "do": "expect-messages", "values": [{"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0}, {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 1}, {"$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 2}]},
+        {"actor": "app", "side": "client", "do": "cancel"},
+        {"actor": "client", "stream": 1, "reset": "cancel"},
+        {"actor": "server", "transports": ["websocket"], "stream": 1, "frame": {"type": "reset", "code": "cancel"}}
+      ]
+    },
+    {
+      "id": "record-open-refusal-the-peer-never-reads-resets-internal-error",
+      "summary": "A client opens a record that does not exist and reads nothing (no stream credit): the server decides to write the 404 PROBLEM and cannot. At 4,999 ms the stream is still open and nothing is written to it; at 5,000 ms (the default of terminalWriteDeadline) the server resets the stream internal-error, writes no PROBLEM, and its operation slot is free. The session goes on: when the client reads again, a later call is served (OT-SES-944, OT-SES-501).",
+      "rules": ["OT-SES-944", "OT-SES-501", "OT-SES-700"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "stop-reading"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/boards/open/{id}", "parameters": {"id": "c3d4e5f6-a7b8-4c9d-8e0f-112233445566"}}},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "stream": 1, "reset": "internal-error"},
+        {"actor": "app", "side": "client", "do": "resume-reading"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 2, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "server", "stream": 2, "frame": {"type": "end"}}
+      ]
     }
   ]
 }

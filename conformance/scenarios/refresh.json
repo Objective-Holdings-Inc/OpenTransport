@@ -639,7 +639,7 @@
     },
     {
       "id": "refresh-validation-deadline-expires",
-      "summary": "A REFRESH whose validator does not return, and does not observe cancellation, does not finish within refreshValidationDeadline (10 seconds when unset). The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, no control PROBLEM. The principal stays the one from AUTHENTICATE: completing the validator after the close does not replace it and does not write REFRESHED. A policy hook that blocks is the same close. Both language runtimes, both transports.",
+      "summary": "A REFRESH whose validator does not return, and does not observe cancellation, does not finish within refreshValidationDeadline (10 seconds when unset). The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, no control PROBLEM. The principal stays the one from AUTHENTICATE: completing the validator after the close does not replace it and does not write REFRESHED. A policy hook that does not return is the same close. A runtime that cannot preempt code on the session's thread meets the scenario with a validator and a hook that yield and never complete (OT-SES-227, OT-SES-261). Both language runtimes, both transports.",
       "rules": ["OT-SES-261", "OT-SES-240", "OT-SES-255"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",

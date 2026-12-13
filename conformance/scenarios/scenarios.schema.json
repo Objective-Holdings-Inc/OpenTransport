@@ -47,12 +47,21 @@
           "enum": ["none", "connected", "ready"]
         },
         "principal": { "description": "The principal of a ready start; absent means member.", "$ref": "#/$defs/principal" },
+        "harness": {
+          "description": "Limits the server under test is built with for this scenario, each as OT-SES-005 and section 12 allow. maxSessions is the session cap of OT-SES-005. sessionBufferBytes is the per-session byte budget of OT-SES-930.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxSessions": { "type": "integer", "minimum": 1 },
+            "sessionBufferBytes": { "type": "integer", "minimum": 1 }
+          }
+        },
         "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
       }
     },
     "principal": {
       "description": "A token the harness issues when the step uses it (README): the subject, roles and lifetime are fixed per name.",
-      "enum": ["member", "member-renewed", "member-promoted", "member-demoted", "member-stale", "member-old-iat", "member-expired", "member-expired-in-tolerance", "member-zero-lifetime", "member-no-expiry", "member-other-issuer", "admin", "outsider", "refused", "anonymous"]
+      "enum": ["member", "member-renewed", "member-promoted", "member-demoted", "member-stale", "member-old-iat", "member-expired", "member-expired-in-tolerance", "member-zero-lifetime", "member-no-expiry", "member-other-issuer", "member-8192-bytes", "member-8193-bytes", "admin", "outsider", "refused", "anonymous"]
     },
     "transportFilter": {
       "description": "The step applies only on these transports.",
@@ -108,7 +117,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["actor"],
-      "oneOf": [{ "required": ["stream", "frameHex"] }, { "required": ["messageHex"] }, { "required": ["text"] }],
+      "oneOf": [{ "required": ["stream", "frameHex"] }, { "required": ["messageHex"] }, { "required": ["fragmentHex"] }, { "required": ["text"] }],
       "properties": {
         "actor": { "$ref": "#/$defs/peer" },
         "transports": { "$ref": "#/$defs/transportFilter" },
@@ -116,6 +125,7 @@
         "frameHex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
         "repeatPayload": { "description": "The runner sends this many more payload bytes (zeros) after frameHex, for frames too long to write out.", "type": "integer", "minimum": 1 },
         "messageHex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+        "fragmentHex": { "description": "The first fragment of a WebSocket binary message (FIN clear) that is never finished: the stream id and the start of a frame. It is a message that has begun and has not arrived whole (OT-SES-940).", "type": "string", "pattern": "^([0-9a-f]{2})+$" },
         "text": { "type": "string" }
       }
     },
@@ -176,6 +186,7 @@
       "properties": {
         "actor": { "const": "client" },
         "transports": { "$ref": "#/$defs/transportFilter" },
+        "session": { "description": "The session this connect opens: 1 when absent. The session of a ready or connected start is session 1; a connect of session 2 opens a second connection, and the connectResponse that names session 2 is its answer. A refused connect opens no session.", "type": "integer", "minimum": 1 },
         "connect": {
           "type": "object",
           "additionalProperties": false,
@@ -197,6 +208,7 @@
       "properties": {
         "actor": { "const": "server" },
         "transports": { "$ref": "#/$defs/transportFilter" },
+        "session": { "description": "The session this response answers: 1 when absent.", "type": "integer", "minimum": 1 },
         "connectResponse": {
           "type": "object",
           "additionalProperties": false,
@@ -234,7 +246,16 @@
             "method": { "type": "string" },
             "target": { "type": "string" },
             "principal": { "$ref": "#/$defs/principal" },
-            "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "headers": {
+              "description": "A request header field is one string, or, to write a repeated field, an array of two or more strings: the request carries one field line for each (OT-SES-830). A response header is never repeated.",
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "array", "minItems": 2, "items": { "type": "string" } }
+                ]
+              }
+            },
             "body": { "$ref": "#/$defs/body" }
           }
         }
@@ -271,16 +292,21 @@
       }
     },
     "optionStep": {
-      "description": "The harness builds the implementation with one option set to valueMs, a duration in milliseconds. expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
+      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval and terminalWriteDeadline (OT-SES-944, a server option, greater than zero and at most 30 seconds), or value, a count (bytes for sessionBufferBytes), for maxSessions and sessionBufferBytes. expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["actor", "side", "option", "valueMs", "expect"],
+      "required": ["actor", "side", "option", "expect"],
+      "oneOf": [
+        { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
+        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline"] } }, "required": ["valueMs"], "not": { "required": ["value"] } }
+      ],
       "properties": {
         "actor": { "const": "app" },
         "side": { "$ref": "#/$defs/peer" },
-        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval"] },
-        "valueMs": { "type": "integer" },
-        "expect": { "const": "refused" }
+        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maxSessions", "sessionBufferBytes"] },
+        "valueMs": { "description": "A duration in milliseconds, for the options that are durations.", "type": "integer" },
+        "value": { "description": "A count, for maxSessions, and a number of bytes, for sessionBufferBytes. null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
+        "expect": { "description": "refused: construction fails; accepted: construction succeeds and the harness goes on with the server built with the option.", "enum": ["refused", "accepted"] }
       }
     },
     "appStep": {
@@ -296,6 +322,7 @@
           "enum": [
             "return", "fail", "throw", "fail-validation", "hold", "stall", "push", "change-record", "delete-record", "refuse-patch-in-band",
             "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-validation", "throw-on-refreshed", "stop-reading", "resume-reading", "expect-cancelled", "expect-returned", "expect-not-called",
+            "hold-writes", "release-writes", "stop-accepting", "resume-accepting", "delay-validation", "hold-open", "release-open", "expect-open-held", "expect-write-held", "expect-failure-text", "open-session", "drain-host",
             "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
             "expect-refreshed", "expect-refresh-failed"
           ]
@@ -313,7 +340,15 @@
         "deadlineMs": { "type": "integer", "minimum": 1 },
         "principal": { "$ref": "#/$defs/principal" },
         "expiresIn": { "type": "integer", "minimum": 1 },
-        "count": { "type": "integer", "minimum": 1 }
+        "count": { "type": "integer", "minimum": 1 },
+        "contains": { "description": "expect-failure-text: strings the text the client composes about the failed call holds.", "type": "array", "items": { "type": "string" } },
+        "excludes": { "description": "expect-failure-text: strings that text holds none of (OT-SES-404).", "type": "array", "items": { "type": "string" } },
+        "delayMs": { "description": "delay-validation: the validator answers this many milliseconds of the harness clock after it is called.", "type": "integer", "minimum": 1 },
+        "result": { "description": "delay-validation: what the validator answers when it does.", "enum": ["accept", "refuse"] },
+        "address": { "description": "open-session: the address the application of the client gives the generated client (OT-SES-030, OT-SES-031).", "type": "string" },
+        "redirectTo": { "description": "open-session: the server named by address answers with a 307 whose Location is this address (OT-SES-031).", "type": "string" },
+        "proxy": { "description": "open-session: an environment proxy of the process of the client, an address (OT-SES-031).", "type": "string" },
+        "expect": { "description": "open-session: refused means the client opens no connection and looks up no name and reports the refusal to its application; opened means it opens the connection.", "enum": ["refused", "opened"] }
       }
     },
     "clockStep": {
@@ -331,7 +366,7 @@
       "required": ["actor", "do"],
       "properties": {
         "actor": { "const": "network" },
-        "do": { "enum": ["block-udp"] }
+        "do": { "enum": ["block-udp", "expect-ended", "expect-open", "expect-closed-without-code"] }
       }
     },
     "frame": {
@@ -356,7 +391,7 @@
       "additionalProperties": false,
       "required": ["status", "title"],
       "properties": {
-        "status": { "enum": [400, 401, 403, 404, 405, 409, 413, 422, 429, 500, 503] },
+        "status": { "description": "An HTTP status. The statuses of OT-SES-401 are the ones a server writes; one outside that table appears only in a scenario of a client that refuses it (OT-SES-403).", "type": "integer", "minimum": 100, "maximum": 599 },
         "title": { "type": "string" },
         "type": { "type": "string" },
         "detail": { "type": ["string", "null"] },

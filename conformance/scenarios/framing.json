@@ -73,7 +73,7 @@
     {
       "id": "message-after-end",
       "summary": "Nothing follows a terminal frame: a MESSAGE after END is refused (the duplicate end of a direction).",
-      "rules": ["OT-SES-105", "OT-SES-330", "OT-SES-340"],
+      "rules": ["OT-SES-105", "OT-SES-330", "OT-SES-340", "OT-SES-910"],
       "transports": ["websocket"],
       "subject": "server",
       "start": "ready",

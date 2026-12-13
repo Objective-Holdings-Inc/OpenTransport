@@ -324,6 +324,48 @@
         { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0B9E3F2A-4C1D-4E8F-9A7B-1C2D3E4F5A6B", "principal": "member", "headers": { "accept": "text/html" } } },
         { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } }
       ]
+    },
+    {
+      "id": "rest-bearer-token-at-the-limit",
+      "summary": "A token of exactly 8,192 bytes is the largest a session accepts (OT-SES-111) and the largest REST accepts: the request is judged by the validator and answered 200. The header field of the server admits Bearer, a space and the token (OT-SES-830).",
+      "rules": ["OT-SES-830", "OT-SES-111"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-8192-bytes", "headers": {"accept": "application/json"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json", "cache-control": "no-store"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}}}
+      ]
+    },
+    {
+      "id": "rest-bearer-token-over-the-limit",
+      "summary": "A token of 8,193 bytes is refused before it is validated: 401 unauthenticated with WWW-Authenticate: Bearer, as a refused token is, and the handler is never reached (OT-SES-830).",
+      "rules": ["OT-SES-830", "OT-SES-111"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-8193-bytes", "headers": {"accept": "application/json"}}},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"www-authenticate": "Bearer", "content-type": "application/problem+json"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-two-authorization-fields",
+      "summary": "Two Authorization header fields are two credentials: 401 unauthenticated, on an operation that needs a principal and on an anonymous one, and the handler is never reached (OT-SES-830). The one-line list form is rest-anonymous-operation-malformed-authorization.",
+      "rules": ["OT-SES-830"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/public/welcome", "headers": {"accept": "application/json", "authorization": ["Bearer abc", "Bearer def"]}}},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"www-authenticate": "Bearer", "content-type": "application/problem+json"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "headers": {"accept": "application/json", "authorization": ["Bearer abc", "Bearer def"]}}},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"www-authenticate": "Bearer", "content-type": "application/problem+json"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/public/welcome"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
     }
   ]
 }

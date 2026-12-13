@@ -16,6 +16,7 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 | `rest.json` | the REST projection |
 | `websocket.json` | the WebSocket binding: stream ids, `RESET` and its answer, text messages |
 | `limits.json` | the limits of section 12 (and OT-WIRE-602) |
+| `client.json` | what a generated client does with the address its application gives it: the cleartext rule of OT-SES-031 (OT-SES-030) |
 
 ## What a scenario is
 
@@ -51,7 +52,7 @@ A runner tests one implementation at a time and plays the other peer from the st
 
 A session scenario runs once on each transport it lists, except one whose unfiltered `connect` steps name both (the
 fallback), which runs once. A scenario with `subject` runs only against that side. `clock` advances the implementation's time source (every
-deadline of section 12 reads a clock the harness controls); `network` changes the path between the peers.
+deadline of section 12 reads a clock the harness controls); `network` changes the path between the peers: `block-udp` drops every UDP datagram between the peers from that step on, so a WebTransport connection cannot be made and the WebSocket over TCP is unaffected.
 
 ### The harness
 
@@ -63,7 +64,7 @@ re-judge deadline of five seconds (the unset default of OT-SES-259) and a refres
 keep-alive interval of 10 s and a WebSocket ping interval of 15 s (the unset defaults of OT-SES-021 and OT-SES-940), and
 it validates the tokens below; on the client side it exposes the generated client of the same catalog with the default
 refresh options. The client harness, when it controls its QUIC stack, uses the same idle-timeout bounds. An `option`
-step builds that side with one option set and expects the construction refusal; it does not open a session. The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
+step builds that side with one option set and expects the construction refusal (`refused`) or the construction (`accepted`, the value at its ceiling); it does not open a session. The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
 is exact (the clock moves only on `clock` steps):
 
 | Token | Subject | Roles | `iat` | Lifetime (`exp` from issue) |
@@ -79,6 +80,8 @@ is exact (the clock moves only on `clock` steps):
 | `member-zero-lifetime` | `s1` | `member` | issue | 0 s (`exp` is the moment of issue) |
 | `member-no-expiry` | `s1` | `member` | issue | none (the server's cap applies) |
 | `member-other-issuer` | `s1` from another trusted issuer | `member` | issue | 300 s |
+| `member-8192-bytes` | `s1` | `member` | issue | 300 s; the token is exactly 8,192 bytes of ASCII (`b64token` characters), the longest OT-SES-111 and OT-SES-830 admit |
+| `member-8193-bytes` | `s1` | `member` | issue | 300 s; the token is 8,193 bytes, one more than they admit: it is 401 `unauthenticated` |
 | `admin` | `s2` | `member`, `admin` | issue | 300 s |
 | `outsider` | `s3` | none | issue | 300 s |
 | `refused` | | | | a token the server's validation refuses |
@@ -102,6 +105,15 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `refuse-patch-in-band` | server | the record hub answers the next patch with `value` (a case of its response union) and keeps the stream |
 | `drain`, `revoke` | server | the server drains the session; the token of the session is revoked |
 | `hold-authentication` | server | the server reads and judges `AUTHENTICATE` when it arrives, as always (the moment it accepts it), and withholds only the answer, `AUTHENTICATED` or the `PROBLEM` of OT-SES-221, until the scenario's server step that is that frame. No other step releases it: not the server's `HELLO`, not a `clock` step, not a stream the client opens (`stream-before-ready`), not a client `REFRESH` (`refresh-before-ready`). A scenario that ends, or whose session closes, while it is held never sends the answer. `anonymous-expiry-from-authenticated` relies on this: the clock moves between the accept and the send (OT-SES-226) |
+| `expect-write-held` | server or client | a barrier: the runner goes on after the harness has seen the implementation start a write that the held transport did not take (a frame on the wire, OT-SES-943). A step that follows it, a client `RESET` for example, is sent only then |
+| `expect-open-held` | server | a barrier: the runner goes on after the hub has read the record for the `OPEN` that `hold-open` holds |
+| `expect-failure-text` | client | the text the client composes about the failure of `operation` (its message or string form) holds every string of `contains` and none of `excludes` (OT-SES-404) |
+| `hold-writes`, `release-writes` | server or client | the transport of that side stops taking the bytes the implementation under test writes, and takes them again. A write that is started stays in flight and the implementation is not told it failed, as a peer that does not read does (OT-SES-942, OT-SES-943). Nothing the side has already handed to the transport is taken back. The harness clock moves only on `clock` steps, so a held write is timed on the session clock |
+| `stop-accepting`, `resume-accepting` | server | the protocol layer of the server resolves no `OPEN` until it does again: the streams pile up in the accept queue (OT-SES-930) |
+| `delay-validation` | server | the credential validator answers `result` (`accept` or `refuse`) `delayMs` of the harness clock after it is called, for the next validation, an `AUTHENTICATE` or a `REFRESH`. It returns, so it does not stall (OT-SES-227, OT-SES-261) |
+| `hold-open`, `release-open` | server | the hub of the `boards` record hub reads the record, or learns it does not exist, when the next `OPEN` arrives, and withholds its answer until `release-open`; a `change-record` or `delete-record` in between is another writer's change while the hub is still opening (OT-SES-700) |
+| `drain-host` | server | the host stops taking sessions, as a drain does (OT-SES-005, OT-SES-230); sessions it holds are drained as `drain` does |
+| `open-session` | client | the application gives the generated client the `address`; `expect` `refused` means the client opens no connection, looks up no name and reports the refusal to its application naming the class of the host, never the host (OT-SES-031), and `opened` means it opens a connection. The runner counts connections and name lookups of the client under test. The runner gives the client a connection factory and a resolver that record each request and reach no network, and resolves `server.test` to itself. With `redirectTo`, the server named by `address` answers the request of the client with a 307 whose `Location` is `redirectTo`: the client opens no connection to the target and reports the refusal (`expect` `refused`), and a request to the target fails the scenario (OT-SES-031). With `proxy`, the process of the client has that environment proxy: for a cleartext connection to a loopback host the runner fails the scenario if the client asks the proxy for it, and the connection is opened (`expect` `opened`). `OT_BASE_ADDRESS` is the name the runners of the language repositories use to give a client the address of a server (OT-SES-030) |
 | `refuse-refresh` | server | the server's refresh policy refuses the next `REFRESH` |
 | `stall-validation` | server | the server's credential validator does not return for the next validation, the next `AUTHENTICATE` or the next `REFRESH` that reaches it, and does not observe cancellation, until the session closes. Completing it after the close does not set or replace the principal and does not write `AUTHENTICATED` or `REFRESHED` (OT-SES-227, OT-SES-261): that is an obligation of the harness, since no scenario step releases the stalled validator (the refresh scenario has the same limit), and the runner can observe only that nothing follows the close. The stall is that one validation only |
 | `throw-validation` | server | the server's credential validator throws for the next validation, the next `AUTHENTICATE` or the next `REFRESH` that reaches it. The exception's text is not a wire value (OT-SES-227, OT-SES-261). That validation only. It also covers a `REFRESH`, for symmetry with `stall-validation`, although no scenario uses it for one yet |
@@ -117,6 +129,8 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `expect-result` | client | the call returned `value` (or the stream yielded `values`) |
 | `expect-error` | client | the call failed with `problem`, a `reset` code or a session `close` |
 | `expect-messages`, `expect-pushes` | client | the application received `values` (a stream, a record) or the pushes |
+
+`expect-messages` of a record stream accepts the first message, the last message and any of the states between (OT-SES-701 lets a record skip a state).
 
 The `boards` record hub of the server harness holds one record per id. `Open` with a `RecordOpen` whose `id` is set answers
 the record `change-record` last set for that id (404 `record-not-found` when there is none); with a null `id` it creates
@@ -136,14 +150,15 @@ A problem in a step lists `status` and `title`; `type` defaults to `https://open
 `detail` to null and `errors` to empty. `expiresIn` of `authenticated` and `refreshed` is in microseconds; absent
 means any positive lifetime. A `refresh` frame with `replay` sends the exact token of the previous `refresh` again.
 
+A scenario with a `harness` builds the server under test with the limits it names, each set as OT-SES-005 and section 12 allow: `maxSessions` is the session cap of OT-SES-005 and `sessionBufferBytes` the per-session byte budget of OT-SES-930. A step with `session` 2 is the CONNECT of a second connection and its answer; a refused connect opens no session. A `network` step with `expect-ended` is the observation that the connection of the transport has ended by that step, with no close frame from the side under test (OT-SES-942, OT-SES-943); an end earlier than the step is accepted, as OT-SES-942 bounds only the latest moment. A `network` step with `expect-open` is the observation that it is still open, and `expect-closed-without-code` that the side under test sent a WebSocket close frame with no status code and no reason and the connection then ended (OT-SES-940). A `fragmentHex` step is the first fragment of a binary WebSocket message, written with FIN clear and never finished. The `stall` and `stall-validation` steps are a handler and a validator that do not return and do not observe cancellation: they yield (an await that never completes), they do not block the thread, so that a runtime that cannot preempt meets the scenarios of OT-SES-227, OT-SES-259 and OT-SES-261 as every other runtime does (point P97). A request header written as an array is one header field line for each string of the array.
+
 ## Rules without a scenario
 
 Every `OT-SES` rule is cited by a scenario except these, each for a stated reason: OT-SES-004 (the WebTransport draft is
 negotiated below this protocol; `spec/draft-matrix.md` and the scenarios of the WebTransport layer cover it);
 OT-SES-106 and OT-SES-112 (the judging order of a frame and the depth accounting of protocol objects are pinned by
 `vectors/session.json` and by `protocol.md` section 4 vectors, not by an exchange); OT-SES-231, OT-SES-351, OT-SES-352 and OT-SES-601 (what an application or a server does with no frame to show it);
-OT-SES-242 (a close code outside the table, and a close that carries no code, need a close step the format does not have yet); OT-SES-930 (a
-buffer cap of 16 MiB on the WebSocket needs a runner that withholds reads, planned with the first runner).
+OT-SES-242 (a close code outside the table, and a close that carries no code, need a close step the format does not have yet).
 
 ## Guards of the design lock
 
@@ -161,6 +176,8 @@ scenario advances the harness clock by 4999 ms, at which the stalled stream has 
 by 1 ms, at which the server resets it `internal-error` and writes no `PROBLEM`: the handler has not returned, so a
 `PROBLEM` before that reset fails. A later call whose handler returns when cancelled is then demoted, and the
 `PROBLEM` 403 is expected only after `expect-returned`, never before it.
+`record-hub.json::record-open-refusal-the-peer-never-reads-resets-internal-error` runs the same way: at 4,999 ms stream 1
+has no reset and no frame (a `PROBLEM` or an earlier reset fails), and at 5,000 ms the server resets it `internal-error`.
 `refresh.json::refresh-validation-deadline-expires` and `refresh.json::refresh-validation-refusal-keeps-session`
 run the same way. The validation-deadline scenario advances the harness clock by 9999 ms, at which the session has
 no close and no control `PROBLEM`, and then by 1 ms, at which the server closes `internal-error` with the code name

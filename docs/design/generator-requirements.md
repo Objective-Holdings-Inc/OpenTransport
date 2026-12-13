@@ -93,6 +93,54 @@ asserts both on its own reader and writer.
   the native bytes of the allocator) and asserts that they stay below the length of the body, 1 MiB, which a reader that
   reserves room for the claimed entries (at least 4 bytes an item, about 2 MiB, for `list<int32>`; at least 8 bytes an entry, about 4 MiB, for the map) does not meet.
 
+## The client rules of the session protocol (OT-SES-030, 031, 403, 404, 705)
+
+These are rules of generated and library client code, which scenarios reach only through the application of the client
+(`conformance/scenarios/client.json`, `operations.json`, `record-hub.json`). The test suite of each language repository
+asserts what the scenarios cannot.
+
+- A problem (OT-SES-403, OT-SES-404): for each call shape the generated client has (unary, server stream before and
+  after its first message, client stream, duplex, record open and an open record), a test makes the server answer a
+  `PROBLEM` with a `title`, a `detail`, two `errors` and a `type` that hold a line feed, an escape character, a backslash and the marker
+  `marker-text`, and asserts that the call fails with the problem and that `status`, `type`, `title`, `detail` and `errors` are
+  observable as sent. The test then reads the text of the failure (its message and its string form) and every log line the client wrote, and
+  asserts that `marker-text` is in no text the client composes itself (the message and the string form of the failure), and that
+  no control character, U+2028, U+2029 or Cf character of the problem is in any log line unescaped and that each backslash of the problem is written `\\` in a log line.
+  A `PROBLEM` with `status` 418 (outside OT-SES-401) is answered with a reset `frame-error` and the call fails with `range`.
+- The address (OT-SES-030, OT-SES-031): the client refuses every `ws` and `http` address that is not loopback, before a
+  connection and before a lookup, and its refusal names the class of the host. A client that allows loopback cleartext
+  allows the IPv4 addresses of `127.0.0.0/8` written as four decimal octets (`127.0.0.1`, `127.255.255.254`), `::1` and its
+  spellings (`0:0:0:0:0:0:0:1`), `::ffff:127.0.0.1`, `::ffff:7f00:1` and `localhost` in any ASCII case, and refuses
+  `localhost.`, `foo.localhost`, `localhost.example`, `::127.0.0.1`, `128.0.0.1`, `127.0.0.1.example.com`, the numeric
+  spellings `127.1`, `0x7f.0.0.1`, `0127.0.0.1` and `2130706433`, a zone identifier and user information before the host: a
+  test holds it to both lists. It connects `localhost` at `127.0.0.1` or `::1` without a resolver and through no proxy (a
+  test sets a proxy in the environment and a resolver that records and asserts that neither is used), and it follows no
+  redirect that leaves the origin of its address (a test sends it to an origin that redirects to another host and asserts
+  that it stops). A client that refuses every cleartext address needs the allow list no test and says so in its
+  documentation.
+- A runtime that can preempt (OT-SES-227, OT-SES-261): a test builds the server with a validator that blocks its thread
+  and ignores cancellation, as `stall-validation` does not (it yields), and asserts the close `internal-error` at the
+  deadline, so that a runtime that runs the validator inline on its read loop fails the test.
+- A record handle (OT-SES-705): the documentation of a generated record handle says that a paused or abandoned subscription
+  holds one stream until the handle is disposed, and a test cancels a wait for the next change and asserts that the stream is
+  not reset.
+
+## The re-judge deadline with a peer that does not read (OT-SES-259)
+
+The scenarios cannot fill the write queue of one stream without naming an implementation's queue, so the test is the
+language repository's. A server test makes the handler of a live call return when it is cancelled, fills the queue of that
+stream so that the terminal `PROBLEM` waits behind other frames, refuses every read of the peer, demotes the principal, and
+asserts that at `rejudgeDeadline` (5 s on the test clock) the stream is reset `internal-error`, the `PROBLEM` is never
+written, the control loop answers the next `REFRESH`, and a server without a bound on the write fails the test. On the
+WebSocket a second test starts the write of the `PROBLEM` (the transport takes no byte) and asserts the frame is finished,
+not abandoned, and that the session ends at the 30 s of OT-SES-943.
+
+A server test for OT-SES-944 makes the peer read nothing, opens a record that does not exist (or a call whose handler
+fails), and asserts that at `terminalWriteDeadline` (5 s on the test clock) the stream is reset `internal-error`, no
+further frame is written to it, its operation slot is free (98 such streams are held at once, and after 5 s a 99th call is served, not refused for the cap) and the control loop answers a `REFRESH`; a second test makes a handler write
+its own terminal `PROBLEM` with the same peer and asserts the same; a server without the bound fails both. On the
+WebSocket the test asserts that a frame whose write started is finished (OT-SES-943) and the `RESET` follows it.
+
 ## Client defaults (OT-CAT-110, OT-CAT-111)
 
 A `clientDefault` is a constructor constant of a generated client. It is not a wire default and not a

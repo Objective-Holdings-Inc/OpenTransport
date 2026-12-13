@@ -225,7 +225,7 @@ later, and proxies must forward `/refresh`.
   or session teardown (OT-SES-259, P76). Hub instances, group
   membership, client channels and record streams stay; the routing identity does not change (the subject is the same).
 - **A throwing refresh hook.** The hook after an accepted refresh is an application callback, not wire behaviour. The
-  session does not depend on it. If the server runs it after `REFRESHED` and it throws, the credential replacement
+  refresh does not need it. If the server runs it after `REFRESHED` and it throws, the credential replacement
   stands, the re-judge still runs, and the session closes `internal-error` with the code name only: no exception text,
   and no second answer on the control stream (OT-SES-260, P73).
 - **Refresh validation deadline.** The credential validation of a `REFRESH` (step 2) and the refresh policy hook

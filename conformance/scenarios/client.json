@@ -1,0 +1,75 @@
+{
+  "$schema": "./scenarios.schema.json",
+  "spec": "opentransport-scenarios/1",
+  "file": "client.json",
+  "catalog": "./session.catalog.json",
+  "mount": "desk/.well-known/desk",
+  "scenarios": [
+    {
+      "id": "client-cleartext-addresses",
+      "summary": "The application gives the generated client an address (OT-SES-030). The runner gives the client a connection factory and a resolver that record every request and reach no network, and maps the name server.test to itself. A ws or http address whose host is not loopback is refused (OT-SES-031): the client asks the factory for no connection and the resolver for no name, and reports the refusal to its application naming the class of the host and not the host, a token or the user information; the hosts that only look like loopback are among them (a final dot, a subdomain of localhost, localhost as a prefix, the IPv4-compatible IPv6 form, an address outside 127.0.0.0/8, the numeric spellings 127.1, 0x7f.0.0.1, 0127.0.0.1 and 2130706433, a zone identifier, a name that starts like an address, user information before the host). wss and https are not limited by this rule. Which loopback hosts a client allows is not a step of this scenario, because a client may refuse more than OT-SES-031 requires; the generator requirements say what a client that allows them allows.",
+      "rules": ["OT-SES-030", "OT-SES-031"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://server.test/", "expect": "opened"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "https://server.test/", "expect": "opened"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://server.test/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "http://server.test/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://localhost./", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://foo.localhost/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://localhost.example/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://[::127.0.0.1]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://128.0.0.1/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://127.0.0.1.server.test/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://192.0.2.5/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://127.1/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://0x7f.0.0.1/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://0127.0.0.1/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://2130706433/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://[::1%25lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://localhost@server.test/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://user:secret@server.test/", "expect": "refused"}
+      ]
+    },
+    {
+      "id": "client-follows-no-redirect-off-its-origin",
+      "summary": "The server named by the address answers the request of the client with a 307 whose Location is another origin: the client follows no redirect that leaves the origin of its address, opens no connection to the target, and reports the refusal to its application naming the class of the host, never the host (OT-SES-031).",
+      "rules": ["OT-SES-031"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://server.test/", "redirectTo": "wss://other.test/", "expect": "refused"}
+      ]
+    },
+    {
+      "id": "client-asks-no-proxy-for-a-cleartext-loopback-connection",
+      "summary": "The process of the client has an environment proxy. A cleartext connection to a loopback host (127.0.0.1, and localhost at 127.0.0.1 or ::1) is opened without asking the proxy (OT-SES-031).",
+      "rules": ["OT-SES-031"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://127.0.0.1/", "proxy": "http://proxy.test:8080/", "expect": "opened"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://localhost/", "proxy": "http://proxy.test:8080/", "expect": "opened"}
+      ]
+    },
+    {
+      "id": "client-channel-reset-internal-error-is-opened-again",
+      "summary": "The server resets the client channel of the hub internal-error, the reset of a PROBLEM 503 client-too-slow that the transport did not take by its deadline: the channel has ended as with client-too-slow, and the client opens it again with the calls after it (OT-SES-613, OT-SES-612, OT-SES-944).",
+      "rules": ["OT-SES-613", "OT-SES-612", "OT-SES-944"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/client", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "reset": "internal-error"},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/items/client", "parameters": {}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "end"}}
+      ]
+    }
+  ]
+}

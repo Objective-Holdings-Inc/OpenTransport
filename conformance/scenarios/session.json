@@ -531,6 +531,148 @@
       "steps": [
         { "actor": "app", "side": "server", "option": "keepAliveInterval", "valueMs": 10001, "expect": "refused" }
       ]
+    },
+    {
+      "id": "connect-over-the-session-cap-is-503",
+      "summary": "The server is built with maxSessions 1 and holds one session. A second CONNECT (the upgrade on the WebSocket) is answered 503 with no body and opens no session (OT-SES-005).",
+      "rules": ["OT-SES-005"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"maxSessions": 1},
+      "steps": [
+        {"actor": "client", "transports": ["webtransport"], "session": 2, "connect": {"transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "client", "transports": ["websocket"], "session": 2, "connect": {"transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "server", "transports": ["webtransport"], "session": 2, "connectResponse": {"status": 503}},
+        {"actor": "server", "transports": ["websocket"], "session": 2, "connectResponse": {"status": 503}}
+      ]
+    },
+    {
+      "id": "connect-while-the-host-drains-is-503",
+      "summary": "The host drains and takes no more sessions: a CONNECT is answered 503 with no body (OT-SES-005, OT-SES-230).",
+      "rules": ["OT-SES-005", "OT-SES-230"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "client", "transports": ["webtransport"], "connect": {"transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "client", "transports": ["websocket"], "connect": {"transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "server", "transports": ["webtransport"], "connectResponse": {"status": 503}},
+        {"actor": "server", "transports": ["websocket"], "connectResponse": {"status": 503}}
+      ]
+    },
+    {
+      "id": "handshake-validation-returns-near-the-deadline-accepted",
+      "summary": "The credential validator answers accept 9,900 ms after AUTHENTICATE arrived, inside the handshake budget of 10 s: the server judges it as OT-SES-221 requires and sends AUTHENTICATED, not the close of a validation that missed its deadline (OT-SES-227).",
+      "rules": ["OT-SES-227", "OT-SES-221", "OT-SES-222"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "delay-validation", "delayMs": 9900, "result": "accept"},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "clock", "advanceMs": 9900},
+        {"actor": "server", "stream": 0, "frame": {"type": "authenticated"}}
+      ]
+    },
+    {
+      "id": "handshake-validation-returns-near-the-deadline-refused",
+      "summary": "The credential validator answers refuse 9,900 ms after AUTHENTICATE arrived: the refusal is judged as OT-SES-221 requires, a PROBLEM 401 and then the close unauthenticated, not internal-error with no PROBLEM (OT-SES-227).",
+      "rules": ["OT-SES-227", "OT-SES-221"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "delay-validation", "delayMs": 9900, "result": "refuse"},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "clock", "advanceMs": 9900},
+        {"actor": "server", "stream": 0, "frame": {"type": "problem", "problem": {"status": 401, "title": "unauthenticated"}}},
+        {"actor": "server", "close": "unauthenticated"}
+      ]
+    },
+    {
+      "id": "max-sessions-below-one-refused",
+      "summary": "A server built with a session cap below 1 is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-005).",
+      "rules": ["OT-SES-005"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "maxSessions", "value": 0, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "session-buffer-bytes-above-16-mib-refused",
+      "summary": "A server built with a per-session byte budget above 16 MiB (16,777,217 bytes) is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-930, section 12).",
+      "rules": ["OT-SES-930"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "sessionBufferBytes", "value": 16777217, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "max-sessions-unset-refused",
+      "summary": "A server built with no session cap at all is refused before serving, as one built with a cap below 1: maxSessions has no default (OT-SES-005).",
+      "rules": ["OT-SES-005"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "maxSessions", "value": null, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "terminal-write-deadline-zero-refused",
+      "summary": "A server built with a terminal write deadline of zero is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-944).",
+      "rules": ["OT-SES-944"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 0, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "terminal-write-deadline-negative-refused",
+      "summary": "A server built with a terminal write deadline of -1 ms (negative) is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-944).",
+      "rules": ["OT-SES-944"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": -1, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "terminal-write-deadline-above-30-seconds-refused",
+      "summary": "A server built with a terminal write deadline of 30,001 ms, one above 30 s is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-944).",
+      "rules": ["OT-SES-944"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 30001, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "terminal-write-deadline-at-30-seconds-accepted",
+      "summary": "A server built with a terminal write deadline of exactly 30 s (30,000 ms), the ceiling, is accepted (OT-SES-944).",
+      "rules": ["OT-SES-944"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 30000, "expect": "accepted"}
+      ]
     }
   ]
 }
