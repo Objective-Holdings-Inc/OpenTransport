@@ -11,6 +11,26 @@ workaround. Examples: swallowed exceptions; weakened or skipped tests and checks
 readers that accept a second wire form; sleeps and retries that hide a race; hard-coded ids,
 ports or paths; reflection; copies of third-party text or code without attribution.
 
+## Findings are fixed, not deferred (binding)
+
+This is a process rule for how work in this repository is done, not specification text.
+
+1. Every finding from a review, test run or investigation (blocker, should, nit or task) is fixed
+   inline in the change that surfaced it, before that change counts as done.
+2. Filing an issue records a finding; it never defers one. Deferring an item needs the
+   maintainer's express, quoted permission for that specific item. "Out of scope", "pre-existing",
+   "nit" and "follow-up" are not reasons.
+3. A feature, for the version being worked on, is done when no bugs and no outstanding tasks remain
+   for it. A slice, milestone, beta or release is not reported done while issues against that
+   version are open.
+4. Review loop: round 1 is a full review and the author fixes all findings; round 2 re-reads the
+   fixes only, and findings that surface in round 2 are fixed too (a security or wire-format fix
+   gets a reviewer re-read). A change merges only when no finding is open. A reviewer gives each
+   finding a concrete fix and never recommends filing an issue instead.
+5. Issues are still opened to track work, with the issue type and labels this repository already
+   uses (`docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`), and the change that fixes
+   an issue closes it.
+
 ## Rules
 
 1. **Spec first.** A behaviour every language shares starts here: spec text, vectors and a
@@ -25,7 +45,8 @@ ports or paths; reflection; copies of third-party text or code without attributi
    backed by a recorded capture in `conformance/captures/`; mark each table cell as captured,
    from-third-party-text, from-IETF-text or unknown. Where they disagree the capture wins.
 5. **Anti-slop and anti-complexity.** No filler layers, no speculative abstractions, the smallest
-   change that matches the existing pattern.
+   change that matches the existing pattern. Fixes for findings are part of the change ("Findings
+   are fixed, not deferred").
 6. **Language-neutral text.** No product, tenant or personal names, and no code of one language in
    normative text; examples are JSON or hex.
 7. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming.
@@ -34,7 +55,9 @@ ports or paths; reflection; copies of third-party text or code without attributi
 10. **Implementations are Native AOT compatible** (see the design lock): the conformance matrix has an AOT column.
 11. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):
    no review bot, no Copilot review. A spec, vector or scenario change must update every
-   language column or file the gap as an issue.
+   language column. A gap that only a language repository can close is opened as an issue in that
+   repository; the change there that fixes it closes it, and the version is not reported done
+   while it is open ("Findings are fixed, not deferred").
 12. **No commercial or community-licensed test dependencies** in any Objective-Holdings repo; the
    gate (`Scripts/BannedTerms.cs`) fails when a project references a banned package.
 
@@ -44,17 +67,18 @@ This repository works in the spirit of [Andrej Karpathy's public observations](h
 on how coding agents go wrong, and states its own rules here. They are not negotiable. When a request
 can be read two ways, say what you assume, or ask, before you write code. Keep the code to what the
 problem needs and add nothing for a case nobody asked about. Touch only what the task needs and match
-the code around it; report unrelated problems instead of fixing them. Turn the task into a check you
-can run (a failing test for a bug) and repeat until it passes. Rules 4 and 5 above and NO HACKS stay in
-force beside these.
+the code around it; a finding under "Findings are fixed, not deferred" counts as needed by the task
+and is fixed, not only reported. Turn the task into a check you can run (a failing test for a bug)
+and repeat until it passes. Rules 4 and 5 above and NO HACKS stay in force beside these.
 
 ## Review
 
 Internal and agent-driven: a quality review (`ot-review-quality`) and a security review
 (`ot-review-security`, on a different and stronger model) per PR; ledgers are posted as COMMENT
-reviews. No GitHub review bot, no Copilot review. Round 1 is a full review, round 2 re-checks the
-fixes, after that only blockers hold a merge and everything else becomes an issue. A change merges
-after green CI and an APPROVE ledger.
+reviews. No GitHub review bot, no Copilot review. Rounds and findings follow "Findings are fixed,
+not deferred", and so do the reports of the vendored skills (`code-review`, `diagnosing-bugs`): a
+label such as "scope creep", "judgement call" or "note it" never excuses leaving a finding unfixed.
+A change merges after green CI and an APPROVE ledger.
 
 ## Git identity (before the first commit in any new clone)
 
