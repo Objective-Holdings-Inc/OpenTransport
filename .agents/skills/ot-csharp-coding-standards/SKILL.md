@@ -34,7 +34,7 @@ you edit. File-based apps (`Scripts/*.cs`) follow it too.
 | Locals, parameters | camelCase | `catalogPath` |
 | Private instance fields | `_camelCase` | `_findings` |
 | `static readonly` fields, any accessibility | PascalCase | `Utf8NoBom` |
-| `const` fields that are not externally visible | SCREAMING_SNAKE (the naming rule of `.editorconfig`) | `MAX_SCHEMA_BYTES` |
+| `const` fields that are not externally visible | SCREAMING_SNAKE (the naming rule of `.editorconfig`) | `MAX_BYTES` |
 | `const` fields that are `public` or `protected` in a public type | PascalCase: CA1707 refuses an underscore in an externally visible name and fails the build | `DefaultMaxJsonDepth` |
 | Async methods | PascalCase with the `Async` suffix | `ValidateAsync` |
 
@@ -71,8 +71,9 @@ exception. The repository code is `var` throughout; match it.
   `ServiceRules.cs`, `RouteKey.cs` and `OpenApiValidator.cs` follow it. A pattern built at run time also has a match
   timeout, and untrusted text inside it goes through `Regex.Escape` (`tools/SlotsCheck/GuardPaths.cs` does both). A
   schema text and its `pattern` keywords are caller configuration, never taken from a stranger:
-  `CatalogSchema.MAX_SCHEMA_BYTES` and the timeout handling of `src/OpenTransport.Validation/CompiledSchema.cs` bound
-  its size and a slow match, not its work (the remarks of `CatalogChecker`, issue #88). Its
+  `SuppliedSchema` (`src/OpenTransport.Validation/SuppliedSchema.cs`) judges the text before the engine reads it (size
+  `SuppliedSchema.MAX_BYTES`, depth, keywords, references, patterns and the work of the references that expand) and
+  `CompiledSchema` bounds the work of a validation and maps a slow match to a refusal. A
   `RegexMatchTimeoutException` is mapped to a specific refusal there, never caught and ignored.
 - A regular expression never parses structured data (JSON, C# source): use the parser (`AGENTS.md`, NO HACKS).
 
@@ -144,7 +145,7 @@ so a warning is a failed build.
 The validation library reads documents from callers and from the browser host. Treat every one as untrusted. (The
 tools read files of this repository, which a pull request reviews.)
 
-- The size gate of `SpecValidator` is `ValidationOptions.MaxDocumentBytes` (`CatalogSchema.MAX_SCHEMA_BYTES` bounds a
+- The size gate of `SpecValidator` is `ValidationOptions.MaxDocumentBytes` (`SuppliedSchema.MAX_BYTES` bounds a
   supplied schema text before it compiles, which is a different text). The gate is 0 (no limit) by default, because the
   specification names none, so a host that takes documents from strangers sets it. A new entry point checks it before
   it allocates or parses, as `Validate(Stream)` does by reading at most one byte past it.

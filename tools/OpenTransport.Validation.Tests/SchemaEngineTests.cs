@@ -135,22 +135,19 @@ internal sealed class SchemaEngineTests
             .WithMessageContaining("the schema text does not compile", StringComparison.Ordinal);
     }
 
-    // The engine compiles a schema whose references loop without consuming the document and refuses it only when
-    // it evaluates one: Check throws an InvalidOperationException that names the schema, never the engine's type.
+    // A schema whose references loop is evaluated once for each level of the document, which no limit of the text bounds: it
+    // is refused when it is read. (The engine itself compiles one that loops without consuming the document and refuses it
+    // only when it evaluates it, which a schema of the library can still do.)
     [Test]
     [Arguments("{\"$ref\":\"#\"}")]
     [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}")]
     [Arguments("{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}")]
-    public async Task ASchemaThatRecursesInPlaceMakesCheckThrowAnInvalidOperationException(
-        string schemaText
-    )
+    public async Task ASchemaWhoseReferencesLoopIsAnArgumentException(string schemaText)
     {
-        var checker = new CatalogChecker(schemaText);
-
         await Assert
-            .That(() => checker.Check("{}"u8))
-            .Throws<InvalidOperationException>()
-            .WithMessageContaining("the schema text cannot be evaluated", StringComparison.Ordinal);
+            .That(() => new CatalogChecker(schemaText))
+            .Throws<ArgumentException>()
+            .WithMessageContaining("its references loop", StringComparison.Ordinal);
     }
 
     [Test]

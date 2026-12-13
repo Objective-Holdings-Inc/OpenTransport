@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -82,6 +83,7 @@ internal static partial class RepositoryCheck
     private const string PAIRS = "conformance/catalog/pairs.json";
     private const string JOINERS = "spec/free-text-joiners.json";
     private const string DERIVED_NAMES = "conformance/catalog/derived-names.json";
+    private const string REFUSALS_SCHEMA = "conformance/catalog/refusals.schema.json";
     private const string OBJECTS_FIXTURE = "objects.catalog.json";
 
     /// <summary>Runs every check; empty when the repository is consistent.</summary>
@@ -164,12 +166,27 @@ internal static partial class RepositoryCheck
         var coveredCodes = new HashSet<string>(StringComparer.Ordinal);
         var coveredRules = new HashSet<string>(otherRules, StringComparer.Ordinal);
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        using var document = JsonDocument.Parse(files.RefusalsText);
-        if (
-            !CompiledSchema
-                .FromText(files.RefusalsSchemaText)
-                .IsValid(files.RefusalsText, DocumentGate.DEFAULT_MAX_DEPTH)
-        )
+        // the schema file is judged by the limits of a supplied schema (a recursive schema file is allowed), and the document is read at the depth it is evaluated at
+        CompiledSchema refusalsSchema;
+        try
+        {
+            refusalsSchema = CompiledSchema.FromRepositoryText(files.RefusalsSchemaText);
+        }
+        catch (ArgumentException e)
+        {
+            problems.Add($"{REFUSALS_SCHEMA}: {e.Message}");
+            return;
+        }
+
+        // the cases hold catalogs of any shape (an integer past a decimal, an unpaired surrogate escape that OT-CAT-011 refuses), so
+        // the file is read as JSON at the depth it is evaluated at, with one value for each name
+        using var document = ReadStrictly(files.RefusalsText, REFUSALS, problems);
+        if (document is null)
+        {
+            return;
+        }
+
+        if (!refusalsSchema.IsValid(files.RefusalsText, DocumentGate.DEFAULT_MAX_DEPTH))
         {
             problems.Add($"{REFUSALS}: does not match refusals.schema.json");
             return;
@@ -244,6 +261,49 @@ internal static partial class RepositoryCheck
         }
     }
 
+    /// <summary>A file read as JSON at the depth it is evaluated at, with one value for each name; null, and a problem, when it is not.</summary>
+    private static JsonDocument? ReadStrictly(string text, string file, List<string> problems)
+    {
+        try
+        {
+            return JsonDocument.Parse(
+                text,
+                new JsonDocumentOptions
+                {
+                    AllowDuplicateProperties = false,
+                    MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
+                }
+            );
+        }
+        catch (JsonException e)
+        {
+            problems.Add($"{file}: not JSON text: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>A schema file of this repository, judged by the limits of a supplied schema: a problem, never an exception.</summary>
+    private static bool TryCompile(
+        string text,
+        string file,
+        [NotNullWhen(true)] out CompiledSchema? schema,
+        [NotNullWhen(false)] out string? problem
+    )
+    {
+        try
+        {
+            schema = CompiledSchema.FromRepositoryText(text);
+            problem = null;
+            return true;
+        }
+        catch (ArgumentException e)
+        {
+            schema = null;
+            problem = $"{file}: {e.Message}";
+            return false;
+        }
+    }
+
     /// <summary>
     /// The joiner sets of <c>spec/free-text-joiners.json</c> match their schema, and each set is a list of ranges in
     /// ascending order that neither overlap nor touch, so the packed copy of the library reads one set one way.
@@ -251,10 +311,19 @@ internal static partial class RepositoryCheck
     private static IEnumerable<string> CheckJoiners(CatalogFiles files)
     {
         if (
-            !CompiledSchema
-                .FromText(files.JoinersSchemaText)
-                .IsValid(files.JoinersText, DocumentGate.DEFAULT_MAX_DEPTH)
+            !TryCompile(
+                files.JoinersSchemaText,
+                "spec/free-text-joiners.schema.json",
+                out var joinersSchema,
+                out var joinersProblem
+            )
         )
+        {
+            yield return joinersProblem;
+            yield break;
+        }
+
+        if (!joinersSchema.IsValid(files.JoinersText, DocumentGate.DEFAULT_MAX_DEPTH))
         {
             yield return $"{JOINERS}: does not match free-text-joiners.schema.json";
             yield break;
@@ -297,10 +366,19 @@ internal static partial class RepositoryCheck
     {
         var covered = new HashSet<string>(StringComparer.Ordinal);
         if (
-            !CompiledSchema
-                .FromText(files.DerivedNamesSchemaText)
-                .IsValid(files.DerivedNamesText, DocumentGate.DEFAULT_MAX_DEPTH)
+            !TryCompile(
+                files.DerivedNamesSchemaText,
+                "conformance/catalog/derived-names.schema.json",
+                out var derivedSchema,
+                out var derivedProblem
+            )
         )
+        {
+            problems.Add(derivedProblem);
+            return covered;
+        }
+
+        if (!derivedSchema.IsValid(files.DerivedNamesText, DocumentGate.DEFAULT_MAX_DEPTH))
         {
             problems.Add($"{DERIVED_NAMES}: does not match derived-names.schema.json");
             return covered;
@@ -366,10 +444,19 @@ internal static partial class RepositoryCheck
     {
         var covered = new HashSet<string>(StringComparer.Ordinal);
         if (
-            !CompiledSchema
-                .FromText(files.PairsSchemaText)
-                .IsValid(files.PairsText, DocumentGate.DEFAULT_MAX_DEPTH)
+            !TryCompile(
+                files.PairsSchemaText,
+                "conformance/catalog/pairs.schema.json",
+                out var pairsSchema,
+                out var pairsProblem
+            )
         )
+        {
+            problems.Add(pairsProblem);
+            return covered;
+        }
+
+        if (!pairsSchema.IsValid(files.PairsText, DocumentGate.DEFAULT_MAX_DEPTH))
         {
             problems.Add($"{PAIRS}: does not match pairs.schema.json");
             return covered;

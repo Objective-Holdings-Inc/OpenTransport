@@ -71,15 +71,41 @@ Limits on the text the engine reads:
   by the well-formedness gate and by the schema evaluator alike. The reader default of the engine (64
   levels) never applies to a document: a document within the limit gets the findings its content
   deserves, and one past it is a single `schema` finding at the document.
-- A schema text given to `CatalogChecker` is limited before the engine reads it: at most 48 KiB of
-  UTF-8 (the catalog schema is about 20 KiB) and 64 levels of nesting (the reader depth of the
-  engine's compiler). A text over either limit, or one that does not compile, is an
-  `ArgumentException`; `CatalogCheck file --schema` prints its message and exits 1. A pattern that
-  does not finish matching in time, or references that loop without consuming the document, is an
-  `InvalidOperationException` from `Check` (exit 1 in the tool). These limits guard against an
-  oversized or malformed text. They are not a bound on the work of a schema: a text under 48 KiB can
-  still overflow a small stack or take memory and time out of proportion to its size (issue #88), so a
-  schema text is configuration of the person who runs the tool, not input to hand to a stranger.
+- A schema text given to `CatalogChecker` (and one that a tool of this repository reads) is judged before
+  the engine reads it, by `SuppliedSchema` (issue #88):
+  - at most 48 KiB of UTF-8 (the catalog schema is about 20 KiB), in one strict JSON form at 64 levels of
+    nesting (the reader depth of the engine's compiler);
+  - no chain of more than 128 subschemas (references included), and no more than 20,000 subschemas once each
+    is counted for each way it is reached (`$defs` that nothing refers to are counted too, because the
+    engine compiles them);
+  - no reference back to a subschema on the way: a schema that refers to itself is evaluated once for each
+    level of the document, and no property of the text bounds that, so a text a caller gives may not be
+    recursive. A schema file of this repository, which `CatalogCheck` and `SlotsCheck` read, may loop through
+    a keyword that moves into the document (`vectors/vectors.schema.json` is recursive), and gets every other
+    limit; a loop that stays in place (`{"$ref":"#"}`) is refused for both, because it is evaluated for ever;
+  - references stay in the text (`#` and `#/pointer`, to a subschema, in the characters of a URI fragment that
+    need no escape); a nested `$id`, an anchor, `$dynamicRef`, `$recursiveRef` and `dependencies` anywhere, and
+    a `$schema` other than 2020-12 at the root, are refused, because each changes what a reference reaches or
+    which keywords hold subschemas;
+  - a pattern of at most 1,024 characters with no back reference (a pattern adds its size over 32 to the
+    count of subschemas), no member name of more than 4,095 bytes as a pointer segment (the engine's results
+    describe no more), and at most 4 Mi characters of pointer built in all by the judging itself;
+  - for a document: the subschemas of the schema times the values of the document are at most
+    1,000,000,000 evaluations, and 20,000,000 when the results are to be described (the engine keeps a result
+    for each evaluation, with the pointer of its value: those pointers are at most 16 Mi characters); over that, the document is one `schema` finding at the document.
+
+  A text over a limit, or one that does not compile, is an `ArgumentException`; `CatalogCheck file --schema`
+  prints its message and exits 1. A pattern that does not finish matching in time is an
+  `InvalidOperationException` from `Check` (exit 1 in the tool).
+- A schema that refuses a document through a keyword other than the leaf keywords the checker names (a false
+  schema, `not`, `maxProperties`, `contains`, `dependentRequired`) gives one `schema` finding at the place
+  the document failed, so a refused document is never reported as valid (issue #89). An OpenAPI document
+  gets the same finding, with `(OT-OAS-001)`.
+- The engine's results describe a value at a JSON pointer of at most 4,096 bytes of UTF-8 (a `~` or a `/` of a
+  name counts as two, as a pointer writes it, and each segment has its slash): one name of 4,095 bytes, or
+  several names that add up to that. A document that conforms to the schema is not affected: the verdict needs
+  no results. A document that fails the schema and holds a value at a longer pointer is one `schema` finding at
+  the document that names the length (issue #95).
 - The rules after the schema are written against the packed catalog schema. A document that a
   supplied schema accepts and the packed schema refuses is reported with the findings of the packed
   schema; the rules never read it.

@@ -16,18 +16,6 @@ internal sealed class CatalogSchema
 {
     private const string DEFS_PREFIX = "#/$defs/";
 
-    /// <summary>The nesting depth the engine's compiler reads a schema at (its reader's default); a deeper text does not compile.</summary>
-    private const int SCHEMA_READ_DEPTH = 64;
-
-    /// <summary>The most UTF-8 bytes of a schema text a caller may give.</summary>
-    /// <remarks>
-    /// A guard against an oversized text: it is judged before the engine reads a byte, so a schema of megabytes (a chain
-    /// of references of 900 KB overflows the stack of the engine's compiler, one of 7 MB does not finish) is refused
-    /// with a message. The packed catalog schema is about 20 KB. It is <b>not</b> a bound on the work of a schema: a
-    /// text far below it can still overflow a small stack or take memory and time out of proportion (issue #88).
-    /// </remarks>
-    internal const int MAX_SCHEMA_BYTES = 48 * 1024;
-
     /// <summary>The most characters of the <c>pattern</c> of a service, a hub and an operation (OT-CAT-071, <c>maxLength</c> of the schema).</summary>
     internal const int MAX_PATTERN_LENGTH = 8192;
 
@@ -126,21 +114,11 @@ internal sealed class CatalogSchema
     private readonly CompiledSchema _schema;
 
     /// <summary>Compiles the schema text.</summary>
-    /// <exception cref="ArgumentException">The text is longer than <see cref="MAX_SCHEMA_BYTES"/> bytes of UTF-8, or does not compile.</exception>
+    /// <exception cref="ArgumentException">The text is over a limit of <see cref="SuppliedSchema"/>, or does not compile.</exception>
     public CatalogSchema(string schemaText)
     {
         ArgumentNullException.ThrowIfNull(schemaText);
-        // judged before the engine reads a byte of it: the engine's compiler recurses and cannot refuse a text it has begun
-        var bytes = Encoding.UTF8.GetByteCount(schemaText);
-        if (bytes > MAX_SCHEMA_BYTES)
-        {
-            throw new ArgumentException(
-                $"the schema text does not compile: it is {bytes.ToString(CultureInfo.InvariantCulture)} bytes and the most is {MAX_SCHEMA_BYTES.ToString(CultureInfo.InvariantCulture)}",
-                nameof(schemaText)
-            );
-        }
-
-        _schema = CompiledSchema.FromText(schemaText);
+        _schema = CompiledSchema.FromSuppliedText(schemaText);
     }
 
     /// <summary>The faults of a catalog document against the schema; empty when it conforms.</summary>
@@ -151,12 +129,17 @@ internal sealed class CatalogSchema
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // required is reported at each missing key; the fault is the object's, one finding naming every key.
         var missing = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        SchemaFailure? unexplained = null;
+        SchemaFailure? anyFailure = null;
         foreach (var failure in _schema.Failures(catalog.GetRawText(), maxDepth))
         {
+            anyFailure ??= failure;
             if (failure.IsCondition)
             {
                 continue;
             }
+
+            unexplained ??= failure;
 
             var keyword = failure.Keyword;
             if (keyword == "required")
@@ -202,6 +185,23 @@ internal sealed class CatalogSchema
                     "schema",
                     owner,
                     $"the required keys {string.Join(", ", keys.Select(k => $"'{k}'"))} are missing (OT-CAT-001)"
+                )
+            );
+        }
+
+        // A schema refuses the document through a keyword that is not one of the leaves above (a false schema, not,
+        // maxProperties, contains, dependentRequired): the document is refused and says so, once, where it failed.
+        // The verdict is a refusal when the engine gave any failure: where the first one that is no condition failed, or the document.
+        if (findings.Count == 0 && (unexplained ?? anyFailure) is { } refused)
+        {
+            findings.Add(
+                new Finding(
+                    "schema",
+                    unexplained?.InstanceLocation ?? string.Empty,
+                    // a refusal of the document as a whole (more work than the results describe) names no keyword: its message stands alone
+                    refused.IsRefusal
+                        ? refused.Message
+                        : $"the schema refuses this value: {refused.Message}"
                 )
             );
         }
@@ -315,6 +315,13 @@ internal sealed class CatalogSchema
     {
         ArgumentNullException.ThrowIfNull(schemaText);
         var problems = new List<string>();
+        // the size is judged before anything reads the text
+        if (SuppliedSchema.SizeRefusal(schemaText) is { } tooLarge)
+        {
+            problems.Add($"the schema text is refused: {tooLarge}");
+            return problems;
+        }
+
         JsonNode? parsed;
         try
         {
@@ -323,7 +330,7 @@ internal sealed class CatalogSchema
                 documentOptions: new JsonDocumentOptions
                 {
                     AllowDuplicateProperties = false,
-                    MaxDepth = SCHEMA_READ_DEPTH,
+                    MaxDepth = SuppliedSchema.READ_DEPTH,
                 }
             );
         }
@@ -339,7 +346,13 @@ internal sealed class CatalogSchema
             return problems;
         }
 
-        if (!CompiledSchema.MetaSchema202012().IsValid(schemaText, SCHEMA_READ_DEPTH))
+        if (SuppliedSchema.Refusal(schemaText, allowLoops: false) is { } refusal)
+        {
+            problems.Add($"the schema text is refused: {refusal}");
+            return problems;
+        }
+
+        if (!CompiledSchema.MetaSchema202012().IsValid(schemaText, SuppliedSchema.READ_DEPTH))
         {
             problems.Add("the schema is not valid under the JSON Schema 2020-12 meta-schema");
             return problems;

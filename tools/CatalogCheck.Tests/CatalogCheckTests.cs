@@ -637,6 +637,77 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
+    public async Task TheRepositoryCheckRefusesAnOversizedRefusalsSchemaAsAProblemNotAnException()
+    {
+        var oversized = "{}" + new string(' ', SuppliedSchema.MAX_BYTES);
+
+        var problems = RepositoryCheck.Run(With(f => f with { RefusalsSchemaText = oversized }));
+
+        await Assert.That(Joined(problems)).Contains("conformance/catalog/refusals.schema.json");
+        await Assert.That(Joined(problems)).Contains("bytes and the most is");
+    }
+
+    [Test]
+    public async Task TheRepositoryCheckRefusesARefusalsDocumentNestedPastTheDepthAsAProblemNotAnException()
+    {
+        var deep =
+            string.Concat(Enumerable.Repeat("[", 300)) + string.Concat(Enumerable.Repeat("]", 300));
+
+        var problems = RepositoryCheck.Run(With(f => f with { RefusalsText = deep }));
+
+        await Assert.That(Joined(problems)).Contains("conformance/catalog/refusals.json: not JSON");
+    }
+
+    [Test]
+    public async Task TheRepositoryCheckRefusesARefusalsDocumentThatRepeatsAMemberNameAsAProblem()
+    {
+        var problems = RepositoryCheck.Run(
+            With(f => f with { RefusalsText = """{"cases":[],"cases":[]}""" })
+        );
+
+        await Assert.That(Joined(problems)).Contains("conformance/catalog/refusals.json: not JSON");
+    }
+
+    [Test]
+    [Arguments("joiners")]
+    [Arguments("derived")]
+    [Arguments("pairs")]
+    public async Task TheRepositoryCheckRefusesASchemaFileThatIsNoSchemaOfTheRepositoryAsAProblemNeverAnException(
+        string which
+    )
+    {
+        // a pattern with an unpaired surrogate escape: the engine throws a reader exception for it, and the check reports it
+        const string Refused =
+            """{"$schema":"https://json-schema.org/draft/2020-12/schema","pattern":"\udc00"}""";
+        var problems = RepositoryCheck.Run(
+            With(f =>
+                which switch
+                {
+                    "joiners" => f with { JoinersSchemaText = Refused },
+                    "derived" => f with { DerivedNamesSchemaText = Refused },
+                    _ => f with { PairsSchemaText = Refused },
+                }
+            )
+        );
+
+        await Assert
+            .That(Joined(problems))
+            .Contains("schema.json: the schema text does not compile");
+    }
+
+    [Test]
+    public async Task TheRepositoryCheckRefusesASchemaTextNestedPastTheReaderAsAProblemNotAnException()
+    {
+        var deep = string.Concat(Enumerable.Repeat("{\"not\":", 99)) + "{}" + new string('}', 99);
+
+        var problems = RepositoryCheck.Run(With(f => f with { SchemaText = deep }));
+
+        await Assert
+            .That(Joined(problems))
+            .Contains("spec/catalog.schema.json: the schema is not read");
+    }
+
+    [Test]
     public async Task TheRepositoryCheckCatchesACodeNoRefusalCovers()
     {
         var cases = JsonNode.Parse(Repository.RefusalsText)!.AsObject();
@@ -2774,12 +2845,12 @@ internal sealed class CatalogCheckTests
     [Arguments("{\"pattern\":\"\\udc00\"}", "the schema text does not compile")]
     [Arguments("{\"properties\":{\"\\ud800\":{}}}", "the schema text does not compile")]
     [Arguments("{\"enum\":[\"\\ud800\"]}", "the schema text does not compile")]
-    // a schema that compiles and then recurses without consuming the document: Check cannot evaluate it
-    [Arguments("{\"$ref\":\"#\"}", "the schema text cannot be evaluated")]
-    [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}", "the schema text cannot be evaluated")]
+    // a schema whose references loop: it is evaluated once for each level of the document, so it is refused when read
+    [Arguments("{\"$ref\":\"#\"}", "its references loop")]
+    [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}", "its references loop")]
     [Arguments(
         "{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}",
-        "the schema text cannot be evaluated"
+        "its references loop"
     )]
     public async Task FileModeWithASchemaThatCannotBeUsedExitsOneWithAMessage(
         string schemaText,
@@ -2802,7 +2873,7 @@ internal sealed class CatalogCheckTests
     // overflows the stack of the engine's compiler, which no handler catches.
     public static IEnumerable<(string Name, string Text)> SchemasOverTheSizeLimit() =>
         [
-            ("padding", "{}" + new string(' ', CatalogSchema.MAX_SCHEMA_BYTES)),
+            ("padding", "{}" + new string(' ', SuppliedSchema.MAX_BYTES)),
             (
                 "a chain of 20,000 allOf links to references",
                 "{\"$ref\":\"#/$defs/d0\",\"$defs\":{"
@@ -2873,10 +2944,10 @@ internal sealed class CatalogCheckTests
         }
     }
 
-    // A pattern the engine cannot match in time is the schema's fault: the tool exits 1 with the message, as for any
-    // schema it cannot use.
+    // A pattern that takes exponential time (a counted repeat of a group) is refused in a schema a caller gives: the tool exits 1
+    // with the message, as for any schema it cannot use.
     [Test]
-    public async Task FileModeWithASchemaWhosePatternTimesOutExitsOneWithAMessage()
+    public async Task FileModeWithASchemaWhosePatternTakesExponentialTimeExitsOneWithAMessage()
     {
         var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-pattern-");
         try
@@ -2892,7 +2963,7 @@ internal sealed class CatalogCheckTests
                 .ConfigureAwait(false);
 
             await Assert.That(result.ExitCode).IsEqualTo(1);
-            await Assert.That(result.Error).Contains("the schema text cannot be evaluated");
+            await Assert.That(result.Error).Contains("repeats a group a counted number of times");
             await Assert.That(result.Error).DoesNotContain("Unhandled exception");
             await Assert.That(result.Output).IsEqualTo(string.Empty);
         }

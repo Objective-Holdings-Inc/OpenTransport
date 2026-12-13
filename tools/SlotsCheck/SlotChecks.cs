@@ -101,25 +101,45 @@ internal static partial class SlotChecks
         return findings;
     }
 
-    private static List<string> Validate(string schemaText, string documentText, string name)
+    internal static List<string> Validate(string schemaText, string documentText, string name)
     {
         var findings = new List<string>();
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(documentText);
+            // read at the depth the schema evaluates it at, with one value for each name
+            document = JsonDocument.Parse(
+                documentText,
+                new JsonDocumentOptions
+                {
+                    AllowDuplicateProperties = false,
+                    MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
+                }
+            );
         }
-        catch (JsonException e)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // an InvalidOperationException is what the reader throws for a name that holds an unpaired surrogate escape, which it
+            // reads as text to compare the names
             findings.Add($"{name}: not JSON ({e.Message})");
             return findings;
         }
 
         using (document)
         {
-            var failures = CompiledSchema
-                .FromText(schemaText)
-                .Failures(documentText, DocumentGate.DEFAULT_MAX_DEPTH);
+            CompiledSchema schema;
+            try
+            {
+                // the schema file is judged by the limits of a supplied schema (a recursive schema file is allowed)
+                schema = CompiledSchema.FromRepositoryText(schemaText);
+            }
+            catch (ArgumentException e)
+            {
+                findings.Add($"{name}: its schema is refused: {e.Message}");
+                return findings;
+            }
+
+            var failures = schema.Failures(documentText, DocumentGate.DEFAULT_MAX_DEPTH);
             if (failures.Count == 0)
             {
                 return findings;

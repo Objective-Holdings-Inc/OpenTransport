@@ -121,10 +121,8 @@ internal sealed partial class OpenApiValidator
     private List<Finding> SchemaFindings(JsonElement document)
     {
         // a result whose location ends at a property or a definition only says that a subschema failed
-        var failures = _schema
-            .Failures(document.GetRawText(), _documentOptions.MaxDepth)
-            .Where(f => !f.IsCondition && f.Keyword.Length > 0)
-            .ToList();
+        var refused = _schema.Failures(document.GetRawText(), _documentOptions.MaxDepth);
+        var failures = refused.Where(f => !f.IsCondition && f.Keyword.Length > 0).ToList();
 
         // the instance locations of the leaf failures under each applicator failure, by the evaluation path of that failure: a
         // trie of the evaluation paths of the applicator failures, and each leaf walks it once, so no prefix of a path is built
@@ -184,6 +182,26 @@ internal sealed partial class OpenApiValidator
             {
                 findings.Add(new Finding("schema", failure.InstanceLocation, text));
             }
+        }
+
+        // The schema refuses the document and no failure names a keyword (the results could not describe a member name of
+        // it): the document is refused, once, where it failed, and is never reported as valid.
+        if (
+            findings.Count == 0
+            && (
+                refused.FirstOrDefault(f => !f.IsCondition)
+                ?? (refused.Count > 0 ? refused[0] : null)
+            )
+                is { } unexplained
+        )
+        {
+            findings.Add(
+                new Finding(
+                    "schema",
+                    refused.FirstOrDefault(f => !f.IsCondition)?.InstanceLocation ?? string.Empty,
+                    $"the schema refuses this document: {unexplained.Message} (OT-OAS-001)"
+                )
+            );
         }
 
         return findings;

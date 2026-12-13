@@ -36,10 +36,11 @@ public sealed partial class CatalogChecker
     /// <remarks>
     /// The rules after the schema are written against the packed schema. A document the given schema accepts and the
     /// packed schema refuses is reported with the findings of the packed schema, and the rules do not read it. The
-    /// schema text is configuration of the caller, not input to take from a stranger: a text under the size limit can
-    /// still overflow a small stack or take memory and time out of proportion to its size (issue #88).
+    /// schema text is judged before the engine reads it (<see cref="SuppliedSchema"/>): its size, its one strict JSON
+    /// form, the longest chain of its subschemas and the number of subschemas its references expand to, so that no
+    /// schema text takes the stack, the memory or the time of the process out of proportion to its size.
     /// </remarks>
-    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, nested deeper than 64 levels, longer than 48 KiB of UTF-8, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
+    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, nested deeper than 64 levels, longer than 48 KiB of UTF-8, an unpaired surrogate escape, a chain of subschemas or an expansion over the limit, a reference that leaves the text or is not followed, an unresolvable reference, an invalid pattern).</exception>
     public CatalogChecker(string schemaText)
         : this(schemaText, ValidationOptions.Default) { }
 
@@ -55,10 +56,11 @@ public sealed partial class CatalogChecker
     /// <remarks>
     /// The rules after the schema are written against the packed schema. A document the given schema accepts and the
     /// packed schema refuses is reported with the findings of the packed schema, and the rules do not read it. The
-    /// schema text is configuration of the caller, not input to take from a stranger: a text under the size limit can
-    /// still overflow a small stack or take memory and time out of proportion to its size (issue #88).
+    /// schema text is judged before the engine reads it (<see cref="SuppliedSchema"/>): its size, its one strict JSON
+    /// form, the longest chain of its subschemas and the number of subschemas its references expand to, so that no
+    /// schema text takes the stack, the memory or the time of the process out of proportion to its size.
     /// </remarks>
-    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, nested deeper than 64 levels, longer than 48 KiB of UTF-8, an unpaired surrogate escape, an unresolvable reference, an invalid pattern).</exception>
+    /// <exception cref="ArgumentException">The schema text does not compile (not JSON, nested deeper than 64 levels, longer than 48 KiB of UTF-8, an unpaired surrogate escape, a chain of subschemas or an expansion over the limit, a reference that leaves the text or is not followed, an unresolvable reference, an invalid pattern).</exception>
     public CatalogChecker(string schemaText, ValidationOptions options)
     {
         ArgumentNullException.ThrowIfNull(schemaText);
@@ -77,7 +79,7 @@ public sealed partial class CatalogChecker
     }
 
     /// <summary>The faults of a catalog document, empty when it conforms.</summary>
-    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a schema whose references loop without consuming the document.</exception>
+    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a pattern of the schema that does not finish matching in time.</exception>
     public IReadOnlyList<Finding> Check(string catalogText)
     {
         ArgumentNullException.ThrowIfNull(catalogText);
@@ -258,7 +260,7 @@ public sealed partial class CatalogChecker
     }
 
     /// <summary>The faults of a catalog document given as UTF-8 bytes.</summary>
-    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a schema whose references loop without consuming the document.</exception>
+    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a pattern of the schema that does not finish matching in time.</exception>
     public IReadOnlyList<Finding> Check(ReadOnlySpan<byte> utf8)
     {
         if (_options.MaxDocumentBytes > 0 && utf8.Length > _options.MaxDocumentBytes)
@@ -285,7 +287,7 @@ public sealed partial class CatalogChecker
     }
 
     /// <summary>The faults of a catalog document read from a stream. The stream is consumed.</summary>
-    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a schema whose references loop without consuming the document.</exception>
+    /// <exception cref="InvalidOperationException">The checker was given a schema text the engine compiles but cannot evaluate, for example a pattern of the schema that does not finish matching in time.</exception>
     public IReadOnlyList<Finding> Check(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);

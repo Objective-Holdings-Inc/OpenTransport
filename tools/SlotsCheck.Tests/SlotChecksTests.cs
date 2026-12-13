@@ -20,6 +20,28 @@ internal sealed class SlotChecksTests
     );
 
     [Test]
+    public async Task ADocumentWithAMemberNameThatHoldsAnUnpairedSurrogateEscapeIsAFindingNotAnException()
+    {
+        // the name cannot be read as text, so the document is read as one that is not JSON (one value for each name is checked)
+        var findings = SlotChecks.Validate(
+            "{\"type\":\"object\",\"required\":[\"x\"]}",
+            "{\"\\udc00\":1}",
+            "doc"
+        );
+
+        await Assert.That(Joined(findings)).Contains("doc: not JSON");
+    }
+
+    [Test]
+    public async Task ASchemaFileThatIsOverALimitIsAFindingNotAnException()
+    {
+        var findings = SlotChecks.Validate("{}" + new string(' ', 50_000), "{}", "doc");
+
+        await Assert.That(Joined(findings)).Contains("its schema is refused");
+        await Assert.That(Joined(findings)).Contains("bytes and the most is");
+    }
+
+    [Test]
     public async Task TheCheckedInSpecIsConsistent()
     {
         var findings = SlotChecks.Run(Repository);
@@ -581,4 +603,12 @@ internal sealed class SlotChecksTests
         Kinds(slots).Single(k => (string)k["id"]! == id);
 
     private static string Joined(IReadOnlyList<string> findings) => string.Join('\n', findings);
+
+    [Test]
+    public async Task ADocumentThatRepeatsAMemberNameIsNotJson()
+    {
+        var findings = SlotChecks.Validate("{}", "{\"a\":1,\"a\":2}", "doc");
+
+        await Assert.That(findings.Single()).StartsWith("doc: not JSON", StringComparison.Ordinal);
+    }
 }
