@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 // Independent cross-check of the vector texts with Node.js (BigInt, Number, JSON, Buffer, TextDecoder).
 // Input lines (tab separated, fields after the first two hex-encoded UTF-8): id, kind, mode, then fields of the mode.
 //   mode "read": token, expected      the JSON number token and the verdict the case expects

@@ -1,8 +1,12 @@
+# Copyright (c) 2026 Objective Holdings Inc.
+# SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+# Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 [package]
 name = "wtransport-capture-client"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../../../LICENSE.md"
 
 [dependencies]
 wtransport = "=0.7.2"

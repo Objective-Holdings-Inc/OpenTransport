@@ -79,13 +79,13 @@ that name.
 - Guard: `conformance/scenarios/record-hub.json::open-update-delete`
 - Status: LOCKED
 
-### D8. MIT licence
+### D8. Source-available licence
 
-- Decision: every repository is MIT licensed.
-- Owner words: "MIT licence" (relayed, 2026-11-30)
-- Date: 2026-11-30
+- Decision: every repository is source-available under the Objective Holdings Source-Available License 1.0 (`LICENSE.md`, `LicenseRef-Objective-Holdings-SAL-1.0`); the specification files of this repository are under the Objective Holdings Specification License 1.0 (`SPEC-LICENSE.md`, `LicenseRef-Objective-Holdings-Spec-1.0`). Versions published before the effective date of the new licence stay under the MIT License (amended by C24).
+- Owner words: "MIT licence" (relayed, 2026-11-30), replaced by the instruction recorded in C24
+- Date: 2026-11-30, amended 2026-12-13
 - Ports: none
-- Guard: `LICENSE::MIT`
+- Guard: `LICENSE.md::LicenseRef-Objective-Holdings-SAL-1.0`
 - Status: LOCKED
 
 ### D9. Fully Native AOT compatible, usable as a library
@@ -402,3 +402,10 @@ that name.
   - OT-SES-264 (OpenTransport.Dart issue 75 and OpenTransport.NET, point P115): a client that loses its control stream, or whose write of a control frame fails, ends the session as a lost connection reported `going-away`; no call is opened afterwards and a failed refresh write is not rethrown. Scenarios: `refresh.json::client-loses-its-control-stream-and-ends-the-session`, `refresh.json::client-refresh-write-fails-ends-the-session`.
   - The OpenAPI schema of a kind (OpenEndpoints issue 52, point P111): the `time` row loses its `format` member, which contradicted its own pattern; the schema of every kind admits a superset of its text and says so; no member states the text a second time; a `decimal128` is a JSON number. The strict text is unchanged, and the owner decision of 2026-12-06 on `decimal128` stands.
 - Evidence: `conformance/scenarios/operations.json`, `session.json` and `refresh.json` (the ids above); `spec/slots.json` (the `time` row).
+
+### C24. The licence changes from MIT to the Objective Holdings Source-Available License
+
+- Date: 2026-12-13
+- Owner instruction: 2026-12-13: "Update all of our OSS licensing so that copy left (ie forking into new libraries or personal use is expressly forbidden and all use by any company over $30 million in gross revenue requires a license. Everyone else is free to use until that point. Contributions welcome." and "Push everything. The quitclaim can come later." (relayed by the Orchestrator, 2026-12-13). `lockVersion` stays 15.
+- Change: D8 amended (its title, decision text and guard). `LICENSE` (MIT) is replaced by `LICENSE.md`; `SPEC-LICENSE.md` and `CLA.md` are added; each specification folder holds a short `LICENSE.md`. The placeholders of the licence texts (contact domain, postal address, governing law, effective date) are open and marked in the files. The texts also hold what the owner answered in the licence review of the same day: the second test on capital raised over US$30,000,000 in a completed fiscal year (LICENSE.md Sections 1.6 and 1.8), the extra clauses of Section 3 and 4 that the owner kept, and the separate Objective Holdings Specification License 1.0 for the specification files.
+- Evidence: `LICENSE.md`, `SPEC-LICENSE.md`, `CLA.md`; `tools/SlotsCheck.Tests` (`EveryGuardOfTheRealDesignLockResolves` resolves the new guard).

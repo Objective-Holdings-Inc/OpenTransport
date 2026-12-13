@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 # WebTransport over HTTP/3: draft capability matrix
 
 Status: seeded by the draft capture spike (D1). Every cell names where it comes from. Where a

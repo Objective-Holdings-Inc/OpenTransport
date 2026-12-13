@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 /// <summary>The hands-off page a browser opens once: it walks every run of the window and reports PASS or FAIL.</summary>
 internal static class SafariPage
 {
