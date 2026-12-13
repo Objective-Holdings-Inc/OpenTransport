@@ -152,14 +152,14 @@ public sealed partial class CatalogChecker
         }
 
         var findings = new List<Finding>();
-        var types = new TypeRules(CatalogModel.Read(catalog), findings, _options.MaxWork);
+        var types = new TypeRules(CatalogModel.Read(catalog), findings);
         types.Run();
         new ServiceRules(catalog, types, findings).Run();
         types.CheckClosedUses(
             [.. (catalog["closedUses"]?.AsArray() ?? []).Select(u => (string)u!)],
             ServiceExpressions(catalog)
         );
-        ClientDefaultRules.Check(catalog, findings);
+        ClientDefaultRules.Check(catalog, findings, types);
         return
         [
             .. findings

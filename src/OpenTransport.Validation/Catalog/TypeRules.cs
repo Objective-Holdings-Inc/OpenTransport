@@ -11,7 +11,7 @@ namespace OpenTransport.Validation;
 /// The rules of spec/catalog.md sections 3 and 4 that a schema cannot express: declared types, type
 /// expressions, member order and position, inheritance, enums, unions and finite values.
 /// </summary>
-internal sealed class TypeRules
+internal sealed partial class TypeRules
 {
     private static readonly Dictionary<string, (BigInteger Min, BigInteger Max)> Ranges = new(
         StringComparer.Ordinal
@@ -38,20 +38,42 @@ internal sealed class TypeRules
     private readonly Dictionary<string, string> _caseOwner = new(StringComparer.Ordinal);
     private readonly HashSet<string> _closureRefused = new(StringComparer.Ordinal);
     private bool _limitReported;
-    private readonly int _maxWork;
-    private bool _workReported;
-    private int _reachWork;
-    private bool _reachReported;
 
-    /// <summary>The closed uses the finite-value pass visited: its work units, never more than <see cref="MAX_WORK"/>.</summary>
-    public int WorkUnits { get; private set; }
+    /// <summary>The distinct closed uses of the catalog, each counted once wherever it is written or reached (OT-CAT-022).</summary>
+    private readonly HashSet<int> _closedUses = [];
 
-    /// <summary>The most distinct closed uses one use site may lead to, and the most nodes one closed expression may have.</summary>
-    private const int MAX_INSTANTIATIONS = 512;
-    private const int MAX_NODES = 1024;
+    /// <summary>The id of every type expression by its structure: the key of every table of closed uses (OT-CAT-022).</summary>
+    private readonly TypeInterner _interner = new();
 
-    /// <summary>The most closed uses the finite-value pass visits in one catalog, all roots together (OT-CAT-022).</summary>
-    public const int MAX_WORK = 100_000;
+    /// <summary>The members of each object parsed once, by the index of the entry.</summary>
+    private readonly Dictionary<
+        int,
+        IReadOnlyList<(string Path, string Name, TypeExpr Expression)>
+    > _parsedMembers = [];
+
+    /// <summary>The closed members of each closed use, by its id; null once the use is refused.</summary>
+    private readonly Dictionary<int, IReadOnlyList<ClosedMember>?> _closedMembers = [];
+
+    /// <summary>The parts of every closed member made so far, all closed uses together (OT-CAT-022).</summary>
+    private int _parts;
+
+    /// <summary>True once the catalog has passed the 16,384 closed uses: nothing is closed any more (OT-CAT-022).</summary>
+    private bool _countLimitReached;
+
+    /// <summary>The closed uses one closing of a closed use reaches, computed once per closed use.</summary>
+    private readonly Dictionary<int, IReadOnlyList<NamedExpr>> _expansions = [];
+
+    /// <summary>The distinct closed uses counted so far.</summary>
+    public int ClosedUseCount => _closedUses.Count;
+
+    /// <summary>The most nodes one closed expression may have (OT-CAT-022).</summary>
+    internal const int MAX_NODES = 1024;
+
+    /// <summary>The most distinct closed uses a catalog may have, all roots together (OT-CAT-022).</summary>
+    public const int MAX_CLOSED_USES = 16384;
+
+    /// <summary>The most parts all the closed members of a catalog may have together (OT-CAT-022).</summary>
+    public const int MAX_PARTS = 1_048_576;
 
     /// <summary>The most levels a type expression may nest: the depth limit of a value, OT-WIRE-600 (OT-CAT-053).</summary>
     public const int MAX_NESTING = 64;
@@ -377,9 +399,8 @@ internal sealed class TypeRules
     };
 
     /// <summary>Creates the rules over a model; faults are added to <paramref name="findings"/>.</summary>
-    public TypeRules(CatalogModel model, List<Finding> findings, int maxWork = MAX_WORK)
+    public TypeRules(CatalogModel model, List<Finding> findings)
     {
-        _maxWork = maxWork;
         _model = model;
         _findings = findings;
     }
@@ -394,17 +415,32 @@ internal sealed class TypeRules
     public IEnumerable<string> CaseTypes(string union) =>
         _unions.TryGetValue(union, out var u) ? u.Cases.Select(c => c.Type) : [];
 
+    private readonly Dictionary<string, HashSet<string>> _caseTypeSets = new(
+        StringComparer.Ordinal
+    );
+
+    /// <summary>The case types of the union <paramref name="union"/> as a set, built once.</summary>
+    private HashSet<string> CaseTypesOf(string union)
+    {
+        if (!_caseTypeSets.TryGetValue(union, out var set))
+        {
+            _caseTypeSets[union] = set = new HashSet<string>(
+                CaseTypes(union),
+                StringComparer.Ordinal
+            );
+        }
+
+        return set;
+    }
+
     /// <summary>True when <paramref name="name"/> names an enum entry.</summary>
     public bool IsEnum(string name) => _enums.ContainsKey(name);
-
-    /// <summary>The root of the parent chain of <paramref name="o"/>, or null when the chain has a cycle or a parent that does not resolve.</summary>
-    public ObjectDecl? RootOf(ObjectDecl o) =>
-        Chain(o) is { } chain && chain[0].Parent is null ? chain[0] : null;
 
     /// <summary>Runs every type rule.</summary>
     public void Run()
     {
         Declare();
+        BuildChains();
         CheckRegularGenerics();
         foreach (var o in _model.Objects)
         {
@@ -514,7 +550,8 @@ internal sealed class TypeRules
     /// <summary>
     /// OT-CAT-004: <c>closedUses</c> is the minimal set. An entry that a member, a parent, a parameter, a request or a
     /// response names, that closing a template for one of those reaches, or that another entry names or reaches, is
-    /// refused; of two entries that reach each other, the later one is.
+    /// refused; of two entries that reach each other, the later one is. The reach of an entry is walked over the
+    /// memoised expansions with integer ids and one stamp per entry, so no set of texts is built per entry.
     /// </summary>
     private void CheckRedundantClosedUses(
         IReadOnlyList<string> uses,
@@ -527,8 +564,8 @@ internal sealed class TypeRules
             return;
         }
 
-        var named = new HashSet<string>(StringComparer.Ordinal);
-        var expanded = new HashSet<string>(StringComparer.Ordinal);
+        var named = new HashSet<int>();
+        var expanded = new HashSet<int>();
         foreach (var o in _objects.Values)
         {
             var parameters = new HashSet<string>(o.Parameters, StringComparer.Ordinal);
@@ -546,19 +583,80 @@ internal sealed class TypeRules
             }
         }
 
-        var reached = usable.ToDictionary(
-            u => u.Index,
-            u =>
-            {
-                var set = new HashSet<string>(StringComparer.Ordinal);
-                CollectUses(u.Use, NoParameters, set, new HashSet<string>(StringComparer.Ordinal));
-                return set;
-            }
-        );
-        foreach (var (index, use) in usable)
+        var ids = new Dictionary<int, int>();
+        var byId = new List<NamedExpr>();
+        var edges = new List<int[]?>();
+        var stamps = new List<int>();
+        int IdOf(NamedExpr use)
         {
+            var key = _interner.Id(use);
+            if (!ids.TryGetValue(key, out var id))
+            {
+                id = byId.Count;
+                ids[key] = id;
+                byId.Add(use);
+                edges.Add(null);
+                stamps.Add(0);
+            }
+
+            return id;
+        }
+
+        var entriesOfId = new Dictionary<int, List<int>>();
+        for (var k = 0; k < usable.Count; k++)
+        {
+            var id = IdOf(usable[k].Use);
+            if (!entriesOfId.TryGetValue(id, out var list))
+            {
+                entriesOfId[id] = list = [];
+            }
+
+            list.Add(k);
+        }
+
+        var reachedEntries = new HashSet<int>[usable.Count];
+        for (var k = 0; k < usable.Count; k++)
+        {
+            var reached = reachedEntries[k] = [];
+            var stack = new Stack<int>();
+            foreach (var use in DirectUses(usable[k].Use, NoParameters))
+            {
+                var id = IdOf(use);
+                if (stamps[id] != k + 1)
+                {
+                    stamps[id] = k + 1;
+                    stack.Push(id);
+                }
+            }
+
+            while (stack.Count > 0)
+            {
+                var id = stack.Pop();
+                if (entriesOfId.TryGetValue(id, out var entries))
+                {
+                    foreach (var entry in entries.Where(e => e != k))
+                    {
+                        reached.Add(entry);
+                    }
+                }
+
+                var children = edges[id] ??= [.. Expansions(byId[id]).Select(IdOf)];
+                foreach (var child in children)
+                {
+                    if (stamps[child] != k + 1)
+                    {
+                        stamps[child] = k + 1;
+                        stack.Push(child);
+                    }
+                }
+            }
+        }
+
+        for (var k = 0; k < usable.Count; k++)
+        {
+            var (index, use) = usable[k];
             var path = "/closedUses/" + Ordinal(index);
-            if (named.Contains(use.Text))
+            if (named.Contains(_interner.Id(use)))
             {
                 _findings.Add(
                     new Finding(
@@ -570,18 +668,26 @@ internal sealed class TypeRules
                 continue;
             }
 
-            var other = usable.FirstOrDefault(o =>
-                o.Index != index
-                && reached[o.Index].Contains(use.Text)
-                && (o.Index < index || !reached[index].Contains(o.Use.Text))
-            );
-            if (other.Use is not null)
+            var otherAt = -1;
+            for (var j = 0; j < usable.Count && otherAt < 0; j++)
+            {
+                if (
+                    j != k
+                    && reachedEntries[j].Contains(k)
+                    && (usable[j].Index < index || !reachedEntries[k].Contains(j))
+                )
+                {
+                    otherAt = j;
+                }
+            }
+
+            if (otherAt >= 0)
             {
                 _findings.Add(
                     new Finding(
                         "redundant-closed-use",
                         path,
-                        $"'{use.Text}' is named or reached by the entry '{uses[other.Index]}': closedUses lists only the closed uses nothing else names (OT-CAT-004)"
+                        $"'{use.Text}' is named or reached by the entry '{uses[usable[otherAt].Index]}': closedUses lists only the closed uses nothing else names (OT-CAT-004)"
                     )
                 );
             }
@@ -598,68 +704,231 @@ internal sealed class TypeRules
     /// Adds the closed uses of <paramref name="expression"/> to <paramref name="reached"/> (every closed generic in it that
     /// mentions none of <paramref name="parameters"/>), and those that closing each of them leads to. A use whose closure
     /// the finite-value pass refuses, or an expression of more than <see cref="MAX_NODES"/> parts, is not closed again.
+    /// What one closing of a use reaches is computed once for the catalog (<see cref="Expansions"/>) and the walk is
+    /// explicit, so the cost of many roots is the size of what they reach and a chain of templates uses no stack.
     /// </summary>
     private void CollectUses(
         TypeExpr expression,
         IReadOnlySet<string> parameters,
-        HashSet<string> reached,
-        HashSet<string> expanded
+        HashSet<int> reached,
+        HashSet<int> expanded
     )
     {
-        foreach (
-            var use in NamedUses(expression)
-                .Where(n =>
-                    n.Args.Count > 0 && IsTemplate(n.Name, n.Args.Count) && !Mentions(n, parameters)
-                )
-        )
+        var pending = new Stack<NamedExpr>();
+        void Visit(NamedExpr use)
         {
-            reached.Add(use.Text);
-            if (expanded.Add(use.Text))
+            var id = _interner.Id(use);
+            reached.Add(id);
+            if (expanded.Add(id))
             {
-                Expand(use, reached, expanded);
+                pending.Push(use);
+            }
+        }
+
+        foreach (var use in DirectUses(expression, parameters))
+        {
+            Visit(use);
+        }
+
+        while (pending.Count > 0)
+        {
+            foreach (var use in Expansions(pending.Pop()))
+            {
+                Visit(use);
             }
         }
     }
 
-    private void Expand(NamedExpr use, HashSet<string> reached, HashSet<string> expanded)
+    /// <summary>The closed uses of <paramref name="expression"/> that mention none of <paramref name="parameters"/>.</summary>
+    private IEnumerable<NamedExpr> DirectUses(
+        TypeExpr expression,
+        IReadOnlySet<string> parameters
+    ) =>
+        NamedUses(expression)
+            .Where(n =>
+                n.Args.Count > 0 && IsTemplate(n.Name, n.Args.Count) && !Mentions(n, parameters)
+            );
+
+    /// <summary>
+    /// The closed uses that closing <paramref name="use"/> once reaches, none for a use that is refused or too large. It is
+    /// computed once per closed use of the catalog from <see cref="ClosedMembers"/> and has each reached use once.
+    /// </summary>
+    private IReadOnlyList<NamedExpr> Expansions(NamedExpr use)
     {
+        var useId = _interner.Id(use);
+        if (_expansions.TryGetValue(useId, out var known))
+        {
+            return known;
+        }
+
+        List<NamedExpr> reached = [];
+        _expansions[useId] = reached;
         if (
-            _nonRegular.Contains(use.Name)
+            _countLimitReached
+            || _nonRegular.Contains(use.Name)
             || _closureRefused.Contains(use.Name)
             || Size(use) > MAX_NODES
         )
         {
-            return;
+            return reached;
         }
 
-        if (++_reachWork > _maxWork)
+        var members = ClosedMembers(_objects[use.Name], use, "/closedUses");
+        if (members is null)
         {
-            if (!_reachReported)
+            return reached;
+        }
+
+        var seen = new HashSet<int>();
+        foreach (var member in members)
+        {
+            foreach (var inner in DirectUses(member.Closed, NoParameters))
             {
-                _reachReported = true;
-                _findings.Add(
-                    new Finding(
-                        "generic-instantiation-limit",
-                        "/closedUses",
-                        $"the check of closedUses has closed {_maxWork.ToString(CultureInfo.InvariantCulture)} closed uses in this catalog and stops: the closures are too many to check (OT-CAT-022)"
-                    )
-                );
+                if (seen.Add(_interner.Id(inner)))
+                {
+                    reached.Add(inner);
+                }
             }
-
-            return;
         }
 
-        var template = _objects[use.Name];
-        var bindings = BindingsOf(template, use);
-        foreach (var (_, expression) in TemplateExpressions(template))
-        {
-            CollectUses(Substitute(expression, bindings), NoParameters, reached, expanded);
-        }
+        return reached;
     }
 
-    private static bool Mentions(TypeExpr expression, IReadOnlySet<string> parameters) =>
-        expression is NamedExpr { Args.Count: 0 } named && parameters.Contains(named.Name)
-        || Children(expression).Any(c => Mentions(c, parameters));
+    /// <summary>The id of <paramref name="expression"/> by its structure: equal for equal texts (OT-CAT-022).</summary>
+    internal int IdOf(TypeExpr expression) => _interner.Id(expression);
+
+    /// <summary>
+    /// The closed members of a closed use that the check of OT-CAT-022 made, or null when it refused the use or did not
+    /// reach it, which a reader of the catalog takes as a stop of its own walk.
+    /// </summary>
+    internal IReadOnlyList<ClosedMember>? ClosedMembersOf(NamedExpr use) =>
+        _closedMembers.GetValueOrDefault(_interner.Id(use));
+
+    /// <summary>One member (or the parent) of a template, as written and as closed by a use.</summary>
+    internal sealed record ClosedMember(
+        string Path,
+        string Name,
+        TypeExpr Expression,
+        TypeExpr Closed
+    );
+
+    /// <summary>
+    /// The members and the parent of the template of <paramref name="use"/> with the arguments of the use substituted,
+    /// computed once per closed use and charged to the parts budget of the catalog (OT-CAT-022). It is null, with the
+    /// one <c>generic-instantiation-limit</c> reported at <paramref name="path"/>, when a closed member would have more
+    /// than <see cref="MAX_NODES"/> parts (the size is counted before anything is built) or the budget is spent.
+    /// </summary>
+    private IReadOnlyList<ClosedMember>? ClosedMembers(
+        ObjectDecl template,
+        NamedExpr use,
+        string path
+    )
+    {
+        var useId = _interner.Id(use);
+        if (_closedMembers.TryGetValue(useId, out var known))
+        {
+            return known;
+        }
+
+        _closedMembers[useId] = null;
+        var bindings = BindingsOf(template, use);
+        if (bindings.Count == 0)
+        {
+            // a type that is no template closes to itself: nothing is substituted and nothing is charged
+            var own = MembersOf(template)
+                .Select(m => new ClosedMember(m.Path, m.Name, m.Expression, m.Expression))
+                .ToList();
+            _closedMembers[useId] = own;
+            return own;
+        }
+
+        var sizes = bindings.ToDictionary(b => b.Key, b => Size(b.Value), StringComparer.Ordinal);
+        var members = new List<ClosedMember>();
+        foreach (var (memberPath, name, expression) in MembersOf(template))
+        {
+            if (SubstitutedSize(expression, sizes) > MAX_NODES)
+            {
+                _closureRefused.Add(template.Name);
+                ReportLimit(
+                    path,
+                    $"closing '{template.Name}' leads to an expression of more than {MAX_NODES.ToString(CultureInfo.InvariantCulture)} parts: the check stops here (OT-CAT-022)"
+                );
+                return null;
+            }
+
+            var closed = Substitute(expression, bindings);
+            if (template.Parameters.Count > 0)
+            {
+                _parts += Size(closed);
+            }
+
+            if (_parts > MAX_PARTS)
+            {
+                _countLimitReached = true;
+                ReportLimit(
+                    path,
+                    $"the closed members of the catalog have more than {MAX_PARTS.ToString(CultureInfo.InvariantCulture)} parts in all: the check stops here (OT-CAT-022)"
+                );
+                return null;
+            }
+
+            members.Add(new ClosedMember(memberPath, name, expression, closed));
+        }
+
+        _closedMembers[useId] = members;
+        return members;
+    }
+
+    /// <summary>The members and the parent of an object, parsed once.</summary>
+    private IReadOnlyList<(string Path, string Name, TypeExpr Expression)> MembersOf(ObjectDecl o)
+    {
+        if (_parsedMembers.TryGetValue(o.Index, out var known))
+        {
+            return known;
+        }
+
+        var list = new List<(string, string, TypeExpr)>();
+        foreach (var m in o.Members)
+        {
+            if (TypeExpressions.TryParse(m.Type, out _) is { } expression)
+            {
+                list.Add(($"/members/{Ordinal(m.Index)}/type", m.Name, expression));
+            }
+        }
+
+        if (o.Parent is not null && TypeExpressions.TryParse(o.Parent, out _) is { } parent)
+        {
+            list.Add(("/parent", "parent", parent));
+        }
+
+        _parsedMembers[o.Index] = list;
+        return list;
+    }
+
+    /// <summary>The parsed member types and parent of an object with their JSON paths relative to the entry.</summary>
+    private IEnumerable<(string Path, TypeExpr Expression)> TemplateExpressions(ObjectDecl o) =>
+        MembersOf(o).Select(m => (m.Path, m.Expression));
+
+    private static bool Mentions(TypeExpr expression, IReadOnlySet<string> parameters)
+    {
+        var stack = new Stack<TypeExpr>();
+        stack.Push(expression);
+        while (stack.Count > 0)
+        {
+            var next = stack.Pop();
+            if (next is NamedExpr { Args.Count: 0 } named && parameters.Contains(named.Name))
+            {
+                return true;
+            }
+
+            foreach (var child in Children(next))
+            {
+                stack.Push(child);
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// True when the expression names a template with arguments, or is a fault that <see cref="CheckExpression"/> has already
@@ -772,89 +1041,6 @@ internal sealed class TypeRules
         }
 
         return bindings;
-    }
-
-    private void CheckRegularGenerics()
-    {
-        // a name that is declared twice is reported by the duplicate-name rule; the first declaration is the template here
-        var templates = _model
-            .Objects.Where(o => o.Parameters.Count > 0)
-            .DistinctBy(o => o.Name, StringComparer.Ordinal)
-            .ToDictionary(o => o.Name, StringComparer.Ordinal);
-        var uses = templates.Values.ToDictionary(
-            t => t.Name,
-            t =>
-                TemplateExpressions(t)
-                    .SelectMany(e =>
-                        NamedUses(e.Expression)
-                            .Where(u => templates.ContainsKey(u.Name) && u.Args.Count > 0)
-                            .Select(u => (e.Path, Use: u))
-                    )
-                    .ToList(),
-            StringComparer.Ordinal
-        );
-        bool Reaches(string from, string to)
-        {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var stack = new Stack<string>([from]);
-            while (stack.Count > 0)
-            {
-                var current = stack.Pop();
-                if (current == to)
-                {
-                    return true;
-                }
-
-                if (seen.Add(current))
-                {
-                    foreach (var next in uses[current].Select(u => u.Use.Name))
-                    {
-                        stack.Push(next);
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        foreach (var template in templates.Values)
-        {
-            foreach (var (path, use) in uses[template.Name])
-            {
-                var own = string.Join(",", template.Parameters);
-                if (
-                    Reaches(use.Name, template.Name)
-                    && string.Join(",", use.Args.Select(a => a.Text)) != own
-                )
-                {
-                    _nonRegular.Add(template.Name);
-                    _findings.Add(
-                        new Finding(
-                            "non-regular-generic",
-                            $"/types/{Ordinal(template.Index)}{path}",
-                            $"'{template.Name}' names '{use.Text}' on a path back to itself with arguments other than its own parameters <{own}>: closing it would never end (OT-CAT-022)"
-                        )
-                    );
-                }
-            }
-        }
-    }
-
-    /// <summary>The parsed member types and parent of an object with their JSON paths relative to the entry.</summary>
-    private static IEnumerable<(string Path, TypeExpr Expression)> TemplateExpressions(ObjectDecl o)
-    {
-        foreach (var m in o.Members)
-        {
-            if (TypeExpressions.TryParse(m.Type, out _) is { } expression)
-            {
-                yield return ($"/members/{Ordinal(m.Index)}/type", expression);
-            }
-        }
-
-        if (o.Parent is not null && TypeExpressions.TryParse(o.Parent, out _) is { } parent)
-        {
-            yield return ("/parent", parent);
-        }
     }
 
     private void Resolve(
@@ -1001,7 +1187,7 @@ internal sealed class TypeRules
 
             if (obj.Parameters.Count > 0)
             {
-                CheckClosure(obj, named, path, new HashSet<string>(StringComparer.Ordinal));
+                CheckClosure(obj, named, path);
             }
 
             return;
@@ -1032,80 +1218,128 @@ internal sealed class TypeRules
         );
     }
 
-    /// <summary>Substitutes the arguments of a closed generic into its member types and parent and checks them.</summary>
-    private void CheckClosure(
-        ObjectDecl template,
-        NamedExpr use,
-        string path,
-        HashSet<string> visited
-    )
+    /// <summary>
+    /// Substitutes the arguments of a closed generic into its member types and parent and checks them, then does the same
+    /// for every closed use that closing reaches, depth first in member order. Each closed use is closed once for the whole
+    /// catalog (OT-CAT-022): a use that is already counted adds nothing and reports nothing. A use that still names a
+    /// type parameter is not closed here: the template that holds it is checked as it is declared, and it is closed when a
+    /// closed use of that template is. The work list is explicit, so the depth of a chain of templates does not use the stack.
+    /// </summary>
+    private void CheckClosure(ObjectDecl template, NamedExpr use, string path)
     {
-        if (_nonRegular.Contains(template.Name) || !visited.Add(use.Text))
+        var pending = new Stack<(ObjectDecl Template, NamedExpr Use)>();
+        pending.Push((template, use));
+        while (pending.Count > 0 && !_countLimitReached)
         {
-            return;
-        }
-
-        if (visited.Count > MAX_INSTANTIATIONS || Size(use) > MAX_NODES)
-        {
-            _closureRefused.Add(template.Name);
-            if (!_limitReported)
-            {
-                _limitReported = true;
-                _findings.Add(
-                    new Finding(
-                        "generic-instantiation-limit",
-                        path,
-                        $"closing '{template.Name}' leads to more than {MAX_INSTANTIATIONS} closed types or an expression of more than {MAX_NODES} parts: the check stops here (OT-CAT-022)"
-                    )
-                );
-            }
-
-            return;
-        }
-
-        var bindings = BindingsOf(template, use);
-        var texts = template.Members.Select(m => (m.Name, m.Type)).ToList();
-        if (template.Parent is not null)
-        {
-            texts.Add(("parent", template.Parent));
-        }
-
-        foreach (var (name, text) in texts)
-        {
-            var expression = TypeExpressions.TryParse(text, out _);
-            if (expression is null)
+            var (current, currentUse) = pending.Pop();
+            if (HasFreeName(currentUse))
             {
                 continue;
             }
 
-            var closed = Substitute(expression, bindings);
-            if (
-                TypeExpressions.Depth(closed) is var depth
-                && depth > MAX_NESTING
-                && TypeExpressions.Depth(expression) <= MAX_NESTING
-                && TypeExpressions.Depth(use) <= MAX_NESTING
-            )
+            if (_nonRegular.Contains(current.Name) || !_closedUses.Add(_interner.Id(currentUse)))
             {
-                _findings.Add(
-                    new Finding(
-                        "type-nesting-too-deep",
-                        path,
-                        $"closing '{use.Text}' makes '{template.Name}.{name}' nest {depth.ToString(CultureInfo.InvariantCulture)} levels and the most is {MAX_NESTING.ToString(CultureInfo.InvariantCulture)} (OT-CAT-053)"
-                    )
-                );
+                continue;
             }
 
-            foreach (var inner in NamedUses(closed).Where(n => n.Args.Count > 0))
+            if (_closedUses.Count > MAX_CLOSED_USES)
+            {
+                _closureRefused.Add(current.Name);
+                _countLimitReached = true;
+                ReportLimit(
+                    path,
+                    $"the catalog has more than {MAX_CLOSED_USES.ToString(CultureInfo.InvariantCulture)} distinct closed uses: the check stops here (OT-CAT-022)"
+                );
+                break;
+            }
+
+            if (Size(currentUse) > MAX_NODES)
+            {
+                _closureRefused.Add(current.Name);
+                ReportLimit(
+                    path,
+                    $"closing '{current.Name}' leads to an expression of more than {MAX_NODES.ToString(CultureInfo.InvariantCulture)} parts: the check stops here (OT-CAT-022)"
+                );
+                continue;
+            }
+
+            var members = ClosedMembers(current, currentUse, path);
+            if (members is null)
+            {
+                continue;
+            }
+
+            var inners = new List<(ObjectDecl Template, NamedExpr Use)>();
+            foreach (var member in members)
             {
                 if (
-                    _objects.TryGetValue(inner.Name, out var innerTemplate)
-                    && innerTemplate.Parameters.Count == inner.Args.Count
+                    TypeExpressions.Depth(member.Closed) is var depth
+                    && depth > MAX_NESTING
+                    && TypeExpressions.Depth(member.Expression) <= MAX_NESTING
+                    && TypeExpressions.Depth(currentUse) <= MAX_NESTING
                 )
                 {
-                    CheckClosure(innerTemplate, inner, path, visited);
+                    _findings.Add(
+                        new Finding(
+                            "type-nesting-too-deep",
+                            path,
+                            $"closing '{TypeInterner.Describe(currentUse)}' makes '{current.Name}.{member.Name}' nest {depth.ToString(CultureInfo.InvariantCulture)} levels and the most is {MAX_NESTING.ToString(CultureInfo.InvariantCulture)} (OT-CAT-053)"
+                        )
+                    );
+                }
+
+                foreach (var inner in NamedUses(member.Closed).Where(n => n.Args.Count > 0))
+                {
+                    if (
+                        _objects.TryGetValue(inner.Name, out var innerTemplate)
+                        && innerTemplate.Parameters.Count == inner.Args.Count
+                    )
+                    {
+                        inners.Add((innerTemplate, inner));
+                    }
                 }
             }
+
+            // the stack pops the last pushed first: push in reverse so the first use of the first member is closed first
+            for (var i = inners.Count - 1; i >= 0; i--)
+            {
+                pending.Push(inners[i]);
+            }
         }
+    }
+
+    /// <summary>True when the expression names something that is no declared type and no kind: a type parameter of a template.</summary>
+    internal bool HasFreeName(TypeExpr expression)
+    {
+        var stack = new Stack<TypeExpr>();
+        stack.Push(expression);
+        while (stack.Count > 0)
+        {
+            var next = stack.Pop();
+            if (next is NamedExpr { Args.Count: 0 } named && !_declared.Contains(named.Name))
+            {
+                return true;
+            }
+
+            foreach (var child in Children(next))
+            {
+                stack.Push(child);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Reports the one <c>generic-instantiation-limit</c> of a catalog (OT-CAT-022), at the first place that reaches a limit.</summary>
+    private void ReportLimit(string path, string message)
+    {
+        if (_limitReported)
+        {
+            return;
+        }
+
+        _limitReported = true;
+        _findings.Add(new Finding("generic-instantiation-limit", path, message));
     }
 
     /// <summary>A list, a map or <c>bytes</c>, or a nullable of one (OT-CAT-054).</summary>
@@ -1117,7 +1351,54 @@ internal sealed class TypeRules
             _ => false,
         };
 
-    private static int Size(TypeExpr expression) => 1 + Children(expression).Sum(Size);
+    /// <summary>The parts of an expression, counted no further than <see cref="MAX_NODES"/> + 1.</summary>
+    internal static int Size(TypeExpr expression)
+    {
+        var count = 0;
+        var stack = new Stack<TypeExpr>();
+        stack.Push(expression);
+        while (stack.Count > 0 && count <= MAX_NODES)
+        {
+            count++;
+            foreach (var child in Children(stack.Pop()))
+            {
+                stack.Push(child);
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// The parts <paramref name="expression"/> has once each bare type parameter is replaced by an argument of the size the
+    /// binding gives, counted without building it and no further than <see cref="MAX_NODES"/> + 1.
+    /// </summary>
+    internal static int SubstitutedSize(TypeExpr expression, Dictionary<string, int> sizes)
+    {
+        var count = 0;
+        var stack = new Stack<TypeExpr>();
+        stack.Push(expression);
+        while (stack.Count > 0 && count <= MAX_NODES)
+        {
+            var next = stack.Pop();
+            if (
+                next is NamedExpr { Args.Count: 0 } named
+                && sizes.TryGetValue(named.Name, out var size)
+            )
+            {
+                count += size;
+                continue;
+            }
+
+            count++;
+            foreach (var child in Children(next))
+            {
+                stack.Push(child);
+            }
+        }
+
+        return count;
+    }
 
     private static IEnumerable<TypeExpr> Children(TypeExpr expression) =>
         expression switch
@@ -1129,18 +1410,23 @@ internal sealed class TypeRules
             _ => [],
         };
 
+    /// <summary>Every named expression in <paramref name="expression"/>, outer before inner, in the order a reader finds them.</summary>
     private static IEnumerable<NamedExpr> NamedUses(TypeExpr expression)
     {
-        if (expression is NamedExpr named)
+        var stack = new Stack<TypeExpr>();
+        stack.Push(expression);
+        while (stack.Count > 0)
         {
-            yield return named;
-        }
-
-        foreach (var child in Children(expression))
-        {
-            foreach (var use in NamedUses(child))
+            var next = stack.Pop();
+            if (next is NamedExpr named)
             {
-                yield return use;
+                yield return named;
+            }
+
+            var children = Children(next).ToList();
+            for (var i = children.Count - 1; i >= 0; i--)
+            {
+                stack.Push(children[i]);
             }
         }
     }
@@ -1206,8 +1492,8 @@ internal sealed class TypeRules
         }
 
         CheckOwnMembers(o, path);
-        var chain = Chain(o);
-        if (chain is null)
+        var chain = ChainOf(o);
+        if (chain is not { Valid: true })
         {
             _findings.Add(
                 new Finding(
@@ -1222,18 +1508,21 @@ internal sealed class TypeRules
         CheckChain(o, chain, path);
         if (!o.Abstract)
         {
-            foreach (var level in chain.Where(l => l != o && _unionBases.Contains(l.Name)))
+            // a union is the abstract base of its cases and has no parent, so it is the root of any chain it is in
+            if (
+                chain.Root != o
+                && _unionBases.Contains(chain.Root.Name)
+                && _objects[chain.Root.Name] == chain.Root
+                && !CaseTypesOf(chain.Root.Name).Contains(o.Name)
+            )
             {
-                if (_unions[level.Name].Cases.All(c => c.Type != o.Name))
-                {
-                    _findings.Add(
-                        new Finding(
-                            "union-subtype-not-case",
-                            path + "/parent",
-                            $"'{o.Name}' derives from the union '{level.Name}' and is not one of its cases: a slot of the union that holds it has no tag to write (OT-CAT-040)"
-                        )
-                    );
-                }
+                _findings.Add(
+                    new Finding(
+                        "union-subtype-not-case",
+                        path + "/parent",
+                        $"'{o.Name}' derives from the union '{chain.Root.Name}' and is not one of its cases: a slot of the union that holds it has no tag to write (OT-CAT-040)"
+                    )
+                );
             }
         }
     }
@@ -1274,56 +1563,15 @@ internal sealed class TypeRules
         }
     }
 
-    /// <summary>The names of the chain from a type upward, stopping when a name repeats.</summary>
-    private List<string> WalkNames(ObjectDecl o)
-    {
-        var names = new List<string>();
-        for (var current = o; current is not null; current = ParentOf(current))
-        {
-            names.Add(current.Name);
-            if (names.Count(n => n == current.Name) > 1)
-            {
-                break;
-            }
-        }
-
-        return names;
-    }
-
-    private ObjectDecl? ParentOf(ObjectDecl o)
-    {
-        if (o.Parent is null)
-        {
-            return null;
-        }
-
-        return TypeExpressions.TryParse(o.Parent, out _) is NamedExpr named
-            ? _objects.GetValueOrDefault(named.Name)
-            : null;
-    }
-
-    /// <summary>The chain from the root down to <paramref name="o"/>, or null when it has a cycle.</summary>
-    private List<ObjectDecl>? Chain(ObjectDecl o)
-    {
-        var chain = new List<ObjectDecl>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var current = o; current is not null; current = ParentOf(current))
-        {
-            if (!seen.Add(current.Name))
-            {
-                return null;
-            }
-
-            chain.Insert(0, current);
-        }
-
-        return chain;
-    }
-
     private void CheckOwnMembers(ObjectDecl o, string path)
     {
         var names = new Dictionary<string, int>(StringComparer.Ordinal);
         var orders = new Dictionary<BigInteger, string>();
+        var loweredParameters = new HashSet<string>(
+            o.Parameters.Select(p => char.ToLowerInvariant(p[0]) + p[1..]),
+            StringComparer.Ordinal
+        );
+        var loweredName = char.ToLowerInvariant(o.Name[0]) + o.Name[1..];
         foreach (var m in o.Members)
         {
             var memberPath = $"{path}/members/{Ordinal(m.Index)}";
@@ -1358,7 +1606,7 @@ internal sealed class TypeRules
                     )
                 );
             }
-            else if (o.Parameters.Any(p => char.ToLowerInvariant(p[0]) + p[1..] == m.Name))
+            else if (loweredParameters.Contains(m.Name))
             {
                 _findings.Add(
                     new Finding(
@@ -1378,7 +1626,7 @@ internal sealed class TypeRules
                     )
                 );
             }
-            else if (m.Name == char.ToLowerInvariant(o.Name[0]) + o.Name[1..])
+            else if (m.Name == loweredName)
             {
                 _findings.Add(
                     new Finding(
@@ -1401,66 +1649,6 @@ internal sealed class TypeRules
             }
         }
     }
-
-    private void CheckChain(ObjectDecl o, List<ObjectDecl> chain, string path)
-    {
-        var inherited = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var level in chain.Take(chain.Count - 1))
-        {
-            foreach (var m in level.Members)
-            {
-                inherited.TryAdd(m.Name, level.Name);
-            }
-        }
-
-        var hidden = false;
-        foreach (var m in o.Members.Where(m => inherited.ContainsKey(m.Name)))
-        {
-            hidden = true;
-            _findings.Add(
-                new Finding(
-                    "duplicate-member-name",
-                    $"{path}/members/{Ordinal(m.Index)}/name",
-                    $"'{o.Name}.{m.Name}' hides the member of '{inherited[m.Name]}': a wire name occurs once in a chain (OT-WIRE-523)"
-                )
-            );
-        }
-
-        if (hidden || chain[0].Parent is not null || chain.Any(HasLocalFault))
-        {
-            // a fault is already reported, or the chain ends at a parent that does not resolve
-            return;
-        }
-
-        var ranked = MemberOrder.Rank([
-            .. chain.Select(level =>
-                (IReadOnlyList<(string, BigInteger?)>)
-                    [.. level.Members.Select(m => (m.Name, m.Order))]
-            ),
-        ]);
-        var ownLevel = chain.Count - 1;
-        foreach (var m in o.Members)
-        {
-            var rank = ranked.ToList().IndexOf((ownLevel, m.Index));
-            if (m.Position != rank)
-            {
-                _findings.Add(
-                    new Finding(
-                        "invalid-position",
-                        $"{path}/members/{Ordinal(m.Index)}/position",
-                        $"'{o.Name}.{m.Name}' has the position {m.Position}, its rank under OT-WIRE-523 is {rank}"
-                    )
-                );
-            }
-        }
-    }
-
-    private static bool HasLocalFault(ObjectDecl level) =>
-        level.Members.GroupBy(m => m.Name, StringComparer.Ordinal).Any(g => g.Count() > 1)
-        || level
-            .Members.Where(m => m.Order is not null)
-            .GroupBy(m => m.Order)
-            .Any(g => g.Count() > 1);
 
     private void CheckEnum(EnumDecl e)
     {
@@ -1632,17 +1820,23 @@ internal sealed class TypeRules
             return;
         }
 
-        var byRank = u
-            .Cases.Select(c => c.Id)
-            .OrderBy(id => id, Comparer<string>.Create(MemberOrder.CompareBytes))
-            .ToList();
-        foreach (var c in u.Cases.Where(c => c.Tag != byRank.IndexOf(c.Id)))
+        var rankOf = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (
+            var id in u
+                .Cases.Select(c => c.Id)
+                .OrderBy(id => id, Comparer<string>.Create(MemberOrder.CompareBytes))
+        )
+        {
+            rankOf[id] = rankOf.Count;
+        }
+
+        foreach (var c in u.Cases.Where(c => c.Tag != rankOf[c.Id]))
         {
             _findings.Add(
                 new Finding(
                     "union-tag",
                     $"{path}/cases/{Ordinal(c.Index)}/tag",
-                    $"'{u.Name}.{c.Id}' has the tag {c.Tag}, the rank of its id by UTF-8 bytes is {byRank.IndexOf(c.Id)} (OT-WIRE-530)"
+                    $"'{u.Name}.{c.Id}' has the tag {c.Tag}, the rank of its id by UTF-8 bytes is {rankOf[c.Id]} (OT-WIRE-530)"
                 )
             );
         }
@@ -1673,7 +1867,7 @@ internal sealed class TypeRules
                     )
                 );
             }
-            else if (Chain(obj) is { } chain && chain.All(l => l.Name != u.Name))
+            else if (ChainOf(obj) is { Valid: true } chain && chain.Root.Name != u.Name)
             {
                 _findings.Add(
                     new Finding(
@@ -1704,203 +1898,5 @@ internal sealed class TypeRules
                 )
             );
         }
-    }
-
-    /// <summary>
-    /// OT-CAT-023: every type needs a finite value. A node is a declared type or one closed use of a template;
-    /// it has a value when everything its required members name has one. A list, a map and a nullable slot can
-    /// be empty and need nothing; a union needs one case. The pass has no global cap: the closed uses it visits
-    /// are bounded by the regularity rule, and an expression of more than <see cref="MAX_NODES"/> parts is
-    /// refused where the pass stops (<c>generic-instantiation-limit</c>), never taken for inhabited.
-    /// </summary>
-    private void CheckFiniteValues()
-    {
-        var nodes = new Dictionary<string, (List<string> Needs, bool AnyOf)>(
-            StringComparer.Ordinal
-        );
-        var queue = new Queue<(NamedExpr Use, string Path)>();
-        foreach (var o in _model.Objects.Where(o => _objects[o.Name] == o))
-        {
-            queue.Enqueue(
-                (
-                    new NamedExpr(
-                        o.Name,
-                        [.. o.Parameters.Select(p => (TypeExpr)new NamedExpr(p, []))]
-                    ),
-                    "/types/" + Ordinal(o.Index)
-                )
-            );
-        }
-
-        foreach (var u in _unions.Values)
-        {
-            queue.Enqueue((new NamedExpr(u.Name, []), "/types/" + Ordinal(u.Index)));
-        }
-
-        var stopped = new HashSet<string>(StringComparer.Ordinal);
-        while (queue.Count > 0)
-        {
-            var (use, path) = queue.Dequeue();
-            if (nodes.ContainsKey(use.Text))
-            {
-                continue;
-            }
-
-            if (WorkUnits >= _maxWork)
-            {
-                if (!_workReported)
-                {
-                    _workReported = true;
-                    _findings.Add(
-                        new Finding(
-                            "generic-instantiation-limit",
-                            path,
-                            $"the finite-value check has visited {_maxWork} closed uses in this catalog and stops at '{use.Name}': the closures are too many to check (OT-CAT-022)"
-                        )
-                    );
-                }
-
-                break;
-            }
-
-            WorkUnits++;
-            if (
-                Size(use) > MAX_NODES
-                || _nonRegular.Contains(use.Name)
-                || _closureRefused.Contains(use.Name)
-            )
-            {
-                nodes[use.Text] = ([], false);
-                if (Size(use) > MAX_NODES && stopped.Add(path))
-                {
-                    _findings.Add(
-                        new Finding(
-                            "generic-instantiation-limit",
-                            path,
-                            $"the finite-value check stops at '{use.Name}': a closed use of more than {MAX_NODES} parts (OT-CAT-022)"
-                        )
-                    );
-                }
-
-                continue;
-            }
-
-            var isBase = use.Name.StartsWith('@');
-            var typeName = isBase ? use.Name[1..] : use.Name;
-            if (!isBase && _unions.TryGetValue(use.Name, out var union))
-            {
-                var cases = union.Cases.Select(c => new NamedExpr(c.Type, [])).ToList();
-                nodes[use.Text] = ([.. cases.Select(c => c.Text)], true);
-                cases.ForEach(c => queue.Enqueue((c, path)));
-                continue;
-            }
-
-            if (!_objects.TryGetValue(typeName, out var obj) || _enums.ContainsKey(typeName))
-            {
-                nodes[use.Text] = ([], false);
-                continue;
-            }
-
-            var bindings = BindingsOf(obj, use);
-            var needs = new List<NamedExpr>();
-            foreach (var (member, expression) in TemplateExpressions(obj))
-            {
-                if (Substitute(expression, bindings) is not NamedExpr required)
-                {
-                    continue;
-                }
-
-                if (member == "/parent" && _unionBases.Contains(required.Name))
-                {
-                    needs.Add(new NamedExpr("@" + required.Name, []));
-                }
-                else if (_declared.Contains(required.Name))
-                {
-                    needs.Add(required);
-                }
-            }
-
-            nodes[use.Text] = ([.. needs.Select(n => n.Text)], false);
-            needs.ForEach(n => queue.Enqueue((n, path)));
-        }
-
-        var inhabited = Inhabited(nodes);
-        foreach (var o in _model.Objects.Where(o => _objects[o.Name] == o && Chain(o) is not null))
-        {
-            var key = new NamedExpr(
-                o.Name,
-                [.. o.Parameters.Select(p => (TypeExpr)new NamedExpr(p, []))]
-            ).Text;
-            if (nodes.ContainsKey(key) && !inhabited.Contains(key))
-            {
-                _findings.Add(
-                    new Finding(
-                        "uninhabitable-type",
-                        "/types/" + Ordinal(o.Index),
-                        $"'{o.Name}' has no finite value: its required members lead back to itself"
-                    )
-                );
-            }
-        }
-
-        foreach (
-            var u in _model.Unions.Where(u =>
-                _unions[u.Name] == u && nodes.ContainsKey(u.Name) && !inhabited.Contains(u.Name)
-            )
-        )
-        {
-            _findings.Add(
-                new Finding(
-                    "uninhabitable-type",
-                    "/types/" + Ordinal(u.Index),
-                    $"'{u.Name}' has no finite value: none of its cases has one"
-                )
-            );
-        }
-    }
-
-    /// <summary>The nodes that have a value: a worklist over the reverse edges, linear in nodes and edges.</summary>
-    private HashSet<string> Inhabited(Dictionary<string, (List<string> Needs, bool AnyOf)> nodes)
-    {
-        bool Trivial(string need) => !nodes.ContainsKey(need) || _enums.ContainsKey(need);
-        var pending = new Dictionary<string, int>(StringComparer.Ordinal);
-        var reverse = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var inhabited = new HashSet<string>(StringComparer.Ordinal);
-        var queue = new Queue<string>();
-        foreach (var (key, (needs, anyOf)) in nodes)
-        {
-            pending[key] = anyOf
-                ? (needs.Count == 0 || needs.Any(Trivial) ? 0 : 1)
-                : needs.Count(n => !Trivial(n));
-            foreach (var need in needs.Where(n => !Trivial(n)))
-            {
-                if (!reverse.TryGetValue(need, out var list))
-                {
-                    reverse[need] = list = [];
-                }
-
-                list.Add(key);
-            }
-
-            if (pending[key] == 0 && inhabited.Add(key))
-            {
-                queue.Enqueue(key);
-            }
-        }
-
-        while (queue.Count > 0)
-        {
-            var done = queue.Dequeue();
-            foreach (var dependent in reverse.GetValueOrDefault(done) ?? [])
-            {
-                if (!inhabited.Contains(dependent) && --pending[dependent] == 0)
-                {
-                    inhabited.Add(dependent);
-                    queue.Enqueue(dependent);
-                }
-            }
-        }
-
-        return inhabited;
     }
 }

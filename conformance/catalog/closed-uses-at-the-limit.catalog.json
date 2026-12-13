@@ -1,0 +1,343 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Closed uses at the limit",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "W1",
+      "entry": "object",
+      "members": [
+        {
+          "name": "v",
+          "type": "T",
+          "position": 0
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "W2",
+      "entry": "object",
+      "members": [
+        {
+          "name": "v",
+          "type": "T",
+          "position": 0
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "Z",
+      "entry": "object",
+      "members": [
+        {
+          "name": "v",
+          "type": "T",
+          "position": 0
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A01",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A02<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A02<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A02",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A03<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A03<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A03",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A04<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A04<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A04",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A05<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A05<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A05",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A06<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A06<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A06",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A07<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A07<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A07",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A08<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A08<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A08",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A09<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A09<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A09",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A10<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A10<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A10",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A11<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A11<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A11",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A12<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A12<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A12",
+      "entry": "object",
+      "members": [
+        {
+          "name": "a",
+          "type": "A13<W1<T>>",
+          "position": 0
+        },
+        {
+          "name": "b",
+          "type": "A13<W2<T>>",
+          "position": 1
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "A13",
+      "entry": "object",
+      "members": [
+        {
+          "name": "v",
+          "type": "T",
+          "position": 0
+        }
+      ],
+      "parameters": [
+        "T"
+      ]
+    },
+    {
+      "name": "Root",
+      "entry": "object",
+      "members": [
+        {
+          "name": "r",
+          "type": "A01<int32>",
+          "position": 0
+        },
+        {
+          "name": "x0",
+          "type": "Z<int32>",
+          "position": 1
+        },
+        {
+          "name": "x1",
+          "type": "Z<string>",
+          "position": 2
+        },
+        {
+          "name": "x2",
+          "type": "Z<boolean>",
+          "position": 3
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "main",
+      "pattern": "api",
+      "mount": "main/session",
+      "operations": [
+        {
+          "name": "Get",
+          "pattern": "get",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Root",
+          "problems": []
+        }
+      ],
+      "hubs": []
+    }
+  ]
+}

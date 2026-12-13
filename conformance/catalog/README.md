@@ -12,6 +12,7 @@ the rules of `tools/CatalogCheck`. They name no product, tenant or person.
 | `client-defaults.catalog.json` | a valid catalog: `clientDefault` on request-only members (a boolean, an integer, a plain enum, a string, an empty string, null of a nullable string, `Draft.literal`, and a patch of a record hub) |
 | `duplex-hub.catalog.json` | a valid catalog of one service, one hub and one `duplex` operation (the service `pattern` `v1`, the hub `pattern` `connectors` and the operation `pattern` `stream`, which compose to `v1/connectors/stream`; roles `User` on the hub, problems 401 and 403, both transports of the session pair), whose request and response are one union of six cases, with two enums, `uuid` members, one `uri` member (`authorizeUrl` of `AccountAuthorize`, an absolute URI with an authority: OT-WIRE-420) and no decimal or date. `ageMicroseconds` is a plain `int64` of microseconds by design, not the `duration` kind. It is the shape of a hand-authored `services` fragment merged with the types of a catalog writer: the `services` array alone, without the types, is refused with `unknown-type` at the `request` and the `response` (`tools/CatalogCheck.Tests`). It says in its service `description` that it stands in for a catalog a producer emits (a catalog has no comment: OT-CAT-001). It is not a record hub (`record` is absent) and adds no rule: the `duplex` shape is proved by `conformance/scenarios/operations.json::duplex` |
 | `session-only-hub.catalog.json` | a valid catalog of one service whose hub lists, on the session pair only, a `server-stream`, a `unary`, a `client-stream` and a `duplex` operation (OT-CAT-061: a non-duplex operation of a hub may omit `rest`) and one `unary` that also lists `rest`; the two operations outside the hub list `rest` (one the session pair too), as a non-duplex operation outside a hub must |
+| `closed-uses-at-the-limit.catalog.json` | a valid catalog with exactly 16,384 distinct closed uses (OT-CAT-022): `Root` names `A01<int32>`, a chain of thirteen templates each closed twice, with the wrappers `W1<T>` and `W2<T>` (a use inside a template that still names `T` is no closed use and is not counted), so level j holds 2^(j-1) closed uses and the wrappers they name hold the rest (together 2^14 - 3 = 16,381), and `Z<int32>`, `Z<string>` and `Z<boolean>` bring it to 16,384. The case `generic-instantiation-limit.one-closed-use-past-the-count` of `refusals.json` is this catalog with `Z<uuid>` added, the 16,385th, which is refused once, at the member that names it |
 | `refusals.json` | one refused catalog per code and per rule of `spec/catalog.md` with the findings every reader must report; the format is `refusals.schema.json` |
 
 ## Refusal cases
@@ -21,6 +22,11 @@ A case holds a whole catalog (`catalog`, or `catalogText` for text that is not J
 element; every implementation that reads catalogs reports exactly these and no others. The `message` is the
 text of `tools/CatalogCheck` and is only stated where the tool writes it; another implementation needs to
 match the code and the path.
+
+A case that pins a rule without having failed first is a pin and says so: `schema.format-with-a-non-ascii-digit` is
+refused by an engine whose `[0-9]` is ASCII as well as by one whose class takes other digits, because the `format`
+pattern of the schema uses `[0-9]` (OT-CAT-012); it holds the answer in place for a reader that writes the pattern
+as `\d`, and the OpenAPI check of the version, which did read digits with a Unicode-aware class, has its own test.
 
 ## Checking
 

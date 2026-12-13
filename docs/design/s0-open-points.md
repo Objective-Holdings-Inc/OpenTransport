@@ -1448,6 +1448,46 @@ Status: **adopted** by the owner decision of 2026-12-13 (design lock C20); each 
   (`Pair<string,uuid>`) and in a union case, and `tools/CatalogCheck.Tests` asserts each position, so a generator suite that
   generates from it can fail on a string `uuid` in any of them. If flipped: the fixture, `objects.json` and its pins change.
 
+## P90 to P95. Lock 15: catalog budgets, finding sets, patterns, security, OpenAPI findings
+
+Status: **adopted** by the owner decision of 2026-12-13 (design lock C21); each is reversible as its own line says.
+
+- **P90, the budget of closed uses (OT-CAT-022, OT-CAT-111; issues 13, 9, 75).** Options. (a) A budget per root, with a total cap
+  of its own (the code before lock 15: 512 per use site, 100,000 in all, 8,192 steps of the reachability walk). (b) One
+  catalog-wide count of 512 distinct closed uses (the Dart reader). (c) One catalog-wide count of distinct closed uses, each
+  closed once (memoised), with a number that admits the 1,024 `closedUses` entries the schema allows. Default: (c) with 16,384: a catalog of 800 types with seven closed uses each is 5,600.
+  (a) takes 102 s for 1,024 entries and leaves two numbers that no text defined; (b) refuses a catalog of about 600
+  entities with a page type each. A step is no longer a unit of any limit: a check visits a declared type or a closed use once,
+  so the work is bounded by the size of the catalog, and no catalog is refused for the work of a check. A finding about a closed
+  use is reported once at the place whose closing first reaches the limit. Two more numbers make the claim true: a closed use,
+  and each closed member of a closed use, has at most 1,024 parts (a member counted before it is built), and the closed
+  members of all uses together at most 1,048,576 parts (a catalog of 800 types with seven closed uses each has about
+  60,000); the case `generic-instantiation-limit.parts-of-the-closed-members-past-the-budget` has 7,146 parts for each of its
+  entities (5,120 in the five closed members of `G<E>` and 2,026 in the nine nested closed uses of `P`), so the 147th
+  passes the budget. The one check that is not bounded by the size of the catalog alone is the minimality of `closedUses`: it walks what each of at most
+  1,024 entries reaches, so at the limits it costs about 10^9 integer steps (seconds), a bound of constants that no catalog exceeds. If flipped to 512: the constant, the case at 16,385 and the fixture
+  at the limit change.
+- **P91, what OT-CAT-022 and OT-CAT-023 report together (OpenTransport.Dart issue 77).** Options: the finite-value check does
+  not run on a catalog that has a `non-regular-generic` or a limit (the Dart generator), or it runs on everything the first
+  rule did not refuse (the reference). Default: the reference. A template refused as non-regular and an unresolved name are taken to have a
+  value, so the findings do not depend on the order of the checks. The check judges each template once, as written, with
+  the parameters whose argument it requires (one fixed point over the templates), and closes no use, so it has no budget and
+  a hostile catalog cannot make it build more than the catalog holds; the alternative, closing each template in its declared
+  form, either counts template-relative uses against the budget or drops the uses that name a parameter in a non-bare
+  argument, which accepted `Loop<T>` with a member `Box<Loop<T>>` (the case `uninhabitable-type.generic-requiring-itself-through-an-argument`).
+  If flipped: four cases change.
+- **P92, a document fault stands alone (OpenTransport.Dart issue 37 item 1).** `1.5` as a `clientDefault` of a `boolean` member
+  can be read as `schema` alone or as `schema` and `client-default-kind`. Default: alone, as the reference reports it
+  (the schema layer stops the check), so the finding set of a catalog does not depend on how far a reader goes.
+- **P93, the pattern rule (issues 50, 51).** OT-CAT-012; the case `schema.format-with-a-non-ascii-digit` stays as a pin
+  (replacing it needs a check that reads digits with a Unicode-aware class, and the one that did has its own test).
+- **P94, a malformed `security` (issue 78).** `schema` at the faulty element; a malformed hub `security` beside an anonymous
+  operation is `schema` alone (P92).
+- **P95, the findings of the OpenAPI schema (issue 48).** A leaf keyword reports; an applicator summary is kept only when
+  nothing below it reports. No normative text defines OT-OAS-001's findings or their number, so this is a tool detail.
+  Issue 49 (the Unknown-kind document is slower) is answered by the profile in the issue: no schema is evaluated for it and
+  the time is the locator of line and column that every finding costs (an option, `IncludeLineColumn`).
+
 ### Answered by the owner
 
 P15 and O1 to O5 were answered yes, as recommended, on 2026-12-01 (lock D19, change record C9). Kept here with what a flip would have changed.

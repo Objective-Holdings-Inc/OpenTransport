@@ -29,6 +29,11 @@ which both packages and the published `tools/ValidatorWeb` site carry with the l
 `CompiledSchema`, and are not options of this library:
 
 - JSON Schema 2020-12 as written: `format` is an annotation, never an assertion.
+- An OpenAPI `schema` finding (OT-OAS-001) is the fault of a leaf keyword (`type`, `const`, `enum`, `pattern`,
+  `required`, `additionalProperties`, `unevaluatedProperties`, `minimum`, and the others that assert on the instance) at
+  the pointer of the instance. A failed `allOf`, `anyOf`, `oneOf`, `then`, `else` or `not` only says that a branch
+  failed: its finding is kept only when no leaf finding under that applicator is at, or below, the same pointer, so a refused document
+  never reports no finding and one fault is not reported again for every applicator around it (point P95).
 - No reference is fetched from a file or over the network; only the standard meta-schemas the
   engine carries resolve.
 - The schema is interpreted, never compiled to code at run time, so a JIT, a Native AOT and a

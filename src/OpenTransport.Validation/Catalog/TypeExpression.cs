@@ -1,35 +1,43 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace OpenTransport.Validation;
 
 /// <summary>A parsed type expression (spec/catalog.md section 5).</summary>
 internal abstract record TypeExpr
 {
-    /// <summary>The canonical text of the expression.</summary>
-    public abstract string Text { get; }
+    private static readonly ConditionalWeakTable<TypeExpr, string> Texts = new();
+
+    /// <summary>The canonical text of the expression, built once per node.</summary>
+    public string Text => Texts.GetValue(this, static e => e.BuildText());
+
+    /// <summary>Builds the canonical text from the text of the children.</summary>
+    protected abstract string BuildText();
 }
 
 /// <summary>One of the 27 leaf kinds, such as <c>int32</c> or <c>uuid</c>.</summary>
 internal sealed record KindExpr(string Kind) : TypeExpr
 {
     /// <inheritdoc/>
-    public override string Text => Kind;
+    protected override string BuildText() => Kind;
 }
 
 /// <summary><c>list&lt;T&gt;</c>.</summary>
 internal sealed record ListExpr(TypeExpr Item) : TypeExpr
 {
     /// <inheritdoc/>
-    public override string Text => "list<" + Item.Text + ">";
+    protected override string BuildText() => "list<" + Item.Text + ">";
 }
 
 /// <summary><c>map&lt;V&gt;</c> (string keys) or <c>map&lt;uuid,V&gt;</c> (<paramref name="UuidKeys"/>).</summary>
 internal sealed record MapExpr(bool UuidKeys, TypeExpr Value) : TypeExpr
 {
     /// <inheritdoc/>
-    public override string Text =>
+    protected override string BuildText() =>
         UuidKeys ? "map<uuid," + Value.Text + ">" : "map<" + Value.Text + ">";
 }
 
@@ -37,15 +45,169 @@ internal sealed record MapExpr(bool UuidKeys, TypeExpr Value) : TypeExpr
 internal sealed record NullableExpr(TypeExpr Inner) : TypeExpr
 {
     /// <inheritdoc/>
-    public override string Text => "nullable<" + Inner.Text + ">";
+    protected override string BuildText() => "nullable<" + Inner.Text + ">";
 }
 
 /// <summary>A declared type or a type parameter, with the arguments of a closed generic.</summary>
 internal sealed record NamedExpr(string Name, IReadOnlyList<TypeExpr> Args) : TypeExpr
 {
     /// <inheritdoc/>
-    public override string Text =>
+    protected override string BuildText() =>
         Args.Count == 0 ? Name : Name + "<" + string.Join(",", Args.Select(a => a.Text)) + ">";
+}
+
+/// <summary>
+/// Gives every type expression an integer by its structure, so that two expressions are equal exactly when their texts
+/// are, and a set or a table of closed uses is keyed by integers and never by a text that a hostile catalog makes
+/// millions of characters long (OT-CAT-022). The key of a node is made of the ids of its children, so it is as long as
+/// the node has children, never as long as the text.
+/// </summary>
+internal sealed class TypeInterner
+{
+    private readonly Dictionary<TypeExpr, int> _byNode = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<string, int> _byKey = new(StringComparer.Ordinal);
+
+    /// <summary>The id of <paramref name="expression"/>; equal for equal texts, computed once per node, with no recursion.</summary>
+    public int Id(TypeExpr expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        if (_byNode.TryGetValue(expression, out var known))
+        {
+            return known;
+        }
+
+        var stack = new Stack<(TypeExpr Node, bool ChildrenDone)>();
+        stack.Push((expression, false));
+        while (stack.Count > 0)
+        {
+            var (node, childrenDone) = stack.Pop();
+            if (_byNode.ContainsKey(node))
+            {
+                continue;
+            }
+
+            if (!childrenDone)
+            {
+                stack.Push((node, true));
+                foreach (var child in Children(node))
+                {
+                    if (!_byNode.ContainsKey(child))
+                    {
+                        stack.Push((child, false));
+                    }
+                }
+
+                continue;
+            }
+
+            var key = KeyOf(node);
+            if (!_byKey.TryGetValue(key, out var id))
+            {
+                id = _byKey.Count;
+                _byKey[key] = id;
+            }
+
+            _byNode[node] = id;
+        }
+
+        return _byNode[expression];
+    }
+
+    private string KeyOf(TypeExpr node)
+    {
+        switch (node)
+        {
+            case KindExpr kind:
+                return "k" + kind.Kind;
+            case ListExpr list:
+                return "l" + Id(list.Item).ToString(CultureInfo.InvariantCulture);
+            case MapExpr map:
+                return (map.UuidKeys ? "u" : "m")
+                    + Id(map.Value).ToString(CultureInfo.InvariantCulture);
+            case NullableExpr nullable:
+                return "n" + Id(nullable.Inner).ToString(CultureInfo.InvariantCulture);
+            case NamedExpr named:
+                var key = new StringBuilder("N").Append(named.Name).Append('(');
+                foreach (var argument in named.Args)
+                {
+                    key.Append(Id(argument).ToString(CultureInfo.InvariantCulture)).Append(',');
+                }
+
+                return key.Append(')').ToString();
+            default:
+                throw new InvalidOperationException("an unknown type expression");
+        }
+    }
+
+    internal static IEnumerable<TypeExpr> Children(TypeExpr expression) =>
+        expression switch
+        {
+            ListExpr list => [list.Item],
+            MapExpr map => [map.Value],
+            NullableExpr nullable => [nullable.Inner],
+            NamedExpr named => named.Args,
+            _ => [],
+        };
+
+    /// <summary>
+    /// The text of <paramref name="expression"/> cut at <paramref name="maxLength"/> characters, for a message: a closed use
+    /// can have a text of millions of characters, and a message never needs more than where it is.
+    /// </summary>
+    public static string Describe(TypeExpr expression, int maxLength = 160)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        var text = new StringBuilder();
+        var work = new Stack<object>();
+        work.Push(expression);
+        while (work.Count > 0 && text.Length <= maxLength)
+        {
+            switch (work.Pop())
+            {
+                case string literal:
+                    text.Append(literal);
+                    break;
+                case KindExpr kind:
+                    text.Append(kind.Kind);
+                    break;
+                case ListExpr list:
+                    text.Append("list<");
+                    work.Push(">");
+                    work.Push(list.Item);
+                    break;
+                case MapExpr map:
+                    text.Append(map.UuidKeys ? "map<uuid," : "map<");
+                    work.Push(">");
+                    work.Push(map.Value);
+                    break;
+                case NullableExpr nullable:
+                    text.Append("nullable<");
+                    work.Push(">");
+                    work.Push(nullable.Inner);
+                    break;
+                case NamedExpr named:
+                    text.Append(named.Name);
+                    if (named.Args.Count > 0)
+                    {
+                        text.Append('<');
+                        work.Push(">");
+                        for (var i = named.Args.Count - 1; i >= 0; i--)
+                        {
+                            work.Push(named.Args[i]);
+                            if (i > 0)
+                            {
+                                work.Push(",");
+                            }
+                        }
+                    }
+
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return text.Length > maxLength ? text.ToString(0, maxLength) + "..." : text.ToString();
+    }
 }
 
 /// <summary>A fault of a type expression: the catalog code and the message.</summary>
@@ -153,14 +315,37 @@ internal static class TypeExpressions
     public static int Depth(TypeExpr expression)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        return expression switch
+        var deepest = 0;
+        var stack = new Stack<(TypeExpr Node, int Depth)>();
+        stack.Push((expression, 0));
+        while (stack.Count > 0)
         {
-            ListExpr list => 1 + Depth(list.Item),
-            MapExpr map => 1 + Depth(map.Value),
-            NullableExpr nullable => Depth(nullable.Inner),
-            NamedExpr { Args.Count: > 0 } named => 1 + named.Args.Max(Depth),
-            _ => 0,
-        };
+            var (node, depth) = stack.Pop();
+            deepest = Math.Max(deepest, depth);
+            switch (node)
+            {
+                case ListExpr list:
+                    stack.Push((list.Item, depth + 1));
+                    break;
+                case MapExpr map:
+                    stack.Push((map.Value, depth + 1));
+                    break;
+                case NullableExpr nullable:
+                    stack.Push((nullable.Inner, depth));
+                    break;
+                case NamedExpr { Args.Count: > 0 } named:
+                    foreach (var argument in named.Args)
+                    {
+                        stack.Push((argument, depth + 1));
+                    }
+
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return deepest;
     }
 
     /// <summary>Parses <paramref name="text"/>; on a fault returns null and sets <paramref name="fault"/>.</summary>
@@ -194,7 +379,32 @@ internal static class TypeExpressions
 
         public ExpressionFault? Fault { get; private set; }
 
+        private int _depth;
+
+        /// <summary>The most syntactic levels the parser follows: 64 levels of a value, with a <c>nullable</c> between each (OT-CAT-053).</summary>
+        private const int MAX_PARSE_DEPTH = 129;
+
         public TypeExpr? ParseExpression()
+        {
+            if (++_depth > MAX_PARSE_DEPTH)
+            {
+                return Fail(
+                    "type-nesting-too-deep",
+                    $"the type expression nests more than {MAX_PARSE_DEPTH.ToString(System.Globalization.CultureInfo.InvariantCulture)} levels, and the most is 64 (OT-CAT-053, OT-WIRE-600)"
+                );
+            }
+
+            try
+            {
+                return ParseLevel();
+            }
+            finally
+            {
+                _depth--;
+            }
+        }
+
+        private TypeExpr? ParseLevel()
         {
             var start = Position;
             while (Position < text.Length && char.IsAsciiLetterOrDigit(text[Position]))

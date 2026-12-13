@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using CatalogCheck;
 using OpenTransport.Validation;
@@ -158,7 +159,7 @@ internal sealed class CatalogCheckTests
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "anonymous.catalog.json,client-defaults.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json,session-only-hub.catalog.json"
+                "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,duplex-hub.catalog.json,minimal.catalog.json,objects.catalog.json,rich.catalog.json,session-only-hub.catalog.json"
             );
     }
 
@@ -498,7 +499,7 @@ internal sealed class CatalogCheckTests
         await Assert
             .That(Joined(codes.Except(covered).Order(StringComparer.Ordinal)))
             .IsEqualTo(string.Empty);
-        await Assert.That(rules.Count).IsEqualTo(35);
+        await Assert.That(rules.Count).IsEqualTo(36);
     }
 
     [Test]
@@ -1302,6 +1303,7 @@ internal sealed class CatalogCheckTests
                             ("b", $"Tw{i + 1:00}<map<X>>")
                         )
                 )
+                .Append(Obj("UsesTheChain", ("root", "Tw00<int32>")))
         );
 
     [Test]
@@ -1318,42 +1320,295 @@ internal sealed class CatalogCheckTests
 
         rules.Run();
 
-        await Assert.That(rules.WorkUnits).IsLessThanOrEqualTo(TypeRules.MAX_WORK);
+        await Assert.That(rules.ClosedUseCount).IsLessThanOrEqualTo(TypeRules.MAX_CLOSED_USES + 1);
         await Assert.That(findings.Any(f => f.Code == "generic-instantiation-limit")).IsTrue();
         await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsLessThan(500_000_000);
     }
 
+    private static string CatalogWithClosedUses(
+        IEnumerable<string> types,
+        IEnumerable<string> closedUses
+    ) =>
+        Catalog(types)
+            .Replace(
+                "\"services\":[]",
+                $"\"services\":[],\"closedUses\":[{string.Join(",", closedUses.Select(u => $"\"{u}\""))}]",
+                StringComparison.Ordinal
+            );
+
     [Test]
-    public async Task TheWorkBudgetOfOneCatalogEndsTheFiniteValueCheckWithOneFindingAtTheRoot()
+    [Arguments(16384, 0)]
+    [Arguments(16385, 1)]
+    [Timeout(120_000)]
+    public async Task TheDistinctClosedUsesOfACatalogAreCountedOnceAndCappedAtSixteenThousandThreeHundredEightyFour(
+        int distinct,
+        int limitFindings,
+        CancellationToken cancellationToken
+    )
     {
+        // every closed use is Box<Ty{i}>: the same use named by two members counts once, so 16,384 distinct are in
+        // the catalog whatever the number of members that name them (OT-CAT-022)
+        var types = new List<string> { Template("Box", "\"T\"", ("value", "T")) };
+        types.AddRange(
+            Enumerable.Range(0, distinct).Select(i => Obj($"Ty{i:0000}", ("a", "int32")))
+        );
+        types.AddRange(
+            Enumerable
+                .Range(0, distinct)
+                .Select(i =>
+                    Obj($"Us{i:0000}", ("m0", $"Box<Ty{i:0000}>"), ("m1", $"list<Box<Ty{i:0000}>>"))
+                )
+        );
+        var findings = Checker.Check(Catalog(types));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert
+            .That(findings.Count(f => f.Code == "generic-instantiation-limit"))
+            .IsEqualTo(limitFindings);
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task ThousandAndTwentyFourClosedUsesEntriesCostTheirOwnSizeAndNoMore(
+        CancellationToken cancellationToken
+    )
+    {
+        // the case of issue 13: the most closedUses entries the schema allows, none named by anything else
+        var types = new List<string> { Template("Page", "\"T\"", ("items", "list<T>")) };
+        types.AddRange(Enumerable.Range(0, 1024).Select(i => Obj($"E{i:0000}", ("id", "uuid"))));
+        var closed = Enumerable.Range(0, 1024).Select(i => $"Page<E{i:0000}>");
+
+        var findings = Checker.Check(CatalogWithClosedUses(types, closed));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
+            .IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task AValidAcyclicCatalogOfThirtyThousandTypesIsNeverRefusedForWork(
+        CancellationToken cancellationToken
+    )
+    {
+        // issue 9: the finite-value check has no work budget of its own; each type is visited once
+        var types = Enumerable
+            .Range(0, 30_000)
+            .Select(i =>
+                Obj($"T{i:00000}", i == 29_999 ? ("x", "int32") : ("next", $"T{i + 1:00000}"))
+            );
+
+        var findings = Checker.Check(Catalog(types));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
+            .IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Timeout(60_000)]
+    public async Task AChainOfSixtyTemplatesThatNameTheirParameterHasNoClosedUseAndCostsNothing(
+        CancellationToken cancellationToken
+    )
+    {
+        // a use inside a template that still names its parameter is closed when a closed use of the template is: this
+        // catalog has none, so the 2^59 uses that the chain could make are never made
         var types = new List<string>
         {
-            Template("Page", "\"T\"", ("items", "list<T>")),
-            Template("Box", "\"T\"", ("value", "T")),
+            Template("W1", "\"T\"", ("v", "T")),
+            Template("W2", "\"T\"", ("v", "T")),
         };
         types.AddRange(
             Enumerable
-                .Range(0, 300)
+                .Range(1, 59)
                 .Select(i =>
-                    Obj($"Ty{i}", ("m0", $"Box<Page<Ty{i}>>"), ("m1", $"Box<Ty{(i + 1) % 300}>"))
+                    Template(
+                        $"A{i:00}",
+                        "\"T\"",
+                        ("a", $"A{i + 1:00}<W1<T>>"),
+                        ("b", $"A{i + 1:00}<W2<T>>")
+                    )
                 )
         );
+        types.Add(Template("A60", "\"T\"", ("v", "T")));
+
+        var findings = Checker.Check(Catalog(types));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
+            .IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Timeout(60_000)]
+    public async Task ARequestThatReachesAChainOfFiveThousandObjectsCostsNoStackAndNoFinding(
+        CancellationToken cancellationToken
+    )
+    {
+        // OT-CAT-111: the walk has no depth of its own; the member marked at the end of the chain is request-only
+        var types = Enumerable
+            .Range(0, 5000)
+            .Select(i => Obj($"C{i:0000}", ("next", i == 4999 ? "Deep" : $"C{i + 1:0000}")))
+            .Append(
+                """{"name":"Deep","entry":"object","members":[{"name":"flag","type":"boolean","position":0,"clientDefault":false}]}"""
+            )
+            .Append(Obj("Empty"))
+            .ToList();
+        var catalog = Catalog(types)
+            .Replace(
+                "\"services\":[]",
+                "\"services\":[{\"id\":\"main\",\"pattern\":\"api\",\"mount\":\"main/session\",\"operations\":[{\"name\":\"Send\",\"pattern\":\"send\",\"shape\":\"unary\",\"method\":\"POST\",\"transports\":[\"rest\",\"websocket\",\"webtransport\"],\"parameters\":[],\"request\":\"C0000\",\"response\":\"Empty\",\"problems\":[]}],\"hubs\":[]}]",
+                StringComparison.Ordinal
+            );
+
+        var findings = Checker.Check(catalog);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path} {f.Message}")))
+            .IsEqualTo(string.Empty);
+    }
+
+    private static string Repeated(string value, int count) =>
+        string.Join(",", Enumerable.Repeat(value, count));
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task ClosedUsesWithTextsOfNearlyAMillionCharactersAreKeyedByStructureAndNeverBuiltAsText(
+        CancellationToken cancellationToken
+    )
+    {
+        // 150 type names of 3,000 characters, each the argument of a template that names its parameter 300 times: each
+        // of the 150 closed uses of Wide has a text of about 900,000 characters, which no check builds (OT-CAT-022)
+        var names = Enumerable
+            .Range(0, 150)
+            .Select(i => $"L{i:000}{new string('a', 3000)}")
+            .ToList();
+        var parameters = string.Join(",", Enumerable.Range(0, 300).Select(i => $"\"P{i:000}\""));
+        var types = new List<string>
+        {
+            Template("Wide", parameters, ("v", "P000")),
+            Template("Hold", "\"T\"", ("w", $"Wide<{Repeated("T", 300)}>")),
+        };
+        types.AddRange(names.Select(n => Obj(n, ("a", "int32"))));
+        types.AddRange(names.Select((n, i) => Obj($"U{i:000}", ("h", $"Hold<{n}>"))));
         var findings = new List<Finding>();
         var rules = new TypeRules(
             CatalogModel.Read(JsonNode.Parse(Catalog(types))!.AsObject()),
-            findings,
-            maxWork: 50
+            findings
         );
+        var before = GC.GetAllocatedBytesForCurrentThread();
 
         rules.Run();
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert.That(rules.WorkUnits).IsEqualTo(50);
+        await Assert.That(findings.Count).IsEqualTo(0);
+        await Assert.That(rules.ClosedUseCount).IsEqualTo(300);
+        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsLessThan(250_000_000);
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task AClosedUseOfExactlyOneThousandAndTwentyFourPartsIsAcceptedWithItsMembers(
+        CancellationToken cancellationToken
+    )
+    {
+        // Pair, Wide511 (512 parts) and Wide510 (511 parts) make 1 + 512 + 511 = 1,024 parts; one more is refused by the
+        // case generic-instantiation-limit.closed-use-past-1024-parts
+        string Params(int count) =>
+            string.Join(",", Enumerable.Range(0, count).Select(i => $"\"P{i:000}\""));
+        var types = new List<string>
+        {
+            Template("Wide511", Params(511), ("v", "P000")),
+            Template("Wide510", Params(510), ("v", "P000")),
+            Template("Pair", "\"A\",\"B\"", ("first", "A"), ("second", "B")),
+            Obj("Q", ("x", "int32")),
+            Obj(
+                "Holder",
+                ("p", $"Pair<Wide511<{Repeated("Q", 511)}>,Wide510<{Repeated("Q", 510)}>>")
+            ),
+        };
+
+        var findings = Checker.Check(Catalog(types));
+        cancellationToken.ThrowIfCancellationRequested();
+
         await Assert
-            .That(findings.Count(f => f.Code == "generic-instantiation-limit"))
-            .IsEqualTo(1);
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
+            .IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task AParentChainOfOneHundredThousandLevelsIsJudgedOnceWithNoStackAndNoFinding(
+        CancellationToken cancellationToken
+    )
+    {
+        // every level adds one member, so the position of the member of level i is i: the check of the positions, of the
+        // wire names a level hides and of the chain itself costs the length of the chain once, not once per level
+        const int Levels = 100_000;
+        string Level(int i)
+        {
+            var parent = i == 0 ? string.Empty : $",\"parent\":\"C{i - 1:000000}\"";
+            var isAbstract = i < Levels - 1 ? ",\"abstract\":true" : string.Empty;
+            return $$"""{"name":"C{{i:000000}}","entry":"object"{{isAbstract}}{{parent}},"members":[{"name":"m{{i}}","type":"int32","position":{{i}}}]}""";
+        }
+
+        var types = Enumerable.Range(0, Levels).Select(Level);
+
+        var findings = Checker.Check(Catalog(types));
+        cancellationToken.ThrowIfCancellationRequested();
+
         await Assert
-            .That(findings.Single(f => f.Code == "generic-instantiation-limit").Message)
-            .Contains("visited 50 closed uses");
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}").Take(5)))
+            .IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task AChainOfSixtyThousandTemplatesIsJudgedOnceAndTheRequiredParameterReachesTheFirst(
+        CancellationToken cancellationToken
+    )
+    {
+        // each template requires the next with its own parameter, and the last requires the parameter: finding the
+        // components of the templates and the parameters each requires costs the size of the catalog (OT-CAT-022, 023)
+        const int Count = 60_000;
+        var types = Enumerable
+            .Range(0, Count)
+            .Select(i =>
+                i == Count - 1
+                    ? Template($"S{i:00000}", "\"X\"", ("v", "X"))
+                    : Template($"S{i:00000}", "\"X\"", ("n", $"S{i + 1:00000}<X>"))
+            )
+            .Append(Template("Tail", "\"X\"", ("t", "S00000<Tail<X>>")));
+
+        var findings = Checker.Check(Catalog(types));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Tail needs the first template, which needs its argument all the way down: Tail needs itself, and no use is closed
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
+            .IsEqualTo($"uninhabitable-type /types/{Count}");
+    }
+
+    [Test]
+    public async Task AUnionNamedLikeAnObjectNeitherJudgesTheObjectAsAUnionNorIsReportedForIt()
+    {
+        // object U needs itself (it has no finite value); the union U is a second declaration of the name and is no node
+        var types = new List<string>
+        {
+            Obj("U", ("a", "U")),
+            """{"name":"U","entry":"union","cases":[{"id":"leaf","type":"Leaf","tag":0}]}""",
+            Obj("Leaf", ("x", "int32")),
+        };
+
+        var findings = Checker.Check(Catalog(types)).Select(f => $"{f.Code} {f.Path}").ToList();
+
+        await Assert.That(findings).Contains("duplicate-type-name /types/1/name");
+        await Assert.That(findings).Contains("uninhabitable-type /types/0");
+        await Assert.That(findings).DoesNotContain("uninhabitable-type /types/1");
     }
 
     [Test]

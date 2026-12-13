@@ -53,22 +53,10 @@ OpenTransport.Validation.ValidationOptions.MaxDescriptionLength.get -> int
 OpenTransport.Validation.ValidationOptions.MaxDescriptionLength.init -> void
 OpenTransport.Validation.ValidationOptions.MaxDocumentBytes.get -> int
 OpenTransport.Validation.ValidationOptions.MaxDocumentBytes.init -> void
-OpenTransport.Validation.ValidationOptions.MaxInstantiations.get -> int
-OpenTransport.Validation.ValidationOptions.MaxInstantiations.init -> void
 OpenTransport.Validation.ValidationOptions.MaxJsonDepth.get -> int
 OpenTransport.Validation.ValidationOptions.MaxJsonDepth.init -> void
-OpenTransport.Validation.ValidationOptions.MaxNesting.get -> int
-OpenTransport.Validation.ValidationOptions.MaxNesting.init -> void
-OpenTransport.Validation.ValidationOptions.MaxNodes.get -> int
-OpenTransport.Validation.ValidationOptions.MaxNodes.init -> void
-OpenTransport.Validation.ValidationOptions.MaxReachabilityDepth.get -> int
-OpenTransport.Validation.ValidationOptions.MaxReachabilityDepth.init -> void
-OpenTransport.Validation.ValidationOptions.MaxReachabilitySteps.get -> int
-OpenTransport.Validation.ValidationOptions.MaxReachabilitySteps.init -> void
 OpenTransport.Validation.ValidationOptions.MaxTitleLength.get -> int
 OpenTransport.Validation.ValidationOptions.MaxTitleLength.init -> void
-OpenTransport.Validation.ValidationOptions.MaxWork.get -> int
-OpenTransport.Validation.ValidationOptions.MaxWork.init -> void
 OpenTransport.Validation.ValidationOptions.ValidationOptions() -> void
 static OpenTransport.Validation.ValidationOptions.Default.get -> OpenTransport.Validation.ValidationOptions!
 OpenTransport.Validation.ValidationResult

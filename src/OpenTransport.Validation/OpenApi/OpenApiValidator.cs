@@ -93,14 +93,77 @@ internal sealed partial class OpenApiValidator
         }
     }
 
+    /// <summary>
+    /// The keywords that only say that a branch of an applicator failed. Their finding is the summary of the faults below
+    /// them (point P95): it is kept only when no other failure is at, or below, the same place of the document.
+    /// </summary>
+    private static readonly HashSet<string> Applicators = new(StringComparer.Ordinal)
+    {
+        "allOf",
+        "anyOf",
+        "oneOf",
+        "then",
+        "else",
+        "not",
+    };
+
     private List<Finding> SchemaFindings(JsonElement document)
     {
+        // a result whose location ends at a property or a definition only says that a subschema failed
+        var failures = _schema
+            .Failures(document.GetRawText(), _documentOptions.MaxDepth)
+            .Where(f => !f.IsCondition && f.Keyword.Length > 0)
+            .ToList();
+
+        // the instance locations of the leaf failures under each applicator failure, by the evaluation path of that failure: a
+        // trie of the evaluation paths of the applicator failures, and each leaf walks it once, so no prefix of a path is built
+        var trie = new PathNode();
+        foreach (var failure in failures.Where(f => Applicators.Contains(f.Keyword)))
+        {
+            var node = trie;
+            foreach (var segment in new SegmentWalker(failure.EvaluationPath))
+            {
+                var below = node.Children.GetAlternateLookup<ReadOnlySpan<char>>();
+                if (!below.TryGetValue(segment, out var child))
+                {
+                    child = new PathNode();
+                    node.Children[segment.ToString()] = child;
+                }
+
+                node = child;
+            }
+
+            node.Leaves ??= [];
+        }
+
+        foreach (var leaf in failures.Where(f => !Applicators.Contains(f.Keyword)))
+        {
+            var node = trie;
+            foreach (var segment in new SegmentWalker(leaf.EvaluationPath))
+            {
+                if (
+                    !node
+                        .Children.GetAlternateLookup<ReadOnlySpan<char>>()
+                        .TryGetValue(segment, out node!)
+                )
+                {
+                    break;
+                }
+
+                node.Leaves?.Add(leaf.InstanceLocation);
+            }
+        }
+
+        trie.SortLeaves();
         var findings = new List<Finding>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var failure in _schema.Failures(document.GetRawText(), _documentOptions.MaxDepth))
+        foreach (var failure in failures)
         {
-            // a result whose location ends at a property or a definition only says that a subschema failed
-            if (failure.IsCondition || failure.Keyword.Length == 0)
+            if (
+                Applicators.Contains(failure.Keyword)
+                && NodeOf(trie, failure.EvaluationPath).Leaves is { } leaves
+                && HoldsAtOrBelow(leaves, failure.InstanceLocation)
+            )
             {
                 continue;
             }
@@ -113,6 +176,93 @@ internal sealed partial class OpenApiValidator
         }
 
         return findings;
+    }
+
+    /// <summary>A place in the trie of the evaluation paths of the applicator failures.</summary>
+    private sealed class PathNode
+    {
+        public Dictionary<string, PathNode> Children { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The instance locations of the leaf failures under this path; null when no applicator failure has this path.</summary>
+        public List<string>? Leaves { get; set; }
+
+        /// <summary>Sorts the leaves of this node and of every node below it, with no recursion.</summary>
+        public void SortLeaves()
+        {
+            var pending = new Stack<PathNode>();
+            pending.Push(this);
+            while (pending.Count > 0)
+            {
+                var node = pending.Pop();
+                node.Leaves?.Sort(StringComparer.Ordinal);
+                foreach (var child in node.Children.Values)
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+    }
+
+    private static PathNode NodeOf(PathNode root, string path)
+    {
+        var node = root;
+        foreach (var segment in new SegmentWalker(path))
+        {
+            node = node.Children.GetAlternateLookup<ReadOnlySpan<char>>()[segment];
+        }
+
+        return node;
+    }
+
+    /// <summary>The segments of an evaluation path such as <c>/properties/a/allOf/0</c>, each as a span of it.</summary>
+    private ref struct SegmentWalker
+    {
+        private readonly string _path;
+        private int _position;
+
+        public SegmentWalker(string path)
+        {
+            _path = path;
+            _position = path.Length > 0 && path[0] == '/' ? 1 : 0;
+            Current = default;
+        }
+
+        public ReadOnlySpan<char> Current { get; private set; }
+
+        public readonly SegmentWalker GetEnumerator() => this;
+
+        public bool MoveNext()
+        {
+            if (_position >= _path.Length)
+            {
+                return false;
+            }
+
+            var end = _path.IndexOf('/', _position);
+            end = end < 0 ? _path.Length : end;
+            Current = _path.AsSpan(_position, end - _position);
+            _position = end + 1;
+            return true;
+        }
+    }
+
+    /// <summary>True when the sorted <paramref name="locations"/> hold <paramref name="place"/> or a location below it.</summary>
+    internal static bool HoldsAtOrBelow(List<string> locations, string place)
+    {
+        if (place.Length == 0)
+        {
+            return locations.Count > 0;
+        }
+
+        if (locations.BinarySearch(place, StringComparer.Ordinal) >= 0)
+        {
+            return true;
+        }
+
+        var below = place + "/";
+        var at = locations.BinarySearch(below, StringComparer.Ordinal);
+        at = at >= 0 ? at : ~at;
+        return at < locations.Count && locations[at].StartsWith(below, StringComparison.Ordinal);
     }
 
     private static void CheckOperationIds(JsonObject document, List<Finding> findings)

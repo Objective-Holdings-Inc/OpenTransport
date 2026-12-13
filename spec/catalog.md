@@ -23,7 +23,13 @@ option, no naming policy and no switch (design lock D10): the form of every kind
 `protocol.md` section 4 and `slots.json`, so two readers of one catalog can never disagree about a byte.
 
 A catalog is a JSON document in UTF-8 with no duplicate member name. Every number in it is an integer in
-canonical text (no fraction, no exponent, no leading zero); a reader refuses another number (`schema`). An
+canonical text (no fraction, no exponent, no leading zero); a reader refuses another number (`schema`). A
+document with a fault of the document layer, a number that is not canonical (`schema`), a text that is refused
+(`invalid-text`, OT-CAT-011) or a shape that the schema refuses (`schema`), has those findings and no other: the
+rules of the sections below read the typed content that this layer has not accepted, so none of them is judged and
+none adds a finding. `1.5` as the `clientDefault` of a `boolean` member is `schema` alone, not also
+`client-default-kind`, and as the `clientDefault` of a `decimal128` member it is `schema` alone, not also
+`client-default-ineligible`. An
 enum value of a 64-bit underlying kind can exceed the safe-integer range of a double (`Mask64` of
 `conformance/catalog/rich.catalog.json` holds 2^63 and 2^64 - 1), so a reader MUST parse every integer
 losslessly, never through a double: Dart's `jsonDecode` turns an integer above 2^63 - 1 into a double, and a
@@ -120,13 +126,6 @@ and a catalog does not declare them (point P32).
   type name or a kind name (`parameter-shadows-type`). The kind names and `list`, `map` and `nullable`
   are reserved by the grammar of section 5 and no pattern above matches them.
 
-Every pattern of this specification and of `catalog.schema.json` is matched as a JSON Schema 2020-12
-`pattern` is: an ECMA-262 regular expression where `^` and `$` are the start and the end of the whole
-text, so a value that ends in a line feed does not match, and `[0-9]` is the ten ASCII digits and no
-other digit. A reader whose regular-expression engine reads `$` or a digit class otherwise MUST still
-give these answers (`conformance/catalog/refusals.json`: the cases `*.ends-in-a-line-feed` and
-`schema.format-with-a-non-ascii-digit`).
-
 A wire name begins with a lowercase letter so that byte order is the same in UTF-8, UTF-16 and ASCII
 (OT-WIRE-527). The names a generator derives from the catalog are in section 10.
 
@@ -172,6 +171,13 @@ and no generator has to guess.
   and are allowed; the generator escapes them when it writes the literal
   (`docs/design/generator-requirements.md`). `Draft.literal` of
   `conformance/catalog/client-defaults.catalog.json` is that text.
+
+- **OT-CAT-012 (pattern text).** Every pattern of this specification and of `catalog.schema.json` is matched as a
+  JSON Schema 2020-12 `pattern` is: an ECMA-262 regular expression where `^` and `$` are the start and the end of
+  the whole text, so a value that ends in a line feed does not match, and `[0-9]` is the ten ASCII digits and no
+  other digit. A reader whose regular-expression engine reads `$` or a digit class otherwise MUST still give these
+  answers (`conformance/catalog/refusals.json`: the cases `*.ends-in-a-line-feed`, and
+  `schema.format-with-a-non-ascii-digit`, which pins the answer and is refused by an engine of either reading).
 
 A generator writes a text into a comment one comment line per line feed of the text, and writes a text of one line on
 one line. No character that can end or hide a comment is left, so the text cannot leave the comment, but what the
@@ -284,12 +290,17 @@ A member is `{ name, type, position, order?, description?, obsolete?, clientDefa
   other cases. A `clientDefault` on a union's own member, or on a case's own member, is
   `client-default-ineligible` even when that name is request-only (OT-CAT-110). The walk still classifies
   the name, so a case a read reaches is also `client-default-on-read`. A `list`, a `map` and a `nullable`
-  value-walk their inner type. A kind and an enum stop. An unknown name, a bare type parameter and a
+  value-walk their inner type. A kind and an enum stop. An unknown name, a use that names a type that is not declared, a bare type parameter and a
   member type that does not parse stop, and the other rules report those. A type is expanded once per
-  set as a value, and a union once more per set as a parent, so a cycle ends. The walk takes at most
-  8,192 steps in total, stops past depth 64 and stops on a type text longer than 4,096 characters. If it
-  stops and the catalog has any `clientDefault`, the checker treats every such member as reachable from a
-  read (`client-default-on-read`) and reports `generic-instantiation-limit` once at `/types`. A catalog
+  set as a value, and a union once more per set as a parent, so a cycle ends: a declared type, and a closed use
+  of a template counted once for the whole catalog (OT-CAT-022), is expanded once per set, so the work of the
+  walk is bounded by the types, their members and the closed uses, it has no count of steps and no depth limit
+  of its own, and the depth to which types name types costs no stack. It makes no closed use of its own: it walks the
+  closed members that OT-CAT-022 made, so it has the limits of OT-CAT-022 and no others. When it reaches a closed use
+  that OT-CAT-022 refuses (a closed use or a closed member of more than 1,024 parts, the 16,385th closed use, or closed
+  members past 1,048,576 parts in all) or did not close, it stops, and if the catalog has any `clientDefault` the checker treats every such member as reachable
+  from a read (`client-default-on-read`); the one `generic-instantiation-limit` is the finding of OT-CAT-022, and the
+  walk adds none. A catalog
   checker decides each marked member from those two sets and from nothing else: the read set, then the
   request set, then neither.
 
@@ -320,14 +331,38 @@ wire members are the members of the whole chain in the order of OT-WIRE-523.
   directly or through other templates, only with its own parameters, each bare and in order (regular
   recursion: `Chain<T>` names `Chain<T>`). A template that names itself or a template on a path back to it
   with other arguments (`Node<T>` naming `Node<list<T>>`) has no finite set of closed types and is refused
-  (`non-regular-generic`). A check or a generator that closes templates stops, for any input, after 512 closed
-  uses or an expression of 1,024 parts and refuses the catalog (`generic-instantiation-limit`).
+  (`non-regular-generic`). A *closed use* is a template named with all its arguments, as a type expression, none of them a type parameter:
+  two closed uses are one when their texts are equal. A use inside a template that still names a type parameter
+  (`A02<W1<T>>` in the members of `A01<T>`) is no closed use: it is closed when a closed use of its template is, and it
+  is not counted. A check and a generator count every closed use once for the whole catalog, wherever it is written (a
+  member, a `parent`, a `request`, a `response`, a parameter or a `closedUses` entry, any number of times) and every
+  closed use that closing a template reaches, the arguments of the closed members included; closing a closed use again
+  adds nothing, costs nothing and reports nothing. Three limits bound every check, and they are the only budget of a
+  catalog: it MUST NOT have more than 16,384 distinct closed uses; a closed use, and each closed member of a closed use (the
+  member type or the parent of its template with the arguments in place), MUST NOT have more than 1,024 parts (a part
+  is a name, a kind, `list`, `map` or `nullable`), a member counted before it is built; and the closed members of all the closed uses
+  together MUST NOT have more than 1,048,576 parts. A check or a generator refuses a catalog that passes one of them
+  (`generic-instantiation-limit`, once, at the type expression whose closing first reaches the limit, in the order
+  `/types`, then `/services`, then `/closedUses`, depth first in member order), closes nothing that passes the second,
+  and stops closing at the use that passes the first or the third. Every other work of a check is bounded by the
+  size of the catalog and these three numbers, and a catalog of any number of types that keeps within them is never
+  refused for the work of a check. A reader keys what it keeps of a closed use by its structure and never by its text,
+  which can be millions of characters long when each of 1,000 arguments is a name of 4,000 characters. A type expression nests at
+  most 64 levels (OT-CAT-053) and a reader of expressions MUST refuse one that nests more than 129 syntactic levels
+  (`type-nesting-too-deep`) before it builds it. (Point P90.)
 - **OT-CAT-023 (finite values).** A type MUST have at least one finite value: an object whose non-nullable
   members, outside lists, maps and nullable slots, lead back to the object itself has none
-  (`uninhabitable-type`). A union has a value when one of its cases has. The check closes a generic: it
-  substitutes the arguments into the member types and then looks at the required members, so `Tree` with a
-  member `Page<Tree>` has the finite value whose list is empty, and `Bad` with a member `Box<Bad>`, `Box<T>`
-  holding a `T`, has none.
+  (`uninhabitable-type`). A union has a value when one of its cases has. The check judges a generic once, as written, taking each type
+  parameter for a type that has a finite value; a use of it also needs the argument of each parameter that the generic
+  requires, which a generic that names another generic requires too. So `Tree` with a member `Page<Tree>` has the
+  finite value whose list is empty, `Bad` with a member `Box<Bad>`, `Box<T>` holding a `T`, has none, and neither has
+  `Loop<T>` with a member `Box<Loop<T>>`. The check closes no use and has no budget of its own. The check judges every type of the catalog except what another rule has refused at its
+  own place, which it takes to have a value: a template refused as `non-regular-generic` is not followed (a limit of OT-CAT-022 refuses a use, never a template, and the
+  check closes none), and a name, an arity or a `parent` that `unknown-type`, `arity-mismatch` or
+  `parent-cycle` refuses is not followed. So the findings of OT-CAT-022 and of the rules that refuse a name stand
+  next to the `uninhabitable-type` findings of the rest of the catalog, and none of them adds or removes one. A
+  union is reported once, when none of its cases has a value; a case whose own members need that case, or need
+  its union, does not have one.
 
 ### 4.2 `enum`
 
