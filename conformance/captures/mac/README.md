@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 <!-- markdownlint-disable MD013 -->
 
 # Apple-host captures (macOS), 2026-11-30

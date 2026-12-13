@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 # Conformance vectors
 
 Every wire-form rule in `spec/protocol.md` section 4 (`OT-WIRE-nnn`) maps to vectors here. Every

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 // Builds each text with dart:core Uri.parse and writes what the platform holds: one line per input line.
 // Input line: id TAB text. Output line: id TAB built TAB roundTrip TAB scheme TAB host TAB port TAB query TAB fragment TAB (empty).
 // Run: dart run hold.dart <input> <output>
