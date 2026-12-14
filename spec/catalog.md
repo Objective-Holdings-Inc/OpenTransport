@@ -769,7 +769,7 @@ inheritance to learn who may call an operation.
   catalog and is never anonymous. It MUST NOT be an operation of a record hub (`anonymous-on-record`): the read and
   write checks of a record judge the principal of the session (`session.md` OT-SES-700 to 702), which an anonymous
   caller has none of. Every other shape may be anonymous, in a service or in a hub, on REST, on the session pair or
-  on both.
+  on both. A route that is not a catalog operation, which the REST projection does not serve (`session.md` OT-SES-800), is outside this rule.
 - **OT-CAT-121 (no roles).** The effective `security.roles` of an anonymous operation (the hub's own, else the
   service's) MUST be absent or empty (`anonymous-with-roles`). An anonymous caller holds no role, so an operation
   that was both could be called by nobody, and a reader of the catalog could take it for open. A gate is lifted

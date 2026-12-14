@@ -9,6 +9,8 @@
    (`Float.floatToFloat16`; CI installs 21) with `javac` and `java` on the path, Node.js, and GCC with libquadmath
    (`gcc` on the path, or the program named by `VECTORGEN_GCC`; on macOS `gcc` is Apple clang, so install GCC). With an
    older JDK the cross-check fails at once and names the required version; it is never skipped.
+   On macOS clone under the physical path (`/private/tmp/...`, not `/tmp`, which is a symlink): two spellings of one
+   path race in `dotnet restore` (`project.assets.json already exists`).
 4. Public API changes update `PublicAPI.Unshipped.txt` in the same change.
 5. Behaviour that two languages must share starts as a change to the `OpenTransport` spec repo.
 6. Reviews are done by maintainers and their review agents; there is no automated review bot.
