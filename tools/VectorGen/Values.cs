@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 
 namespace VectorGen;
@@ -13,11 +11,9 @@ internal sealed record VInt(BigInteger Value) : V;
 /// <summary>A binary float, as its IEEE bits, big-endian.</summary>
 internal sealed record VBits(byte[] Bytes) : V
 {
-    public bool Equals(VBits? other) =>
-        other is not null && Bytes.AsSpan().SequenceEqual(other.Bytes);
+    public bool Equals(VBits? other) => other is not null && Bytes.AsSpan().SequenceEqual(other.Bytes);
 
-    public override int GetHashCode() =>
-        System.HashCode.Combine(Bytes.Length, Bytes.Length > 0 ? Bytes[0] : 0);
+    public override int GetHashCode() => HashCode.Combine(Bytes.Length, Bytes.Length > 0 ? Bytes[0] : 0);
 }
 
 /// <summary>A decimal datum (sign, coefficient, exponent).</summary>
@@ -29,10 +25,9 @@ internal sealed record VText(string Text) : V;
 /// <summary>A bytes value.</summary>
 internal sealed record VBytes(byte[] Bytes) : V
 {
-    public bool Equals(VBytes? other) =>
-        other is not null && Bytes.AsSpan().SequenceEqual(other.Bytes);
+    public bool Equals(VBytes? other) => other is not null && Bytes.AsSpan().SequenceEqual(other.Bytes);
 
-    public override int GetHashCode() => System.HashCode.Combine(Bytes.Length);
+    public override int GetHashCode() => HashCode.Combine(Bytes.Length);
 }
 
 /// <summary>A boolean.</summary>

@@ -1,15 +1,12 @@
-using System.Linq;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace DraftCapture.Tests;
 
 internal sealed class DraftProfileTests
 {
-    private static readonly System.Collections.Generic.IReadOnlyList<DraftProfile> _profiles =
-        DraftProfiles.Build(maxSessions: 1, initialMaxStreams: 100, initialMaxData: 1 << 20);
+    private static readonly IReadOnlyList<DraftProfile> Profiles = DraftProfiles.Build(
+        maxSessions: 1,
+        initialMaxStreams: 100,
+        initialMaxData: 1 << 20
+    );
 
     [Test]
     [Arguments("draft02", Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02)]
@@ -30,18 +27,16 @@ internal sealed class DraftProfileTests
             Http3.SETTINGS_WT_ENABLED_DRAFT15,
             Http3.SETTINGS_WT_ENABLED_DRAFT17,
         ];
-        var ids = _profiles.Single(p => p.Name == name).Settings.Select(s => s.Id).ToArray();
+        var ids = Profiles.Single(p => p.Name == name).Settings.Select(s => s.Id).ToArray();
 
         await Assert.That(ids).Contains(ownCodepoint);
-        await Assert
-            .That(ids.Intersect(draftCodepoints.Where(c => c != ownCodepoint)).Any())
-            .IsFalse();
+        await Assert.That(ids.Intersect(draftCodepoints.Where(c => c != ownCodepoint)).Any()).IsFalse();
     }
 
     [Test]
     public async Task NoProfileSendsTheSameSettingTwiceOnceTheBaseIsAdded()
     {
-        foreach (var profile in _profiles)
+        foreach (var profile in Profiles)
         {
             var ids = DraftProfiles.Base.Concat(profile.Settings).Select(s => s.Id).ToArray();
 
@@ -52,7 +47,7 @@ internal sealed class DraftProfileTests
     [Test]
     public async Task TheAllProfileCarriesEveryDraftCodepointAndBothDatagramCodepoints()
     {
-        var ids = _profiles.Single(p => p.Name == "all").Settings.Select(s => s.Id).ToArray();
+        var ids = Profiles.Single(p => p.Name == "all").Settings.Select(s => s.Id).ToArray();
 
         await Assert.That(ids).Contains(Http3.SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02);
         await Assert.That(ids).Contains(Http3.SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07);
@@ -64,10 +59,8 @@ internal sealed class DraftProfileTests
     }
 
     [Test]
-    public async Task TheNoneProfileAdvertisesNothingBeyondTheBase()
-    {
-        await Assert.That(_profiles.Single(p => p.Name == "none").Settings.Count).IsEqualTo(0);
-    }
+    public async Task TheNoneProfileAdvertisesNothingBeyondTheBase() =>
+        await Assert.That(Profiles.Single(p => p.Name == "none").Settings.Count).IsEqualTo(0);
 
     [Test]
     public async Task ParsesACustomSettingsList()
@@ -81,10 +74,6 @@ internal sealed class DraftProfileTests
     }
 
     [Test]
-    public async Task RefusesACustomSettingWithoutAValue()
-    {
-        await Assert
-            .That(() => DraftProfiles.ParseSettingsList("0x2b603742"))
-            .Throws<System.FormatException>();
-    }
+    public async Task RefusesACustomSettingWithoutAValue() =>
+        await Assert.That(() => DraftProfiles.ParseSettingsList("0x2b603742")).Throws<FormatException>();
 }

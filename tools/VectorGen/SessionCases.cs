@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -38,34 +34,12 @@ internal static class SessionCases
         {
             foreach (var (name, type, value, rules) in Payloads())
             {
-                cases.Add(
-                    Golden($"frame.golden.{name}.{codec}", rules, WT, codec, null, type, value)
-                );
+                cases.Add(Golden($"frame.golden.{name}.{codec}", rules, WT, codec, null, type, value));
             }
         }
 
-        cases.Add(
-            Golden(
-                "frame.golden.drain",
-                ["OT-SES-103", "OT-SES-230"],
-                WT,
-                null,
-                null,
-                FrameType.DRAIN,
-                null
-            )
-        );
-        cases.Add(
-            Golden(
-                "frame.golden.end",
-                ["OT-SES-103", "OT-SES-330"],
-                WT,
-                null,
-                null,
-                FrameType.END,
-                null
-            )
-        );
+        cases.Add(Golden("frame.golden.drain", ["OT-SES-103", "OT-SES-230"], WT, null, null, FrameType.DRAIN, null));
+        cases.Add(Golden("frame.golden.end", ["OT-SES-103", "OT-SES-330"], WT, null, null, FrameType.END, null));
         foreach (var length in new[] { 63, 64, 16383, 16384 })
         {
             cases.Add(
@@ -106,17 +80,7 @@ internal static class SessionCases
                 Open("v1/items/get/{id}", ("id", new SUuid(ITEM_ID)))
             )
         );
-        cases.Add(
-            Golden(
-                "websocket.golden.end-stream-64",
-                ["OT-SES-900"],
-                WS,
-                null,
-                64,
-                FrameType.END,
-                null
-            )
-        );
+        cases.Add(Golden("websocket.golden.end-stream-64", ["OT-SES-900"], WS, null, 64, FrameType.END, null));
         cases.Add(
             new SessionCase(
                 "websocket.golden.reset-cancel-stream-3",
@@ -127,9 +91,7 @@ internal static class SessionCases
                 3,
                 null,
                 "{\"type\":\"reset\",\"code\":\"cancel\"}",
-                Hex.Encode(
-                    SessionFrames.WebSocketMessage(3, SessionFrames.Write(FrameType.RESET, [0]))
-                ),
+                Hex.Encode(SessionFrames.WebSocketMessage(3, SessionFrames.Write(FrameType.RESET, [0]))),
                 null
             )
         );
@@ -138,26 +100,12 @@ internal static class SessionCases
         foreach (var type in new byte[] { 0x00, 0x07, 0x15, 0x21, 0xff })
         {
             cases.Add(
-                Refuse(
-                    $"frame.refuse.unknown-type-{type:x2}",
-                    ["OT-SES-104"],
-                    WT,
-                    null,
-                    [type, 0x00],
-                    "unknown-frame"
-                )
+                Refuse($"frame.refuse.unknown-type-{type:x2}", ["OT-SES-104"], WT, null, [type, 0x00], "unknown-frame")
             );
         }
 
         cases.Add(
-            Refuse(
-                "frame.refuse.reset-on-webtransport",
-                ["OT-SES-105"],
-                WT,
-                null,
-                [0x20, 0x01, 0x00],
-                "frame-order"
-            )
+            Refuse("frame.refuse.reset-on-webtransport", ["OT-SES-105"], WT, null, [0x20, 0x01, 0x00], "frame-order")
         );
         cases.Add(
             Refuse(
@@ -199,25 +147,9 @@ internal static class SessionCases
                 "non-shortest"
             )
         );
+        cases.Add(Refuse("frame.refuse.under-read-no-length", ["OT-SES-102"], WT, null, [0x11], "under-read"));
         cases.Add(
-            Refuse(
-                "frame.refuse.under-read-no-length",
-                ["OT-SES-102"],
-                WT,
-                null,
-                [0x11],
-                "under-read"
-            )
-        );
-        cases.Add(
-            Refuse(
-                "frame.refuse.under-read-cut-2-byte-length",
-                ["OT-SES-102"],
-                WT,
-                null,
-                [0x11, 0x40],
-                "under-read"
-            )
+            Refuse("frame.refuse.under-read-cut-2-byte-length", ["OT-SES-102"], WT, null, [0x11, 0x40], "under-read")
         );
         cases.Add(
             Refuse(
@@ -240,14 +172,7 @@ internal static class SessionCases
             )
         );
         cases.Add(
-            Refuse(
-                "frame.refuse.end-with-payload",
-                ["OT-SES-103"],
-                WT,
-                null,
-                [0x12, 0x01, 0x00],
-                "frame-length"
-            )
+            Refuse("frame.refuse.end-with-payload", ["OT-SES-103"], WT, null, [0x12, 0x01, 0x00], "frame-length")
         );
         cases.Add(
             Refuse(
@@ -260,14 +185,7 @@ internal static class SessionCases
             )
         );
         cases.Add(
-            Refuse(
-                "frame.refuse.drain-with-payload",
-                ["OT-SES-103"],
-                WT,
-                null,
-                [0x04, 0x01, 0x00],
-                "frame-length"
-            )
+            Refuse("frame.refuse.drain-with-payload", ["OT-SES-103"], WT, null, [0x04, 0x01, 0x00], "frame-length")
         );
         cases.Add(
             Refuse(
@@ -341,19 +259,8 @@ internal static class SessionCases
         );
 
         // A WebSocket message the reader refuses.
-        cases.Add(
-            Refuse("websocket.refuse.empty-message", ["OT-SES-900"], WS, null, [], "under-read")
-        );
-        cases.Add(
-            Refuse(
-                "websocket.refuse.stream-id-only",
-                ["OT-SES-900"],
-                WS,
-                null,
-                [0x05],
-                "under-read"
-            )
-        );
+        cases.Add(Refuse("websocket.refuse.empty-message", ["OT-SES-900"], WS, null, [], "under-read"));
+        cases.Add(Refuse("websocket.refuse.stream-id-only", ["OT-SES-900"], WS, null, [0x05], "under-read"));
         cases.Add(
             Refuse(
                 "websocket.refuse.non-shortest-stream-id",
@@ -449,9 +356,7 @@ internal static class SessionCases
                 var name = description.RootElement.GetProperty("type").GetString();
                 if (name != FrameType.Name(frame.Type))
                 {
-                    findings.Add(
-                        $"session {c.Id}: type {FrameType.Name(frame.Type)}, expected {name}"
-                    );
+                    findings.Add($"session {c.Id}: type {FrameType.Name(frame.Type)}, expected {name}");
                 }
 
                 if (c.Codec == "json" && frame.Payload.Length > 0)
@@ -468,16 +373,12 @@ internal static class SessionCases
             {
                 if (c.Expect != "refuse" || refusal.Reason != c.Reason)
                 {
-                    findings.Add(
-                        $"session {c.Id}: refused {refusal.Reason}, expected {c.Expect} {c.Reason}"
-                    );
+                    findings.Add($"session {c.Id}: refused {refusal.Reason}, expected {c.Expect} {c.Reason}");
                 }
             }
         }
 
-        foreach (
-            var group in cases.GroupBy(c => c.Id, StringComparer.Ordinal).Where(g => g.Count() > 1)
-        )
+        foreach (var group in cases.GroupBy(c => c.Id, StringComparer.Ordinal).Where(g => g.Count() > 1))
         {
             findings.Add($"session case id {group.Key} is used {group.Count()} times");
         }
@@ -594,25 +495,11 @@ internal static class SessionCases
         yield return (
             "open-two-parameters",
             FrameType.OPEN,
-            Open(
-                "v1/items/at/{index}/{day}",
-                ("index", new SInt(7)),
-                ("day", new SDate("2026-12-02"))
-            ),
+            Open("v1/items/at/{index}/{day}", ("index", new SInt(7)), ("day", new SDate("2026-12-02"))),
             ["OT-SES-110", "OT-SES-300"]
         );
-        yield return (
-            "open-no-parameters",
-            FrameType.OPEN,
-            Open("v1/items"),
-            ["OT-SES-110", "OT-SES-300"]
-        );
-        yield return (
-            "open-client-channel",
-            FrameType.OPEN,
-            Open("v1/items/client"),
-            ["OT-SES-110", "OT-SES-610"]
-        );
+        yield return ("open-no-parameters", FrameType.OPEN, Open("v1/items"), ["OT-SES-110", "OT-SES-300"]);
+        yield return ("open-client-channel", FrameType.OPEN, Open("v1/items/client"), ["OT-SES-110", "OT-SES-610"]);
         yield return (
             "authenticate-anonymous",
             FrameType.AUTHENTICATE,
@@ -637,12 +524,7 @@ internal static class SessionCases
             SessionValues.Obj(("id", new SUuid(ITEM_ID)), ("text", new SStr("first"))),
             ["OT-SES-322"]
         );
-        yield return (
-            "message-empty-object",
-            FrameType.MESSAGE,
-            SessionValues.Obj(),
-            ["OT-SES-322"]
-        );
+        yield return ("message-empty-object", FrameType.MESSAGE, SessionValues.Obj(), ["OT-SES-322"]);
         yield return (
             "message-record",
             FrameType.MESSAGE,
@@ -658,12 +540,7 @@ internal static class SessionCases
         yield return (
             "message-patch",
             FrameType.MESSAGE,
-            SessionValues.Case(
-                1,
-                "boardPatch",
-                ("title", new SStr("Plan B")),
-                ("votes", new SNull())
-            ),
+            SessionValues.Case(1, "boardPatch", ("title", new SStr("Plan B")), ("votes", new SNull())),
             ["OT-SES-322", "OT-SES-702"]
         );
         yield return (
@@ -696,28 +573,16 @@ internal static class SessionCases
     }
 
     private static SObj Open(string operation, params (string Name, SV Value)[] parameters) =>
-        SessionValues.Obj(
-            ("operation", new SStr(operation)),
-            ("parameters", SessionValues.Obj(parameters))
-        );
+        SessionValues.Obj(("operation", new SStr(operation)), ("parameters", SessionValues.Obj(parameters)));
 
-    private static SObj Problem(
-        int status,
-        string code,
-        string? detail,
-        (string Message, string Path)[] errors
-    ) =>
+    private static SObj Problem(int status, string code, string? detail, (string Message, string Path)[] errors) =>
         SessionValues.Obj(
             ("detail", detail is null ? new SNull() : new SStr(detail)),
             (
                 "errors",
                 new SList([
                     .. errors.Select(e =>
-                        (SV)
-                            SessionValues.Obj(
-                                ("message", new SStr(e.Message)),
-                                ("path", new SStr(e.Path))
-                            )
+                        (SV)SessionValues.Obj(("message", new SStr(e.Message)), ("path", new SStr(e.Path)))
                     ),
                 ])
             ),

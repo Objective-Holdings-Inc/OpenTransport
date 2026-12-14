@@ -1,10 +1,4 @@
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -21,21 +15,15 @@ internal sealed class DocumentGateLimitTests
     [Arguments("€")]
     [Arguments("😀")]
     [Arguments("a€😀é")]
-    public async Task TheLengthCountedByTheGateIsTheLengthOfTheEncoder(string text)
-    {
-        await Assert
-            .That(DocumentGate.Utf8Length(text))
-            .IsEqualTo(Encoding.UTF8.GetByteCount(text));
-    }
+    public async Task TheLengthCountedByTheGateIsTheLengthOfTheEncoder(string text) =>
+        await Assert.That(DocumentGate.Utf8Length(text)).IsEqualTo(Encoding.UTF8.GetByteCount(text));
 
     [Test]
     public async Task AnUnpairedSurrogateCountsAsTheEncoderCountsIt()
     {
         var text = new string(['a', '\ud800', 'b', '\udc00']);
 
-        await Assert
-            .That(DocumentGate.Utf8Length(text))
-            .IsEqualTo(Encoding.UTF8.GetByteCount(text));
+        await Assert.That(DocumentGate.Utf8Length(text)).IsEqualTo(Encoding.UTF8.GetByteCount(text));
     }
 
     [Test]
@@ -71,9 +59,7 @@ internal sealed class DocumentGateLimitTests
     public async Task AValidatorRefusesAStreamOverTheLimitOfTheOptionsWithAFinding()
     {
         var validator = new SpecValidator(new ValidationOptions { MaxDocumentBytes = 20 });
-        using var stream = new MemoryStream(
-            Encoding.UTF8.GetBytes("{\"format\":\"1.0\",\"x\":[1,2,3,4,5,6]}")
-        );
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("{\"format\":\"1.0\",\"x\":[1,2,3,4,5,6]}"));
 
         var result = validator.Validate(stream);
 
@@ -85,9 +71,7 @@ internal sealed class DocumentGateLimitTests
     public async Task ACatalogCheckerRefusesAStreamOverTheLimitOfTheOptionsWithAFinding()
     {
         var checker = new CatalogChecker(new ValidationOptions { MaxDocumentBytes = 20 });
-        using var stream = new MemoryStream(
-            Encoding.UTF8.GetBytes("{\"format\":\"1.0\",\"x\":[1,2,3,4,5,6]}")
-        );
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("{\"format\":\"1.0\",\"x\":[1,2,3,4,5,6]}"));
 
         var findings = checker.Check(stream);
 
@@ -112,8 +96,6 @@ internal sealed class DocumentGateLimitTests
     [Arguments(1, 1)]
     [Arguments(DocumentGate.MAX_BYTES, DocumentGate.MAX_BYTES)]
     [Arguments(int.MaxValue, DocumentGate.MAX_BYTES)]
-    public async Task TheLimitOfAStreamIsNeverMoreThanATextHolds(int asked, int read)
-    {
+    public async Task TheLimitOfAStreamIsNeverMoreThanATextHolds(int asked, int read) =>
         await Assert.That(DocumentGate.ReadLimit(asked)).IsEqualTo(read);
-    }
 }

@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -54,8 +53,7 @@ internal sealed class FloatFormat
 
     public static bool IsNegative(byte[] bytes) => (bytes[0] & 0x80) != 0;
 
-    public BigInteger ExponentField(byte[] bytes) =>
-        (Bits(bytes) >> (Precision - 1)) & (Big.Pow2(ExponentBits) - 1);
+    public BigInteger ExponentField(byte[] bytes) => (Bits(bytes) >> (Precision - 1)) & (Big.Pow2(ExponentBits) - 1);
 
     public bool IsNonFinite(byte[] bytes) => ExponentField(bytes) == Big.Pow2(ExponentBits) - 1;
 
@@ -83,7 +81,7 @@ internal sealed class FloatFormat
         var bits = (exponentField << (Precision - 1)) | fraction;
         if (negative)
         {
-            bits |= Big.Pow2(Bytes * 8 - 1);
+            bits |= Big.Pow2((Bytes * 8) - 1);
         }
 
         return Big.ToBytes(bits, Bytes);
@@ -147,16 +145,16 @@ internal sealed class FloatFormat
         // In units of 2^(e-2): x = 4m, low = 4m - 2 (or 4m - 1 at a binade boundary), high = 4m + 2.
         var k = e - 2;
         var boundary = m == Big.Pow2(Precision - 1) && exponentField > 1;
-        var low = 4 * m - (boundary ? 1 : 2);
-        var high = 4 * m + 2;
+        var low = (4 * m) - (boundary ? 1 : 2);
+        var high = (4 * m) + 2;
         var closed = m.IsEven;
 
         var decimalExponent = FloorLog10(m, e);
         for (var digits = 1; ; digits++)
         {
             var t = decimalExponent - digits + 1;
-            BigInteger num = e >= 0 ? m << e : m;
-            BigInteger den = e >= 0 ? BigInteger.One : Big.Pow2(-e);
+            var num = e >= 0 ? m << e : m;
+            var den = e >= 0 ? BigInteger.One : Big.Pow2(-e);
             if (t >= 0)
             {
                 den *= Big.Pow10(t);
@@ -168,14 +166,12 @@ internal sealed class FloatFormat
 
             var floor = BigInteger.DivRem(num, den, out var remainder);
             BigInteger? best = null;
-            var candidates = remainder.IsZero ? new[] { floor } : new[] { floor, floor + 1 };
+            var candidates = remainder.IsZero ? new[] { floor } : [floor, floor + 1];
             foreach (var s in candidates)
             {
                 var aboveLow = Big.CompareScaled(s, t, low, k);
                 var belowHigh = Big.CompareScaled(s, t, high, k);
-                var inside =
-                    (closed ? aboveLow >= 0 : aboveLow > 0)
-                    && (closed ? belowHigh <= 0 : belowHigh < 0);
+                var inside = (closed ? aboveLow >= 0 : aboveLow > 0) && (closed ? belowHigh <= 0 : belowHigh < 0);
                 if (!inside)
                 {
                     continue;
@@ -214,12 +210,12 @@ internal sealed class FloatFormat
             return digits + new string('0', n - k);
         }
 
-        if (0 < n && n <= 21)
+        if (n is > 0 and <= 21)
         {
             return digits[..n] + "." + digits[n..];
         }
 
-        if (-6 < n && n <= 0)
+        if (n is > -6 and <= 0)
         {
             return "0." + new string('0', -n) + digits;
         }

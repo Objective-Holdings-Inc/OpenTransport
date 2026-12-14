@@ -1,16 +1,9 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace CaptureWindow.Tests;
 
 internal sealed class PortOptionTests
 {
     // 192.0.2.0/24 is the documentation range: Parse only reads it and nothing here binds it.
-    private static readonly string[] _required =
+    private static readonly string[] Required =
     [
         "--address",
         "192.0.2.10",
@@ -27,7 +20,7 @@ internal sealed class PortOptionTests
     [Test]
     public async Task WithoutPortFlagsEveryPortIsZeroSoTheOperatingSystemPicksIt()
     {
-        var options = WindowOptions.Parse(_required);
+        var options = WindowOptions.Parse(Required);
 
         await Assert.That(options.QuicPort).IsEqualTo(0);
         await Assert.That(options.PagePort).IsEqualTo(0);
@@ -37,25 +30,18 @@ internal sealed class PortOptionTests
     [Test]
     public async Task APortFlagStillOverridesItsPortAndOnlyThatPort()
     {
-        var options = WindowOptions.Parse([.. _required, "--quic-port", "50111"]);
+        var options = WindowOptions.Parse([.. Required, "--quic-port", "50111"]);
         await Assert.That(options.QuicPort).IsEqualTo(50111);
         await Assert.That(options.PagePort).IsEqualTo(0);
         await Assert.That(options.ControlPort).IsEqualTo(0);
 
-        options = WindowOptions.Parse([
-            .. _required,
-            "--page-port",
-            "50112",
-            "--control-port",
-            "50113",
-        ]);
+        options = WindowOptions.Parse([.. Required, "--page-port", "50112", "--control-port", "50113"]);
         await Assert.That(options.QuicPort).IsEqualTo(0);
         await Assert.That(options.PagePort).IsEqualTo(50112);
         await Assert.That(options.ControlPort).IsEqualTo(50113);
     }
 
-    private static string[] WithAddress(string address) =>
-        [.. _required.Select(a => a == "192.0.2.10" ? address : a)];
+    private static string[] WithAddress(string address) => [.. Required.Select(a => a == "192.0.2.10" ? address : a)];
 
     [Test]
     [Arguments("127.0.0.1")]
@@ -69,16 +55,11 @@ internal sealed class PortOptionTests
     [Arguments("224.0.0.251")]
     [Arguments("239.255.255.250")]
     [Arguments("ff02::1")]
-    public async Task AnAddressThatIsNotOneConcreteAddressOfTheMachineIsRefused(string address)
-    {
+    public async Task AnAddressThatIsNotOneConcreteAddressOfTheMachineIsRefused(string address) =>
         await Assert
             .That(() => WindowOptions.Parse(WithAddress(address)))
             .Throws<ArgumentException>()
-            .WithMessageContaining(
-                "--address must be one concrete address",
-                StringComparison.Ordinal
-            );
-    }
+            .WithMessageContaining("--address must be one concrete address", StringComparison.Ordinal);
 
     [Test]
     [Arguments("192.0.2.10")]

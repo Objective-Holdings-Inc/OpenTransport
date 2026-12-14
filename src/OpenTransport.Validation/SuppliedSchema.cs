@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -113,10 +111,7 @@ internal static class SuppliedSchema
             return (fault, 0);
         }
 
-        using var document = JsonDocument.Parse(
-            text,
-            new JsonDocumentOptions { MaxDepth = READ_DEPTH }
-        );
+        using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = READ_DEPTH });
         var pointers = new PointerBudget { StrictPatterns = !allowLoops };
         if (Scan(document.RootElement, string.Empty, null, 0, pointers) is { } scanned)
         {
@@ -130,15 +125,8 @@ internal static class SuppliedSchema
     /// <summary>The longest chain and the expansion of a schema text that passes <see cref="Refusal"/>; for the tests.</summary>
     internal static (long Expanded, int Chain) Measure(string text)
     {
-        using var document = JsonDocument.Parse(
-            text,
-            new JsonDocumentOptions { MaxDepth = READ_DEPTH }
-        );
-        var result = new Analysis(
-            document.RootElement,
-            allowLoops: false,
-            new PointerBudget()
-        ).Run();
+        using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = READ_DEPTH });
+        var result = new Analysis(document.RootElement, allowLoops: false, new PointerBudget()).Run();
         return (result.Expanded, result.Chain);
     }
 
@@ -162,18 +150,11 @@ internal static class SuppliedSchema
 
     // Every value of the text, whatever keyword holds it (a value of enum or const that looks like a keyword is refused too:
     // the analysis would have to know what it is). The text is at most READ_DEPTH levels deep, so the recursion is short.
-    private static string? Scan(
-        JsonElement element,
-        string pointer,
-        string? key,
-        int depth,
-        PointerBudget pointers
-    )
+    private static string? Scan(JsonElement element, string pointer, string? key, int depth, PointerBudget pointers)
     {
         if (
             key is not null
-            && KeywordRefusal(element, pointer, key, depth == 1, pointers.StrictPatterns)
-                is { } refusal
+            && KeywordRefusal(element, pointer, key, depth == 1, pointers.StrictPatterns) is { } refusal
         )
         {
             return refusal;
@@ -185,9 +166,7 @@ internal static class SuppliedSchema
                 foreach (var member in element.EnumerateObject())
                 {
                     var childPointer = pointer + "/" + CatalogChecker.Escape(member.Name);
-                    var spent =
-                        pointers.Spend(childPointer.Length)
-                        ?? NameRefusal(member.Name, childPointer);
+                    var spent = pointers.Spend(childPointer.Length) ?? NameRefusal(member.Name, childPointer);
                     if (spent is not null)
                     {
                         return spent;
@@ -196,8 +175,7 @@ internal static class SuppliedSchema
                     // the names under patternProperties are patterns
                     if (
                         key == "patternProperties"
-                        && PatternRefusal(member.Name, pointers.StrictPatterns)
-                            is { } patternRefusal
+                        && PatternRefusal(member.Name, pointers.StrictPatterns) is { } patternRefusal
                     )
                     {
                         return $"the pattern at '{childPointer}' {patternRefusal}";
@@ -209,13 +187,7 @@ internal static class SuppliedSchema
                     var isNameMap = key is not null && Array.IndexOf(NameMaps, key) >= 0;
                     var isKeyword = !isNameMap || member.Value.ValueKind == JsonValueKind.String;
                     if (
-                        Scan(
-                            member.Value,
-                            childPointer,
-                            isKeyword ? member.Name : null,
-                            depth + 1,
-                            pointers
-                        ) is
+                        Scan(member.Value, childPointer, isKeyword ? member.Name : null, depth + 1, pointers) is
                         { } inner
                     )
                     {
@@ -228,8 +200,7 @@ internal static class SuppliedSchema
                 var index = 0;
                 foreach (var item in element.EnumerateArray())
                 {
-                    var childPointer =
-                        pointer + "/" + (index++).ToString(CultureInfo.InvariantCulture);
+                    var childPointer = pointer + "/" + index++.ToString(CultureInfo.InvariantCulture);
                     if (pointers.Spend(childPointer.Length) is { } spent)
                     {
                         return spent;
@@ -268,11 +239,7 @@ internal static class SuppliedSchema
             return $"it uses '$id' at '{pointer}', which a supplied schema may only have at its root: it would change what a reference reaches";
         }
 
-        if (
-            key == "$id"
-            && value.ValueKind == JsonValueKind.String
-            && IsMetaSchemaUri(value.GetString()!)
-        )
+        if (key == "$id" && value.ValueKind == JsonValueKind.String && IsMetaSchemaUri(value.GetString()!))
         {
             return $"it names itself with the identifier of a meta-schema at '{pointer}', which the engine resolves to its own copy";
         }
@@ -322,12 +289,9 @@ internal static class SuppliedSchema
     // RFC 3986: the characters of a fragment that are not written as a percent escape
     private static bool IsFragmentCharacter(char c) =>
         c
-            is >= 'a'
-                and <= 'z'
-                or >= 'A'
-                and <= 'Z'
-                or >= '0'
-                and <= '9'
+            is (>= 'a' and <= 'z')
+                or (>= 'A' and <= 'Z')
+                or (>= '0' and <= '9')
                 or '-'
                 or '.'
                 or '_'
@@ -353,8 +317,7 @@ internal static class SuppliedSchema
         || id.StartsWith("http://json-schema.org/", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsString(JsonElement value, string expected) =>
-        value.ValueKind == JsonValueKind.String
-        && string.Equals(value.GetString(), expected, StringComparison.Ordinal);
+        value.ValueKind == JsonValueKind.String && string.Equals(value.GetString(), expected, StringComparison.Ordinal);
 
     // a member name of the text appears in the locations of the results of the engine, which are limited in length
     private static string? NameRefusal(string name, string pointer) =>
@@ -393,7 +356,7 @@ internal static class SuppliedSchema
             var c = pattern[i];
             if (c == '\\')
             {
-                if (i + 1 < pattern.Length && pattern[i + 1] is >= '1' and <= '9' or 'k')
+                if (i + 1 < pattern.Length && pattern[i + 1] is (>= '1' and <= '9') or 'k')
                 {
                     return "uses a back reference, which takes time that no limit of the text bounds";
                 }
@@ -419,11 +382,7 @@ internal static class SuppliedSchema
                 && pattern[i + 1] == '?'
                 && (
                     pattern[i + 2] is '=' or '!'
-                    || (
-                        pattern[i + 2] == '<'
-                        && i + 3 < pattern.Length
-                        && pattern[i + 3] is '=' or '!'
-                    )
+                    || (pattern[i + 2] == '<' && i + 3 < pattern.Length && pattern[i + 3] is '=' or '!')
                 )
             )
             {
@@ -473,15 +432,13 @@ internal static class SuppliedSchema
         private static readonly string[] ConsumingMap = ["properties", "patternProperties"];
 
         // the pointers of the subschemas of the text, found without following a reference: a reference may name only these
-        private readonly HashSet<string> _positions = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _positions = [with(StringComparer.Ordinal)];
 
         // the expansion and the chain of each subschema reached, by its JSON pointer in the text
-        private readonly Dictionary<string, (long Expanded, int Chain)> _known = new(
-            StringComparer.Ordinal
-        );
+        private readonly Dictionary<string, (long Expanded, int Chain)> _known = [with(StringComparer.Ordinal)];
 
         // the subschemas on the way down, by their place on it, and how many of the steps of the way move into the document
-        private readonly Dictionary<string, int> _onTheWay = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _onTheWay = [with(StringComparer.Ordinal)];
         private readonly List<int> _consuming = [0];
 
         private string? _refusal;
@@ -507,9 +464,7 @@ internal static class SuppliedSchema
             }
 
             _positions.Add(pointer);
-            foreach (
-                var (childPointer, child, _) in Children(schema, pointer, followReferences: false)
-            )
+            foreach (var (childPointer, child, _) in Children(schema, pointer, followReferences: false))
             {
                 Collect(child, childPointer);
             }
@@ -546,16 +501,10 @@ internal static class SuppliedSchema
             var place = depth - 1;
             _onTheWay[pointer] = place;
             _consuming.Add(_consuming[^1] + (consumes ? 1 : 0));
-            long expanded = 1 + PatternCost(schema);
+            var expanded = 1 + PatternCost(schema);
             var chain = 1;
             var goesBackTo = int.MaxValue;
-            foreach (
-                var (childPointer, child, childConsumes) in Children(
-                    schema,
-                    pointer,
-                    followReferences: true
-                )
-            )
+            foreach (var (childPointer, child, childConsumes) in Children(schema, pointer, followReferences: true))
             {
                 if (_refusal is not null)
                 {
@@ -565,8 +514,7 @@ internal static class SuppliedSchema
                 if (_onTheWay.TryGetValue(childPointer, out var target))
                 {
                     // the steps from that subschema to here, and this one: does any of them move into the document?
-                    var movesIntoTheDocument =
-                        childConsumes || _consuming[^1] - _consuming[target + 1] > 0;
+                    var movesIntoTheDocument = childConsumes || _consuming[^1] - _consuming[target + 1] > 0;
                     if (!movesIntoTheDocument)
                     {
                         _refusal =
@@ -614,10 +562,7 @@ internal static class SuppliedSchema
         private static long PatternCost(JsonElement schema)
         {
             long cost = 0;
-            if (
-                schema.TryGetProperty("pattern"u8, out var pattern)
-                && pattern.ValueKind == JsonValueKind.String
-            )
+            if (schema.TryGetProperty("pattern"u8, out var pattern) && pattern.ValueKind == JsonValueKind.String)
             {
                 cost += pattern.GetString()!.Length / 32;
             }
@@ -694,7 +639,7 @@ internal static class SuppliedSchema
                     foreach (var item in value.EnumerateArray())
                     {
                         yield return (
-                            Join(pointer, name, (index++).ToString(CultureInfo.InvariantCulture)),
+                            Join(pointer, name, index++.ToString(CultureInfo.InvariantCulture)),
                             item,
                             consumes
                         );
@@ -727,19 +672,12 @@ internal static class SuppliedSchema
         {
             var current = root;
             var pointer = new StringBuilder();
-            foreach (
-                var encoded in reference.Length == 1
-                    ? Array.Empty<string>()
-                    : reference[2..].Split('/')
-            )
+            foreach (var encoded in reference.Length == 1 ? [] : reference[2..].Split('/'))
             {
                 var segment = encoded
                     .Replace("~1", "/", StringComparison.Ordinal)
                     .Replace("~0", "~", StringComparison.Ordinal);
-                if (
-                    current.ValueKind == JsonValueKind.Object
-                    && current.TryGetProperty(segment, out var member)
-                )
+                if (current.ValueKind == JsonValueKind.Object && current.TryGetProperty(segment, out var member))
                 {
                     current = member;
                 }
@@ -776,12 +714,7 @@ internal static class SuppliedSchema
             index = 0;
             return segment.Length > 0
                 && (segment == "0" || segment[0] != '0')
-                && int.TryParse(
-                    segment,
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out index
-                );
+                && int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out index);
         }
     }
 }

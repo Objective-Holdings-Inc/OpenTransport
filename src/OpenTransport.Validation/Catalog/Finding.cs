@@ -1,5 +1,3 @@
-using System;
-
 namespace OpenTransport.Validation;
 
 /// <summary>
@@ -117,6 +115,5 @@ public sealed class Finding : IEquatable<Finding>
     public override bool Equals(object? obj) => Equals(obj as Finding);
 
     /// <inheritdoc />
-    public override int GetHashCode() =>
-        HashCode.Combine(Code, Path, Message, Severity, Line, Column);
+    public override int GetHashCode() => HashCode.Combine(Code, Path, Message, Severity, Line, Column);
 }

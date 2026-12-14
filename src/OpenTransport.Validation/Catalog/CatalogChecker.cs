@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -21,7 +17,7 @@ public sealed partial class CatalogChecker
     private const int SUPPORTED_MINOR = 0;
 
     /// <summary>JSON parser maximum depth of the catalog specification.</summary>
-    public const int DefaultMaxJsonDepth = 256;
+    public const int DEFAULT_MAX_JSON_DEPTH = 256;
 
     private readonly CatalogSchema _schema;
 
@@ -67,14 +63,12 @@ public sealed partial class CatalogChecker
         ArgumentNullException.ThrowIfNull(options);
         _schema = new CatalogSchema(schemaText);
         var packed = EmbeddedSchemas.Catalog;
-        _packedShape = string.Equals(schemaText, packed, StringComparison.Ordinal)
-            ? null
-            : new CatalogSchema(packed);
+        _packedShape = string.Equals(schemaText, packed, StringComparison.Ordinal) ? null : new CatalogSchema(packed);
         _options = options;
         _documentOptions = new JsonDocumentOptions
         {
             AllowDuplicateProperties = false,
-            MaxDepth = options.MaxJsonDepth > 0 ? options.MaxJsonDepth : DefaultMaxJsonDepth,
+            MaxDepth = options.MaxJsonDepth > 0 ? options.MaxJsonDepth : DEFAULT_MAX_JSON_DEPTH,
         };
     }
 
@@ -100,10 +94,7 @@ public sealed partial class CatalogChecker
         }
 
         // an unpaired surrogate in a string value is the catalog's own rule (invalid-text, OT-CAT-011), not a refusal here
-        if (
-            DocumentGate.Check(catalogText, _documentOptions.MaxDepth, DocumentGateMode.Catalog) is
-            { } fault
-        )
+        if (DocumentGate.Check(catalogText, _documentOptions.MaxDepth, DocumentGateMode.Catalog) is { } fault)
         {
             return [new Finding("schema", string.Empty, fault)];
         }
@@ -123,9 +114,7 @@ public sealed partial class CatalogChecker
             var readable = TextRules.Check(document.RootElement, texts, budget);
             // the schema is read when the document is readable and the findings so far left room for its findings
             var schemaRuns = readable && !budget.Exhausted;
-            IReadOnlyList<Finding> shape = schemaRuns
-                ? _schema.Validate(document.RootElement, _documentOptions.MaxDepth)
-                : [];
+            var shape = schemaRuns ? _schema.Validate(document.RootElement, _documentOptions.MaxDepth) : [];
             if (schemaRuns && shape.Count == 0 && _packedShape is not null)
             {
                 shape = _packedShape.Validate(document.RootElement, _documentOptions.MaxDepth);
@@ -220,12 +209,7 @@ public sealed partial class CatalogChecker
     /// <param name="prefix">The pointer of <paramref name="root"/> in the document the findings are given for.</param>
     /// <param name="findings">Where the findings go.</param>
     /// <param name="budget">What a finding takes before its pointer is built.</param>
-    internal static void CheckNumbers(
-        JsonElement root,
-        string prefix,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    internal static void CheckNumbers(JsonElement root, string prefix, List<Finding> findings, FindingBudget budget)
     {
         var walk = new ElementWalk();
         foreach (var element in walk.Values(root))
@@ -275,10 +259,7 @@ public sealed partial class CatalogChecker
             ];
         }
 
-        if (
-            DocumentGate.Check(utf8, _documentOptions.MaxDepth, DocumentGateMode.Catalog) is
-            { } fault
-        )
+        if (DocumentGate.Check(utf8, _documentOptions.MaxDepth, DocumentGateMode.Catalog) is { } fault)
         {
             return [new Finding("schema", string.Empty, fault)];
         }
@@ -306,6 +287,5 @@ public sealed partial class CatalogChecker
 
     /// <summary>A member name as a segment of a JSON pointer.</summary>
     internal static string Escape(string key) =>
-        key.Replace("~", "~0", StringComparison.Ordinal)
-            .Replace("/", "~1", StringComparison.Ordinal);
+        key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
 }

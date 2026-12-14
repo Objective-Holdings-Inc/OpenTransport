@@ -1,12 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace DraftCapture.Tests;
 
@@ -33,7 +25,7 @@ internal sealed class QpackDecoderTests
 
         await Assert
             .That(fields.Select(f => (f.Name, f.Value)).ToArray())
-            .IsEquivalentTo(new[] { (":method", "GET"), (":scheme", "https") });
+            .IsEquivalentTo([(":method", "GET"), (":scheme", "https")]);
     }
 
     // RFC 7541 appendix C.4 and C.6 Huffman strings.
@@ -95,76 +87,52 @@ internal sealed class QpackDecoderTests
     }
 
     [Test]
-    public async Task RefusesAFieldSectionThatNeedsTheDynamicTable()
-    {
+    public async Task RefusesAFieldSectionThatNeedsTheDynamicTable() =>
         // Required Insert Count 1.
-        await Assert
-            .That(() => QpackDecoder.Decode(Convert.FromHexString("0100c0")))
-            .Throws<InvalidDataException>();
-    }
+        await Assert.That(() => QpackDecoder.Decode(Convert.FromHexString("0100c0"))).Throws<InvalidDataException>();
 
     [Test]
     public async Task RefusesADynamicTableReferenceAndAPostBaseReference()
     {
         // 0x81 is an indexed field line with T=0 (dynamic); 0x10 is an indexed post-base line.
-        await Assert
-            .That(() => QpackDecoder.Decode(Convert.FromHexString("000081")))
-            .Throws<InvalidDataException>();
-        await Assert
-            .That(() => QpackDecoder.Decode(Convert.FromHexString("000010")))
-            .Throws<InvalidDataException>();
+        await Assert.That(() => QpackDecoder.Decode(Convert.FromHexString("000081"))).Throws<InvalidDataException>();
+        await Assert.That(() => QpackDecoder.Decode(Convert.FromHexString("000010"))).Throws<InvalidDataException>();
     }
 
     [Test]
-    public async Task RefusesAStaticIndexBeyondTheTable()
-    {
+    public async Task RefusesAStaticIndexBeyondTheTable() =>
         // Static index 99 does not exist (the table has 99 entries, 0 to 98).
-        await Assert
-            .That(() => QpackDecoder.Decode(Convert.FromHexString("0000ff24")))
-            .Throws<InvalidDataException>();
-    }
+        await Assert.That(() => QpackDecoder.Decode(Convert.FromHexString("0000ff24"))).Throws<InvalidDataException>();
 
     [Test]
-    public async Task RefusesATruncatedLiteral()
-    {
+    public async Task RefusesATruncatedLiteral() =>
         await Assert
             .That(() => QpackDecoder.Decode(Convert.FromHexString("0000510b2f696e")))
             .Throws<InvalidDataException>();
-    }
 
     [Test]
     [Arguments("f1e3c2e5f23a6ba0ab90f4fe")]
     [Arguments("ffffffff")]
-    public async Task RefusesBadHuffmanPaddingAndTheEosSymbol(string hex)
-    {
-        await Assert
-            .That(() => Huffman.Decode(Convert.FromHexString(hex)))
-            .Throws<InvalidDataException>();
-    }
+    public async Task RefusesBadHuffmanPaddingAndTheEosSymbol(string hex) =>
+        await Assert.That(() => Huffman.Decode(Convert.FromHexString(hex))).Throws<InvalidDataException>();
 
     [Test]
     public async Task EncodesAResponseThatTheDecoderReadsBack()
     {
         var section = QpackEncoder.EncodeResponse(
             200,
-            [
-                new HeaderField("sec-webtransport-http3-draft", "draft02"),
-                new HeaderField("wt-protocol", "\"proto-a\""),
-            ]
+            [new HeaderField("sec-webtransport-http3-draft", "draft02"), new HeaderField("wt-protocol", "\"proto-a\"")]
         );
 
         var fields = QpackDecoder.Decode(section);
 
         await Assert
             .That(fields.Select(f => (f.Name, f.Value)).ToArray())
-            .IsEquivalentTo(
-                new[]
-                {
-                    (":status", "200"),
-                    ("sec-webtransport-http3-draft", "draft02"),
-                    ("wt-protocol", "\"proto-a\""),
-                }
-            );
+            .IsEquivalentTo([
+                (":status", "200"),
+                ("sec-webtransport-http3-draft", "draft02"),
+                ("wt-protocol", "\"proto-a\""),
+            ]);
     }
 
     [Test]

@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-using System.Linq;
 using SlotsCheck;
 
 // Validates spec/slots.json, the vector files and the manifest against their schemas and checks
@@ -18,15 +15,11 @@ if (root is null || !File.Exists(Path.Combine(root, "spec", "slots.json")))
     return 2;
 }
 
-var findings = guards
-    ? GuardPaths.Check(root)
-    : [.. SlotChecks.Run(SpecSet.Load(root)), .. GuardPaths.Check(root)];
+var findings = guards ? GuardPaths.Check(root) : [.. SlotChecks.Run(SpecSet.Load(root)), .. GuardPaths.Check(root)];
 foreach (var finding in findings)
 {
     Console.WriteLine(finding);
 }
 
-Console.WriteLine(
-    findings.Count == 0 ? "slots-check: ok" : $"slots-check: {findings.Count} finding(s)"
-);
+Console.WriteLine(findings.Count == 0 ? "slots-check: ok" : $"slots-check: {findings.Count} finding(s)");
 return findings.Count == 0 ? 0 : 1;

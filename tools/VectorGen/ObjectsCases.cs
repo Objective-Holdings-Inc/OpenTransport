@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using static VectorGen.Builder;
 
 namespace VectorGen;
@@ -36,13 +34,7 @@ internal static class ObjectsCases
 
     private static VText T(string text) => new(text);
 
-    private static VMembers Flat5(
-        int alpha,
-        string? beta,
-        string delta,
-        int? epsilon,
-        string gamma
-    ) =>
+    private static VMembers Flat5(int alpha, string? beta, string delta, int? epsilon, string gamma) =>
         Members(
             ("alpha", Int(alpha)),
             ("beta", beta is null ? N : T(beta)),
@@ -76,8 +68,8 @@ internal static class ObjectsCases
                 "Registry"
             )
         );
-        var keyNil = "d811" + NIL.Replace("-", string.Empty, System.StringComparison.Ordinal);
-        var keyV4 = "d811" + UUID.Replace("-", string.Empty, System.StringComparison.Ordinal);
+        var keyNil = "d811" + NIL.Replace("-", string.Empty, StringComparison.Ordinal);
+        var keyV4 = "d811" + UUID.Replace("-", string.Empty, StringComparison.Ordinal);
         cases.Add(
             b.RefuseMp(
                 "ref",
@@ -119,29 +111,9 @@ internal static class ObjectsCases
         cases.Add(b.Golden("enum", "color-red", Int(1), rules, slot: "Color"));
         cases.Add(b.Golden("enum", "color-blue", Int(5), rules, slot: "Color"));
         cases.Add(b.Golden("enum", "level-low-negative", Int(-1), rules, slot: "Level"));
-        cases.Add(
-            b.RefuseMp(
-                "enum",
-                "undeclared-value-msgpack",
-                "03",
-                "undeclared-enum",
-                rules,
-                slot: "Color"
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "enum",
-                "undeclared-value-json",
-                "3",
-                "undeclared-enum",
-                rules,
-                slot: "Color"
-            )
-        );
-        cases.Add(
-            b.RefuseJs("enum", "member-name-as-text", "\"red\"", "wrong-type", rules, slot: "Color")
-        );
+        cases.Add(b.RefuseMp("enum", "undeclared-value-msgpack", "03", "undeclared-enum", rules, slot: "Color"));
+        cases.Add(b.RefuseJs("enum", "undeclared-value-json", "3", "undeclared-enum", rules, slot: "Color"));
+        cases.Add(b.RefuseJs("enum", "member-name-as-text", "\"red\"", "wrong-type", rules, slot: "Color"));
         cases.Add(
             b.WriteRefuse(
                 "enum",
@@ -157,36 +129,9 @@ internal static class ObjectsCases
         cases.Add(b.Golden("flags", "none", Int(0), flags, slot: "Permission"));
         cases.Add(b.Golden("flags", "read-execute", Int(5), flags, slot: "Permission"));
         cases.Add(b.Golden("flags", "all", Int(7), flags, slot: "Permission"));
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "bit-outside-mask-msgpack",
-                "08",
-                "flags-mask",
-                flags,
-                slot: "Permission"
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "bit-outside-mask-json",
-                "9",
-                "flags-mask",
-                flags,
-                slot: "Permission"
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "member-name-as-text",
-                "\"read\"",
-                "wrong-type",
-                flags,
-                slot: "Permission"
-            )
-        );
+        cases.Add(b.RefuseMp("flags", "bit-outside-mask-msgpack", "08", "flags-mask", flags, slot: "Permission"));
+        cases.Add(b.RefuseJs("flags", "bit-outside-mask-json", "9", "flags-mask", flags, slot: "Permission"));
+        cases.Add(b.RefuseJs("flags", "member-name-as-text", "\"read\"", "wrong-type", flags, slot: "Permission"));
     }
 
     private static void Refs(Builder b, List<Case> cases)
@@ -194,12 +139,9 @@ internal static class ObjectsCases
         var rules = R("OT-WIRE-520", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525");
         var nulls = R("OT-WIRE-520", "OT-WIRE-523", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-551");
         var defaults = R("OT-WIRE-520", "OT-WIRE-524", "OT-WIRE-525", "OT-WIRE-551", "OT-WIRE-552");
-        Case Ref(string name, V value, string slot, string[] r, string[] g) =>
-            b.Golden("ref", name, value, r, g, slot);
+        Case Ref(string name, V value, string slot, string[] r, string[] g) => b.Golden("ref", name, value, r, g, slot);
 
-        cases.Add(
-            Ref("flat5-all-set", Flat5(7, "x", "3c00", 5, "g"), "Flat5", rules, OrderAndPositional)
-        );
+        cases.Add(Ref("flat5-all-set", Flat5(7, "x", "3c00", 5, "g"), "Flat5", rules, OrderAndPositional));
         cases.Add(
             Ref(
                 "flat5-nulls-and-empty-string",
@@ -212,13 +154,7 @@ internal static class ObjectsCases
         cases.Add(
             Ref(
                 "ordered",
-                Members(
-                    ("beta", T("b")),
-                    ("zeta", Int(2)),
-                    ("aB", new VBool(true)),
-                    ("alpha", Int(1)),
-                    ("mid", N)
-                ),
+                Members(("beta", T("b")), ("zeta", Int(2)), ("aB", new VBool(true)), ("alpha", Int(1)), ("mid", N)),
                 "Ordered",
                 nulls,
                 OrderAndPositional
@@ -231,10 +167,7 @@ internal static class ObjectsCases
                 Members(
                     ("flat", Flat5(1, "x", "3c00", 5, "g")),
                     ("leaf", LeafValue(null, null)),
-                    (
-                        "rows",
-                        Items(Flat5(2, null, "0000", null, "a"), Flat5(3, "y", "bc00", 6, "b"))
-                    )
+                    ("rows", Items(Flat5(2, null, "0000", null, "a"), Flat5(3, "y", "bc00", 6, "b")))
                 ),
                 "Holder",
                 nulls,
@@ -266,32 +199,17 @@ internal static class ObjectsCases
         cases.Add(
             Ref(
                 "holder-leaf-present",
-                Members(
-                    ("flat", Flat5(1, null, "0000", null, "g")),
-                    ("leaf", LeafValue(9, "n")),
-                    ("rows", Items())
-                ),
+                Members(("flat", Flat5(1, null, "0000", null, "g")), ("leaf", LeafValue(9, "n")), ("rows", Items())),
                 "Holder",
                 nulls,
                 Positional
             )
         );
         var flatItems = new[] { "01", "c0", "d5183c00", "c0", "a167" }; // alpha 1, beta null, delta 1.0, epsilon null, gamma "g"
-        string Array(params string[] items) =>
-            Hex.Encode(new[] { (byte)(0x90 | items.Length) }) + string.Concat(items);
+        string Array(params string[] items) => Hex.Encode([(byte)(0x90 | items.Length)]) + string.Concat(items);
         var rules521 = R("OT-WIRE-521");
 
-        cases.Add(
-            b.RefuseMp(
-                "ref",
-                "map-form-with-names",
-                FlatMap(),
-                "wrong-type",
-                rules521,
-                Positional,
-                "Flat5"
-            )
-        );
+        cases.Add(b.RefuseMp("ref", "map-form-with-names", FlatMap(), "wrong-type", rules521, Positional, "Flat5"));
         cases.Add(
             b.RefuseMp(
                 "ref",
@@ -303,9 +221,7 @@ internal static class ObjectsCases
                 "Flat5"
             )
         );
-        cases.Add(
-            b.RefuseMp("ref", "empty-array", "90", "missing-member", rules521, Positional, "Flat5")
-        );
+        cases.Add(b.RefuseMp("ref", "empty-array", "90", "missing-member", rules521, Positional, "Flat5"));
         cases.Add(
             b.RefuseMp(
                 "ref",
@@ -411,7 +327,7 @@ internal static class ObjectsCases
                 "leaf-blocks-swapped",
                 Array(
                     "a3646f63",
-                    "d811" + UUID.Replace("-", string.Empty, System.StringComparison.Ordinal),
+                    "d811" + UUID.Replace("-", string.Empty, StringComparison.Ordinal),
                     "c0",
                     "c0",
                     "c0",
@@ -530,13 +446,7 @@ internal static class ObjectsCases
             b.WriteRefuse(
                 "ref",
                 "null-in-non-nullable",
-                Members(
-                    ("alpha", N),
-                    ("beta", N),
-                    ("delta", Bits("0000")),
-                    ("epsilon", N),
-                    ("gamma", T("g"))
-                ),
+                Members(("alpha", N), ("beta", N), ("delta", Bits("0000")), ("epsilon", N), ("gamma", T("g"))),
                 "null-not-allowed",
                 R("OT-WIRE-006", "OT-WIRE-551"),
                 null,
@@ -586,40 +496,21 @@ internal static class ObjectsCases
     private static void Generics(Builder b, List<Case> cases)
     {
         var rules = R("OT-WIRE-520", "OT-WIRE-522", "OT-WIRE-523", "OT-WIRE-525");
-        Case G(string name, V value, string slot) =>
-            b.Golden("generic", name, value, rules, Positional, slot);
+        Case G(string name, V value, string slot) => b.Golden("generic", name, value, rules, Positional, slot);
         cases.Add(
-            G(
-                "page-int32",
-                Members(("items", Items(Int(1), Int(2))), ("next", N), ("total", Int(2))),
-                "Page<int32>"
-            )
+            G("page-int32", Members(("items", Items(Int(1), Int(2))), ("next", N), ("total", Int(2))), "Page<int32>")
         );
         cases.Add(
-            G(
-                "page-string",
-                Members(("items", Items(T("a"))), ("next", T("n")), ("total", Int(1))),
-                "Page<string>"
-            )
+            G("page-string", Members(("items", Items(T("a"))), ("next", T("n")), ("total", Int(1))), "Page<string>")
         );
         cases.Add(
             G(
                 "page-of-flat5",
-                Members(
-                    ("items", Items(Flat5(1, null, "0000", null, "g"))),
-                    ("next", N),
-                    ("total", Int(1))
-                ),
+                Members(("items", Items(Flat5(1, null, "0000", null, "g"))), ("next", N), ("total", Int(1))),
                 "Page<Flat5>"
             )
         );
-        cases.Add(
-            G(
-                "page-empty-items",
-                Members(("items", Items()), ("next", N), ("total", Int(0))),
-                "Page<int32>"
-            )
-        );
+        cases.Add(G("page-empty-items", Members(("items", Items()), ("next", N), ("total", Int(0))), "Page<int32>"));
         cases.Add(
             b.RefuseMp(
                 "generic",
@@ -659,14 +550,9 @@ internal static class ObjectsCases
     {
         var rules = R("OT-WIRE-523", "OT-WIRE-525", "OT-WIRE-530");
         VMembers Circle(int radius, string? label) =>
-            Members(
-                ("$type", T("circle")),
-                ("label", label is null ? N : T(label)),
-                ("radius", Int(radius))
-            );
+            Members(("$type", T("circle")), ("label", label is null ? N : T(label)), ("radius", Int(radius)));
         VMembers Square(int side) => Members(("$type", T("square")), ("side", Int(side)));
-        Case U(string name, V value, string slot) =>
-            b.Golden("union", name, value, rules, Positional, slot);
+        Case U(string name, V value, string slot) => b.Golden("union", name, value, rules, Positional, slot);
         cases.Add(U("circle", Circle(5, "c"), "Shape"));
         cases.Add(U("square", Square(3), "Shape"));
         cases.Add(U("shapes-in-list", Items(Circle(1, null), Square(2)), "list<Shape>"));
@@ -674,28 +560,8 @@ internal static class ObjectsCases
         cases.Add(U("shape-in-map", Members(("a", Square(4))), "map<Shape>"));
         var r531 = R("OT-WIRE-531");
         cases.Add(b.RefuseMp("union", "empty-array", "90", "union-tag", r531, Positional, "Shape"));
-        cases.Add(
-            b.RefuseMp(
-                "union",
-                "string-tag",
-                "92a6636972636c6501",
-                "union-tag",
-                r531,
-                Positional,
-                "Shape"
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "union",
-                "undeclared-tag",
-                "9202" + "01",
-                "union-tag",
-                r531,
-                Positional,
-                "Shape"
-            )
-        );
+        cases.Add(b.RefuseMp("union", "string-tag", "92a6636972636c6501", "union-tag", r531, Positional, "Shape"));
+        cases.Add(b.RefuseMp("union", "undeclared-tag", "9202" + "01", "union-tag", r531, Positional, "Shape"));
         cases.Add(
             b.RefuseMp(
                 "union",
@@ -718,17 +584,7 @@ internal static class ObjectsCases
                 "Shape"
             )
         );
-        cases.Add(
-            b.RefuseMp(
-                "union",
-                "type-tag-map-form",
-                ShapeMap(),
-                "wrong-type",
-                r531,
-                Positional,
-                "Shape"
-            )
-        );
+        cases.Add(b.RefuseMp("union", "type-tag-map-form", ShapeMap(), "wrong-type", r531, Positional, "Shape"));
         cases.Add(
             b.RefuseJs(
                 "union",
@@ -740,17 +596,7 @@ internal static class ObjectsCases
                 "Shape"
             )
         );
-        cases.Add(
-            b.RefuseJs(
-                "union",
-                "json-type-absent",
-                "{\"side\":3}",
-                "union-tag",
-                r531,
-                null,
-                "Shape"
-            )
-        );
+        cases.Add(b.RefuseJs("union", "json-type-absent", "{\"side\":3}", "union-tag", r531, null, "Shape"));
         cases.Add(
             b.RefuseJs(
                 "union",
@@ -770,22 +616,10 @@ internal static class ObjectsCases
         cases.Add(b.Golden("json", "null", N, rules));
         cases.Add(b.Golden("json", "boolean-true", new VBool(true), rules));
         cases.Add(b.Golden("json", "negative-integer", Int(-5), R("OT-WIRE-540", "OT-WIRE-541")));
-        cases.Add(
-            b.Golden(
-                "json",
-                "non-integral-float",
-                Bits("3fe0000000000000"),
-                R("OT-WIRE-540", "OT-WIRE-541")
-            )
-        );
+        cases.Add(b.Golden("json", "non-integral-float", Bits("3fe0000000000000"), R("OT-WIRE-540", "OT-WIRE-541")));
         cases.Add(b.Golden("json", "string-with-escapes", T("a\"b\\c\n"), rules));
         cases.Add(
-            b.Golden(
-                "json",
-                "mixed-array",
-                Items(Int(1), T("a"), N, new VBool(true), Bits("3fe0000000000000")),
-                rules
-            )
+            b.Golden("json", "mixed-array", Items(Int(1), T("a"), N, new VBool(true), Bits("3fe0000000000000")), rules)
         );
         cases.Add(
             b.Golden(
@@ -810,33 +644,9 @@ internal static class ObjectsCases
             )
         );
 
-        cases.Add(
-            b.RefuseMp(
-                "json",
-                "integral-double",
-                "cb3ff0000000000000",
-                "integral-double",
-                R("OT-WIRE-541")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "json",
-                "integer-above-int64",
-                "cf8000000000000000",
-                "range",
-                R("OT-WIRE-541")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "json",
-                "nan",
-                "cb7ff8000000000000",
-                "non-finite",
-                R("OT-WIRE-540", "OT-WIRE-201")
-            )
-        );
+        cases.Add(b.RefuseMp("json", "integral-double", "cb3ff0000000000000", "integral-double", R("OT-WIRE-541")));
+        cases.Add(b.RefuseMp("json", "integer-above-int64", "cf8000000000000000", "range", R("OT-WIRE-541")));
+        cases.Add(b.RefuseMp("json", "nan", "cb7ff8000000000000", "non-finite", R("OT-WIRE-540", "OT-WIRE-201")));
         cases.Add(b.RefuseMp("json", "bin", "c40100", "wrong-type", R("OT-WIRE-541")));
         cases.Add(
             b.RefuseMp(
@@ -861,23 +671,9 @@ internal static class ObjectsCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "json",
-                "depth-65",
-                string.Concat(Enumerable.Repeat("91", 64)) + "90",
-                "depth",
-                R("OT-WIRE-600")
-            )
+            b.RefuseMp("json", "depth-65", string.Concat(Enumerable.Repeat("91", 64)) + "90", "depth", R("OT-WIRE-600"))
         );
-        cases.Add(
-            b.RefuseJs(
-                "json",
-                "non-canonical-float-text",
-                "1.50",
-                "non-canonical-text",
-                R("OT-WIRE-540")
-            )
-        );
+        cases.Add(b.RefuseJs("json", "non-canonical-float-text", "1.50", "non-canonical-text", R("OT-WIRE-540")));
         cases.Add(
             b.RefuseJs(
                 "json",
@@ -911,13 +707,7 @@ internal static class ObjectsCases
             )
         );
         cases.Add(
-            b.WriteRefuse(
-                "json",
-                "nan",
-                Bits("7ff8000000000000"),
-                "non-finite",
-                R("OT-WIRE-006", "OT-WIRE-540")
-            )
+            b.WriteRefuse("json", "nan", Bits("7ff8000000000000"), "non-finite", R("OT-WIRE-006", "OT-WIRE-540"))
         );
     }
 
@@ -927,13 +717,11 @@ internal static class ObjectsCases
     /// </summary>
     private static void JsonGaps(Builder b, List<Case> cases)
     {
-        const string flat = "Flat5";
-        const string tail = ":7,\"beta\":\"x\",\"delta\":1,\"epsilon\":5,\"gamma\":\"g\"}";
+        const string FLAT = "Flat5";
+        const string TAIL = ":7,\"beta\":\"x\",\"delta\":1,\"epsilon\":5,\"gamma\":\"g\"}";
         var names = R("OT-WIRE-023", "OT-WIRE-027", "OT-WIRE-526");
         void Name(string id, string nameText, string reason, string[] rules) =>
-            cases.Add(
-                b.RefuseJs("ref", id, "{\"" + nameText + "\"" + tail, reason, rules, null, flat)
-            );
+            cases.Add(b.RefuseJs("ref", id, "{\"" + nameText + "\"" + TAIL, reason, rules, null, FLAT));
         Name("json-escaped-name-canonical-newline", "al\\npha", "escaped-name", names);
         Name("json-escaped-name-solidus", "al\\/pha", "escaped-name", names);
         Name("json-escaped-name-quote", "al\\\"pha", "escaped-name", names);
@@ -943,23 +731,9 @@ internal static class ObjectsCases
         Name("json-malformed-escape-in-name", "al\\xpha", "syntax", names);
         Name("json-short-unicode-escape-in-name", "al\\u12pha", "syntax", names);
         var syntax = R("OT-WIRE-020", "OT-WIRE-526");
-        cases.Add(
-            b.RefuseJs("ref", "json-name-is-a-number", "{1" + tail, "syntax", syntax, null, flat)
-        );
-        cases.Add(
-            b.RefuseJs("ref", "json-name-is-null", "{null" + tail, "syntax", syntax, null, flat)
-        );
-        cases.Add(
-            b.RefuseJs(
-                "ref",
-                "json-name-is-not-quoted",
-                "{alpha" + tail,
-                "syntax",
-                syntax,
-                null,
-                flat
-            )
-        );
+        cases.Add(b.RefuseJs("ref", "json-name-is-a-number", "{1" + TAIL, "syntax", syntax, null, FLAT));
+        cases.Add(b.RefuseJs("ref", "json-name-is-null", "{null" + TAIL, "syntax", syntax, null, FLAT));
+        cases.Add(b.RefuseJs("ref", "json-name-is-not-quoted", "{alpha" + TAIL, "syntax", syntax, null, FLAT));
         cases.Add(
             b.RefuseJs(
                 "ref",
@@ -968,7 +742,7 @@ internal static class ObjectsCases
                 "syntax",
                 syntax,
                 null,
-                flat
+                FLAT
             )
         );
 
@@ -987,12 +761,7 @@ internal static class ObjectsCases
             "union-tag",
             R("OT-WIRE-527", "OT-WIRE-531")
         );
-        Tag(
-            "json-type-is-empty",
-            "{\"$type\":\"\",\"side\":3}",
-            "union-tag",
-            R("OT-WIRE-527", "OT-WIRE-531")
-        );
+        Tag("json-type-is-empty", "{\"$type\":\"\",\"side\":3}", "union-tag", R("OT-WIRE-527", "OT-WIRE-531"));
         Tag("json-empty-object", "{}", "union-tag", R("OT-WIRE-531"));
         Tag(
             "json-first-key-escaped",
@@ -1000,12 +769,7 @@ internal static class ObjectsCases
             "escaped-name",
             R("OT-WIRE-023", "OT-WIRE-531")
         );
-        Tag(
-            "json-first-key-is-a-number",
-            "{1:\"square\"}",
-            "syntax",
-            R("OT-WIRE-020", "OT-WIRE-531")
-        );
+        Tag("json-first-key-is-a-number", "{1:\"square\"}", "syntax", R("OT-WIRE-020", "OT-WIRE-531"));
         Tag(
             "json-second-type-key",
             "{\"$type\":\"square\",\"$type\":\"square\",\"side\":3}",
@@ -1020,19 +784,13 @@ internal static class ObjectsCases
         Read("integer-above-int64-json", "9223372036854775808", "range", range);
         Read("integer-below-int64-json", "-9223372036854775809", "range", range);
         Read("integer-above-int64-in-array-json", "[1,9223372036854775808]", "range", range);
-        Read(
-            "integer-too-long-json",
-            "100000000000000000000",
-            "too-long",
-            R("OT-WIRE-103", "OT-WIRE-541")
-        );
+        Read("integer-too-long-json", "100000000000000000000", "too-long", R("OT-WIRE-103", "OT-WIRE-541"));
         // P25: a reader refuses the numbers a writer refuses (OT-WIRE-542, OT-WIRE-001): a whole binary64 of 2^63 or more
         var whole = R("OT-WIRE-541", "OT-WIRE-542");
         Read("whole-1e21-json", "1e+21", "range", whole);
         Read("whole-minus-1e21-json", "-1e+21", "range", whole);
         Read("whole-largest-finite-json", "1.7976931348623157e+308", "range", whole);
-        void ReadMp(string id, string hex, string reason) =>
-            cases.Add(b.RefuseMp("json", id, hex, reason, whole));
+        void ReadMp(string id, string hex, string reason) => cases.Add(b.RefuseMp("json", id, hex, reason, whole));
         ReadMp("whole-2-pow-63-msgpack", "cb43e0000000000000", "range");
         ReadMp("whole-minus-2-pow-63-msgpack", "cbc3e0000000000000", "integral-double");
         ReadMp("whole-below-minus-2-pow-63-msgpack", "cbc3e0000000000001", "range");
@@ -1052,8 +810,7 @@ internal static class ObjectsCases
             )
         );
         var write = R("OT-WIRE-006", "OT-WIRE-542");
-        void Refuse(string id, V value, string reason) =>
-            cases.Add(b.WriteRefuse("json", id, value, reason, write));
+        void Refuse(string id, V value, string reason) => cases.Add(b.WriteRefuse("json", id, value, reason, write));
         Refuse("integral-just-below-2-pow-63", Bits("43dfffffffffffff"), "integral-double");
         Refuse("integral-minus-2-pow-63", Bits("c3e0000000000000"), "integral-double");
         Refuse("integral-2-pow-63", Bits("43e0000000000000"), "range");
@@ -1067,9 +824,7 @@ internal static class ObjectsCases
     private static void Nullables(Builder b, List<Case> cases)
     {
         cases.Add(b.Golden("nullable", "int32-null", N, R("OT-WIRE-550"), slot: "nullable<int32>"));
-        cases.Add(
-            b.Golden("nullable", "int32-present", Int(5), R("OT-WIRE-550"), slot: "nullable<int32>")
-        );
+        cases.Add(b.Golden("nullable", "int32-present", Int(5), R("OT-WIRE-550"), slot: "nullable<int32>"));
         cases.Add(
             b.Golden(
                 "nullable",

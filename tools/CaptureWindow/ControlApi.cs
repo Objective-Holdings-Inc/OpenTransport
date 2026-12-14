@@ -1,16 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Security.Cryptography.X509Certificates;
-using System.Threading;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// The window's control API (see the endpoint list in <c>Program.cs</c>). It listens on the options' address and
@@ -49,16 +39,8 @@ internal static class ControlApi
                     {
                         // A browser page needs a secure context to use WebTransport, so the control API and the page
                         // are served over HTTPS with the same fixed certificate the capture server uses.
-                        using var pem = X509Certificate2.CreateFromPemFile(
-                            options.CertificatePath,
-                            options.KeyPath
-                        );
-                        listen.UseHttps(
-                            X509CertificateLoader.LoadPkcs12(
-                                pem.Export(X509ContentType.Pkcs12),
-                                null
-                            )
-                        );
+                        using var pem = X509Certificate2.CreateFromPemFile(options.CertificatePath, options.KeyPath);
+                        listen.UseHttps(X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null));
                     }
                 }
             );
@@ -107,9 +89,7 @@ internal static class ControlApi
 
                     var ports =
                         current.Ports
-                        ?? throw new InvalidOperationException(
-                            $"Run {current.Label} is ready but has no bound ports."
-                        );
+                        ?? throw new InvalidOperationException($"Run {current.Label} is ready but has no bound ports.");
                     return Results.Json(
                         new
                         {
@@ -137,9 +117,7 @@ internal static class ControlApi
                 // the result is its first 200 characters: no more of the body is read
                 using var reader = new StreamReader(request.Body);
                 var buffer = new char[MAX_RESULT_CHARACTERS];
-                var read = await reader
-                    .ReadBlockAsync(buffer, 0, buffer.Length)
-                    .ConfigureAwait(false);
+                var read = await reader.ReadBlockAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
                 var text = new string(buffer, 0, read);
                 lock (gate)
                 {
@@ -176,10 +154,7 @@ internal static class ControlApi
             (string name) =>
             {
                 // Only a plain file name of a JSON file in the output directory is served.
-                if (
-                    name != Path.GetFileName(name)
-                    || !name.EndsWith(".json", StringComparison.Ordinal)
-                )
+                if (name != Path.GetFileName(name) || !name.EndsWith(".json", StringComparison.Ordinal))
                 {
                     return Results.NotFound();
                 }
@@ -195,9 +170,5 @@ internal static class ControlApi
 
     /// <summary>The URI the started application is listening on, with the port the operating system chose.</summary>
     public static Uri BoundAddress(WebApplication app) =>
-        new(
-            app.Services.GetRequiredService<IServer>()
-                .Features.Get<IServerAddressesFeature>()!
-                .Addresses.Single()
-        );
+        new(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
 }

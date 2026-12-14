@@ -1,14 +1,6 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -87,7 +79,7 @@ internal sealed partial class SecurityVariantTests
             var seed = await File.ReadAllTextAsync(Path.Combine(Root, file)).ConfigureAwait(false);
             var parsed = JsonNode.Parse(seed)!;
             var pointers = ObjectPointers(parsed)
-                .Where(p => file.Contains("rich", StringComparison.Ordinal) ? Interesting(p) : true)
+                .Where(p => !file.Contains("rich", StringComparison.Ordinal) || Interesting(p))
                 .ToList();
             var mutants = (
                 from pointer in pointers
@@ -101,9 +93,7 @@ internal sealed partial class SecurityVariantTests
         }
 
         await Assert.That(documents).IsGreaterThan(1000);
-        await Assert
-            .That(string.Join("\n", problems.Order(StringComparer.Ordinal).Take(10)))
-            .IsEqualTo(string.Empty);
+        await Assert.That(string.Join("\n", problems.Order(StringComparer.Ordinal).Take(10))).IsEqualTo(string.Empty);
     }
 
     /// <summary>Rich has many type objects; the markers go on the root and on every service, hub and operation.</summary>
@@ -157,9 +147,7 @@ internal sealed partial class SecurityVariantTests
                         : CatalogCodes;
                 if (!allowed.Contains(finding.Code))
                 {
-                    problems.Add(
-                        $"{label} {name}: the code '{finding.Code}' is not on a closed list"
-                    );
+                    problems.Add($"{label} {name}: the code '{finding.Code}' is not on a closed list");
                 }
 
                 if (
@@ -203,8 +191,7 @@ internal sealed partial class SecurityVariantTests
     [Test]
     public async Task TheMarkerOnAnOperationOfANoRoleServiceIsAcceptedAndTheSameMarkerOnAHubOrAServiceIsASchemaFault()
     {
-        var seed = await File.ReadAllTextAsync(Path.Combine(Root, CatalogFiles[0]))
-            .ConfigureAwait(false);
+        var seed = await File.ReadAllTextAsync(Path.Combine(Root, CatalogFiles[0])).ConfigureAwait(false);
         var catalogs = new[]
         {
             Mutant(seed, "/services/1/operations/2", Variants[0], bare: false),
@@ -215,9 +202,7 @@ internal sealed partial class SecurityVariantTests
         await Assert.That(Keys(Checker.Check(catalogs[0].Text))).IsEqualTo(string.Empty);
         await Assert
             .That(Keys(Checker.Check(catalogs[1].Text)))
-            .IsEqualTo(
-                "schema@/services/1/hubs/0/security\nschema@/services/1/hubs/0/security/anonymous"
-            );
+            .IsEqualTo("schema@/services/1/hubs/0/security\nschema@/services/1/hubs/0/security/anonymous");
         await Assert
             .That(Keys(Checker.Check(catalogs[2].Text)))
             .IsEqualTo("schema@/services/1/security\nschema@/services/1/security/anonymous");
@@ -233,25 +218,15 @@ internal sealed partial class SecurityVariantTests
         var root = JsonNode.Parse(seed)!;
         var target = pointer.Length == 0 ? root : Resolve(root, pointer);
         var key = bare ? "anonymous" : "security";
-        var value =
-            variant.Json == DUPLICATE_KEY
-                ? JsonValue.Create("@@duplicate@@")
-                : JsonNode.Parse(variant.Json);
+        var value = variant.Json == DUPLICATE_KEY ? JsonValue.Create("@@duplicate@@") : JsonNode.Parse(variant.Json);
         target.AsObject()[key] = bare ? JsonValue.Create(true) : value;
         var text = root.ToJsonString();
         if (variant.Json == DUPLICATE_KEY && !bare)
         {
-            text = text.Replace(
-                DUPLICATE_KEY,
-                """{"anonymous":true,"anonymous":true}""",
-                StringComparison.Ordinal
-            );
+            text = text.Replace(DUPLICATE_KEY, """{"anonymous":true,"anonymous":true}""", StringComparison.Ordinal);
         }
 
-        return (
-            $"{(pointer.Length == 0 ? "/" : pointer)} {(bare ? "bare-anonymous" : variant.Name)}",
-            text
-        );
+        return ($"{(pointer.Length == 0 ? "/" : pointer)} {(bare ? "bare-anonymous" : variant.Name)}", text);
     }
 
     private static JsonNode Resolve(JsonNode root, string pointer)
@@ -296,9 +271,7 @@ internal sealed partial class SecurityVariantTests
                     foreach (
                         var pointer in ObjectPointers(
                             array[i]!,
-                            path
-                                + "/"
-                                + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            path + "/" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         )
                     )
                     {
@@ -318,10 +291,7 @@ internal sealed partial class SecurityVariantTests
         var spec = File.ReadAllText(Path.Combine(Root, "spec", "catalog.md"));
         var start = spec.IndexOf("## 12. Codes", StringComparison.Ordinal);
         var section = spec[start..spec.IndexOf("The codes `", start, StringComparison.Ordinal)];
-        var codes = Backticked()
-            .Matches(section)
-            .Select(m => m.Groups[1].Value)
-            .ToHashSet(StringComparer.Ordinal);
+        var codes = Backticked().Matches(section).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
         return codes;
     }
 
@@ -330,11 +300,7 @@ internal sealed partial class SecurityVariantTests
 
     private static string FindRoot()
     {
-        for (
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            dir is not null;
-            dir = dir.Parent
-        )
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "spec", "catalog.md")))
             {

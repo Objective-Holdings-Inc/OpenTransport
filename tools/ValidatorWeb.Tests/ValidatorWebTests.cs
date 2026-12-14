@@ -1,12 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Threading.Tasks;
 using Microsoft.Playwright;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace ValidatorWeb.Tests;
 
@@ -20,9 +13,7 @@ internal sealed class ValidatorWebTests
         if (!Directory.Exists(Site))
         {
             throw new DirectoryNotFoundException(
-                "ValidatorWeb publish output was not found at "
-                    + Site
-                    + "; the test project publishes it after Build"
+                "ValidatorWeb publish output was not found at " + Site + "; the test project publishes it after Build"
             );
         }
 
@@ -30,9 +21,7 @@ internal sealed class ValidatorWebTests
         await using var siteScope = site.ConfigureAwait(false);
         using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
         var browser = await playwright
-            .Chromium.LaunchAsync(
-                new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }
-            )
+            .Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true })
             .ConfigureAwait(false);
         await using var browserScope = browser.ConfigureAwait(false);
         var page = await browser.NewPageAsync().ConfigureAwait(false);
@@ -40,10 +29,7 @@ internal sealed class ValidatorWebTests
         var console = new List<string>();
         page.Console += (_, msg) => console.Add(msg.Type + ": " + msg.Text);
         page.PageError += (_, err) => console.Add("pageerror: " + err);
-        await page.GotoAsync(
-                site.Origin + "/",
-                new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded }
-            )
+        await page.GotoAsync(site.Origin + "/", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
             .ConfigureAwait(false);
         try
         {
@@ -59,35 +45,21 @@ internal sealed class ValidatorWebTests
             );
         }
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/good.catalog.json")
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
-        var goodKind = await page.Locator("#status")
-            .GetAttributeAsync("data-kind")
-            .ConfigureAwait(false);
+        var goodKind = await page.Locator("#status").GetAttributeAsync("data-kind").ConfigureAwait(false);
         await Assert.That(goodKind).IsEqualTo("Catalog");
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/bad.catalog.json")
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/bad.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
-        var count = await page.Locator("#status")
-            .GetAttributeAsync("data-count")
-            .ConfigureAwait(false);
+        var count = await page.Locator("#status").GetAttributeAsync("data-count").ConfigureAwait(false);
         await Assert.That(int.Parse(count!, CultureInfo.InvariantCulture)).IsGreaterThan(0);
         await Assert
-            .That(
-                await page.Locator(".finding[data-code='negative-order']")
-                    .CountAsync()
-                    .ConfigureAwait(false)
-            )
+            .That(await page.Locator(".finding[data-code='negative-order']").CountAsync().ConfigureAwait(false))
             .IsGreaterThan(0);
-        await Assert
-            .That(await page.Locator("#download").IsVisibleAsync().ConfigureAwait(false))
-            .IsTrue();
+        await Assert.That(await page.Locator("#download").IsVisibleAsync().ConfigureAwait(false)).IsTrue();
     }
 
     [Test]
@@ -102,9 +74,7 @@ internal sealed class ValidatorWebTests
         await using var browserScope = browser.ConfigureAwait(false);
         var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/" + oversize.Name)
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + oversize.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
         await Assert
@@ -120,11 +90,7 @@ internal sealed class ValidatorWebTests
         await page.Locator("#validate").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
         await Assert
-            .That(
-                await page.Locator(".finding[data-code='schema']")
-                    .InnerTextAsync()
-                    .ConfigureAwait(false)
-            )
+            .That(await page.Locator(".finding[data-code='schema']").InnerTextAsync().ConfigureAwait(false))
             .Contains("the limit is " + OversizeSample.CAP.ToString(CultureInfo.InvariantCulture));
     }
 
@@ -142,17 +108,13 @@ internal sealed class ValidatorWebTests
         IResponse? chunked = null;
         page.Response += (_, response) =>
         {
-            if (
-                response.Url.EndsWith("/chunked/samples/" + oversize.Name, StringComparison.Ordinal)
-            )
+            if (response.Url.EndsWith("/chunked/samples/" + oversize.Name, StringComparison.Ordinal))
             {
                 chunked = response;
             }
         };
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/chunked/samples/" + oversize.Name)
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/chunked/samples/" + oversize.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
 
@@ -177,27 +139,17 @@ internal sealed class ValidatorWebTests
         await using var browserScope = browser.ConfigureAwait(false);
         var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/good.catalog.json")
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/" + oversize.Name)
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + oversize.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
-        await Assert
-            .That(await page.Locator("#status").CountAsync().ConfigureAwait(false))
-            .IsEqualTo(0);
-        await Assert
-            .That(await page.Locator("#download").CountAsync().ConfigureAwait(false))
-            .IsEqualTo(0);
+        await Assert.That(await page.Locator("#status").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
+        await Assert.That(await page.Locator("#download").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/good.catalog.json")
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
@@ -212,12 +164,8 @@ internal sealed class ValidatorWebTests
             )
             .ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
-        await Assert
-            .That(await page.Locator("#status").CountAsync().ConfigureAwait(false))
-            .IsEqualTo(0);
-        await Assert
-            .That(await page.Locator("#download").CountAsync().ConfigureAwait(false))
-            .IsEqualTo(0);
+        await Assert.That(await page.Locator("#status").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
+        await Assert.That(await page.Locator("#download").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
     }
 
     [Test]
@@ -230,9 +178,7 @@ internal sealed class ValidatorWebTests
         await using var browserScope = browser.ConfigureAwait(false);
         var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/good.catalog.json")
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
@@ -240,15 +186,9 @@ internal sealed class ValidatorWebTests
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
 
-        await Assert
-            .That(await page.Locator("#error").InnerTextAsync().ConfigureAwait(false))
-            .IsEqualTo("enter a URL");
-        await Assert
-            .That(await page.Locator("#status").CountAsync().ConfigureAwait(false))
-            .IsEqualTo(0);
-        await Assert
-            .That(await page.Locator("#download").CountAsync().ConfigureAwait(false))
-            .IsEqualTo(0);
+        await Assert.That(await page.Locator("#error").InnerTextAsync().ConfigureAwait(false)).IsEqualTo("enter a URL");
+        await Assert.That(await page.Locator("#status").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
+        await Assert.That(await page.Locator("#download").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
     }
 
     [Test]
@@ -260,9 +200,7 @@ internal sealed class ValidatorWebTests
         var browser = await LaunchAsync(playwright).ConfigureAwait(false);
         await using var browserScope = browser.ConfigureAwait(false);
         var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/good.catalog.json")
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
@@ -281,11 +219,7 @@ internal sealed class ValidatorWebTests
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
 
         await Assert
-            .That(
-                await page.Locator(".finding[data-code='schema']")
-                    .InnerTextAsync()
-                    .ConfigureAwait(false)
-            )
+            .That(await page.Locator(".finding[data-code='schema']").InnerTextAsync().ConfigureAwait(false))
             .Contains("unpaired surrogate");
     }
 
@@ -303,29 +237,19 @@ internal sealed class ValidatorWebTests
         await using var browserScope = browser.ConfigureAwait(false);
         var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
 
-        await page.Locator("#url")
-            .FillAsync(site.Origin + "/samples/" + bad.Name)
-            .ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + bad.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
 
         await Assert
-            .That(
-                await page.Locator(".finding[data-code='schema']")
-                    .CountAsync()
-                    .ConfigureAwait(false)
-            )
+            .That(await page.Locator(".finding[data-code='schema']").CountAsync().ConfigureAwait(false))
             .IsEqualTo(1);
 
         // the box now holds a decoded copy (the bad bytes shown as U+FFFD); Validate must still judge the bytes
         await page.Locator("#validate").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
         await Assert
-            .That(
-                await page.Locator(".finding[data-code='schema']")
-                    .CountAsync()
-                    .ConfigureAwait(false)
-            )
+            .That(await page.Locator(".finding[data-code='schema']").CountAsync().ConfigureAwait(false))
             .IsEqualTo(1);
     }
 
@@ -357,33 +281,22 @@ internal sealed class ValidatorWebTests
 
         // the finding is the one the content deserves (the unknown key), not a refusal of the depth
         await Assert
-            .That(
-                await page.Locator(".finding[data-path='/extra']")
-                    .InnerTextAsync()
-                    .ConfigureAwait(false)
-            )
+            .That(await page.Locator(".finding[data-path='/extra']").InnerTextAsync().ConfigureAwait(false))
             .Contains("OT-CAT-001");
         await Assert
             .That(await page.Locator(".finding").AllInnerTextsAsync().ConfigureAwait(false))
-            .DoesNotContain(text =>
-                text.Contains("maximum configured depth", StringComparison.Ordinal)
-            );
+            .DoesNotContain(text => text.Contains("maximum configured depth", StringComparison.Ordinal));
         await Assert.That(string.Join(" | ", faults)).IsEqualTo(string.Empty);
     }
 
     private static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
-        playwright.Chromium.LaunchAsync(
-            new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true }
-        );
+        playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true });
 
     private static async Task<IPage> OpenValidatorAsync(IBrowser browser, StaticSite site)
     {
         var page = await browser.NewPageAsync().ConfigureAwait(false);
         page.SetDefaultTimeout(120_000);
-        await page.GotoAsync(
-                site.Origin + "/",
-                new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded }
-            )
+        await page.GotoAsync(site.Origin + "/", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
             .ConfigureAwait(false);
         await page.WaitForSelectorAsync("#validate").ConfigureAwait(false);
         return page;
@@ -417,8 +330,7 @@ internal sealed class ValidatorWebTests
         {
             var name = "oversize-" + Guid.NewGuid().ToString("N") + ".json";
             var path = Path.Combine(site, "samples", name);
-            await File.WriteAllTextAsync(path, "{\"pad\":\"" + new string('a', CAP) + "\"}")
-                .ConfigureAwait(false);
+            await File.WriteAllTextAsync(path, "{\"pad\":\"" + new string('a', CAP) + "\"}").ConfigureAwait(false);
             return new OversizeSample(name, path);
         }
 

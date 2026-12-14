@@ -1,10 +1,4 @@
-using System.Collections.Generic;
-using System.IO;
-using System.Threading.Tasks;
 using DraftCapture;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace CaptureWindow.Tests;
 
@@ -83,7 +77,7 @@ internal sealed class ReadyPortsTests
             var read = RunPorts.TryRead(readyFile, out var ports, out var fault);
 
             await Assert.That(read).IsFalse();
-            await Assert.That(ports).IsEqualTo(default(RunPorts));
+            await Assert.That(ports).IsEqualTo(default);
             await Assert.That(fault).IsNotEmpty();
         }
         finally

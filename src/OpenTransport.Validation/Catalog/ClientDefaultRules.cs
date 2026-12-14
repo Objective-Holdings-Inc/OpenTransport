@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -14,8 +11,9 @@ namespace OpenTransport.Validation;
 /// </summary>
 internal static class ClientDefaultRules
 {
-    private static readonly HashSet<string> IntegerKinds = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> IntegerKinds =
+    [
+        with(StringComparer.Ordinal),
         "int8",
         "int16",
         "int32",
@@ -26,11 +24,9 @@ internal static class ClientDefaultRules
         "uint32",
         "uint64",
         "uint128",
-    };
+    ];
 
-    private static readonly Dictionary<string, (BigInteger Min, BigInteger Max)> Ranges = new(
-        StringComparer.Ordinal
-    )
+    private static readonly Dictionary<string, (BigInteger Min, BigInteger Max)> Ranges = new(StringComparer.Ordinal)
     {
         ["int8"] = (sbyte.MinValue, sbyte.MaxValue),
         ["int16"] = (short.MinValue, short.MaxValue),
@@ -238,12 +234,7 @@ internal static class ClientDefaultRules
         }
     }
 
-    private static void CheckInteger(
-        Marked marked,
-        string kind,
-        JsonNode node,
-        List<Finding> findings
-    )
+    private static void CheckInteger(Marked marked, string kind, JsonNode node, List<Finding> findings)
     {
         if (!IsNumber(node))
         {
@@ -265,12 +256,7 @@ internal static class ClientDefaultRules
         }
     }
 
-    private static void CheckEnum(
-        Marked marked,
-        EnumDecl decl,
-        JsonNode node,
-        List<Finding> findings
-    )
+    private static void CheckEnum(Marked marked, EnumDecl decl, JsonNode node, List<Finding> findings)
     {
         if (!IsNumber(node))
         {
@@ -337,11 +323,7 @@ internal static class ClientDefaultRules
         );
     }
 
-    private static Slot Classify(
-        string typeText,
-        IReadOnlyList<string> parameters,
-        Dictionary<string, EnumDecl> enums
-    )
+    private static Slot Classify(string typeText, IReadOnlyList<string> parameters, Dictionary<string, EnumDecl> enums)
     {
         var expression = TypeExpressions.TryParse(typeText, out _);
         if (expression is null)
@@ -376,8 +358,7 @@ internal static class ClientDefaultRules
                 return StringSlot.Instance;
             case NamedExpr named when named.Args.Count == 0 && Contains(parameters, named.Name):
                 return IneligibleSlot.Instance;
-            case NamedExpr named
-                when named.Args.Count == 0 && enums.TryGetValue(named.Name, out var decl):
+            case NamedExpr named when named.Args.Count == 0 && enums.TryGetValue(named.Name, out var decl):
                 return decl.Flags ? IneligibleSlot.Instance : new EnumSlot(decl);
             default:
                 return IneligibleSlot.Instance;
@@ -397,12 +378,7 @@ internal static class ClientDefaultRules
         return false;
     }
 
-    private static void Kind(
-        Marked marked,
-        JsonNode node,
-        string expected,
-        List<Finding> findings
-    ) =>
+    private static void Kind(Marked marked, JsonNode node, string expected, List<Finding> findings) =>
         findings.Add(
             new Finding(
                 "client-default-kind",
@@ -414,16 +390,14 @@ internal static class ClientDefaultRules
     private static string Shape(JsonNode node) =>
         node switch
         {
-            JsonValue value
-                when value.GetValueKind() is JsonValueKind.True or JsonValueKind.False => "boolean",
+            JsonValue value when value.GetValueKind() is JsonValueKind.True or JsonValueKind.False => "boolean",
             JsonValue value when value.GetValueKind() == JsonValueKind.Number => "number",
             JsonValue value when value.GetValueKind() == JsonValueKind.String => "string",
             _ => "value",
         };
 
     private static bool IsBoolean(JsonNode node) =>
-        node is JsonValue value
-        && value.GetValueKind() is JsonValueKind.True or JsonValueKind.False;
+        node is JsonValue value && value.GetValueKind() is JsonValueKind.True or JsonValueKind.False;
 
     private static bool IsNumber(JsonNode node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.Number;
@@ -484,7 +458,7 @@ internal static class ClientDefaultRules
         private readonly Dictionary<string, ObjectDecl> _objects;
         private readonly Dictionary<string, EnumDecl> _enums;
         private readonly Dictionary<string, UnionDecl> _unions;
-        private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _expanded = [with(StringComparer.Ordinal)];
         private readonly TypeRules _types;
 
         public Walker(
@@ -500,9 +474,9 @@ internal static class ClientDefaultRules
             _types = types;
         }
 
-        public HashSet<string> RequestNames { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> RequestNames { get; } = [with(StringComparer.Ordinal)];
 
-        public HashSet<string> ReadNames { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> ReadNames { get; } = [with(StringComparer.Ordinal)];
 
         public bool Limited { get; private set; }
 
@@ -568,7 +542,7 @@ internal static class ClientDefaultRules
         }
 
         private readonly Stack<(TypeExpr Expression, bool AsValue, bool Request)> _work = new();
-        private readonly Dictionary<string, TypeExpr?> _parsed = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, TypeExpr?> _parsed = [with(StringComparer.Ordinal)];
 
         private TypeExpr? Parse(string text)
         {
@@ -653,13 +627,7 @@ internal static class ClientDefaultRules
                 return;
             }
 
-            if (
-                !_expanded.Add(
-                    Side(request)
-                        + "obj:"
-                        + _types.IdOf(named).ToString(CultureInfo.InvariantCulture)
-                )
-            )
+            if (!_expanded.Add(Side(request) + "obj:" + _types.IdOf(named).ToString(CultureInfo.InvariantCulture)))
             {
                 return;
             }

@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-using System.Linq;
 using VectorGen;
 
 // vectorgen generate [<repo root>]   build every vector file, run the cross-checks, write the files

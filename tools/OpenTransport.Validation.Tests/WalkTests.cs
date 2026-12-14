@@ -1,12 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace OpenTransport.Validation.Tests;
 
 /// <summary>
@@ -43,28 +34,19 @@ internal sealed class WalkTests
         );
         thread.Start();
         thread.Join();
-        return error is null
-            ? result!
-            : throw new InvalidOperationException("the check threw", error);
+        return error is null ? result! : throw new InvalidOperationException("the check threw", error);
     }
 
     [Test]
     public async Task ACatalogAsDeepAsTheLimitAllowsIsCheckedOnASmallStack()
     {
         // 1,020 arrays hold one number with a fraction: the root, the member and the arrays make 1,022 levels
-        var text =
-            "{\"format\":\"1.0\",\"x\":"
-            + new string('[', 1020)
-            + "1.5"
-            + new string(']', 1020)
-            + "}";
+        var text = "{\"format\":\"1.0\",\"x\":" + new string('[', 1020) + "1.5" + new string(']', 1020) + "}";
         var checker = new CatalogChecker(Deepest);
 
         var findings = OnSmallStack(() => checker.Check(text));
 
-        await Assert
-            .That(findings.Any(f => f.Message.Contains("'1.5'", StringComparison.Ordinal)))
-            .IsTrue();
+        await Assert.That(findings.Any(f => f.Message.Contains("'1.5'", StringComparison.Ordinal))).IsTrue();
         await Assert
             .That(findings.First(f => f.Message.Contains("'1.5'", StringComparison.Ordinal)).Path)
             .IsEqualTo("/x" + string.Concat(Enumerable.Repeat("/0", 1020)));
@@ -80,18 +62,14 @@ internal sealed class WalkTests
             + "{\"content\":{\"not a media type\":{}}}"
             + new string('}', 1020)
             + "}";
-        var validator = new SpecValidator(
-            new ValidationOptions { MaxJsonDepth = DEEPEST, IncludeLineColumn = false }
-        );
+        var validator = new SpecValidator(new ValidationOptions { MaxJsonDepth = DEEPEST, IncludeLineColumn = false });
 
         var result = OnSmallStack(() => validator.Validate(text));
 
         var finding = result.Findings.Single(f => f.Code == "invalid-media-type");
         await Assert
             .That(finding.Path)
-            .IsEqualTo(
-                "/x" + string.Concat(Enumerable.Repeat("/a", 1020)) + "/content/not a media type"
-            );
+            .IsEqualTo("/x" + string.Concat(Enumerable.Repeat("/a", 1020)) + "/content/not a media type");
     }
 
     // The same 40,000 numbers that are fine, `depth` arrays down.
@@ -127,18 +105,13 @@ internal sealed class WalkTests
         "{\"format\":\"1.0\",\"x\":[" + string.Join(',', Enumerable.Repeat("1.5", count)) + "]}";
 
     private static int NumberFindings(IReadOnlyList<Finding> findings) =>
-        findings.Count(f =>
-            f.Message.Contains("is not an integer in canonical text", StringComparison.Ordinal)
-        );
+        findings.Count(f => f.Message.Contains("is not an integer in canonical text", StringComparison.Ordinal));
 
     private static bool IsSummary(Finding finding) =>
-        finding.Path.Length == 0
-        && finding.Message.Contains("the rest are not listed", StringComparison.Ordinal);
+        finding.Path.Length == 0 && finding.Message.Contains("the rest are not listed", StringComparison.Ordinal);
 
     // the findings of a catalog whose only fault is the key x, which no number or text finding is among
-    private static readonly int Baseline = new CatalogChecker(
-        new ValidationOptions { MaxFindings = 0 }
-    )
+    private static readonly int Baseline = new CatalogChecker(new ValidationOptions { MaxFindings = 0 })
         .Check(Fractions(0))
         .Count;
 
@@ -214,10 +187,7 @@ internal sealed class WalkTests
     [Test]
     public async Task ExactlyMaxFindingsTextsAreAllListedAndTheSchemaIsRead()
     {
-        var items = string.Join(
-            ',',
-            Enumerable.Repeat("{\"description\":\"\\u0001\"}", 10 - Baseline)
-        );
+        var items = string.Join(',', Enumerable.Repeat("{\"description\":\"\\u0001\"}", 10 - Baseline));
         var checker = new CatalogChecker(new ValidationOptions { MaxFindings = 10 });
 
         var findings = checker.Check("{\"format\":\"1.0\",\"x\":[" + items + "]}");
@@ -244,9 +214,7 @@ internal sealed class WalkTests
 
         var findings = new CatalogChecker().Check(text);
 
-        await Assert
-            .That(findings.Sum(f => (long)f.Path.Length))
-            .IsLessThan(2L * text.Length + 65_536L);
+        await Assert.That(findings.Sum(f => (long)f.Path.Length)).IsLessThan((2L * text.Length) + 65_536L);
         await Assert.That(IsSummary(findings[^1])).IsTrue();
     }
 
@@ -267,9 +235,7 @@ internal sealed class WalkTests
 
         var findings = new CatalogChecker().Check(text);
 
-        await Assert
-            .That(findings.Any(f => f.Code == "invalid-text" && f.Path == path))
-            .IsEqualTo(refused);
+        await Assert.That(findings.Any(f => f.Code == "invalid-text" && f.Path == path)).IsEqualTo(refused);
     }
 
     private static string DeepReference(int levels) =>
@@ -284,9 +250,7 @@ internal sealed class WalkTests
     {
         // 1,018 levels: the document is 1,021 deep, and the reference walk once stopped at 256
         var text = DeepReference(1018);
-        var validator = new SpecValidator(
-            new ValidationOptions { MaxJsonDepth = DEEPEST, IncludeLineColumn = false }
-        );
+        var validator = new SpecValidator(new ValidationOptions { MaxJsonDepth = DEEPEST, IncludeLineColumn = false });
 
         var result = OnSmallStack(() => validator.Validate(text));
 
@@ -336,20 +300,9 @@ internal sealed class WalkTests
     [Test]
     public async Task AMergedDocumentSharesOneBudgetBetweenItsChecks()
     {
-        var references = string.Join(
-            ',',
-            Enumerable.Range(0, 600).Select(i => $"{{\"$ref\":\"#/nope/{i}\"}}")
-        );
-        var types = string.Join(
-            ',',
-            Enumerable.Range(0, 600).Select(i => $"\"not a media type {i}\":{{}}")
-        );
-        var text =
-            "{\"openapi\":\"3.2.0\",\"x-refs\":["
-            + references
-            + "],\"x-media\":{\"content\":{"
-            + types
-            + "}}}";
+        var references = string.Join(',', Enumerable.Range(0, 600).Select(i => $"{{\"$ref\":\"#/nope/{i}\"}}"));
+        var types = string.Join(',', Enumerable.Range(0, 600).Select(i => $"\"not a media type {i}\":{{}}"));
+        var text = "{\"openapi\":\"3.2.0\",\"x-refs\":[" + references + "],\"x-media\":{\"content\":{" + types + "}}}";
         var validator = new SpecValidator(
             new ValidationOptions { Kind = DocumentKind.Merged, IncludeLineColumn = false }
         );
@@ -365,15 +318,10 @@ internal sealed class WalkTests
     [Test]
     public async Task AnOpenApiResultListsAtMostMaxFindingsFindings()
     {
-        var types = string.Join(
-            ',',
-            Enumerable.Range(0, 3000).Select(i => $"\"not a media type {i}\":{{}}")
-        );
+        var types = string.Join(',', Enumerable.Range(0, 3000).Select(i => $"\"not a media type {i}\":{{}}"));
         var text = "{\"openapi\":\"3.2.0\",\"x\":{\"content\":{" + types + "}}}";
 
-        var findings = new SpecValidator(new ValidationOptions { IncludeLineColumn = false })
-            .Validate(text)
-            .Findings;
+        var findings = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(text).Findings;
 
         await Assert.That(findings.Count).IsEqualTo(1001);
         await Assert.That(IsSummary(findings[^1])).IsTrue();
@@ -412,11 +360,7 @@ internal sealed class WalkTests
         var findings = new CatalogChecker().Check(text);
 
         await Assert
-            .That(
-                findings.Any(f =>
-                    f.Path.Length > 200_000 && f.Message.Contains("1.5", StringComparison.Ordinal)
-                )
-            )
+            .That(findings.Any(f => f.Path.Length > 200_000 && f.Message.Contains("1.5", StringComparison.Ordinal)))
             .IsTrue();
     }
 
@@ -443,9 +387,7 @@ internal sealed class WalkTests
             + string.Concat(
                 Enumerable
                     .Range(0, 600)
-                    .Select(i =>
-                        "{p" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}"
-                    )
+                    .Select(i => "{p" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}")
             );
         var methods = string.Join(',', PathMethods.Select(m => "\"" + m + "\":{}"));
         var text =
@@ -455,13 +397,9 @@ internal sealed class WalkTests
             + methods
             + "}}}";
 
-        var findings = new SpecValidator(new ValidationOptions { IncludeLineColumn = false })
-            .Validate(text)
-            .Findings;
+        var findings = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(text).Findings;
 
-        await Assert
-            .That(findings.Sum(f => (long)f.Path.Length))
-            .IsLessThan(2L * text.Length + 65_536L);
+        await Assert.That(findings.Sum(f => (long)f.Path.Length)).IsLessThan((2L * text.Length) + 65_536L);
         await Assert.That(IsSummary(findings[^1])).IsTrue();
     }
 
@@ -493,11 +431,7 @@ internal sealed class WalkTests
         await Assert.That(findings.Count).IsGreaterThan(0);
         await Assert.That(findings.All(f => f.Message.Length < 400)).IsTrue();
         await Assert
-            .That(
-                findings.Any(f =>
-                    f.Message.Contains("... (5001 UTF-16 code units)", StringComparison.Ordinal)
-                )
-            )
+            .That(findings.Any(f => f.Message.Contains("... (5001 UTF-16 code units)", StringComparison.Ordinal)))
             .IsTrue();
     }
 

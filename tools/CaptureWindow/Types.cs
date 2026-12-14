@@ -1,15 +1,10 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 
 internal enum RunStateKind
 {
@@ -36,10 +31,7 @@ internal readonly record struct RunPorts(int Quic, int Page)
         {
             using var document = JsonDocument.Parse(File.ReadAllText(readyFile));
             var root = document.RootElement;
-            ports = new RunPorts(
-                root.GetProperty("quicPort").GetInt32(),
-                root.GetProperty("httpPort").GetInt32()
-            );
+            ports = new RunPorts(root.GetProperty("quicPort").GetInt32(), root.GetProperty("httpPort").GetInt32());
             fault = string.Empty;
             return true;
         }
@@ -70,8 +62,7 @@ internal sealed class RunState(string label, string client, ProfileSpec profile)
     /// <summary>The ports the run's server bound; null until the run is ready.</summary>
     public RunPorts? Ports { get; set; }
     public string? ClientResult { get; set; }
-    public TaskCompletionSource Done { get; } =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
 
 internal readonly record struct CertificateHash(string Hex, string Base64);
@@ -113,12 +104,7 @@ internal sealed class WindowOptions
     private static List<ProfileSpec> ParseProfiles(string text)
     {
         var list = new List<ProfileSpec>();
-        foreach (
-            var entry in text.Split(
-                ';',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-            )
-        )
+        foreach (var entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var split = entry.IndexOf('=', StringComparison.Ordinal);
             list.Add(new ProfileSpec(entry[..split], "--settings", entry[(split + 1)..]));
@@ -141,13 +127,9 @@ internal sealed class WindowOptions
         }
 
         string Required(string name) =>
-            values.TryGetValue(name, out var value)
-                ? value
-                : throw new ArgumentException($"{name} is required.");
+            values.TryGetValue(name, out var value) ? value : throw new ArgumentException($"{name} is required.");
         int Int(string name, int fallback) =>
-            values.TryGetValue(name, out var value)
-                ? int.Parse(value, CultureInfo.InvariantCulture)
-                : fallback;
+            values.TryGetValue(name, out var value) ? int.Parse(value, CultureInfo.InvariantCulture) : fallback;
 
         // The checks read the address without its scope id (`::%1` is a wildcard) and an IPv4 address written as an IPv6 one
         // (`::ffff:0.0.0.0`) as the IPv4 one: a socket bound to either wildcard listens on every interface. The window binds the
@@ -188,14 +170,9 @@ internal sealed class WindowOptions
             ControlPort = Int("--control-port", 0),
             ControlHttps = values.GetValueOrDefault("--control-https", "false") == "true",
             LabelPrefix = values.GetValueOrDefault("--label-prefix", "mac"),
-            Profiles = values.TryGetValue("--profiles-only", out var only)
-                ? ParseProfiles(only)
-                : DefaultProfiles,
+            Profiles = values.TryGetValue("--profiles-only", out var only) ? ParseProfiles(only) : DefaultProfiles,
             Clients = values.TryGetValue("--clients", out var clients)
-                ? clients.Split(
-                    ',',
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                )
+                ? clients.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 : ["rust", "dart"],
             RunTimeout = TimeSpan.FromSeconds(Int("--run-timeout-seconds", 120)),
             WindowTimeout = TimeSpan.FromMinutes(Int("--window-timeout-minutes", 60)),
@@ -227,11 +204,7 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
     {
         var readyFile = Path.Combine(options.OutDirectory, $"{run.Label}-ready.json");
         File.Delete(readyFile);
-        var info = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var info = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
         List<string> arguments =
         [
             options.CaptureDll,
@@ -273,9 +246,7 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
         }
 
         SetState(gate, RunStateKind.Starting);
-        using var child =
-            Process.Start(info)
-            ?? throw new InvalidOperationException("DraftCapture did not start.");
+        using var child = Process.Start(info) ?? throw new InvalidOperationException("DraftCapture did not start.");
         var drained = Task.WhenAll(
             child.StandardOutput.ReadToEndAsync(CancellationToken.None),
             child.StandardError.ReadToEndAsync(CancellationToken.None)
@@ -327,10 +298,7 @@ internal sealed class DraftCaptureRun(WindowOptions options, RunState run)
                 // The server ends itself after one connection; give it time to write the capture, then stop it.
                 await Task.WhenAny(
                         exited,
-                        Task.Delay(
-                            TimeSpan.FromSeconds(run.Client == "safari" ? 28 : 10),
-                            runLimit.Token
-                        )
+                        Task.Delay(TimeSpan.FromSeconds(run.Client == "safari" ? 28 : 10), runLimit.Token)
                     )
                     .ConfigureAwait(false);
             }

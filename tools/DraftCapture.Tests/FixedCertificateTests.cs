@@ -1,10 +1,3 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace DraftCapture.Tests;
 
 internal sealed class FixedCertificateTests
@@ -45,9 +38,7 @@ internal sealed class FixedCertificateTests
             using var created = TestCertificate.Create(TimeProvider.System, []);
             var (_, keyPath) = created.WritePemFiles(directory.FullName);
 
-            await Assert
-                .That(File.GetUnixFileMode(keyPath))
-                .IsEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            await Assert.That(File.GetUnixFileMode(keyPath)).IsEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
         finally
         {
@@ -68,12 +59,8 @@ internal sealed class FixedCertificateTests
             var (secondPath, _) = two.WritePemFiles(second.FullName);
 
             await Assert.That(firstPath).IsNotEqualTo(secondPath);
-            await Assert
-                .That(await File.ReadAllTextAsync(firstPath).ConfigureAwait(false))
-                .IsEqualTo(one.ExportPem());
-            await Assert
-                .That(await File.ReadAllTextAsync(secondPath).ConfigureAwait(false))
-                .IsEqualTo(two.ExportPem());
+            await Assert.That(await File.ReadAllTextAsync(firstPath).ConfigureAwait(false)).IsEqualTo(one.ExportPem());
+            await Assert.That(await File.ReadAllTextAsync(secondPath).ConfigureAwait(false)).IsEqualTo(two.ExportPem());
         }
         finally
         {

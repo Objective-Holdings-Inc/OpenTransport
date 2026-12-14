@@ -1,5 +1,3 @@
-using System;
-using System.Linq;
 using System.Text;
 
 namespace VectorGen;
@@ -51,11 +49,7 @@ internal static class UriText
         }
 
         var colon = text.IndexOf(':', StringComparison.Ordinal);
-        if (
-            colon <= 0
-            || !IsScheme(text[..colon])
-            || !text.AsSpan(colon).StartsWith("://", StringComparison.Ordinal)
-        )
+        if (colon <= 0 || !IsScheme(text[..colon]) || !text.AsSpan(colon).StartsWith("://", StringComparison.Ordinal))
         {
             return false;
         }
@@ -168,8 +162,7 @@ internal static class UriText
         }
 
         var significant = port.TrimStart('0');
-        return significant.Length < 5
-            || (significant.Length == 5 && string.CompareOrdinal(significant, "65535") <= 0);
+        return significant.Length < 5 || (significant.Length == 5 && string.CompareOrdinal(significant, "65535") <= 0);
     }
 
     /// <summary>hostname = label *( "." label ), at most 253 bytes; label = 1 to 63 of alnum and "-", not starting or ending with "-".</summary>
@@ -233,11 +226,7 @@ internal static class UriText
         var count = 0;
         for (var i = 0; i < parts.Length; i++)
         {
-            if (
-                allowIpv4
-                && i == parts.Length - 1
-                && parts[i].Contains('.', StringComparison.Ordinal)
-            )
+            if (allowIpv4 && i == parts.Length - 1 && parts[i].Contains('.', StringComparison.Ordinal))
             {
                 if (!IsIpv4(parts[i]))
                 {
@@ -300,7 +289,7 @@ internal static class UriText
                     return false;
                 }
 
-                value = value * 10 + (c - '0');
+                value = (value * 10) + (c - '0');
             }
 
             if (value > 255)
@@ -341,15 +330,14 @@ internal static class UriText
         return true;
     }
 
-    private static bool IsUnreserved(char c) =>
-        IsAlpha(c) || IsDigit(c) || c is '-' or '.' or '_' or '~';
+    private static bool IsUnreserved(char c) => IsAlpha(c) || IsDigit(c) || c is '-' or '.' or '_' or '~';
 
     private static bool IsSubDelim(char c) =>
         c is '!' or '$' or '&' or '\'' or '(' or ')' or '*' or '+' or ',' or ';' or '=';
 
-    private static bool IsAlpha(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+    private static bool IsAlpha(char c) => c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
 
-    private static bool IsHex(char c) => IsDigit(c) || c is >= 'A' and <= 'F' or >= 'a' and <= 'f';
+    private static bool IsHex(char c) => IsDigit(c) || c is (>= 'A' and <= 'F') or (>= 'a' and <= 'f');
 }

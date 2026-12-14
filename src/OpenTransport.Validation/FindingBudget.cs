@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Globalization;
 
 namespace OpenTransport.Validation;
@@ -37,7 +36,7 @@ internal sealed class FindingBudget
     /// <summary>The budget of one validation of a document of <paramref name="documentLength"/> characters.</summary>
     public static FindingBudget For(ValidationOptions options, int documentLength) =>
         options.MaxFindings > 0
-            ? new FindingBudget(options.MaxFindings, 2L * documentLength + EXTRA_CHARACTERS)
+            ? new FindingBudget(options.MaxFindings, (2L * documentLength) + EXTRA_CHARACTERS)
             : new FindingBudget(0, 0);
 
     /// <summary>Takes room for one finding whose pointer is <paramref name="pathLength"/> characters; false when there is none.</summary>
@@ -50,10 +49,7 @@ internal sealed class FindingBudget
             return false;
         }
 
-        if (
-            _maxFindings > 0
-            && (Exhausted || _count >= _maxFindings || _characters + pathLength > _maxCharacters)
-        )
+        if (_maxFindings > 0 && (Exhausted || _count >= _maxFindings || _characters + pathLength > _maxCharacters))
         {
             Exhausted = true;
             return false;

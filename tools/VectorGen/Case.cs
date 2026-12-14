@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace VectorGen;
 
 /// <summary>One vector case, in the order its fields are written.</summary>

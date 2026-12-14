@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 
 namespace VectorGen;
@@ -68,24 +67,18 @@ internal static class Arith
     public static VDec Add(VDec a, VDec b)
     {
         var q = Math.Min(a.Exponent, b.Exponent);
-        return Exact(
-            Signed(a) * Big.Pow10(a.Exponent - q) + Signed(b) * Big.Pow10(b.Exponent - q),
-            q
-        );
+        return Exact((Signed(a) * Big.Pow10(a.Exponent - q)) + (Signed(b) * Big.Pow10(b.Exponent - q)), q);
     }
 
     public static VDec Subtract(VDec a, VDec b) => Add(a, b with { Sign = 1 - b.Sign });
 
-    public static VDec Multiply(VDec a, VDec b) =>
-        Exact(Signed(a) * Signed(b), a.Exponent + b.Exponent);
+    public static VDec Multiply(VDec a, VDec b) => Exact(Signed(a) * Signed(b), a.Exponent + b.Exponent);
 
     /// <summary>The sign of a - b by value.</summary>
     public static int Compare(VDec a, VDec b)
     {
         var q = Math.Min(a.Exponent, b.Exponent);
-        return (Signed(a) * Big.Pow10(a.Exponent - q)).CompareTo(
-            Signed(b) * Big.Pow10(b.Exponent - q)
-        );
+        return (Signed(a) * Big.Pow10(a.Exponent - q)).CompareTo(Signed(b) * Big.Pow10(b.Exponent - q));
     }
 
     /// <summary>a / b rounded once, directly, to the exponent of the quantum.</summary>
@@ -108,14 +101,12 @@ internal static class Arith
     {
         var shift = x.Exponent - quantumExponent;
         var value = Signed(x);
-        var rounded =
-            shift >= 0 ? value * Big.Pow10(shift) : RoundQuotient(value, Big.Pow10(-shift), mode);
+        var rounded = shift >= 0 ? value * Big.Pow10(shift) : RoundQuotient(value, Big.Pow10(-shift), mode);
         return Finish(rounded, quantumExponent);
     }
 
     /// <summary>Keeps at most the given number of fraction digits and never extends (a value with fewer is returned as it is).</summary>
-    public static VDec Round(VDec x, int digits, string mode) =>
-        x.Exponent >= -digits ? x : Quantize(x, -digits, mode);
+    public static VDec Round(VDec x, int digits, string mode) => x.Exponent >= -digits ? x : Quantize(x, -digits, mode);
 
     private static VDec Finish(BigInteger signed, int q)
     {

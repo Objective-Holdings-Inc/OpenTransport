@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using static VectorGen.Builder;
 
 namespace VectorGen;
@@ -28,10 +27,8 @@ internal static class UriCases
         var header = bytes.Length switch
         {
             <= 31 => Hex.Encode([(byte)(0xa0 | bytes.Length)]),
-            <= 255 => "d9"
-                + bytes.Length.ToString("x2", System.Globalization.CultureInfo.InvariantCulture),
-            _ => "da"
-                + bytes.Length.ToString("x4", System.Globalization.CultureInfo.InvariantCulture),
+            <= 255 => "d9" + bytes.Length.ToString("x2", System.Globalization.CultureInfo.InvariantCulture),
+            _ => "da" + bytes.Length.ToString("x4", System.Globalization.CultureInfo.InvariantCulture),
         };
         return header + Hex.Encode(bytes);
     }
@@ -41,14 +38,7 @@ internal static class UriCases
     private static void Goldens(Builder b, List<Case> cases)
     {
         var rules = R("OT-WIRE-420");
-        cases.Add(
-            b.Golden(
-                "uri",
-                "scheme-and-path",
-                T("https://example.com/a/b"),
-                R("OT-WIRE-001", "OT-WIRE-420")
-            )
-        );
+        cases.Add(b.Golden("uri", "scheme-and-path", T("https://example.com/a/b"), R("OT-WIRE-001", "OT-WIRE-420")));
         (string Name, string Text)[] golden =
         [
             ("query-and-fragment", "https://example.com/search?q=a%20b&lang=en#results"),
@@ -79,10 +69,7 @@ internal static class UriCases
             ("percent-encoded-unreserved-kept", "https://example.com/%41"),
             ("percent-encoded-non-ascii", "https://example.com/%C3%A9"),
             ("empty-path-fragment-only", "https://example.com#top"),
-            (
-                "query-and-fragment-characters",
-                "https://example.com/?!$&'()*+,;=:@/?#!$&'()*+,;=:@/?"
-            ),
+            ("query-and-fragment-characters", "https://example.com/?!$&'()*+,;=:@/?#!$&'()*+,;=:@/?"),
             ("hostname-with-hyphens-and-digits", "https://a-b.c-1.example/"),
             ("hostname-single-label", "http://localhost/"),
             ("punycode-hostname", "https://xn--bcher-kva.example/"),
@@ -95,10 +82,7 @@ internal static class UriCases
             ("scheme-starts-with-data", "database://example.com/"),
             ("scheme-ends-with-data", "metadata://example.com/"),
             ("scheme-starts-with-net-pipe", "net.pipes://example.com:80/"),
-            (
-                "port-of-thousands-of-leading-zeros",
-                "http://example.com:" + new string('0', 3000) + "80/"
-            ),
+            ("port-of-thousands-of-leading-zeros", "http://example.com:" + new string('0', 3000) + "80/"),
             ("hostname-label-of-63-bytes", "https://" + new string('a', 63) + ".example/"),
             // accepted by design: the check is of syntax only (OT-WIRE-420), and a runner must not start refusing these
             ("encoded-nul-and-line-break", "http://a/%00%0d%0a"),
@@ -116,13 +100,7 @@ internal static class UriCases
 
         var host253 = string.Join(
             '.',
-            new[]
-            {
-                new string('a', 63),
-                new string('b', 63),
-                new string('c', 63),
-                new string('d', 61),
-            }
+            new[] { new string('a', 63), new string('b', 63), new string('c', 63), new string('d', 61) }
         );
         cases.Add(b.Golden("uri", "hostname-of-253-bytes", T("https://" + host253 + "/"), rules));
         cases.Add(
@@ -151,22 +129,13 @@ internal static class UriCases
             b.Golden(
                 "map",
                 "uri-values",
-                Members(
-                    ("home", T("https://example.com/")),
-                    ("mail", T("https://mail.example.com/inbox"))
-                ),
+                Members(("home", T("https://example.com/")), ("mail", T("https://mail.example.com/inbox"))),
                 R("OT-WIRE-420", "OT-WIRE-511"),
                 slot: "map<uri>"
             )
         );
         cases.Add(
-            b.Golden(
-                "nullable",
-                "uri-null",
-                new VNull(),
-                R("OT-WIRE-420", "OT-WIRE-550"),
-                slot: "nullable<uri>"
-            )
+            b.Golden("nullable", "uri-null", new VNull(), R("OT-WIRE-420", "OT-WIRE-550"), slot: "nullable<uri>")
         );
         cases.Add(
             b.Golden(
@@ -212,39 +181,13 @@ internal static class UriCases
     /// <summary>The MessagePack envelope: the header rules of OT-WIRE-007 and 011 and the UTF-8 rule of 014, in a uri slot.</summary>
     private static void MessagePackRefusals(Builder b, List<Case> cases)
     {
+        cases.Add(b.RefuseMp("uri", "integer-token", "01", "wrong-type", R("OT-WIRE-002", "OT-WIRE-421")));
+        cases.Add(b.RefuseMp("uri", "bin-family", "c4033a6162", "wrong-type", R("OT-WIRE-002", "OT-WIRE-421")));
         cases.Add(
-            b.RefuseMp("uri", "integer-token", "01", "wrong-type", R("OT-WIRE-002", "OT-WIRE-421"))
+            b.RefuseMp("uri", "timestamp-extension", "d6ff00000000", "wrong-type", R("OT-WIRE-015", "OT-WIRE-421"))
         );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "bin-family",
-                "c4033a6162",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-421")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "timestamp-extension",
-                "d6ff00000000",
-                "wrong-type",
-                R("OT-WIRE-015", "OT-WIRE-421")
-            )
-        );
-        cases.Add(
-            b.RefuseMp("uri", "nil", "c0", "null-not-allowed", R("OT-WIRE-007", "OT-WIRE-421"))
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "non-shortest-str8-header",
-                "d90661623a2f2f62",
-                "non-shortest",
-                R("OT-WIRE-011")
-            )
-        );
+        cases.Add(b.RefuseMp("uri", "nil", "c0", "null-not-allowed", R("OT-WIRE-007", "OT-WIRE-421")));
+        cases.Add(b.RefuseMp("uri", "non-shortest-str8-header", "d90661623a2f2f62", "non-shortest", R("OT-WIRE-011")));
         cases.Add(
             b.RefuseMp(
                 "uri",
@@ -254,24 +197,8 @@ internal static class UriCases
                 R("OT-WIRE-003", "OT-WIRE-601")
             )
         );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "trailing-bytes",
-                "a661623a2f2f6200",
-                "trailing-bytes",
-                R("OT-WIRE-004")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "invalid-utf8",
-                "a4613aff62",
-                "invalid-utf8",
-                R("OT-WIRE-014", "OT-WIRE-421")
-            )
-        );
+        cases.Add(b.RefuseMp("uri", "trailing-bytes", "a661623a2f2f6200", "trailing-bytes", R("OT-WIRE-004")));
+        cases.Add(b.RefuseMp("uri", "invalid-utf8", "a4613aff62", "invalid-utf8", R("OT-WIRE-014", "OT-WIRE-421")));
         cases.Add(
             b.RefuseMp(
                 "uri",
@@ -289,15 +216,7 @@ internal static class UriCases
         cases.Add(b.RefuseJs("uri", "number-token", "7", "wrong-type", rules));
         cases.Add(b.RefuseJs("uri", "boolean-token", "true", "wrong-type", rules));
         cases.Add(b.RefuseJs("uri", "array-token", "[\"a:b\"]", "wrong-type", rules));
-        cases.Add(
-            b.RefuseJs(
-                "uri",
-                "null-token",
-                "null",
-                "null-not-allowed",
-                R("OT-WIRE-007", "OT-WIRE-421")
-            )
-        );
+        cases.Add(b.RefuseJs("uri", "null-token", "null", "null-not-allowed", R("OT-WIRE-007", "OT-WIRE-421")));
     }
 
     /// <summary>OT-WIRE-420 and 421 and number-text.md section 9: every text outside the grammar, on both wires for the main ones.</summary>
@@ -337,13 +256,7 @@ internal static class UriCases
         var label64 = new string('a', 64);
         var host254 = string.Join(
             '.',
-            new[]
-            {
-                new string('a', 63),
-                new string('b', 63),
-                new string('c', 63),
-                new string('d', 62),
-            }
+            new[] { new string('a', 63), new string('b', 63), new string('c', 63), new string('d', 62) }
         );
         (string Name, string Text)[] narrowed =
         [
@@ -461,23 +374,9 @@ internal static class UriCases
 
         // a quote and a backslash are raw bytes on MessagePack (on JSON they are escapes, OT-WIRE-028)
         cases.Add(
-            b.RefuseMp(
-                "uri",
-                "double-quote-msgpack",
-                Mp("https://example.com/a\"b"),
-                "non-canonical-text",
-                rules
-            )
+            b.RefuseMp("uri", "double-quote-msgpack", Mp("https://example.com/a\"b"), "non-canonical-text", rules)
         );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "backslash-msgpack",
-                Mp("https://example.com/a\\b"),
-                "non-canonical-text",
-                rules
-            )
-        );
+        cases.Add(b.RefuseMp("uri", "backslash-msgpack", Mp("https://example.com/a\\b"), "non-canonical-text", rules));
 
         // a raw control character in a JSON string is a fault of the bytes (OT-WIRE-022); on MessagePack it is a character outside the grammar
         cases.Add(
@@ -498,33 +397,9 @@ internal static class UriCases
                 rules
             )
         );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "line-feed-at-the-end-msgpack",
-                Mp("ab://b\n"),
-                "non-canonical-text",
-                rules
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "line-feed-after-a-path-msgpack",
-                Mp("ab://b/p\n"),
-                "non-canonical-text",
-                rules
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uri",
-                "nul-character-msgpack",
-                Mp("ab://b\u0000"),
-                "non-canonical-text",
-                rules
-            )
-        );
+        cases.Add(b.RefuseMp("uri", "line-feed-at-the-end-msgpack", Mp("ab://b\n"), "non-canonical-text", rules));
+        cases.Add(b.RefuseMp("uri", "line-feed-after-a-path-msgpack", Mp("ab://b/p\n"), "non-canonical-text", rules));
+        cases.Add(b.RefuseMp("uri", "nul-character-msgpack", Mp("ab://b\u0000"), "non-canonical-text", rules));
 
         // OT-WIRE-028: a JSON string that carries the text of a uri holds no escape, whatever it decodes to
         var escapes = R("OT-WIRE-028", "OT-WIRE-421");
@@ -560,27 +435,13 @@ internal static class UriCases
         var rules = R("OT-WIRE-421");
         var over = LIMIT_PREFIX + new string('a', 8193 - LIMIT_PREFIX.Length);
         cases.Add(b.RefuseJs("uri", "over-the-limit-8193-bytes", Json(over), "too-long", rules));
+        cases.Add(b.RefuseMp("uri", "over-the-limit-8193-bytes-msgpack", Mp(over), "too-long", rules));
         cases.Add(
-            b.RefuseMp("uri", "over-the-limit-8193-bytes-msgpack", Mp(over), "too-long", rules)
-        );
-        cases.Add(
-            b.RefuseJs(
-                "uri",
-                "over-the-limit-and-outside-the-grammar",
-                Json(over[..^1] + " "),
-                "too-long",
-                rules
-            )
+            b.RefuseJs("uri", "over-the-limit-and-outside-the-grammar", Json(over[..^1] + " "), "too-long", rules)
         );
         var overMultiByte = LIMIT_PREFIX + new string('a', 8192 - LIMIT_PREFIX.Length - 1) + "é";
         cases.Add(
-            b.RefuseJs(
-                "uri",
-                "over-the-limit-counted-in-bytes-not-characters",
-                Json(overMultiByte),
-                "too-long",
-                rules
-            )
+            b.RefuseJs("uri", "over-the-limit-counted-in-bytes-not-characters", Json(overMultiByte), "too-long", rules)
         );
         cases.Add(
             b.RefuseMp(
@@ -604,13 +465,7 @@ internal static class UriCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "uri",
-                "over-the-limit-and-outside-the-grammar-msgpack",
-                Mp(over[..^1] + " "),
-                "too-long",
-                rules
-            )
+            b.RefuseMp("uri", "over-the-limit-and-outside-the-grammar-msgpack", Mp(over[..^1] + " "), "too-long", rules)
         );
         cases.Add(
             b.RefuseMp(

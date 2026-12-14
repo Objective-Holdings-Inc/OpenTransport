@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -23,8 +19,9 @@ internal sealed class CatalogSchema
     internal const int MAX_QUOTED_LENGTH = 64;
 
     /// <summary>The keywords whose failure is a fault of the value itself; the others only report that a child failed.</summary>
-    private static readonly HashSet<string> LeafKeywords = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> LeafKeywords =
+    [
+        with(StringComparer.Ordinal),
         "type",
         "const",
         "enum",
@@ -36,7 +33,7 @@ internal sealed class CatalogSchema
         "maxItems",
         "uniqueItems",
         "required",
-    };
+    ];
 
     /// <summary>
     /// Failed schema locations and the codes they stand for, with the message ({0} is the value); the first
@@ -54,11 +51,7 @@ internal sealed class CatalogSchema
             "invalid-member-name",
             "the wire name '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"
         ),
-        (
-            "/$defs/caseId/pattern",
-            "invalid-case-id",
-            "the case id '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"
-        ),
+        ("/$defs/caseId/pattern", "invalid-case-id", "the case id '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"),
         (
             "/$defs/parameterName/pattern",
             "invalid-name",
@@ -69,11 +62,7 @@ internal sealed class CatalogSchema
             "invalid-name",
             "the enum member name '{0}' must match ^[A-Za-z][A-Za-z0-9]*$ (OT-CAT-010)"
         ),
-        (
-            "/$defs/id/pattern",
-            "invalid-name",
-            "the id '{0}' must match ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ (OT-CAT-010)"
-        ),
+        ("/$defs/id/pattern", "invalid-name", "the id '{0}' must match ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ (OT-CAT-010)"),
         (
             "/$defs/operationName/pattern",
             "invalid-name",
@@ -84,26 +73,14 @@ internal sealed class CatalogSchema
             "invalid-name",
             "the path parameter name '{0}' must match ^[a-z][A-Za-z0-9]*$ (OT-CAT-010)"
         ),
-        (
-            "/$defs/role/pattern",
-            "invalid-name",
-            "the role '{0}' must match ^[A-Za-z][A-Za-z0-9._-]*$ (OT-CAT-010)"
-        ),
+        ("/$defs/role/pattern", "invalid-name", "the role '{0}' must match ^[A-Za-z][A-Za-z0-9._-]*$ (OT-CAT-010)"),
         (
             "/$defs/objectEntry/properties/parameters/uniqueItems",
             "duplicate-parameter",
             "the type parameters are not unique (OT-CAT-022)"
         ),
-        (
-            "/properties/closedUses/uniqueItems",
-            "duplicate-closed-use",
-            "the closed uses are not unique (OT-CAT-004)"
-        ),
-        (
-            "/$defs/member/properties/order/minimum",
-            "negative-order",
-            "the order {0} is negative (OT-WIRE-523)"
-        ),
+        ("/properties/closedUses/uniqueItems", "duplicate-closed-use", "the closed uses are not unique (OT-CAT-004)"),
+        ("/$defs/member/properties/order/minimum", "negative-order", "the order {0} is negative (OT-WIRE-523)"),
         (
             "/$defs/operation/properties/transports",
             "invalid-transports",
@@ -148,7 +125,7 @@ internal sealed class CatalogSchema
                 var owner = failure.InstanceLocation[..slash];
                 if (!missing.TryGetValue(owner, out var keys))
                 {
-                    keys = new SortedSet<string>(StringComparer.Ordinal);
+                    keys = [with(StringComparer.Ordinal)];
                     missing[owner] = keys;
                 }
 
@@ -206,12 +183,7 @@ internal sealed class CatalogSchema
             );
         }
 
-        return
-        [
-            .. findings
-                .OrderBy(f => f.Path, StringComparer.Ordinal)
-                .ThenBy(f => f.Code, StringComparer.Ordinal),
-        ];
+        return [.. findings.OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Code, StringComparer.Ordinal)];
     }
 
     private static (string Code, string Message) Describe(
@@ -225,10 +197,7 @@ internal sealed class CatalogSchema
         {
             if (schemaLocation.Contains(location, StringComparison.Ordinal))
             {
-                return (
-                    code,
-                    message.Replace("{0}", Quoted(catalog.TextAt(path)), StringComparison.Ordinal)
-                );
+                return (code, message.Replace("{0}", Quoted(catalog.TextAt(path)), StringComparison.Ordinal));
             }
         }
 
@@ -246,9 +215,7 @@ internal sealed class CatalogSchema
             return value;
         }
 
-        var cut = char.IsHighSurrogate(value[MAX_QUOTED_LENGTH - 1])
-            ? MAX_QUOTED_LENGTH - 1
-            : MAX_QUOTED_LENGTH;
+        var cut = char.IsHighSurrogate(value[MAX_QUOTED_LENGTH - 1]) ? MAX_QUOTED_LENGTH - 1 : MAX_QUOTED_LENGTH;
         return $"{value[..cut]}... ({value.Length.ToString(CultureInfo.InvariantCulture)} UTF-16 code units)";
     }
 
@@ -259,7 +226,7 @@ internal sealed class CatalogSchema
     /// </summary>
     private sealed class ValueResolver(JsonElement root)
     {
-        private readonly Dictionary<string, JsonElement[]> _arrays = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, JsonElement[]> _arrays = [with(StringComparer.Ordinal)];
 
         /// <summary>The text of the value at a JSON pointer, or the pointer itself when it does not resolve.</summary>
         public string TextAt(string pointer)
@@ -271,10 +238,7 @@ internal sealed class CatalogSchema
                 var key = segment
                     .Replace("~1", "/", StringComparison.Ordinal)
                     .Replace("~0", "~", StringComparison.Ordinal);
-                if (
-                    current.ValueKind == JsonValueKind.Object
-                    && current.TryGetProperty(key, out var member)
-                )
+                if (current.ValueKind == JsonValueKind.Object && current.TryGetProperty(key, out var member))
                 {
                     current = member;
                 }
@@ -304,9 +268,7 @@ internal sealed class CatalogSchema
                 prefix = prefix + "/" + segment;
             }
 
-            return current.ValueKind == JsonValueKind.String
-                ? current.GetString() ?? pointer
-                : current.GetRawText();
+            return current.ValueKind == JsonValueKind.String ? current.GetString() ?? pointer : current.GetRawText();
         }
     }
 
@@ -403,7 +365,7 @@ internal sealed class CatalogSchema
                     var index = 0;
                     foreach (var child in value!.AsArray())
                     {
-                        var number = (index++).ToString(CultureInfo.InvariantCulture);
+                        var number = index++.ToString(CultureInfo.InvariantCulture);
                         Walk(child, $"{path}/{key}/{number}", root, referenced, problems);
                     }
 
@@ -425,9 +387,7 @@ internal sealed class CatalogSchema
         var target = (string?)schema["$ref"];
         if (target is not null)
         {
-            var name = target.StartsWith(DEFS_PREFIX, StringComparison.Ordinal)
-                ? target[DEFS_PREFIX.Length..]
-                : null;
+            var name = target.StartsWith(DEFS_PREFIX, StringComparison.Ordinal) ? target[DEFS_PREFIX.Length..] : null;
             if (name is null || root["$defs"] is not JsonObject defs || defs[name] is null)
             {
                 problems.Add($"{path}: $ref '{target}' does not resolve to a $defs entry");
@@ -445,22 +405,14 @@ internal sealed class CatalogSchema
             && !(schema["additionalProperties"] is JsonValue value && !value.GetValue<bool>())
         )
         {
-            problems.Add(
-                $"{path}: an object schema with properties must set additionalProperties to false"
-            );
+            problems.Add($"{path}: an object schema with properties must set additionalProperties to false");
         }
 
-        var isDefinition =
-            path.StartsWith(DEFS_PREFIX, StringComparison.Ordinal)
-            && path.Count(c => c == '/') == 2;
+        var isDefinition = path.StartsWith(DEFS_PREFIX, StringComparison.Ordinal) && path.Count(c => c == '/') == 2;
         var segments = path.Split('/');
         var isProperty = segments.Length >= 2 && segments[^2] == "properties";
         var describedByReference = target is not null && isProperty;
-        if (
-            (isDefinition || isProperty || path == "#")
-            && schema["description"] is null
-            && !describedByReference
-        )
+        if ((isDefinition || isProperty || path == "#") && schema["description"] is null && !describedByReference)
         {
             problems.Add($"{path}: has no description");
         }

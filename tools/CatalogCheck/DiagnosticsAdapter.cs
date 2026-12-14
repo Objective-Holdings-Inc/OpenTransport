@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenTransport.Validation;
@@ -60,25 +57,18 @@ internal static class DiagnosticsAdapter
     private static void FillPositions(JsonObject type, Dictionary<string, JsonObject> objects)
     {
         var chain = new List<JsonObject>();
-        JsonObject? current = type;
+        var current = type;
         while (current is not null && chain.Count <= objects.Count)
         {
             chain.Insert(0, current);
             var parentName = (string?)current["parent"];
-            current =
-                parentName is not null && objects.TryGetValue(parentName, out var next)
-                    ? next
-                    : null;
+            current = parentName is not null && objects.TryGetValue(parentName, out var next) ? next : null;
         }
 
         var levels = chain
             .Select(level =>
                 (IReadOnlyList<(string, int?)>)
-                    [
-                        .. level["members"]!
-                            .AsArray()
-                            .Select(m => ((string)m!["name"]!, (int?)m["order"])),
-                    ]
+                    [.. level["members"]!.AsArray().Select(m => ((string)m!["name"]!, (int?)m["order"]))]
             )
             .ToList();
         var ranked = MemberOrder.Rank(levels).ToList();

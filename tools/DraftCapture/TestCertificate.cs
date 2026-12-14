@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -36,22 +32,15 @@ internal sealed class TestCertificate : IDisposable
         {
             var raw =
                 Certificate.Extensions["2.5.29.17"]
-                ?? throw new InvalidOperationException(
-                    "The certificate has no subject alternative name."
-                );
+                ?? throw new InvalidOperationException("The certificate has no subject alternative name.");
             var extension = new X509SubjectAlternativeNameExtension(raw.RawData, raw.Critical);
-            return
-            [
-                .. extension.EnumerateDnsNames(),
-                .. extension.EnumerateIPAddresses().Select(a => a.ToString()),
-            ];
+            return [.. extension.EnumerateDnsNames(), .. extension.EnumerateIPAddresses().Select(a => a.ToString())];
         }
     }
 
     public byte[] GetSha256() => Certificate.GetCertHash(HashAlgorithmName.SHA256);
 
-    public byte[] GetSpkiSha256() =>
-        SHA256.HashData(Certificate.PublicKey.ExportSubjectPublicKeyInfo());
+    public byte[] GetSpkiSha256() => SHA256.HashData(Certificate.PublicKey.ExportSubjectPublicKeyInfo());
 
     public static TestCertificate Create(TimeProvider time, IEnumerable<string> extraNames)
     {
@@ -77,12 +66,8 @@ internal sealed class TestCertificate : IDisposable
 
         request.CertificateExtensions.Add(names.Build());
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
-        request.CertificateExtensions.Add(
-            new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true)
-        );
-        request.CertificateExtensions.Add(
-            new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false)
-        );
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
 
         var now = time.GetUtcNow();
         using var selfSigned = request.CreateSelfSigned(now.AddMinutes(-5), now.AddDays(13));

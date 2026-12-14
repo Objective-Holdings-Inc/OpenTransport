@@ -1,15 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using SlotsCheck;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace VectorGen.Tests;
 
@@ -23,9 +15,7 @@ internal sealed class VectorFileTests
 
     private static JsonObject Json(string relative) => JsonNode.Parse(Read(relative))!.AsObject();
 
-    private static readonly Codec DiskCodec = new(
-        Fixture.Parse(Read("vectors/fixture.opentransport.json"))
-    );
+    private static readonly Codec DiskCodec = new(Fixture.Parse(Read("vectors/fixture.opentransport.json")));
 
     private static IEnumerable<JsonObject> Cases(string file) =>
         Json("vectors/" + file)["cases"]!.AsArray().Select(c => c!.AsObject());
@@ -70,28 +60,17 @@ internal sealed class VectorFileTests
                             : (string)c["wire"]! == "msgpack" ? Hex.Decode((string)c["input"]!)
                             : Encoding.UTF8.GetBytes((string)c["input"]!);
                         var isMsgPack = (string)c["wire"]! == "msgpack";
-                        V ReadIt() =>
-                            isMsgPack
-                                ? DiskCodec.ReadMsgPack(type, bytes)
-                                : DiskCodec.ReadJson(type, bytes);
+                        V ReadIt() => isMsgPack ? DiskCodec.ReadMsgPack(type, bytes) : DiskCodec.ReadJson(type, bytes);
                         Refuses(id, (string)c["reason"]!, () => ReadIt(), problems);
                         break;
                     case "write-refuse":
                         var written = ValueJson.Parse(c["value"]!);
-                        Refuses(
-                            id,
-                            (string)c["reason"]!,
-                            () => DiskCodec.WriteMsgPack(type, written),
-                            problems
-                        );
+                        Refuses(id, (string)c["reason"]!, () => DiskCodec.WriteMsgPack(type, written), problems);
                         break;
                     default:
                         var folded = ValueJson.Parse(c["value"]!);
                         var mp = Hex.Encode(DiskCodec.WriteMsgPack(type, folded));
-                        if (
-                            mp != (string)c["msgpack"]!
-                            || DiskCodec.WriteJson(type, folded) != (string)c["json"]!
-                        )
+                        if (mp != (string)c["msgpack"]! || DiskCodec.WriteJson(type, folded) != (string)c["json"]!)
                         {
                             problems.Add(id + ": the fold writes other bytes");
                         }
@@ -116,13 +95,7 @@ internal sealed class VectorFileTests
         await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
     }
 
-    private static void Golden(
-        JsonObject c,
-        TypeRef type,
-        string canonical,
-        List<string> problems,
-        string id
-    )
+    private static void Golden(JsonObject c, TypeRef type, string canonical, List<string> problems, string id)
     {
         var parsed = ValueJson.Parse(c["value"]!);
         if (c["msgpack"] is { } mp)
@@ -133,10 +106,7 @@ internal sealed class VectorFileTests
                 problems.Add($"{id}: write gives {Hex.Encode(bytes)}, the file has {(string)mp!}");
             }
 
-            if (
-                ValueJson.Canonical(DiskCodec.ReadMsgPack(type, Hex.Decode((string)mp!)))
-                != canonical
-            )
+            if (ValueJson.Canonical(DiskCodec.ReadMsgPack(type, Hex.Decode((string)mp!))) != canonical)
             {
                 problems.Add(id + ": read(msgpack) differs from the value");
             }
@@ -150,10 +120,7 @@ internal sealed class VectorFileTests
                 problems.Add($"{id}: write gives {text}, the file has {(string)js!}");
             }
 
-            if (
-                ValueJson.Canonical(DiskCodec.ReadJson(type, Encoding.UTF8.GetBytes((string)js!)))
-                != canonical
-            )
+            if (ValueJson.Canonical(DiskCodec.ReadJson(type, Encoding.UTF8.GetBytes((string)js!))) != canonical)
             {
                 problems.Add(id + ": read(json) differs from the value");
             }
@@ -184,29 +151,18 @@ internal sealed class VectorFileTests
             var operands = c["operands"]!.AsArray().Select(o => ValueJson.Parse(o!)).ToList();
             try
             {
-                var result = ArithCases.Evaluate(
-                    (string)c["op"]!,
-                    operands,
-                    (string?)c["mode"],
-                    (string?)c["from"],
-                    (string?)c["to"]
-                );
+                var result = ArithCases.Evaluate((string)c["op"]!, operands, (string?)c["mode"], (string?)c["to"]);
                 if ((string)c["expect"]! == "write-refuse")
                 {
                     problems.Add($"{id}: computed a result, expected {(string)c["reason"]!}");
                 }
-                else if (
-                    ValueJson.Canonical(result)
-                    != ValueJson.Canonical(ValueJson.Parse(c["result"]!))
-                )
+                else if (ValueJson.Canonical(result) != ValueJson.Canonical(ValueJson.Parse(c["result"]!)))
                 {
                     problems.Add($"{id}: result differs");
                 }
             }
             catch (Refusal refusal)
-                when ((string)c["expect"]! == "write-refuse"
-                    && refusal.Reason == (string)c["reason"]!
-                ) { }
+                when ((string)c["expect"]! == "write-refuse" && refusal.Reason == (string)c["reason"]!) { }
             catch (Refusal refusal)
             {
                 problems.Add($"{id}: refused with {refusal.Reason}");
@@ -259,9 +215,7 @@ internal sealed class VectorFileTests
 
             if (
                 cases.Count
-                != file["planned"]!
-                    .AsArray()
-                    .Sum(p => (int)p!["golden"]! + (int)p["refuse"]! + (int)p["write"]!)
+                != file["planned"]!.AsArray().Sum(p => (int)p!["golden"]! + (int)p["refuse"]! + (int)p["write"]!)
             )
             {
                 problems.Add($"{name}: a case has a kind the manifest does not plan");
@@ -275,9 +229,7 @@ internal sealed class VectorFileTests
     public async Task EveryRuleAFileCoversIsCitedByOneOfItsCases()
     {
         var problems = new List<string>();
-        foreach (
-            var file in Json("vectors/manifest.json")["files"]!.AsArray().Select(f => f!.AsObject())
-        )
+        foreach (var file in Json("vectors/manifest.json")["files"]!.AsArray().Select(f => f!.AsObject()))
         {
             var name = (string)file["file"]!;
             var cited = Cases(name)
@@ -297,18 +249,13 @@ internal sealed class VectorFileTests
                     .Where(g => g is not ("golden-and-refusal" or "refusal-vectors"))
             )
             {
-                if (
-                    !Cases(name)
-                        .Any(c => c["groups"]?.AsArray().Any(g => (string)g! == guard) == true)
-                )
+                if (!Cases(name).Any(c => c["groups"]?.AsArray().Any(g => (string)g! == guard) == true))
                 {
                     problems.Add($"{name}: no case is in the group {guard}");
                 }
             }
 
-            var expects = Cases(name)
-                .Select(c => (string)c["expect"]!)
-                .ToHashSet(StringComparer.Ordinal);
+            var expects = Cases(name).Select(c => (string)c["expect"]!).ToHashSet(StringComparer.Ordinal);
             var planned = file["planned"]!.AsArray().Select(p => p!.AsObject()).ToList();
             if (planned.Any(p => (int)p["golden"]! > 0) && !expects.Contains("golden"))
             {
@@ -333,21 +280,15 @@ internal sealed class VectorFileTests
         var pattern = Environment.GetEnvironmentVariable("OT_BANNED_TERMS");
         if (string.IsNullOrWhiteSpace(pattern))
         {
-            Skip.Test(
-                "OT_BANNED_TERMS is not set; set it to the banned-term regular expression (see CONTRIBUTING.md)"
-            );
+            Skip.Test("OT_BANNED_TERMS is not set; set it to the banned-term regular expression (see CONTRIBUTING.md)");
         }
 
-        var regex = new Regex(pattern!, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var hits = Directory
             .GetFiles(Path.Combine(Root, "vectors"))
             .Concat(
                 Directory
-                    .GetFiles(
-                        Path.Combine(Root, "tools", "VectorGen"),
-                        "*",
-                        SearchOption.AllDirectories
-                    )
+                    .GetFiles(Path.Combine(Root, "tools", "VectorGen"), "*", SearchOption.AllDirectories)
                     .Where(f =>
                         !f.Contains(
                             Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar,
@@ -391,9 +332,7 @@ internal sealed class VectorFileTests
 
         // the worked examples of OT-WIRE-523
         var leaf = catalog.MemberOrder((ObjectDef)catalog.Find("Leaf"), []).Select(m => m.Name);
-        var ordered = catalog
-            .MemberOrder((ObjectDef)catalog.Find("Ordered"), [])
-            .Select(m => m.Name);
+        var ordered = catalog.MemberOrder((ObjectDef)catalog.Find("Ordered"), []).Select(m => m.Name);
         if (string.Join(' ', leaf) != "id kind createdAt zoom note title")
         {
             problems.Add("Leaf order: " + string.Join(' ', leaf));
@@ -408,10 +347,8 @@ internal sealed class VectorFileTests
     }
 
     [Test]
-    public async Task EveryGeneratorDiagnosticIsGivenByTheReferenceRules()
-    {
+    public async Task EveryGeneratorDiagnosticIsGivenByTheReferenceRules() =>
         await Assert.That(string.Join('\n', DiagnosticCases.Verify())).IsEqualTo(string.Empty);
-    }
 
     [Test]
     public async Task EverySessionCaseOnDiskIsReadAsItStates()

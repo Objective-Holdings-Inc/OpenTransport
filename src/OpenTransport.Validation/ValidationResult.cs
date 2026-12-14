@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
-
 namespace OpenTransport.Validation;
 
 /// <summary>The classified kind of a document and the findings against it, in a deterministic order.</summary>

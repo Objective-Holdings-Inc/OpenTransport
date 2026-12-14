@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -29,11 +26,7 @@ public static class MergedDocumentRules
     }
 
     /// <summary>The faults of a merged OpenAPI document that fit the budget, without the finding that says the rest are not listed.</summary>
-    internal static IReadOnlyList<Finding> CheckMergedOpenApi(
-        string text,
-        FindingBudget budget,
-        bool checkReferences
-    )
+    internal static IReadOnlyList<Finding> CheckMergedOpenApi(string text, FindingBudget budget, bool checkReferences)
     {
         ArgumentNullException.ThrowIfNull(text);
         var findings = new List<Finding>();
@@ -86,12 +79,8 @@ public static class MergedDocumentRules
                 continue;
             }
 
-            findings.AddRange(
-                NumberFaults(fragments[i], "/" + i.ToString(CultureInfo.InvariantCulture), budget)
-            );
-            findings.AddRange(
-                PatternFaults(fragment, "/" + i.ToString(CultureInfo.InvariantCulture))
-            );
+            findings.AddRange(NumberFaults(fragments[i], "/" + i.ToString(CultureInfo.InvariantCulture), budget));
+            findings.AddRange(PatternFaults(fragment, "/" + i.ToString(CultureInfo.InvariantCulture)));
             parsed.Add(fragment);
         }
 
@@ -133,10 +122,7 @@ public static class MergedDocumentRules
                     continue;
                 }
 
-                if (
-                    types.TryGetValue(name, out var previous)
-                    && !JsonNode.DeepEquals(previous.Entry, type)
-                )
+                if (types.TryGetValue(name, out var previous) && !JsonNode.DeepEquals(previous.Entry, type))
                 {
                     AddWithin(
                         budget,
@@ -155,9 +141,7 @@ public static class MergedDocumentRules
             }
         }
 
-        var services = new Dictionary<string, (int Index, JsonObject Entry)>(
-            StringComparer.Ordinal
-        );
+        var services = new Dictionary<string, (int Index, JsonObject Entry)>(StringComparer.Ordinal);
         var paths = new Dictionary<string, (int Index, string Service)>(StringComparer.Ordinal);
         for (var i = 0; i < parsed.Count; i++)
         {
@@ -175,10 +159,7 @@ public static class MergedDocumentRules
 
                 var pointer =
                     $"/{i.ToString(CultureInfo.InvariantCulture)}/services/{k.ToString(CultureInfo.InvariantCulture)}";
-                if (
-                    services.TryGetValue(id, out var previous)
-                    && !JsonNode.DeepEquals(previous.Entry, service)
-                )
+                if (services.TryGetValue(id, out var previous) && !JsonNode.DeepEquals(previous.Entry, service))
                 {
                     AddWithin(
                         budget,
@@ -198,9 +179,7 @@ public static class MergedDocumentRules
                 foreach (var composed in ComposedPaths(service))
                 {
                     // the key is the hash of the folded path: a path of 24,000 characters is not kept for each operation of each fragment
-                    var key = Convert.ToHexString(
-                        SHA256.HashData(Encoding.UTF8.GetBytes(RouteKey.Fold(composed)))
-                    );
+                    var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(RouteKey.Fold(composed))));
                     if (paths.TryGetValue(key, out var owner) && owner.Service != id)
                     {
                         AddWithin(
@@ -271,16 +250,9 @@ public static class MergedDocumentRules
         return Finished(findings, budget);
     }
 
-    private static void CheckDuplicateDtoShapes(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    private static void CheckDuplicateDtoShapes(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
-        if (
-            document["components"] is not JsonObject components
-            || components["schemas"] is not JsonObject schemas
-        )
+        if (document["components"] is not JsonObject components || components["schemas"] is not JsonObject schemas)
         {
             return;
         }
@@ -319,11 +291,7 @@ public static class MergedDocumentRules
         }
     }
 
-    internal static void CheckRefs(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    internal static void CheckRefs(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
         var walk = new NodeWalk();
         foreach (var node in walk.Nodes(document))
@@ -351,11 +319,7 @@ public static class MergedDocumentRules
         }
     }
 
-    private static void CheckDanglingSections(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    private static void CheckDanglingSections(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
         if (document["paths"] is not JsonObject paths)
         {
@@ -370,16 +334,7 @@ public static class MergedDocumentRules
             }
 
             var hasOperation = obj.Any(p =>
-                p.Key
-                    is "get"
-                        or "put"
-                        or "post"
-                        or "delete"
-                        or "options"
-                        or "head"
-                        or "patch"
-                        or "trace"
-                        or "query"
+                p.Key is "get" or "put" or "post" or "delete" or "options" or "head" or "patch" or "trace" or "query"
             );
             if (!hasOperation && obj["$ref"] is null)
             {
@@ -414,9 +369,7 @@ public static class MergedDocumentRules
         JsonNode? current = root;
         foreach (var segment in pointer[2..].Split('/'))
         {
-            var key = segment
-                .Replace("~1", "/", StringComparison.Ordinal)
-                .Replace("~0", "~", StringComparison.Ordinal);
+            var key = segment.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
             current = current switch
             {
                 JsonObject obj => obj[key],
@@ -459,7 +412,7 @@ public static class MergedDocumentRules
                 obj.OrderBy(p => p.Key, StringComparer.Ordinal)
                     .Select(p => KeyValuePair.Create(p.Key, Canonical(p.Value)))
             ),
-            JsonArray array => new JsonArray(array.Select(Canonical).ToArray()),
+            JsonArray array => new JsonArray([.. array.Select(Canonical)]),
             JsonValue value => value.DeepClone(),
             _ => null,
         };
@@ -486,11 +439,7 @@ public static class MergedDocumentRules
         var node = JsonNode.Parse(
             text,
             nodeOptions: null,
-            new JsonDocumentOptions
-            {
-                AllowDuplicateProperties = false,
-                MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
-            }
+            new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH }
         );
         fault = node is null ? "the document is null" : "the document is not a JSON object";
         return node as JsonObject;
@@ -582,11 +531,7 @@ public static class MergedDocumentRules
         var found = new List<Finding>();
         using var document = JsonDocument.Parse(
             text,
-            new JsonDocumentOptions
-            {
-                AllowDuplicateProperties = false,
-                MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
-            }
+            new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH }
         );
         CatalogChecker.CheckNumbers(document.RootElement, prefix, found, budget);
         return found;
@@ -667,27 +612,10 @@ public static class MergedDocumentRules
         return dot < 0 ? version : version[..dot];
     }
 
-    private static void CheckTypesNotRemovedOrChanged(
-        JsonObject older,
-        JsonObject newer,
-        List<Finding> findings
-    ) =>
-        Compare(
-            "type",
-            "name",
-            "/types",
-            older["types"] as JsonArray,
-            newer["types"] as JsonArray,
-            findings,
-            [],
-            null
-        );
+    private static void CheckTypesNotRemovedOrChanged(JsonObject older, JsonObject newer, List<Finding> findings) =>
+        Compare("type", "name", "/types", older["types"] as JsonArray, newer["types"] as JsonArray, findings, [], null);
 
-    private static void CheckServicesNotRemovedOrChanged(
-        JsonObject older,
-        JsonObject newer,
-        List<Finding> findings
-    ) =>
+    private static void CheckServicesNotRemovedOrChanged(JsonObject older, JsonObject newer, List<Finding> findings) =>
         Compare(
             "service",
             "id",
@@ -783,12 +711,7 @@ public static class MergedDocumentRules
             }
 
             var newElement = $"{newPointer}/{current.Index.ToString(CultureInfo.InvariantCulture)}";
-            if (
-                !JsonNode.DeepEquals(
-                    Frozen(oldEntry, collections),
-                    Frozen(current.Entry, collections)
-                )
-            )
+            if (!JsonNode.DeepEquals(Frozen(oldEntry, collections), Frozen(current.Entry, collections)))
             {
                 findings.Add(
                     new Finding(

@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-
 namespace SlotsCheck;
 
 /// <summary>The spec files the checks read, held as text so tests can change them in memory.</summary>

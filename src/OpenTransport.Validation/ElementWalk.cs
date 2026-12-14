@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -111,8 +110,7 @@ internal sealed class ElementWalk
         public int PointerEnd { get; set; }
 
         /// <summary>The length of the slash and the escaped name or index of the member visited last.</summary>
-        public int SegmentLength() =>
-            Name is { } name ? NodeWalk.SegmentLength(name) : 1 + NodeWalk.DigitsOf(Index);
+        public int SegmentLength() => Name is { } name ? NodeWalk.SegmentLength(name) : 1 + NodeWalk.DigitsOf(Index);
 
         public bool MoveNext()
         {

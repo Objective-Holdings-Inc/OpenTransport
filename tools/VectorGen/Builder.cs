@@ -1,22 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
-using System.Text;
 
 namespace VectorGen;
 
 /// <summary>Builds cases and proves each one against the reference codec as it is built.</summary>
-internal sealed class Builder
+internal sealed class Builder(Codec codec)
 {
-    private readonly Codec _codec;
-
-    public Builder(Codec codec)
-    {
-        _codec = codec;
-    }
-
-    public Codec Codec => _codec;
+    public Codec Codec { get; } = codec;
 
     public static VInt Int(BigInteger value) => new(value);
 
@@ -24,8 +13,7 @@ internal sealed class Builder
 
     public static VBits Bits(string hex) => new(Hex.Decode(hex));
 
-    public static VDec Dec(int sign, string coefficient, int exponent) =>
-        new(sign, Big.Parse(coefficient), exponent);
+    public static VDec Dec(int sign, string coefficient, int exponent) => new(sign, Big.Parse(coefficient), exponent);
 
     public static VText Text(string text) => new(text);
 
@@ -57,24 +45,19 @@ internal sealed class Builder
         string? js = null;
         if (msgpack)
         {
-            var bytes = _codec.WriteMsgPack(type, value);
-            Expect(
-                id,
-                "msgpack read-back",
-                expected,
-                ValueJson.Canonical(_codec.ReadMsgPack(type, bytes))
-            );
+            var bytes = Codec.WriteMsgPack(type, value);
+            Expect(id, "msgpack read-back", expected, ValueJson.Canonical(Codec.ReadMsgPack(type, bytes)));
             mp = Hex.Encode(bytes);
         }
 
         if (json)
         {
-            var text = _codec.WriteJson(type, value);
+            var text = Codec.WriteJson(type, value);
             Expect(
                 id,
                 "json read-back",
                 expected,
-                ValueJson.Canonical(_codec.ReadJson(type, Utf8.Strict.GetBytes(text)))
+                ValueJson.Canonical(Codec.ReadJson(type, Utf8.Strict.GetBytes(text)))
             );
             js = text;
         }
@@ -109,11 +92,7 @@ internal sealed class Builder
     )
     {
         var id = $"{kind}.refuse.{name}";
-        ExpectRefusal(
-            id,
-            reason,
-            () => _codec.ReadMsgPack(TypeRef.Parse(slot ?? kind), Hex.Decode(hex))
-        );
+        ExpectRefusal(id, reason, () => Codec.ReadMsgPack(TypeRef.Parse(slot ?? kind), Hex.Decode(hex)));
         return new Case
         {
             Id = id,
@@ -144,11 +123,7 @@ internal sealed class Builder
     )
     {
         var id = $"{kind}.refuse.{name}";
-        ExpectRefusal(
-            id,
-            reason,
-            () => _codec.ReadJson(TypeRef.Parse(slot ?? kind), Utf8.Strict.GetBytes(text))
-        );
+        ExpectRefusal(id, reason, () => Codec.ReadJson(TypeRef.Parse(slot ?? kind), Utf8.Strict.GetBytes(text)));
         return new Case
         {
             Id = id,
@@ -176,7 +151,7 @@ internal sealed class Builder
     )
     {
         var id = $"{kind}.refuse.{name}";
-        ExpectRefusal(id, reason, () => _codec.ReadJson(TypeRef.Parse(kind), Hex.Decode(hex)));
+        ExpectRefusal(id, reason, () => Codec.ReadJson(TypeRef.Parse(kind), Hex.Decode(hex)));
         return new Case
         {
             Id = id,
@@ -202,8 +177,8 @@ internal sealed class Builder
     {
         var id = $"{kind}.write-refuse.{name}";
         var type = TypeRef.Parse(slot ?? kind);
-        ExpectRefusal(id + " (msgpack)", reason, () => _codec.WriteMsgPack(type, value));
-        ExpectRefusal(id + " (json)", reason, () => _codec.WriteJson(type, value));
+        ExpectRefusal(id + " (msgpack)", reason, () => Codec.WriteMsgPack(type, value));
+        ExpectRefusal(id + " (json)", reason, () => Codec.WriteJson(type, value));
         return new Case
         {
             Id = id,
@@ -217,30 +192,18 @@ internal sealed class Builder
         };
     }
 
-    public Case WriteFold(
-        string kind,
-        string name,
-        V value,
-        V folded,
-        string[] rules,
-        string[]? groups = null
-    )
+    public Case WriteFold(string kind, string name, V value, V folded, string[] rules, string[]? groups = null)
     {
         var id = $"{kind}.write-fold.{name}";
         var type = TypeRef.Parse(kind);
-        var bytes = _codec.WriteMsgPack(type, value);
-        var text = _codec.WriteJson(type, value);
-        Expect(
-            id,
-            "msgpack fold",
-            ValueJson.Canonical(folded),
-            ValueJson.Canonical(_codec.ReadMsgPack(type, bytes))
-        );
+        var bytes = Codec.WriteMsgPack(type, value);
+        var text = Codec.WriteJson(type, value);
+        Expect(id, "msgpack fold", ValueJson.Canonical(folded), ValueJson.Canonical(Codec.ReadMsgPack(type, bytes)));
         Expect(
             id,
             "json fold",
             ValueJson.Canonical(folded),
-            ValueJson.Canonical(_codec.ReadJson(type, Utf8.Strict.GetBytes(text)))
+            ValueJson.Canonical(Codec.ReadJson(type, Utf8.Strict.GetBytes(text)))
         );
         return new Case
         {
@@ -260,9 +223,7 @@ internal sealed class Builder
     {
         if (expected != actual)
         {
-            throw new InvalidOperationException(
-                $"{id}: {what} differs: expected {expected}, got {actual}"
-            );
+            throw new InvalidOperationException($"{id}: {what} differs: expected {expected}, got {actual}");
         }
     }
 

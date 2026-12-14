@@ -1,11 +1,6 @@
-using System;
-using System.IO;
-using System.Linq;
-using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
@@ -129,8 +124,7 @@ public sealed partial class App : IDisposable
             using var stream = await response.Content.ReadAsStreamAsync();
             await ReadCappedAsync(stream);
         }
-        catch (Exception e)
-            when (e is HttpRequestException or UriFormatException or TaskCanceledException)
+        catch (Exception e) when (e is HttpRequestException or UriFormatException or TaskCanceledException)
         {
             Refuse(e.Message);
         }
@@ -145,10 +139,7 @@ public sealed partial class App : IDisposable
         while (
             (
                 read = await stream.ReadAsync(
-                    chunk.AsMemory(
-                        0,
-                        (int)Math.Min(chunk.Length, MAX_DOCUMENT_BYTES + 1L - buffer.Length)
-                    )
+                    chunk.AsMemory(0, (int)Math.Min(chunk.Length, MAX_DOCUMENT_BYTES + 1L - buffer.Length))
                 )
             ) > 0
         )

@@ -1,7 +1,3 @@
-using System;
-using System.IO;
-using OpenTransport.Validation;
-
 namespace OpenTransport.Validation.Testing;
 
 /// <summary>
@@ -32,10 +28,7 @@ public static class SpecAssert
         var full = Path.GetFullPath(pathOrJson);
         if (!File.Exists(full))
         {
-            throw new FileNotFoundException(
-                "spec file '" + pathOrJson + "' was not found",
-                pathOrJson
-            );
+            throw new FileNotFoundException("spec file '" + pathOrJson + "' was not found", pathOrJson);
         }
 
         // the bytes of the file, so a file that is not valid UTF-8 is refused instead of read with replacement characters

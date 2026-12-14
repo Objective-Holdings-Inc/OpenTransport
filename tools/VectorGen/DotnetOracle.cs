@@ -1,9 +1,6 @@
-using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
-using System.Text;
 
 namespace VectorGen;
 
@@ -207,8 +204,7 @@ internal static class DotnetOracle
             // a token the type parses must not be a range refusal; a token it refuses must not be fine
             var token = c.Input!;
             var parsesAsInteger =
-                BigInteger.TryParse(token, NumberStyles.AllowLeadingSign, Ci, out var big)
-                && Big.Str(big) == token;
+                BigInteger.TryParse(token, NumberStyles.AllowLeadingSign, Ci, out var big) && Big.Str(big) == token;
             if (c.Reason == "range")
             {
                 return parsesAsInteger && !FitsType(kind, token)
@@ -238,9 +234,7 @@ internal static class DotnetOracle
             var canonical = Hex.Encode(IntBytes(held.Value >= 0 ? "uint64" : "int64", held.Value));
             if (c.Reason == "non-shortest")
             {
-                return Hex.Encode(input) != canonical
-                    ? null
-                    : "the bytes are the shortest encoding";
+                return Hex.Encode(input) != canonical ? null : "the bytes are the shortest encoding";
             }
 
             return FitsKind(kind, held.Value) ? "the value fits the kind" : null;
@@ -250,8 +244,7 @@ internal static class DotnetOracle
         return null;
     }
 
-    private static bool FitsKind(string kind, BigInteger v) =>
-        v >= Kinds.Min(kind) && v <= Kinds.Max(kind);
+    private static bool FitsKind(string kind, BigInteger v) => v >= Kinds.Min(kind) && v <= Kinds.Max(kind);
 
     private static BigInteger? DecodeInt(byte[] b)
     {
@@ -363,9 +356,7 @@ internal static class DotnetOracle
                     var h = Half.Parse(token, Ci);
                     if (Half.IsInfinity(h))
                     {
-                        return c.Reason == "range"
-                            ? null
-                            : "the .NET type rounds the text to infinity";
+                        return c.Reason == "range" ? null : "the .NET type rounds the text to infinity";
                     }
 
                     parsed = BitConverter.GetBytes(BitConverter.HalfToUInt16Bits(h));
@@ -375,9 +366,7 @@ internal static class DotnetOracle
                     var f = float.Parse(token, Ci);
                     if (float.IsInfinity(f))
                     {
-                        return c.Reason == "range"
-                            ? null
-                            : "the .NET type rounds the text to infinity";
+                        return c.Reason == "range" ? null : "the .NET type rounds the text to infinity";
                     }
 
                     parsed = BitConverter.GetBytes(f);
@@ -387,9 +376,7 @@ internal static class DotnetOracle
                     var d = double.Parse(token, Ci);
                     if (double.IsInfinity(d))
                     {
-                        return c.Reason == "range"
-                            ? null
-                            : "the .NET type rounds the text to infinity";
+                        return c.Reason == "range" ? null : "the .NET type rounds the text to infinity";
                     }
 
                     parsed = BitConverter.GetBytes(d);
@@ -408,24 +395,16 @@ internal static class DotnetOracle
             var nonFinite = kind switch
             {
                 "binary16" => Half.IsNaN(
-                    BitConverter.UInt16BitsToHalf(
-                        BinaryPrimitives.ReadUInt16BigEndian(input.AsSpan(2))
-                    )
+                    BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16BigEndian(input.AsSpan(2)))
                 )
                     || Half.IsInfinity(
-                        BitConverter.UInt16BitsToHalf(
-                            BinaryPrimitives.ReadUInt16BigEndian(input.AsSpan(2))
-                        )
+                        BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16BigEndian(input.AsSpan(2)))
                     ),
                 "binary32" => !float.IsFinite(
-                    BitConverter.Int32BitsToSingle(
-                        BinaryPrimitives.ReadInt32BigEndian(input.AsSpan(1))
-                    )
+                    BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32BigEndian(input.AsSpan(1)))
                 ),
                 _ => !double.IsFinite(
-                    BitConverter.Int64BitsToDouble(
-                        BinaryPrimitives.ReadInt64BigEndian(input.AsSpan(1))
-                    )
+                    BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64BigEndian(input.AsSpan(1)))
                 ),
             };
             return nonFinite ? null : "the .NET type holds a finite value";
@@ -441,33 +420,23 @@ internal static class DotnetOracle
     {
         judged = true;
         var kind = c.Kind;
-        if (c.Expect == "golden" && c.Value is VDec datum && c.Json is not null)
+        if (c.Expect == "golden" && c.Value is VDec && c.Json is not null)
         {
             var bits = DecimalBits(kind, c.Json);
             var payload = c.MsgPack![4..];
-            return bits == payload
-                ? null
-                : $"Parse({c.Json}) encodes to {bits}, the case has {payload}";
+            return bits == payload ? null : $"Parse({c.Json}) encodes to {bits}, the case has {payload}";
         }
 
-        if (
-            c.Expect == "refuse"
-            && c.Wire == "msgpack"
-            && c.Reason is "non-finite" or "negative-zero"
-        )
+        if (c.Expect == "refuse" && c.Wire == "msgpack" && c.Reason is "non-finite" or "negative-zero")
         {
             var payload = Hex.Decode(c.Input!)[2..];
-            return DecimalVerdict(kind, payload) == c.Reason
-                ? null
-                : $".NET says {DecimalVerdict(kind, payload)}";
+            return DecimalVerdict(kind, payload) == c.Reason ? null : $".NET says {DecimalVerdict(kind, payload)}";
         }
 
         if (c.Expect == "refuse" && c.Wire == "json" && c.Reason == "negative-zero")
         {
             var zero = Hex.Decode(DecimalBits(kind, c.Input!));
-            return DecimalVerdict(kind, zero) == "negative-zero"
-                ? null
-                : "Parse does not give a negative zero";
+            return DecimalVerdict(kind, zero) == "negative-zero" ? null : "Parse does not give a negative zero";
         }
 
         judged = false;
@@ -492,11 +461,7 @@ internal static class DotnetOracle
                 )
             ),
             _ => Hex.Encode(
-                Big.ToBytes(
-                    (BigInteger)
-                        Decimal128.EncodeBinary(Decimal128.Parse(text, NumberStyles.Float, Ci)),
-                    16
-                )
+                Big.ToBytes((BigInteger)Decimal128.EncodeBinary(Decimal128.Parse(text, NumberStyles.Float, Ci)), 16)
             ),
         };
 
@@ -508,15 +473,13 @@ internal static class DotnetOracle
                 var v32 = Decimal32.DecodeBinary(BinaryPrimitives.ReadUInt32BigEndian(payload));
                 return Decimal32.IsNaN(v32) || Decimal32.IsInfinity(v32) ? "non-finite"
                     : Decimal32.IsNegative(v32) && v32 == Decimal32.Zero ? "negative-zero"
-                    : Decimal32.EncodeBinary(v32) != BinaryPrimitives.ReadUInt32BigEndian(payload)
-                        ? "non-canonical"
+                    : Decimal32.EncodeBinary(v32) != BinaryPrimitives.ReadUInt32BigEndian(payload) ? "non-canonical"
                     : "ok";
             case "decimal64":
                 var v64 = Decimal64.DecodeBinary(BinaryPrimitives.ReadUInt64BigEndian(payload));
                 return Decimal64.IsNaN(v64) || Decimal64.IsInfinity(v64) ? "non-finite"
                     : Decimal64.IsNegative(v64) && v64 == Decimal64.Zero ? "negative-zero"
-                    : Decimal64.EncodeBinary(v64) != BinaryPrimitives.ReadUInt64BigEndian(payload)
-                        ? "non-canonical"
+                    : Decimal64.EncodeBinary(v64) != BinaryPrimitives.ReadUInt64BigEndian(payload) ? "non-canonical"
                     : "ok";
             default:
                 var raw = BinaryPrimitives.ReadUInt128BigEndian(payload);
@@ -560,27 +523,18 @@ internal static class DotnetOracle
 
             if (
                 previous is not null
-                && (
-                    previous.AsSpan().SequenceCompareTo(bytes) >= 0
-                    || string.CompareOrdinal(previousText, text) >= 0
-                )
+                && (previous.AsSpan().SequenceCompareTo(bytes) >= 0 || string.CompareOrdinal(previousText, text) >= 0)
             )
             {
                 return "the keys do not ascend by their bytes and by their text";
             }
 
-            if (
-                c.MsgPack is not null
-                && !c.MsgPack.Contains("d811" + Hex.Encode(bytes), StringComparison.Ordinal)
-            )
+            if (c.MsgPack is not null && !c.MsgPack.Contains("d811" + Hex.Encode(bytes), StringComparison.Ordinal))
             {
                 return $"{text} is not a fixext 16 key in the MessagePack bytes";
             }
 
-            if (
-                c.Json is not null
-                && !c.Json.Contains("\"" + text + "\":", StringComparison.Ordinal)
-            )
+            if (c.Json is not null && !c.Json.Contains("\"" + text + "\":", StringComparison.Ordinal))
             {
                 return $"{text} is not a key in the JSON text";
             }
@@ -622,9 +576,7 @@ internal static class DotnetOracle
                 var guid = Guid.ParseExact(((VText)c.Value).Text, "D");
                 var bytes = new byte[16];
                 guid.TryWriteBytes(bytes, bigEndian: true, out _);
-                return
-                    c.MsgPack == "d811" + Hex.Encode(bytes)
-                    && c.Json == "\"" + guid.ToString("D", Ci) + "\""
+                return c.MsgPack == "d811" + Hex.Encode(bytes) && c.Json == "\"" + guid.ToString("D", Ci) + "\""
                     ? null
                     : "uuid bytes or text differ from Guid";
             case "uri":
@@ -636,14 +588,10 @@ internal static class DotnetOracle
                     return $"{uriText} is not held by .NET as an absolute Uri";
                 }
 
-                return uri.OriginalString == uriText
-                    ? null
-                    : $"{uriText} is held by .NET as {uri.OriginalString}";
+                return uri.OriginalString == uriText ? null : $"{uriText} is held by .NET as {uri.OriginalString}";
             case "bytes":
                 var data = ((VBytes)c.Value).Bytes;
-                return c.Json == "\"" + Convert.ToBase64String(data) + "\""
-                    ? null
-                    : "base64 differs from Convert";
+                return c.Json == "\"" + Convert.ToBase64String(data) + "\"" ? null : "base64 differs from Convert";
             default:
                 var text = ((VText)c.Value).Text;
                 var ok = c.Kind switch
@@ -655,20 +603,8 @@ internal static class DotnetOracle
                         DateTimeStyles.None,
                         out _
                     ),
-                    "date" => DateOnly.TryParseExact(
-                        text,
-                        "yyyy-MM-dd",
-                        Ci,
-                        DateTimeStyles.None,
-                        out _
-                    ),
-                    _ => TimeOnly.TryParseExact(
-                        text,
-                        "HH:mm:ss.ffffff",
-                        Ci,
-                        DateTimeStyles.None,
-                        out _
-                    ),
+                    "date" => DateOnly.TryParseExact(text, "yyyy-MM-dd", Ci, DateTimeStyles.None, out _),
+                    _ => TimeOnly.TryParseExact(text, "HH:mm:ss.ffffff", Ci, DateTimeStyles.None, out _),
                 };
                 return ok ? null : $"{text} does not parse as a .NET {c.Kind}";
         }
@@ -680,8 +616,7 @@ internal static class DotnetOracle
     private static Decimal128 RoundTo(Decimal128 x, int exponent, MidpointRounding mode) =>
         exponent > 0 ? x : Decimal128.Round(x, -exponent, mode);
 
-    private static Decimal128 D(VDec d) =>
-        Decimal128.Parse(DecimalFormat.Text(d), NumberStyles.Float, Ci);
+    private static Decimal128 D(VDec d) => Decimal128.Parse(DecimalFormat.Text(d), NumberStyles.Float, Ci);
 
     /// <summary>A conversion is exact when converting back gives the same value and the same quantum; the built-in conversions round silently.</summary>
     private static string? CheckConversion(Case c, Arithmetic a)
@@ -716,23 +651,13 @@ internal static class DotnetOracle
             case ("decimal64", "decimal128"):
                 exact =
                     Decimal128.EncodeBinary(
-                        (Decimal128)
-                            Decimal64.Parse(
-                                DecimalFormat.Text((VDec)a.Operands[0]),
-                                NumberStyles.Float,
-                                Ci
-                            )
+                        (Decimal128)Decimal64.Parse(DecimalFormat.Text((VDec)a.Operands[0]), NumberStyles.Float, Ci)
                     ) == BidBits((VDec)a.Result!);
                 break;
             case ("decimal32", "decimal128"):
                 exact =
                     Decimal128.EncodeBinary(
-                        (Decimal128)
-                            Decimal32.Parse(
-                                DecimalFormat.Text((VDec)a.Operands[0]),
-                                NumberStyles.Float,
-                                Ci
-                            )
+                        (Decimal128)Decimal32.Parse(DecimalFormat.Text((VDec)a.Operands[0]), NumberStyles.Float, Ci)
                     ) == BidBits((VDec)a.Result!);
                 break;
             case ("fixed96", "decimal128"):
@@ -751,12 +676,7 @@ internal static class DotnetOracle
                 var big = ((VInt)a.Operands[0]).Value;
                 var converted = Decimal128.CreateTruncating((Int128)big);
                 exact =
-                    BigInteger.TryParse(
-                        converted.ToString("F0", Ci),
-                        NumberStyles.AllowLeadingSign,
-                        Ci,
-                        out var text
-                    )
+                    BigInteger.TryParse(converted.ToString("F0", Ci), NumberStyles.AllowLeadingSign, Ci, out var text)
                     && text == big
                     && Big.Digits(BigInteger.Abs(big)) <= 34;
                 break;
@@ -764,9 +684,7 @@ internal static class DotnetOracle
                 return null;
         }
 
-        return golden == exact
-            ? null
-            : $".NET says the conversion is {(exact ? "exact" : "lossy")}";
+        return golden == exact ? null : $".NET says the conversion is {(exact ? "exact" : "lossy")}";
     }
 
     private static string? CheckArithmetic(Case c, Arithmetic a)
@@ -777,7 +695,7 @@ internal static class DotnetOracle
         }
 
         var o = a.Operands;
-        Decimal128 x = D((VDec)o[0]);
+        var x = D((VDec)o[0]);
         MidpointRounding Mode() =>
             a.Mode switch
             {
@@ -813,10 +731,7 @@ internal static class DotnetOracle
                     return null; // Decimal128.Round takes no negative digit count and Quantize rounds half-even only
                 }
 
-                result = Decimal128.Quantize(
-                    RoundTo(x / D((VDec)o[1]), ((VDec)o[2]).Exponent, Mode()),
-                    D((VDec)o[2])
-                );
+                result = Decimal128.Quantize(RoundTo(x / D((VDec)o[1]), ((VDec)o[2]).Exponent, Mode()), D((VDec)o[2]));
                 break;
             case "quantize":
                 if (((VDec)o[1]).Exponent > 0 && a.Mode != "ToEven")
@@ -824,10 +739,7 @@ internal static class DotnetOracle
                     return null;
                 }
 
-                result = Decimal128.Quantize(
-                    RoundTo(x, ((VDec)o[1]).Exponent, Mode()),
-                    D((VDec)o[1])
-                );
+                result = Decimal128.Quantize(RoundTo(x, ((VDec)o[1]).Exponent, Mode()), D((VDec)o[1]));
                 break;
             default:
                 result = Decimal128.Round(x, (int)((VInt)o[1]).Value, Mode());
@@ -852,7 +764,5 @@ internal static class DotnetOracle
     }
 
     private static UInt128 BidBits(VDec d) =>
-        BinaryPrimitives.ReadUInt128BigEndian(
-            DecimalFormat.Decimal128.Encode(d.Sign, d.Coefficient, d.Exponent)
-        );
+        BinaryPrimitives.ReadUInt128BigEndian(DecimalFormat.Decimal128.Encode(d.Sign, d.Coefficient, d.Exponent));
 }

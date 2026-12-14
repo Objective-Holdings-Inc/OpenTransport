@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
-using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using OpenTransport.Validation;
@@ -32,9 +28,7 @@ internal sealed record CatalogFiles(
     public static CatalogFiles Load(string root)
     {
         var catalogs = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (
-            var path in Directory.GetFiles(Path.Combine(root, FIXTURE_FOLDER), "*.catalog.json")
-        )
+        foreach (var path in Directory.GetFiles(Path.Combine(root, FIXTURE_FOLDER), "*.catalog.json"))
         {
             catalogs[Path.GetFileName(path)] = File.ReadAllText(path);
         }
@@ -115,9 +109,7 @@ internal static partial class RepositoryCheck
         if (files.Catalogs.TryGetValue(OBJECTS_FIXTURE, out var objects))
         {
             problems.AddRange(
-                FixtureParity
-                    .Compare(files.LegacyFixtureText, objects)
-                    .Select(p => $"{OBJECTS_FIXTURE}: {p}")
+                FixtureParity.Compare(files.LegacyFixtureText, objects).Select(p => $"{OBJECTS_FIXTURE}: {p}")
             );
         }
         else
@@ -135,18 +127,12 @@ internal static partial class RepositoryCheck
         var end = spec.IndexOf("## 13.", StringComparison.Ordinal);
         var section = spec[start..end];
         var list = section[..section.IndexOf("The codes `", StringComparison.Ordinal)];
-        return Backticked()
-            .Matches(list)
-            .Select(m => m.Groups[1].Value)
-            .ToHashSet(StringComparer.Ordinal);
+        return Backticked().Matches(list).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>The OT-CAT ids catalog.md defines (a bold id at the start of a rule).</summary>
     public static IReadOnlySet<string> SpecRules(string spec) =>
-        RuleDefinition()
-            .Matches(spec)
-            .Select(m => m.Groups[1].Value)
-            .ToHashSet(StringComparer.Ordinal);
+        RuleDefinition().Matches(spec).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
     [GeneratedRegex(@"`([a-z]+(?:-[a-z]+)*)`", RegexOptions.CultureInvariant)]
     private static partial Regex Backticked();
@@ -200,19 +186,12 @@ internal static partial class RepositoryCheck
                 problems.Add($"{REFUSALS}: the case id '{id}' appears twice");
             }
 
-            foreach (
-                var rule in refusal
-                    .GetProperty("rules"u8)
-                    .EnumerateArray()
-                    .Select(r => r.GetString()!)
-            )
+            foreach (var rule in refusal.GetProperty("rules"u8).EnumerateArray().Select(r => r.GetString()!))
             {
                 coveredRules.Add(rule);
                 if (!rules.Contains(rule))
                 {
-                    problems.Add(
-                        $"{REFUSALS}: {id} cites {rule}, which catalog.md does not define"
-                    );
+                    problems.Add($"{REFUSALS}: {id} cites {rule}, which catalog.md does not define");
                 }
             }
 
@@ -246,16 +225,12 @@ internal static partial class RepositoryCheck
             problems.AddRange(Compare(id, expected, actual));
         }
 
-        foreach (
-            var code in codes.Where(c => !coveredCodes.Contains(c)).Order(StringComparer.Ordinal)
-        )
+        foreach (var code in codes.Where(c => !coveredCodes.Contains(c)).Order(StringComparer.Ordinal))
         {
             problems.Add($"{REFUSALS}: no case expects the code '{code}'");
         }
 
-        foreach (
-            var rule in rules.Where(r => !coveredRules.Contains(r)).Order(StringComparer.Ordinal)
-        )
+        foreach (var rule in rules.Where(r => !coveredRules.Contains(r)).Order(StringComparer.Ordinal))
         {
             problems.Add($"{REFUSALS}: no case covers {rule}");
         }
@@ -268,11 +243,7 @@ internal static partial class RepositoryCheck
         {
             return JsonDocument.Parse(
                 text,
-                new JsonDocumentOptions
-                {
-                    AllowDuplicateProperties = false,
-                    MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
-                }
+                new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH }
             );
         }
         catch (JsonException e)
@@ -330,16 +301,7 @@ internal static partial class RepositoryCheck
         }
 
         using var document = JsonDocument.Parse(files.JoinersText);
-        foreach (
-            var name in new[]
-            {
-                "virama",
-                "joinsToNext",
-                "joinsToPrevious",
-                "pictographic",
-                "emojiModifiers",
-            }
-        )
+        foreach (var name in new[] { "virama", "joinsToNext", "joinsToPrevious", "pictographic", "emojiModifiers" })
         {
             var last = -1;
             foreach (var item in document.RootElement.GetProperty(name).EnumerateArray())
@@ -399,10 +361,7 @@ internal static partial class RepositoryCheck
                 covered.Add(rule.GetString()!);
             }
 
-            var expression = TypeExpressions.TryParse(
-                item.GetProperty("expression"u8).GetString()!,
-                out var fault
-            );
+            var expression = TypeExpressions.TryParse(item.GetProperty("expression"u8).GetString()!, out var fault);
             if (expression is null)
             {
                 problems.Add($"{DERIVED_NAMES}: {id} does not parse: {fault}");
@@ -423,9 +382,7 @@ internal static partial class RepositoryCheck
 
             if (actual != expected)
             {
-                problems.Add(
-                    $"{DERIVED_NAMES}: {id} is '{actual}' and the case states '{expected}'"
-                );
+                problems.Add($"{DERIVED_NAMES}: {id} is '{actual}' and the case states '{expected}'");
             }
         }
 
@@ -436,11 +393,7 @@ internal static partial class RepositoryCheck
     /// The cases of pairs.json: every catalog of a pair conforms, and the merge or the drift guard reports exactly the
     /// findings the case states. Returns the rules the cases cover.
     /// </summary>
-    private static HashSet<string> CheckPairs(
-        CatalogChecker checker,
-        CatalogFiles files,
-        List<string> problems
-    )
+    private static HashSet<string> CheckPairs(CatalogChecker checker, CatalogFiles files, List<string> problems)
     {
         var covered = new HashSet<string>(StringComparer.Ordinal);
         if (
@@ -480,10 +433,7 @@ internal static partial class RepositoryCheck
 
             var merge = pair.GetProperty("kind"u8).GetString() == "merge";
             var catalogs = merge
-                ? pair.GetProperty("fragments"u8)
-                    .EnumerateArray()
-                    .Select(c => c.GetRawText())
-                    .ToList()
+                ? [.. pair.GetProperty("fragments"u8).EnumerateArray().Select(c => c.GetRawText())]
                 : new List<string>
                 {
                     pair.GetProperty("previous"u8).GetRawText(),
@@ -504,16 +454,12 @@ internal static partial class RepositoryCheck
                 var own = checker.Check(catalogs[i]);
                 if (refused.Contains(i) && own.Count == 0)
                 {
-                    problems.Add(
-                        $"{PAIRS}: {id} lists catalog {i} as refused and no rule refuses it"
-                    );
+                    problems.Add($"{PAIRS}: {id} lists catalog {i} as refused and no rule refuses it");
                 }
 
                 if (!refused.Contains(i))
                 {
-                    problems.AddRange(
-                        own.Select(f => $"{PAIRS}: {id} catalog {i} is refused with {f}")
-                    );
+                    problems.AddRange(own.Select(f => $"{PAIRS}: {id} catalog {i} is refused with {f}"));
                 }
             }
 
@@ -531,8 +477,7 @@ internal static partial class RepositoryCheck
                 ? MergedDocumentRules.CheckCatalogMerge(catalogs)
                 : MergedDocumentRules.CheckCatalogDrift(catalogs[0], catalogs[1]);
             problems.AddRange(
-                Compare(id, expected, actual)
-                    .Select(p => p.Replace(REFUSALS, PAIRS, StringComparison.Ordinal))
+                Compare(id, expected, actual).Select(p => p.Replace(REFUSALS, PAIRS, StringComparison.Ordinal))
             );
         }
 
@@ -573,9 +518,7 @@ internal static partial class RepositoryCheck
 
         if (
             remaining.Count == 0
-            && !expected
-                .Select(e => (e.Code, e.Path))
-                .SequenceEqual(actual.Select(f => (f.Code, f.Path)))
+            && !expected.Select(e => (e.Code, e.Path)).SequenceEqual(actual.Select(f => (f.Code, f.Path)))
         )
         {
             yield return $"{REFUSALS}: {id} gives its findings in another order than the order of the pointer, then the code (OT-CAT-013)";
@@ -586,16 +529,12 @@ internal static partial class RepositoryCheck
     /// The generator diagnostics are the same faults as the catalog codes: each case becomes a catalog (its types
     /// made whole with the positions and tags the case leaves out) and must report the code, or no fault when accepted.
     /// </summary>
-    private static void CheckDiagnostics(
-        CatalogChecker checker,
-        string diagnosticsText,
-        List<string> problems
-    )
+    private static void CheckDiagnostics(CatalogChecker checker, string diagnosticsText, List<string> problems)
     {
         using var document = JsonDocument.Parse(diagnosticsText);
         foreach (var diagnostic in document.RootElement.GetProperty("cases"u8).EnumerateArray())
         {
-            var id = diagnostic.GetProperty("id"u8).GetString()!;
+            var id = diagnostic.GetProperty("id"u8).GetString();
             var catalog = DiagnosticsAdapter.ToCatalog(diagnostic);
             var findings = checker.Check(catalog);
             if (diagnostic.GetProperty("expect"u8).GetString() == "accept")
@@ -608,7 +547,7 @@ internal static partial class RepositoryCheck
                 continue;
             }
 
-            var code = diagnostic.GetProperty("diagnostic"u8).GetString()!;
+            var code = diagnostic.GetProperty("diagnostic"u8).GetString();
             if (!findings.Any(f => f.Code == code))
             {
                 problems.Add(

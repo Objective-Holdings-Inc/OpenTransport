@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 
@@ -67,9 +65,7 @@ internal sealed class CaptureOptions
                     break;
                 default:
                     var value =
-                        i + 1 < args.Length
-                            ? args[++i]
-                            : throw new ArgumentException($"Option {name} needs a value.");
+                        i + 1 < args.Length ? args[++i] : throw new ArgumentException($"Option {name} needs a value.");
                     options.Apply(name, value);
                     break;
             }
@@ -126,35 +122,22 @@ internal sealed class CaptureOptions
                 Profile = "custom";
                 break;
             case "--wt-max-sessions":
-                MaxSessions = long.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+                MaxSessions = long.Parse(value, CultureInfo.InvariantCulture);
                 break;
             case "--wt-initial-max-streams":
-                InitialMaxStreams = long.Parse(
-                    value,
-                    System.Globalization.CultureInfo.InvariantCulture
-                );
+                InitialMaxStreams = long.Parse(value, CultureInfo.InvariantCulture);
                 break;
             case "--wt-initial-max-data":
-                InitialMaxData = long.Parse(
-                    value,
-                    System.Globalization.CultureInfo.InvariantCulture
-                );
+                InitialMaxData = long.Parse(value, CultureInfo.InvariantCulture);
                 break;
             case "--exit-after-connections":
-                ExitAfterConnections = int.Parse(
-                    value,
-                    System.Globalization.CultureInfo.InvariantCulture
-                );
+                ExitAfterConnections = int.Parse(value, CultureInfo.InvariantCulture);
                 break;
             case "--max-seconds":
-                MaxRuntime = TimeSpan.FromSeconds(
-                    double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)
-                );
+                MaxRuntime = TimeSpan.FromSeconds(double.Parse(value, CultureInfo.InvariantCulture));
                 break;
             case "--linger-seconds":
-                Linger = TimeSpan.FromSeconds(
-                    double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)
-                );
+                Linger = TimeSpan.FromSeconds(double.Parse(value, CultureInfo.InvariantCulture));
                 break;
             default:
                 throw new ArgumentException($"Unknown option {name}.");

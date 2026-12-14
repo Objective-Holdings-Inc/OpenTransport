@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text;
 
@@ -9,8 +6,9 @@ namespace VectorGen;
 /// <summary>A type expression: a kind, a container, or a named catalog type with arguments.</summary>
 internal abstract record TypeRef
 {
-    public static readonly HashSet<string> LeafKinds = new(StringComparer.Ordinal)
-    {
+    public static readonly HashSet<string> LeafKinds =
+    [
+        with(StringComparer.Ordinal),
         "int8",
         "int16",
         "int32",
@@ -38,7 +36,7 @@ internal abstract record TypeRef
         "time",
         "duration",
         "json",
-    };
+    ];
 
     /// <summary>
     /// Parses an expression such as <c>list&lt;int32&gt;</c>, <c>pair&lt;string,int32&gt;</c>, <c>map&lt;int32&gt;</c> (a
@@ -58,10 +56,7 @@ internal abstract record TypeRef
     private static TypeRef ParseAt(string text, ref int position)
     {
         var start = position;
-        while (
-            position < text.Length
-            && (char.IsLetterOrDigit(text[position]) || text[position] == '_')
-        )
+        while (position < text.Length && (char.IsLetterOrDigit(text[position]) || text[position] == '_'))
         {
             position++;
         }
@@ -135,9 +130,7 @@ internal sealed record NullableRef(TypeRef Inner) : TypeRef
 internal sealed record NamedRef(string Name, IReadOnlyList<TypeRef> Arguments) : TypeRef
 {
     public override string Text =>
-        Arguments.Count == 0
-            ? Name
-            : Name + "<" + string.Join(",", Arguments.Select(a => a.Text)) + ">";
+        Arguments.Count == 0 ? Name : Name + "<" + string.Join(",", Arguments.Select(a => a.Text)) + ">";
 }
 
 /// <summary>A member of a contract type: wire name, type expression and an optional order.</summary>
@@ -154,12 +147,8 @@ internal sealed record ObjectDef(
 
 internal sealed record EnumMember(string Name, BigInteger Value);
 
-internal sealed record EnumDef(
-    string Name,
-    string Underlying,
-    bool Flags,
-    IReadOnlyList<EnumMember> Members
-) : TypeDef(Name);
+internal sealed record EnumDef(string Name, string Underlying, bool Flags, IReadOnlyList<EnumMember> Members)
+    : TypeDef(Name);
 
 internal sealed record UnionCase(string Id, string Type);
 
@@ -169,7 +158,7 @@ internal sealed record UnionDef(string Name, IReadOnlyList<UnionCase> Cases) : T
 internal sealed record OrderedMember(string Name, TypeRef Type);
 
 /// <summary>The fixture catalog and the member order of OT-WIRE-523.</summary>
-internal sealed class Catalog
+internal sealed partial class Catalog
 {
     private readonly Dictionary<string, TypeDef> _types;
 
@@ -194,16 +183,12 @@ internal sealed class Catalog
         foreach (var def in types.OfType<ObjectDef>())
         {
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
-            for (
-                ObjectDef? level = def;
-                level is not null;
-                level = level.Base is null ? null : (ObjectDef)byName[level.Base]
-            )
+            for (var level = def; level is not null; level = level.Base is null ? null : (ObjectDef)byName[level.Base])
             {
                 var orders = new HashSet<int>();
                 foreach (var member in level.Members)
                 {
-                    if (!WireName.IsMatch(member.Name))
+                    if (!WireName().IsMatch(member.Name))
                     {
                         return "invalid-member-name";
                     }
@@ -233,7 +218,7 @@ internal sealed class Catalog
 
         foreach (var union in types.OfType<UnionDef>())
         {
-            if (union.Cases.Any(c => !WireName.IsMatch(c.Id)))
+            if (union.Cases.Any(c => !WireName().IsMatch(c.Id)))
             {
                 return "invalid-case-id";
             }
@@ -272,10 +257,11 @@ internal sealed class Catalog
             _ => false,
         };
 
-    private static readonly System.Text.RegularExpressions.Regex WireName = new(
+    [System.Text.RegularExpressions.GeneratedRegex(
         "^[a-z][A-Za-z0-9]*$",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant
-    );
+    )]
+    private static partial System.Text.RegularExpressions.Regex WireName();
 
     /// <summary>The absolute position of each of an object type's own members, by name.</summary>
     public Dictionary<string, int> Positions(ObjectDef def)
@@ -296,9 +282,7 @@ internal sealed class Catalog
 
     /// <summary>The tag of a union case: its 0-based rank among the case ids by UTF-8 bytes.</summary>
     public static int CaseTag(UnionDef def, string id) =>
-        RankedIds(def).ToList().IndexOf(id) is var index and >= 0
-            ? index
-            : throw new Refusal("union-tag");
+        RankedIds(def).ToList().IndexOf(id) is var index and >= 0 ? index : throw new Refusal("union-tag");
 
     /// <summary>The case id of a tag, or null when no case has it.</summary>
     public static string? CaseId(UnionDef def, BigInteger tag)
@@ -308,19 +292,13 @@ internal sealed class Catalog
     }
 
     private static IEnumerable<string> RankedIds(UnionDef def) =>
-        def
-            .Cases.Select(c => c.Id)
-            .OrderBy(id => Encoding.UTF8.GetBytes(id), ByteComparer.Instance);
+        def.Cases.Select(c => c.Id).OrderBy(Encoding.UTF8.GetBytes, ByteComparer.Instance);
 
     /// <summary>The members of an object type in position order, with type parameters replaced.</summary>
     public IReadOnlyList<OrderedMember> MemberOrder(ObjectDef def, IReadOnlyList<TypeRef> arguments)
     {
         var chain = new List<ObjectDef>();
-        for (
-            ObjectDef? level = def;
-            level is not null;
-            level = level.Base is null ? null : (ObjectDef)Find(level.Base)
-        )
+        for (var level = def; level is not null; level = level.Base is null ? null : (ObjectDef)Find(level.Base))
         {
             chain.Insert(0, level);
         }
@@ -340,12 +318,7 @@ internal sealed class Catalog
                 .OrderBy(m => Encoding.UTF8.GetBytes(m.Name), ByteComparer.Instance);
             foreach (var member in ordered.Concat(unordered))
             {
-                result.Add(
-                    new OrderedMember(
-                        member.Name,
-                        Substitute(TypeRef.Parse(member.Type), substitution)
-                    )
-                );
+                result.Add(new OrderedMember(member.Name, Substitute(TypeRef.Parse(member.Type), substitution)));
             }
         }
 
@@ -355,18 +328,12 @@ internal sealed class Catalog
     private static TypeRef Substitute(TypeRef type, Dictionary<string, TypeRef> substitution) =>
         type switch
         {
-            NamedRef { Arguments.Count: 0 } named
-                when substitution.TryGetValue(named.Name, out var replacement) => replacement,
-            NamedRef named => named with
-            {
-                Arguments = [.. named.Arguments.Select(a => Substitute(a, substitution))],
-            },
+            NamedRef { Arguments.Count: 0 } named when substitution.TryGetValue(named.Name, out var replacement) =>
+                replacement,
+            NamedRef named => named with { Arguments = [.. named.Arguments.Select(a => Substitute(a, substitution))] },
             ListRef list => list with { Item = Substitute(list.Item, substitution) },
             MapRef map => map with { Value = Substitute(map.Value, substitution) }, // a key is a kind, never a type parameter (OT-WIRE-514)
-            NullableRef nullable => nullable with
-            {
-                Inner = Substitute(nullable.Inner, substitution),
-            },
+            NullableRef nullable => nullable with { Inner = Substitute(nullable.Inner, substitution) },
             _ => type,
         };
 }

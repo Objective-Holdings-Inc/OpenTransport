@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
@@ -115,10 +113,7 @@ internal sealed class CatalogModel
                                                 (string)m!["name"]!,
                                                 BigInteger.Parse(
                                                     m["value"]!.ToJsonString(),
-                                                    System
-                                                        .Globalization
-                                                        .CultureInfo
-                                                        .InvariantCulture
+                                                    System.Globalization.CultureInfo.InvariantCulture
                                                 )
                                             )
                                     ),

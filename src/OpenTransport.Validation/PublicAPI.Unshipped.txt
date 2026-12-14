@@ -7,7 +7,7 @@ OpenTransport.Validation.CatalogChecker.CatalogChecker(string! schemaText, OpenT
 OpenTransport.Validation.CatalogChecker.Check(System.IO.Stream! stream) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
 OpenTransport.Validation.CatalogChecker.Check(System.ReadOnlySpan<byte> utf8) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
 OpenTransport.Validation.CatalogChecker.Check(string! catalogText) -> System.Collections.Generic.IReadOnlyList<OpenTransport.Validation.Finding!>!
-const OpenTransport.Validation.CatalogChecker.DefaultMaxJsonDepth = 256 -> int
+const OpenTransport.Validation.CatalogChecker.DEFAULT_MAX_JSON_DEPTH = 256 -> int
 OpenTransport.Validation.DocumentKind
 OpenTransport.Validation.DocumentKind.Catalog = 1 -> OpenTransport.Validation.DocumentKind
 OpenTransport.Validation.DocumentKind.Merged = 3 -> OpenTransport.Validation.DocumentKind

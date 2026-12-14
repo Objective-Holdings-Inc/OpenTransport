@@ -1,9 +1,5 @@
-using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using Microsoft.Build.Framework;
-using Microsoft.Build.Utilities;
-using OpenTransport.Validation;
 
 namespace OpenTransport.Validation.Testing;
 
@@ -11,7 +7,7 @@ namespace OpenTransport.Validation.Testing;
 /// MSBuild task of the <c>OpenTransportValidateSpec</c> target: each item in
 /// <see cref="Files"/> is validated; any finding fails the build.
 /// </summary>
-public sealed class ValidateSpecTask : Task
+public sealed class ValidateSpecTask : Microsoft.Build.Utilities.Task
 {
     /// <summary>The project directory. Paths must stay under it.</summary>
     [Required]

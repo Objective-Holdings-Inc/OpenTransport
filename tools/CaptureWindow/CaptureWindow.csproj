@@ -2,7 +2,6 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>CaptureWindow</RootNamespace>
   </PropertyGroup>
 

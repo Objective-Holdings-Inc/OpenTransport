@@ -1,10 +1,7 @@
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 
 namespace DraftCapture;
 
@@ -99,10 +96,7 @@ internal sealed class ReadyInfo
     public async Task WriteAsync(string path)
     {
         var pending = path + ".pending";
-        await File.WriteAllTextAsync(
-                pending,
-                JsonSerializer.Serialize(this, CaptureJsonContext.Create().ReadyInfo)
-            )
+        await File.WriteAllTextAsync(pending, JsonSerializer.Serialize(this, CaptureJsonContext.Create().ReadyInfo))
             .ConfigureAwait(false);
         File.Move(pending, path, overwrite: true);
     }

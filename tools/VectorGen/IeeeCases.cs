@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using static VectorGen.Builder;
 
@@ -156,19 +154,13 @@ internal static class IeeeCases
                 if ((kind, name) == ("int16", "min"))
                 {
                     cases.Add(
-                        b.Golden(
-                            kind,
-                            name,
-                            Int(value),
-                            R("OT-WIRE-001", "OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102")
-                        )
+                        b.Golden(kind, name, Int(value), R("OT-WIRE-001", "OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102"))
                     );
                     continue;
                 }
 
                 var wasm =
-                    kind.EndsWith("64", System.StringComparison.Ordinal)
-                    && BigInteger.Abs(Big.Parse(value)) >= Big.Pow2(53);
+                    kind.EndsWith("64", StringComparison.Ordinal) && BigInteger.Abs(Big.Parse(value)) >= Big.Pow2(53);
                 cases.Add(
                     wasm
                         ? b.Golden(
@@ -184,13 +176,7 @@ internal static class IeeeCases
         }
 
         // refusals: non-shortest, range, wrong-type, under-read, trailing-bytes
-        var refusals = new (
-            string Kind,
-            string NonShortest,
-            string Range,
-            string Under,
-            string Trailing
-        )[]
+        var refusals = new (string Kind, string NonShortest, string Range, string Under, string Trailing)[]
         {
             ("int8", "d005", "cc80", "d0", "0500"),
             ("int16", "cd0005", "cd8000", "d1ff", "0500"),
@@ -210,13 +196,7 @@ internal static class IeeeCases
             };
             cases.Add(
                 kind == "uint32"
-                    ? b.RefuseMp(
-                        "uint32",
-                        "int32-format",
-                        "d27fffffff",
-                        "non-shortest",
-                        R("OT-WIRE-101")
-                    )
+                    ? b.RefuseMp("uint32", "int32-format", "d27fffffff", "non-shortest", R("OT-WIRE-101"))
                     : b.RefuseMp(
                         kind,
                         seedName,
@@ -235,25 +215,9 @@ internal static class IeeeCases
                     R("OT-WIRE-100")
                 )
             );
-            cases.Add(
-                b.RefuseMp(
-                    kind,
-                    "wrong-type-str",
-                    "a131",
-                    "wrong-type",
-                    R("OT-WIRE-002", "OT-WIRE-100")
-                )
-            );
+            cases.Add(b.RefuseMp(kind, "wrong-type-str", "a131", "wrong-type", R("OT-WIRE-002", "OT-WIRE-100")));
             cases.Add(b.RefuseMp(kind, "under-read", under, "under-read", R("OT-WIRE-003")));
-            cases.Add(
-                b.RefuseMp(
-                    kind,
-                    "trailing-bytes",
-                    trailing,
-                    "trailing-bytes",
-                    R("OT-WIRE-004", "OT-WIRE-005")
-                )
-            );
+            cases.Add(b.RefuseMp(kind, "trailing-bytes", trailing, "trailing-bytes", R("OT-WIRE-004", "OT-WIRE-005")));
         }
     }
 
@@ -317,25 +281,13 @@ internal static class IeeeCases
         }
 
         var zero15 = new string('0', 30);
-        var other = new[]
-        {
-            ("int128", "d816", "d815", "d810"),
-            ("uint128", "d815", "d816", "d819"),
-        };
+        var other = new[] { ("int128", "d816", "d815", "d810"), ("uint128", "d815", "d816", "d819") };
         foreach (var (kind, otherCode, _, oddCode) in other)
         {
             var code = kind == "int128" ? "15" : "16";
+            cases.Add(b.RefuseMp(kind, "int-family", "05", "wrong-type", R("OT-WIRE-002", "OT-WIRE-104")));
             cases.Add(
-                b.RefuseMp(kind, "int-family", "05", "wrong-type", R("OT-WIRE-002", "OT-WIRE-104"))
-            );
-            cases.Add(
-                b.RefuseMp(
-                    kind,
-                    "other-assigned-code",
-                    otherCode + zero15 + "05",
-                    "ext-mismatch",
-                    R("OT-WIRE-012")
-                )
+                b.RefuseMp(kind, "other-assigned-code", otherCode + zero15 + "05", "ext-mismatch", R("OT-WIRE-012"))
             );
             cases.Add(
                 b.RefuseMp(
@@ -346,23 +298,9 @@ internal static class IeeeCases
                     R("OT-WIRE-012", "OT-WIRE-013")
                 )
             );
+            cases.Add(b.RefuseMp(kind, "fixext-8", "d7" + code + "0000000000000005", "length", R("OT-WIRE-012")));
             cases.Add(
-                b.RefuseMp(
-                    kind,
-                    "fixext-8",
-                    "d7" + code + "0000000000000005",
-                    "length",
-                    R("OT-WIRE-012")
-                )
-            );
-            cases.Add(
-                b.RefuseMp(
-                    kind,
-                    "under-read",
-                    "d8" + code + new string('0', 28),
-                    "under-read",
-                    R("OT-WIRE-003")
-                )
+                b.RefuseMp(kind, "under-read", "d8" + code + new string('0', 28), "under-read", R("OT-WIRE-003"))
             );
         }
     }
@@ -423,22 +361,12 @@ internal static class IeeeCases
             cases.Add(b.Golden("binary32", name, Bits(bits), rules));
         }
 
-        cases.Add(
-            b.Golden("binary32", "negative-zero", Bits("80000000"), negZero, ["negative-zero"])
-        );
+        cases.Add(b.Golden("binary32", "negative-zero", Bits("80000000"), negZero, ["negative-zero"]));
         cases.Add(b.Golden("binary32", "1e21-threshold", Float("binary32", "1e+21"), plain));
 
         // binary64 (24)
         cases.Add(b.Golden("binary64", "one-point-five", Bits("3ff8000000000000"), plain));
-        cases.Add(
-            b.Golden(
-                "binary64",
-                "negative-zero",
-                Bits("8000000000000000"),
-                negZero,
-                ["negative-zero"]
-            )
-        );
+        cases.Add(b.Golden("binary64", "negative-zero", Bits("8000000000000000"), negZero, ["negative-zero"]));
         cases.Add(b.Golden("binary64", "1e21-threshold", Bits("444b1ae4d6e2ef50"), plain));
         var d = new (string Name, string Text, string[] Rules)[]
         {
@@ -493,71 +421,27 @@ internal static class IeeeCases
         }
 
         cases.Add(
-            b.Golden(
-                "binary128",
-                "negative-zero",
-                Bits("80000000000000000000000000000000"),
-                extNeg,
-                ["negative-zero"]
-            )
+            b.Golden("binary128", "negative-zero", Bits("80000000000000000000000000000000"), extNeg, ["negative-zero"])
         );
-        cases.Add(
-            b.Golden("binary128", "max-subnormal", Bits("0000ffffffffffffffffffffffffffff"), extSub)
-        );
+        cases.Add(b.Golden("binary128", "max-subnormal", Bits("0000ffffffffffffffffffffffffffff"), extSub));
 
         // refusals
         var nf = new[] { "refuse-nan-infinity" };
         var nonFinite = R("OT-WIRE-201");
         cases.Add(b.RefuseMp("binary16", "quiet-nan", "d5187e00", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary16", "signalling-nan-payload", "d5187d01", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary16", "positive-infinity", "d5187c00", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary16", "negative-infinity", "d518fc00", "non-finite", nonFinite, nf));
         cases.Add(
-            b.RefuseMp(
-                "binary16",
-                "signalling-nan-payload",
-                "d5187d01",
-                "non-finite",
-                nonFinite,
-                nf
-            )
+            b.RefuseMp("binary16", "binary32-marker", "ca3f800000", "wrong-type", R("OT-WIRE-002", "OT-WIRE-200"))
         );
-        cases.Add(
-            b.RefuseMp("binary16", "positive-infinity", "d5187c00", "non-finite", nonFinite, nf)
-        );
-        cases.Add(
-            b.RefuseMp("binary16", "negative-infinity", "d518fc00", "non-finite", nonFinite, nf)
-        );
-        cases.Add(
-            b.RefuseMp(
-                "binary16",
-                "binary32-marker",
-                "ca3f800000",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-200")
-            )
-        );
-        cases.Add(
-            b.RefuseMp("binary16", "other-ext-code", "d5173c00", "ext-mismatch", R("OT-WIRE-012"))
-        );
-        cases.Add(
-            b.RefuseMp("binary16", "other-fixext-width", "d6183c000000", "length", R("OT-WIRE-012"))
-        );
+        cases.Add(b.RefuseMp("binary16", "other-ext-code", "d5173c00", "ext-mismatch", R("OT-WIRE-012")));
+        cases.Add(b.RefuseMp("binary16", "other-fixext-width", "d6183c000000", "length", R("OT-WIRE-012")));
 
         cases.Add(b.RefuseMp("binary32", "quiet-nan", "ca7fc00000", "non-finite", nonFinite, nf));
-        cases.Add(
-            b.RefuseMp(
-                "binary32",
-                "signalling-nan-payload",
-                "ca7fa00001",
-                "non-finite",
-                nonFinite,
-                nf
-            )
-        );
-        cases.Add(
-            b.RefuseMp("binary32", "positive-infinity", "ca7f800000", "non-finite", nonFinite, nf)
-        );
-        cases.Add(
-            b.RefuseMp("binary32", "negative-infinity", "caff800000", "non-finite", nonFinite, nf)
-        );
+        cases.Add(b.RefuseMp("binary32", "signalling-nan-payload", "ca7fa00001", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary32", "positive-infinity", "ca7f800000", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary32", "negative-infinity", "caff800000", "non-finite", nonFinite, nf));
         cases.Add(
             b.RefuseMp(
                 "binary32",
@@ -567,88 +451,21 @@ internal static class IeeeCases
                 R("OT-WIRE-002", "OT-WIRE-200")
             )
         );
-        cases.Add(
-            b.RefuseMp(
-                "binary32",
-                "int-family",
-                "01",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-200")
-            )
-        );
+        cases.Add(b.RefuseMp("binary32", "int-family", "01", "wrong-type", R("OT-WIRE-002", "OT-WIRE-200")));
         cases.Add(b.RefuseMp("binary32", "under-read", "ca3f80", "under-read", R("OT-WIRE-003")));
 
+        cases.Add(b.RefuseMp("binary64", "quiet-nan", "cb7ff8000000000000", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary64", "signalling-nan-payload", "cb7ff0000000000001", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary64", "nan-with-payload", "cb7ff8000000000123", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary64", "positive-infinity", "cb7ff0000000000000", "non-finite", nonFinite, nf));
+        cases.Add(b.RefuseMp("binary64", "negative-infinity", "cbfff0000000000000", "non-finite", nonFinite, nf));
         cases.Add(
-            b.RefuseMp("binary64", "quiet-nan", "cb7ff8000000000000", "non-finite", nonFinite, nf)
+            b.RefuseMp("binary64", "binary32-marker", "ca3f800000", "wrong-type", R("OT-WIRE-002", "OT-WIRE-200"))
         );
-        cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "signalling-nan-payload",
-                "cb7ff0000000000001",
-                "non-finite",
-                nonFinite,
-                nf
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "nan-with-payload",
-                "cb7ff8000000000123",
-                "non-finite",
-                nonFinite,
-                nf
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "positive-infinity",
-                "cb7ff0000000000000",
-                "non-finite",
-                nonFinite,
-                nf
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "negative-infinity",
-                "cbfff0000000000000",
-                "non-finite",
-                nonFinite,
-                nf
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "binary32-marker",
-                "ca3f800000",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-200")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "int-family",
-                "01",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-200")
-            )
-        );
+        cases.Add(b.RefuseMp("binary64", "int-family", "01", "wrong-type", R("OT-WIRE-002", "OT-WIRE-200")));
 
         cases.Add(
-            b.RefuseMp(
-                "binary128",
-                "quiet-nan",
-                "d8177fff8000" + new string('0', 24),
-                "non-finite",
-                nonFinite,
-                nf
-            )
+            b.RefuseMp("binary128", "quiet-nan", "d8177fff8000" + new string('0', 24), "non-finite", nonFinite, nf)
         );
         cases.Add(
             b.RefuseMp(
@@ -661,24 +478,10 @@ internal static class IeeeCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "binary128",
-                "positive-infinity",
-                "d8177fff" + new string('0', 28),
-                "non-finite",
-                nonFinite,
-                nf
-            )
+            b.RefuseMp("binary128", "positive-infinity", "d8177fff" + new string('0', 28), "non-finite", nonFinite, nf)
         );
         cases.Add(
-            b.RefuseMp(
-                "binary128",
-                "negative-infinity",
-                "d817ffff" + new string('0', 28),
-                "non-finite",
-                nonFinite,
-                nf
-            )
+            b.RefuseMp("binary128", "negative-infinity", "d817ffff" + new string('0', 28), "non-finite", nonFinite, nf)
         );
         cases.Add(
             b.RefuseMp(
@@ -690,100 +493,29 @@ internal static class IeeeCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "binary128",
-                "other-ext-code",
-                "d816" + new string('0', 32),
-                "ext-mismatch",
-                R("OT-WIRE-012")
-            )
+            b.RefuseMp("binary128", "other-ext-code", "d816" + new string('0', 32), "ext-mismatch", R("OT-WIRE-012"))
         );
         cases.Add(
-            b.RefuseMp(
-                "binary128",
-                "other-fixext-width",
-                "d717" + new string('0', 16),
-                "length",
-                R("OT-WIRE-012")
-            )
+            b.RefuseMp("binary128", "other-fixext-width", "d717" + new string('0', 16), "length", R("OT-WIRE-012"))
         );
 
         // writer refusals
         var writeRules = R("OT-WIRE-006", "OT-WIRE-201");
         cases.Add(b.WriteRefuse("binary16", "nan", Bits("7e00"), "non-finite", writeRules, nf));
-        cases.Add(
-            b.WriteRefuse(
-                "binary16",
-                "positive-infinity",
-                Bits("7c00"),
-                "non-finite",
-                writeRules,
-                nf
-            )
-        );
-        cases.Add(
-            b.WriteRefuse(
-                "binary16",
-                "negative-infinity",
-                Bits("fc00"),
-                "non-finite",
-                writeRules,
-                nf
-            )
-        );
+        cases.Add(b.WriteRefuse("binary16", "positive-infinity", Bits("7c00"), "non-finite", writeRules, nf));
+        cases.Add(b.WriteRefuse("binary16", "negative-infinity", Bits("fc00"), "non-finite", writeRules, nf));
         cases.Add(b.WriteRefuse("binary32", "nan", Bits("7fc00000"), "non-finite", writeRules, nf));
+        cases.Add(b.WriteRefuse("binary32", "positive-infinity", Bits("7f800000"), "non-finite", writeRules, nf));
+        cases.Add(b.WriteRefuse("binary32", "negative-infinity", Bits("ff800000"), "non-finite", writeRules, nf));
+        cases.Add(b.WriteRefuse("binary64", "nan", Bits("7ff8000000000000"), "non-finite", writeRules, nf));
         cases.Add(
-            b.WriteRefuse(
-                "binary32",
-                "positive-infinity",
-                Bits("7f800000"),
-                "non-finite",
-                writeRules,
-                nf
-            )
+            b.WriteRefuse("binary64", "positive-infinity", Bits("7ff0000000000000"), "non-finite", writeRules, nf)
         );
         cases.Add(
-            b.WriteRefuse(
-                "binary32",
-                "negative-infinity",
-                Bits("ff800000"),
-                "non-finite",
-                writeRules,
-                nf
-            )
+            b.WriteRefuse("binary64", "negative-infinity", Bits("fff0000000000000"), "non-finite", writeRules, nf)
         );
         cases.Add(
-            b.WriteRefuse("binary64", "nan", Bits("7ff8000000000000"), "non-finite", writeRules, nf)
-        );
-        cases.Add(
-            b.WriteRefuse(
-                "binary64",
-                "positive-infinity",
-                Bits("7ff0000000000000"),
-                "non-finite",
-                writeRules,
-                nf
-            )
-        );
-        cases.Add(
-            b.WriteRefuse(
-                "binary64",
-                "negative-infinity",
-                Bits("fff0000000000000"),
-                "non-finite",
-                writeRules,
-                nf
-            )
-        );
-        cases.Add(
-            b.WriteRefuse(
-                "binary128",
-                "nan",
-                Bits("7fff8000000000000000000000000000"),
-                "non-finite",
-                writeRules,
-                nf
-            )
+            b.WriteRefuse("binary128", "nan", Bits("7fff8000000000000000000000000000"), "non-finite", writeRules, nf)
         );
         cases.Add(
             b.WriteRefuse(
@@ -837,40 +569,14 @@ internal static class IeeeCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "duration",
-                "range-above-int64",
-                "cf8000000000000000",
-                "range",
-                R("OT-WIRE-100", "OT-WIRE-416")
-            )
+            b.RefuseMp("duration", "range-above-int64", "cf8000000000000000", "range", R("OT-WIRE-100", "OT-WIRE-416"))
+        );
+        cases.Add(b.RefuseMp("duration", "non-shortest", "d10005", "non-shortest", R("OT-WIRE-101", "OT-WIRE-416")));
+        cases.Add(
+            b.WriteRefuse("duration", "sub-microsecond-ticks", new VNanos(1500), "sub-microsecond", R("OT-WIRE-415"))
         );
         cases.Add(
-            b.RefuseMp(
-                "duration",
-                "non-shortest",
-                "d10005",
-                "non-shortest",
-                R("OT-WIRE-101", "OT-WIRE-416")
-            )
-        );
-        cases.Add(
-            b.WriteRefuse(
-                "duration",
-                "sub-microsecond-ticks",
-                new VNanos(1500),
-                "sub-microsecond",
-                R("OT-WIRE-415")
-            )
-        );
-        cases.Add(
-            b.WriteRefuse(
-                "duration",
-                "sub-microsecond-negative",
-                new VNanos(-999),
-                "sub-microsecond",
-                R("OT-WIRE-415")
-            )
+            b.WriteRefuse("duration", "sub-microsecond-negative", new VNanos(-999), "sub-microsecond", R("OT-WIRE-415"))
         );
     }
 
@@ -878,12 +584,11 @@ internal static class IeeeCases
     private static VBits Float(string kind, string text)
     {
         var bits =
-            Codec.RoundedBits(kind, text)
-            ?? throw new System.InvalidOperationException(kind + " " + text + " overflows");
+            Codec.RoundedBits(kind, text) ?? throw new InvalidOperationException(kind + " " + text + " overflows");
         var canonical = FloatFormat.ForKind(kind).Text(bits);
         return canonical == text
             ? new VBits(bits)
-            : throw new System.InvalidOperationException(
+            : throw new InvalidOperationException(
                 $"{kind} source text {text} is not canonical; the writer says {canonical}"
             );
     }

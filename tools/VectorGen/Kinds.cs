@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 
 namespace VectorGen;
@@ -7,10 +5,9 @@ namespace VectorGen;
 /// <summary>Per-kind facts the reference codec needs (a hand-written mirror of the slot table for the numeric kinds).</summary>
 internal static class Kinds
 {
-    private static readonly Dictionary<
-        string,
-        (BigInteger Min, BigInteger Max, int MaxText)
-    > IntegerKinds = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (BigInteger Min, BigInteger Max, int MaxText)> IntegerKinds = new(
+        StringComparer.Ordinal
+    )
     {
         ["int8"] = (-128, 127, 4),
         ["int16"] = (-32768, 32767, 6),
@@ -31,8 +28,7 @@ internal static class Kinds
 
     public static bool IsFloat(string kind) => kind.StartsWith("binary", StringComparison.Ordinal);
 
-    public static bool IsDecimal(string kind) =>
-        kind.StartsWith("decimal", StringComparison.Ordinal);
+    public static bool IsDecimal(string kind) => kind.StartsWith("decimal", StringComparison.Ordinal);
 
     public static BigInteger Min(string kind) => IntegerKinds[kind].Min;
 

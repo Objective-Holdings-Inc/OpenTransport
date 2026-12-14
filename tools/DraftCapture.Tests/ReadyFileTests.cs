@@ -1,10 +1,4 @@
-using System.IO;
-using System.Linq;
 using System.Text.Json;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace DraftCapture.Tests;
 
@@ -32,18 +26,10 @@ internal sealed class ReadyFileTests
 
             await ready.WriteAsync(path).ConfigureAwait(false);
 
-            using var document = JsonDocument.Parse(
-                await File.ReadAllTextAsync(path).ConfigureAwait(false)
-            );
-            await Assert
-                .That(document.RootElement.GetProperty("quicPort").GetInt32())
-                .IsEqualTo(50555);
-            await Assert
-                .That(document.RootElement.GetProperty("httpPort").GetInt32())
-                .IsEqualTo(50556);
-            await Assert
-                .That(Directory.EnumerateFileSystemEntries(directory.FullName).Single())
-                .IsEqualTo(path);
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path).ConfigureAwait(false));
+            await Assert.That(document.RootElement.GetProperty("quicPort").GetInt32()).IsEqualTo(50555);
+            await Assert.That(document.RootElement.GetProperty("httpPort").GetInt32()).IsEqualTo(50556);
+            await Assert.That(Directory.EnumerateFileSystemEntries(directory.FullName).Single()).IsEqualTo(path);
         }
         finally
         {

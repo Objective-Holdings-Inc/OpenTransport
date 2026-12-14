@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using UriHoldCheck;
 using VectorGen;
@@ -111,16 +107,14 @@ int Run()
         Say($"{name}: {texts.Count - failed.Count} held, {failed.Count} not held");
         foreach (
             var group in failed
-                .GroupBy(f =>
-                    f.Text[..f.Text.IndexOf("://", StringComparison.Ordinal)].ToLowerInvariant()
-                )
+                .GroupBy(f => f.Text[..f.Text.IndexOf("://", StringComparison.Ordinal)].ToLowerInvariant())
                 .OrderByDescending(g => g.Count())
                 .Take(25)
         )
         {
-            var first = group.First();
+            var (text, reason) = group.First();
             Say(
-                $"  {group.Count()} x scheme {group.Key}: {first.Reason}, e.g. {(first.Text.Length > 80 ? first.Text[..80] + "..." : first.Text)}"
+                $"  {group.Count()} x scheme {group.Key}: {reason}, e.g. {(text.Length > 80 ? text[..80] + "..." : text)}"
             );
         }
     }
@@ -141,27 +135,17 @@ int Run()
                 var held = run([sample])[0];
                 var verdict = Holders.Verdict(name, Expected.Of(sample), held);
                 seen |= verdict is not null;
-                cells.Add(
-                    name
-                        + (held.Built ? "+" : "-")
-                        + (verdict is null ? " held" : " (" + verdict + ")")
-                );
+                cells.Add(name + (held.Built ? "+" : "-") + (verdict is null ? " held" : " (" + verdict + ")"));
             }
 
             var shown =
                 sample.Length > 44
-                    ? sample[..20]
-                        + "..("
-                        + sample.Length.ToString(CultureInfo.InvariantCulture)
-                        + " bytes)"
+                    ? sample[..20] + "..(" + sample.Length.ToString(CultureInfo.InvariantCulture) + " bytes)"
                     : sample;
             lines.Add($"    {shown, -44} {string.Join(" | ", cells)}");
         }
 
-        Say(
-            $"  {label}: "
-                + (seen ? "a platform fails" : "NO PLATFORM FAILS: the exclusion has no evidence")
-        );
+        Say($"  {label}: " + (seen ? "a platform fails" : "NO PLATFORM FAILS: the exclusion has no evidence"));
         foreach (var line in lines)
         {
             Say(line);

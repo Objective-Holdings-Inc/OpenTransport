@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
     <RootNamespace>ValidatorWeb</RootNamespace>
     <IsPackable>false</IsPackable>

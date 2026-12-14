@@ -1,8 +1,3 @@
-using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-
 namespace DraftCapture;
 
 /// <summary>Buffered reader over a QUIC stream that knows varints and exact-length reads.</summary>
@@ -25,9 +20,7 @@ internal sealed class WireReader(Stream stream)
                 _start = 0;
             }
 
-            var read = await stream
-                .ReadAsync(_buffer.AsMemory(_end), cancellationToken)
-                .ConfigureAwait(false);
+            var read = await stream.ReadAsync(_buffer.AsMemory(_end), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
                 return false;

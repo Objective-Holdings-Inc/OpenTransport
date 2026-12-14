@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
@@ -11,14 +10,12 @@ internal static class Big
     // Shared by every generator run in the process; tests run in parallel.
     private static readonly ConcurrentDictionary<int, BigInteger> Pow10Cache = [];
 
-    public static BigInteger Pow10(int n) =>
-        Pow10Cache.GetOrAdd(n, static power => BigInteger.Pow(10, power));
+    public static BigInteger Pow10(int n) => Pow10Cache.GetOrAdd(n, static power => BigInteger.Pow(10, power));
 
     public static BigInteger Pow2(int n) => BigInteger.One << n;
 
     /// <summary>The number of decimal digits of a non-negative integer (1 for zero).</summary>
-    public static int Digits(BigInteger value) =>
-        value.ToString(CultureInfo.InvariantCulture).Length;
+    public static int Digits(BigInteger value) => value.ToString(CultureInfo.InvariantCulture).Length;
 
     public static string Str(BigInteger value) => value.ToString(CultureInfo.InvariantCulture);
 
@@ -36,8 +33,7 @@ internal static class Big
         return padded;
     }
 
-    public static BigInteger FromBytes(ReadOnlySpan<byte> bytes) =>
-        new(bytes, isUnsigned: true, isBigEndian: true);
+    public static BigInteger FromBytes(ReadOnlySpan<byte> bytes) => new(bytes, isUnsigned: true, isBigEndian: true);
 
     /// <summary>The sign of s*10^t - y*2^k, exactly.</summary>
     public static int CompareScaled(BigInteger s, int t, BigInteger y, int k)

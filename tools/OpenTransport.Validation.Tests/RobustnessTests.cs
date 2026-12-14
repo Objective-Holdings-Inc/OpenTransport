@@ -1,13 +1,5 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -108,26 +100,15 @@ internal sealed class RobustnessTests
         );
         yield return (
             "huge number in a uniqueItems array",
-            CATALOG.Replace(
-                "\"problems\":[404]",
-                "\"problems\":[1e999999,404]",
-                StringComparison.Ordinal
-            )
+            CATALOG.Replace("\"problems\":[404]", "\"problems\":[1e999999,404]", StringComparison.Ordinal)
         );
         yield return (
             "huge number in transports",
-            CATALOG.Replace(
-                "\"transports\":[\"rest\"]",
-                "\"transports\":[1e999999,\"rest\"]",
-                StringComparison.Ordinal
-            )
+            CATALOG.Replace("\"transports\":[\"rest\"]", "\"transports\":[1e999999,\"rest\"]", StringComparison.Ordinal)
         );
         yield return ("huge number, plain", "{\"format\":\"1.0\",\"x\":1e999999}");
         yield return ("huge number, negative", "{\"format\":\"1.0\",\"transports\":[-1e999999]}");
-        yield return (
-            "integer beyond decimal",
-            "{\"format\":\"1.0\",\"x\":1" + new string('0', 40) + "}"
-        );
+        yield return ("integer beyond decimal", "{\"format\":\"1.0\",\"x\":1" + new string('0', 40) + "}");
         yield return (
             "two templates with one name",
             """{"format":"1.0","info":{"title":"t","version":"1.0"},"types":[{"name":"Page","entry":"object","parameters":["T"],"members":[{"name":"items","type":"list<T>","position":0}]},{"name":"Page","entry":"object","parameters":["T"],"members":[{"name":"n","type":"int32","position":0}]}],"services":[]}"""
@@ -148,14 +129,8 @@ internal sealed class RobustnessTests
         // within the depth limit of the options but past the 64 of the engine's own reader: a clean verdict, no throw
         foreach (var depth in new[] { 64, 65, 100, 255, 256 })
         {
-            var nested =
-                string.Concat(Enumerable.Repeat("{\"x\":", depth - 1))
-                + "1"
-                + new string('}', depth - 1);
-            yield return (
-                $"catalog {depth} levels deep",
-                "{\"format\":\"1.0\",\"extra\":" + nested + "}"
-            );
+            var nested = string.Concat(Enumerable.Repeat("{\"x\":", depth - 1)) + "1" + new string('}', depth - 1);
+            yield return ($"catalog {depth} levels deep", "{\"format\":\"1.0\",\"extra\":" + nested + "}");
             yield return (
                 $"openapi {depth} levels deep",
                 "{\"openapi\":\"3.2.0\",\"info\":{\"title\":\"t\",\"version\":\"1\"},\"paths\":{},\"x-deep\":"
@@ -190,14 +165,8 @@ internal sealed class RobustnessTests
     private static readonly (string Name, string Text)[] WideDefaultsInArrays =
     [
         ("closedUses", WideDocument("[]", ",\"closedUses\":" + TwoObjects("clientDefault"))),
-        (
-            "security roles",
-            WideDocument("[]", ",\"security\":{\"roles\":" + TwoObjects("clientDefault") + "}")
-        ),
-        (
-            "an escaped key",
-            WideDocument("[]", ",\"closedUses\":" + TwoObjects("cl\\u0069entDefault"))
-        ),
+        ("security roles", WideDocument("[]", ",\"security\":{\"roles\":" + TwoObjects("clientDefault") + "}")),
+        ("an escaped key", WideDocument("[]", ",\"closedUses\":" + TwoObjects("cl\\u0069entDefault"))),
         (
             "type parameters",
             WideDocument(
@@ -253,21 +222,11 @@ internal sealed class RobustnessTests
         var fromChecker = Checker.Check(document.AsSpan());
         var fromCheckerStream = Checker.Check(new MemoryStream(document));
 
-        foreach (
-            var findings in new[]
-            {
-                fromBytes.Findings,
-                fromStream.Findings,
-                fromChecker,
-                fromCheckerStream,
-            }
-        )
+        foreach (var findings in new[] { fromBytes.Findings, fromStream.Findings, fromChecker, fromCheckerStream })
         {
             await Assert.That(findings.Count).IsEqualTo(1);
             await Assert.That(findings[0].Code).IsEqualTo("schema");
-            await Assert
-                .That(findings[0].Message)
-                .Contains("not valid UTF-8 (first invalid byte at offset 6)");
+            await Assert.That(findings[0].Message).Contains("not valid UTF-8 (first invalid byte at offset 6)");
         }
     }
 
@@ -282,11 +241,7 @@ internal sealed class RobustnessTests
         var raw = new SpecValidator().Validate("{\"a\":\"\ud800\"}");
 #pragma warning restore CTJ001
         var number = new SpecValidator().Validate(
-            CATALOG.Replace(
-                "\"problems\":[404]",
-                "\"problems\":[1e999999,404]",
-                StringComparison.Ordinal
-            )
+            CATALOG.Replace("\"problems\":[404]", "\"problems\":[1e999999,404]", StringComparison.Ordinal)
         );
 
         await Assert.That(surrogate.IsValid).IsFalse();
@@ -322,17 +277,11 @@ internal sealed class RobustnessTests
     public async Task AnUnpairedSurrogateInACatalogValueIsStillInvalidTextAtItsPointer()
     {
         var result = Checker.Check(
-            CATALOG.Replace(
-                "\"title\":\"Notes\"",
-                "\"title\":\"a\\ud800b\"",
-                StringComparison.Ordinal
-            )
+            CATALOG.Replace("\"title\":\"Notes\"", "\"title\":\"a\\ud800b\"", StringComparison.Ordinal)
         );
 
         await Assert.That(result.Select(f => f.Code)).Contains("invalid-text");
-        await Assert
-            .That(result.First(f => f.Code == "invalid-text").Path)
-            .IsEqualTo("/info/title");
+        await Assert.That(result.First(f => f.Code == "invalid-text").Path).IsEqualTo("/info/title");
     }
 
     [Test]
@@ -341,14 +290,11 @@ internal sealed class RobustnessTests
         foreach (var (name, text) in Seeds)
         {
             var kind = name == "merged" ? DocumentKind.Merged : DocumentKind.Unknown;
-            var result = new SpecValidator(
-                new ValidationOptions { Kind = kind, IncludeLineColumn = false }
-            ).Validate(text);
+            var result = new SpecValidator(new ValidationOptions { Kind = kind, IncludeLineColumn = false }).Validate(
+                text
+            );
 
-            await Assert
-                .That(string.Join("\n", result.Findings))
-                .IsEqualTo(string.Empty)
-                .Because(name);
+            await Assert.That(string.Join("\n", result.Findings)).IsEqualTo(string.Empty).Because(name);
         }
     }
 
@@ -378,15 +324,10 @@ internal sealed class RobustnessTests
             }
         );
 
-        await Assert
-            .That(string.Join("\n", failures.Order(StringComparer.Ordinal).Take(10)))
-            .IsEqualTo(string.Empty);
+        await Assert.That(string.Join("\n", failures.Order(StringComparer.Ordinal).Take(10))).IsEqualTo(string.Empty);
     }
 
-    private static IEnumerable<(string Name, Func<IEnumerable<Finding>> Run)> Entries(
-        string text,
-        byte[] bytes
-    )
+    private static IEnumerable<(string Name, Func<IEnumerable<Finding>> Run)> Entries(string text, byte[] bytes)
     {
         foreach (var (index, validator) in Validators.Index())
         {
@@ -394,35 +335,20 @@ internal sealed class RobustnessTests
         }
 
         yield return ("Validate(bytes)", () => Validators[0].Validate(bytes.AsSpan()).Findings);
-        yield return (
-            "Validate(stream)",
-            () => Validators[3].Validate(new MemoryStream(bytes)).Findings
-        );
+        yield return ("Validate(stream)", () => Validators[3].Validate(new MemoryStream(bytes)).Findings);
         yield return (
             "Detect",
             () =>
             {
                 SpecValidator.Detect(text);
-                return Array.Empty<Finding>();
+                return [];
             }
         );
         yield return ("CheckMergedOpenApi", () => MergedDocumentRules.CheckMergedOpenApi(text));
-        yield return (
-            "CheckCatalogDrift(seed,x)",
-            () => MergedDocumentRules.CheckCatalogDrift(CATALOG, text)
-        );
-        yield return (
-            "CheckCatalogDrift(x,seed)",
-            () => MergedDocumentRules.CheckCatalogDrift(text, CATALOG)
-        );
-        yield return (
-            "CheckCatalogDrift(x,x)",
-            () => MergedDocumentRules.CheckCatalogDrift(text, text)
-        );
-        yield return (
-            "CheckCatalogMerge",
-            () => MergedDocumentRules.CheckCatalogMerge([CATALOG, text])
-        );
+        yield return ("CheckCatalogDrift(seed,x)", () => MergedDocumentRules.CheckCatalogDrift(CATALOG, text));
+        yield return ("CheckCatalogDrift(x,seed)", () => MergedDocumentRules.CheckCatalogDrift(text, CATALOG));
+        yield return ("CheckCatalogDrift(x,x)", () => MergedDocumentRules.CheckCatalogDrift(text, text));
+        yield return ("CheckCatalogMerge", () => MergedDocumentRules.CheckCatalogMerge([CATALOG, text]));
         yield return ("CatalogChecker(string)", () => Checker.Check(text));
         yield return ("CatalogChecker(bytes)", () => Checker.Check(bytes.AsSpan()));
         yield return ("OpenApiValidator", () => OpenApi.Check(text));

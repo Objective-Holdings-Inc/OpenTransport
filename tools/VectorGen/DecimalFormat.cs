@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -12,14 +11,7 @@ internal sealed class DecimalFormat
     public static readonly DecimalFormat Decimal64 = new("decimal64", 8, 16, 10, 398, 24);
     public static readonly DecimalFormat Decimal128 = new("decimal128", 16, 34, 14, 6176, 42);
 
-    private DecimalFormat(
-        string kind,
-        int bytes,
-        int digits,
-        int exponentBits,
-        int bias,
-        int longestText
-    )
+    private DecimalFormat(string kind, int bytes, int digits, int exponentBits, int bias, int longestText)
     {
         Kind = kind;
         Bytes = bytes;
@@ -27,7 +19,7 @@ internal sealed class DecimalFormat
         ExponentBits = exponentBits;
         Bias = bias;
         LongestText = longestText;
-        SmallCoefficientBits = bytes * 8 - 1 - exponentBits;
+        SmallCoefficientBits = (bytes * 8) - 1 - exponentBits;
     }
 
     public string Kind { get; }
@@ -48,7 +40,7 @@ internal sealed class DecimalFormat
 
     public int MinExponent => -Bias;
 
-    public int MaxExponent => 3 * (1 << (ExponentBits - 2)) - 1 - Bias;
+    public int MaxExponent => (3 * (1 << (ExponentBits - 2))) - 1 - Bias;
 
     public BigInteger CoefficientLimit => Big.Pow10(Digits);
 
@@ -79,8 +71,7 @@ internal sealed class DecimalFormat
         }
         else
         {
-            bits =
-                (new BigInteger(3) << (n - 3)) | (biased << (t - 2)) | (coefficient - Big.Pow2(t));
+            bits = (new BigInteger(3) << (n - 3)) | (biased << (t - 2)) | (coefficient - Big.Pow2(t));
         }
 
         if (sign == 1)
@@ -92,8 +83,7 @@ internal sealed class DecimalFormat
     }
 
     /// <summary>The five bits after the sign.</summary>
-    public int Combination(byte[] payload) =>
-        (int)((Big.FromBytes(payload) >> (Bytes * 8 - 6)) & 31);
+    public int Combination(byte[] payload) => (int)((Big.FromBytes(payload) >> ((Bytes * 8) - 6)) & 31);
 
     /// <summary>Decodes a payload that is neither NaN nor infinity; the coefficient may be 10^p or more.</summary>
     public (int Sign, BigInteger Coefficient, int Exponent) Decode(byte[] payload)
@@ -136,10 +126,7 @@ internal sealed class DecimalFormat
                 var before = digits.Length + exponent;
                 if (before > 0)
                 {
-                    builder
-                        .Append(digits.AsSpan(0, before))
-                        .Append('.')
-                        .Append(digits.AsSpan(before));
+                    builder.Append(digits.AsSpan(0, before)).Append('.').Append(digits.AsSpan(before));
                 }
                 else
                 {

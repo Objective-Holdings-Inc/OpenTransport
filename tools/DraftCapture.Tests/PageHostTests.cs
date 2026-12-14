@@ -1,42 +1,22 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace DraftCapture.Tests;
 
 internal sealed class PageHostTests
 {
-    private static async Task<(
-        WebApplication App,
-        Uri Address,
-        List<JsonElement> Reports
-    )> StartAsync()
+    private static async Task<(WebApplication App, Uri Address, List<JsonElement> Reports)> StartAsync()
     {
         var reports = new List<JsonElement>();
-        var app = PageHost.Build(
-            IPAddress.Loopback,
-            0,
-            null,
-            report => reports.Add(report.Clone())
-        );
+        var app = PageHost.Build(IPAddress.Loopback, 0, null, report => reports.Add(report.Clone()));
         await app.StartAsync().ConfigureAwait(false);
         var address = new Uri(
-            app.Services.GetRequiredService<IServer>()
-                .Features.Get<IServerAddressesFeature>()!
-                .Addresses.Single()
+            app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()
         );
         return (app, address, reports);
     }

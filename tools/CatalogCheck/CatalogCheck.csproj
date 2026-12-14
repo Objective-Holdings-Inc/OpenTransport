@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>CatalogCheck</RootNamespace>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

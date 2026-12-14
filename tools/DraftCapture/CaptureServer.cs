@@ -1,14 +1,8 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Quic;
 using System.Net.Security;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace DraftCapture;
 
@@ -16,52 +10,35 @@ namespace DraftCapture;
 /// A QUIC listener that speaks just enough HTTP/3 to record what a WebTransport client sends:
 /// its SETTINGS, its first request's header section, the streams it opens and the capsules it sends.
 /// </summary>
-internal sealed class CaptureServer : IAsyncDisposable
+internal sealed class CaptureServer(
+    CaptureOptions options,
+    IReadOnlyList<Setting> serverSettings,
+    string profileName,
+    TimeProvider time
+) : IAsyncDisposable
 {
     private const int MAX_FRAME_PAYLOAD = 64 * 1024;
     private const int FIRST_BYTES_LIMIT = 32;
 
-    private readonly CaptureOptions _options;
-    private readonly TestCertificate _certificate;
-    private readonly IReadOnlyList<Setting> _serverSettings;
-    private readonly string _profileName;
-    private readonly TimeProvider _time;
+    private readonly CaptureOptions _options = options;
+    private readonly IReadOnlyList<Setting> _serverSettings = serverSettings;
+    private readonly string _profileName = profileName;
+    private readonly TimeProvider _time = time;
     private readonly List<ConnectionCapture> _captures = [];
-    private readonly object _gate = new();
-    private readonly TaskCompletionSource _exitRequested = new(
-        TaskCreationOptions.RunContinuationsAsynchronously
-    );
+    private readonly Lock _gate = new();
+    private readonly TaskCompletionSource _exitRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CaptureJsonContext _jsonContext = CaptureJsonContext.Create();
     private JsonElement? _clientReport;
     private int _finishedConnections;
     private QuicListener? _listener;
 
-    public CaptureServer(
-        CaptureOptions options,
-        TestCertificate certificate,
-        IReadOnlyList<Setting> serverSettings,
-        string profileName,
-        TimeProvider time
-    )
-    {
-        _options = options;
-        _certificate = certificate;
-        _serverSettings = serverSettings;
-        _profileName = profileName;
-        _time = time;
-    }
-
     public Task ExitRequested => _exitRequested.Task;
 
     public void RequestExit() => _exitRequested.TrySetResult();
 
-    public int Port =>
-        (
-            (IPEndPoint)
-                (_listener ?? throw new InvalidOperationException("Not started.")).LocalEndPoint
-        ).Port;
+    public int Port => (_listener ?? throw new InvalidOperationException("Not started.")).LocalEndPoint.Port;
 
-    public async Task StartAsync()
+    public async Task StartAsync(TestCertificate certificate)
     {
         if (!QuicListener.IsSupported)
         {
@@ -74,10 +51,7 @@ internal sealed class CaptureServer : IAsyncDisposable
             .ListenAsync(
                 new QuicListenerOptions
                 {
-                    ListenEndPoint = new IPEndPoint(
-                        _options.QuicAddress ?? IPAddress.IPv6Any,
-                        _options.QuicPort
-                    ),
+                    ListenEndPoint = new IPEndPoint(_options.QuicAddress ?? IPAddress.IPv6Any, _options.QuicPort),
                     ApplicationProtocols = [SslApplicationProtocol.Http3],
                     ConnectionOptionsCallback = (_, _, _) =>
                         ValueTask.FromResult(
@@ -91,7 +65,7 @@ internal sealed class CaptureServer : IAsyncDisposable
                                 ServerAuthenticationOptions = new SslServerAuthenticationOptions
                                 {
                                     ApplicationProtocols = [SslApplicationProtocol.Http3],
-                                    ServerCertificate = _certificate.Certificate,
+                                    ServerCertificate = certificate.Certificate,
                                 },
                             }
                         ),
@@ -108,9 +82,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         {
             while (true)
             {
-                var connection = await listener
-                    .AcceptConnectionAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                var connection = await listener.AcceptConnectionAsync(cancellationToken).ConfigureAwait(false);
                 handlers.Add(HandleConnectionAsync(connection, cancellationToken));
             }
         }
@@ -150,13 +122,10 @@ internal sealed class CaptureServer : IAsyncDisposable
                 captures.Add(NewCapture("no QUIC connection reached the server; see clientReport"));
             }
 
-            var reportTarget =
-                captures.FindLast(c => c.RequestHeaders.Count > 0) ?? captures.LastOrDefault();
+            var reportTarget = captures.FindLast(c => c.RequestHeaders.Count > 0) ?? captures.LastOrDefault();
             for (var i = 0; i < captures.Count; i++)
             {
-                captures[i].ClientReport = ReferenceEquals(captures[i], reportTarget)
-                    ? _clientReport
-                    : null;
+                captures[i].ClientReport = ReferenceEquals(captures[i], reportTarget) ? _clientReport : null;
                 WriteCapture(captures[i], i + 1);
             }
         }
@@ -179,9 +148,7 @@ internal sealed class CaptureServer : IAsyncDisposable
             ClientLabel = _options.Label,
             ClientVersion = _options.ClientVersion,
             QuicDatagramsAdvertised = _options.QuicDatagrams,
-            CapturedAt = _time
-                .GetUtcNow()
-                .ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture),
+            CapturedAt = _time.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture),
             ServerProfile = _profileName,
             ServerSettingsSent = [.. _serverSettings.Select(SettingRecord.From)],
         };
@@ -193,10 +160,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         return capture;
     }
 
-    private async Task HandleConnectionAsync(
-        QuicConnection connection,
-        CancellationToken cancellationToken
-    )
+    private async Task HandleConnectionAsync(QuicConnection connection, CancellationToken cancellationToken)
     {
         ConnectionCapture capture;
         lock (_gate)
@@ -204,9 +168,7 @@ internal sealed class CaptureServer : IAsyncDisposable
             capture = NewCapture();
             capture.Alpn = connection.NegotiatedApplicationProtocol.ToString();
             capture.RemoteEndPoint = connection.RemoteEndPoint.ToString();
-            capture.Notes.Add(
-                "quicVersion is null: System.Net.Quic does not expose the negotiated QUIC version."
-            );
+            capture.Notes.Add("quicVersion is null: System.Net.Quic does not expose the negotiated QUIC version.");
             capture.Notes.Add(
                 _options.QuicDatagrams
                     ? "datagramsSeen stays 0 by construction: max_datagram_frame_size is advertised through msquic, "
@@ -221,13 +183,10 @@ internal sealed class CaptureServer : IAsyncDisposable
         var ownStreams = new List<QuicStream>();
         try
         {
-            await OpenServerStreamsAsync(connection, capture, ownStreams, cancellationToken)
-                .ConfigureAwait(false);
+            await OpenServerStreamsAsync(connection, capture, ownStreams, cancellationToken).ConfigureAwait(false);
             while (true)
             {
-                var stream = await connection
-                    .AcceptInboundStreamAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                var stream = await connection.AcceptInboundStreamAsync(cancellationToken).ConfigureAwait(false);
                 streamTasks.Add(HandleStreamAsync(stream, capture, cancellationToken));
             }
         }
@@ -278,15 +237,10 @@ internal sealed class CaptureServer : IAsyncDisposable
             .ConfigureAwait(false);
         ownStreams.Add(control);
         await control
-            .WriteAsync(
-                SettingsFrame.BuildControlStreamPreamble(_serverSettings),
-                cancellationToken
-            )
+            .WriteAsync(SettingsFrame.BuildControlStreamPreamble(_serverSettings), cancellationToken)
             .ConfigureAwait(false);
 
-        foreach (
-            var type in new[] { Http3.QPACK_ENCODER_STREAM_TYPE, Http3.QPACK_DECODER_STREAM_TYPE }
-        )
+        foreach (var type in new[] { Http3.QPACK_ENCODER_STREAM_TYPE, Http3.QPACK_DECODER_STREAM_TYPE })
         {
             var qpack = await connection
                 .OpenOutboundStreamAsync(QuicStreamType.Unidirectional, cancellationToken)
@@ -297,10 +251,7 @@ internal sealed class CaptureServer : IAsyncDisposable
             await qpack.WriteAsync(preamble.ToArray(), cancellationToken).ConfigureAwait(false);
         }
 
-        Record(
-            capture,
-            c => c.Notes.Add("server opened control, QPACK encoder and QPACK decoder streams")
-        );
+        Record(capture, c => c.Notes.Add("server opened control, QPACK encoder and QPACK decoder streams"));
     }
 
     private async Task HandleStreamAsync(
@@ -333,28 +284,17 @@ internal sealed class CaptureServer : IAsyncDisposable
             else if (first.Value == Http3.WEB_TRANSPORT_BIDI_SIGNAL)
             {
                 record.Kind = "wt-bidi";
-                record.SessionId = await reader
-                    .ReadVarIntAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                await RecordFirstBytesAsync(reader, record, cancellationToken)
-                    .ConfigureAwait(false);
+                record.SessionId = await reader.ReadVarIntAsync(cancellationToken).ConfigureAwait(false);
+                await RecordFirstBytesAsync(reader, record, cancellationToken).ConfigureAwait(false);
             }
             else
             {
                 record.Kind = "request";
-                await HandleRequestStreamAsync(
-                        first.Value,
-                        stream,
-                        reader,
-                        record,
-                        capture,
-                        cancellationToken
-                    )
+                await HandleRequestStreamAsync(first.Value, stream, reader, record, capture, cancellationToken)
                     .ConfigureAwait(false);
             }
         }
-        catch (Exception ex)
-            when (ex is QuicException or EndOfStreamException or InvalidDataException)
+        catch (Exception ex) when (ex is QuicException or EndOfStreamException or InvalidDataException)
         {
             record.Error = ex.Message;
         }
@@ -376,8 +316,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         {
             case Http3.CONTROL_STREAM_TYPE:
                 record.Kind = "control";
-                await ReadControlStreamAsync(reader, record, capture, cancellationToken)
-                    .ConfigureAwait(false);
+                await ReadControlStreamAsync(reader, record, capture, cancellationToken).ConfigureAwait(false);
                 break;
             case Http3.QPACK_ENCODER_STREAM_TYPE:
                 record.Kind = "qpack-encoder";
@@ -389,16 +328,12 @@ internal sealed class CaptureServer : IAsyncDisposable
                 break;
             case Http3.WEB_TRANSPORT_UNI_STREAM_TYPE:
                 record.Kind = "wt-uni";
-                record.SessionId = await reader
-                    .ReadVarIntAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                await RecordFirstBytesAsync(reader, record, cancellationToken)
-                    .ConfigureAwait(false);
+                record.SessionId = await reader.ReadVarIntAsync(cancellationToken).ConfigureAwait(false);
+                await RecordFirstBytesAsync(reader, record, cancellationToken).ConfigureAwait(false);
                 break;
             default:
                 record.Kind = "unknown-uni";
-                await RecordFirstBytesAsync(reader, record, cancellationToken)
-                    .ConfigureAwait(false);
+                await RecordFirstBytesAsync(reader, record, cancellationToken).ConfigureAwait(false);
                 break;
         }
     }
@@ -423,9 +358,7 @@ internal sealed class CaptureServer : IAsyncDisposable
                 );
             }
 
-            var payload = await reader
-                .ReadExactAsync((int)length, cancellationToken)
-                .ConfigureAwait(false);
+            var payload = await reader.ReadExactAsync((int)length, cancellationToken).ConfigureAwait(false);
             record.FrameTypes.Add(Hex(type));
             if (type != Http3.SETTINGS_FRAME)
             {
@@ -448,9 +381,7 @@ internal sealed class CaptureServer : IAsyncDisposable
                     c.PeerSettings.AddRange(settings.Select(SettingRecord.From));
                     foreach (var duplicate in settings.GroupBy(s => s.Id).Where(g => g.Count() > 1))
                     {
-                        c.Notes.Add(
-                            $"peer sent setting 0x{duplicate.Key:x} {duplicate.Count()} times"
-                        );
+                        c.Notes.Add($"peer sent setting 0x{duplicate.Key:x} {duplicate.Count()} times");
                     }
                 }
             );
@@ -477,20 +408,15 @@ internal sealed class CaptureServer : IAsyncDisposable
                 ?? throw new EndOfStreamException("Request stream frame has no length.");
             if (length > MAX_FRAME_PAYLOAD)
             {
-                throw new InvalidDataException(
-                    $"Frame 0x{type:x} is {length} bytes; limit {MAX_FRAME_PAYLOAD}."
-                );
+                throw new InvalidDataException($"Frame 0x{type:x} is {length} bytes; limit {MAX_FRAME_PAYLOAD}.");
             }
 
-            var payload = await reader
-                .ReadExactAsync((int)length, cancellationToken)
-                .ConfigureAwait(false);
+            var payload = await reader.ReadExactAsync((int)length, cancellationToken).ConfigureAwait(false);
             record.FrameTypes.Add(Hex(type));
             if (type == Http3.HEADERS_FRAME && !sawHeaders)
             {
                 sawHeaders = true;
-                await AnswerRequestAsync(stream, payload, capture, cancellationToken)
-                    .ConfigureAwait(false);
+                await AnswerRequestAsync(stream, payload, capture, cancellationToken).ConfigureAwait(false);
             }
             else if (type == Http3.DATA_FRAME)
             {
@@ -522,10 +448,7 @@ internal sealed class CaptureServer : IAsyncDisposable
                 c =>
                 {
                     c.Notes.Add($"request field section could not be decoded: {ex.Message}");
-                    c.Notes.Add(
-                        "raw field section hex: "
-                            + Convert.ToHexString(headerSection).ToLowerInvariant()
-                    );
+                    c.Notes.Add("raw field section hex: " + Convert.ToHexString(headerSection).ToLowerInvariant());
                 }
             );
             stream.Abort(QuicAbortDirection.Both, 0x200);
@@ -537,9 +460,7 @@ internal sealed class CaptureServer : IAsyncDisposable
             c =>
             {
                 c.RequestFieldSectionHex = Convert.ToHexString(headerSection).ToLowerInvariant();
-                c.RequestHeaders.AddRange(
-                    fields.Select(f => new HeaderRecord { Name = f.Name, Value = f.Value })
-                );
+                c.RequestHeaders.AddRange(fields.Select(f => new HeaderRecord { Name = f.Name, Value = f.Value }));
             }
         );
 
@@ -553,10 +474,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         }
         else
         {
-            if (
-                _options.Draft02ResponseHeader
-                && fields.Any(f => f.Name == Http3.DRAFT02_REQUEST_HEADER)
-            )
+            if (_options.Draft02ResponseHeader && fields.Any(f => f.Name == Http3.DRAFT02_REQUEST_HEADER))
             {
                 extra.Add(new HeaderField(Http3.DRAFT02_RESPONSE_HEADER, "draft02"));
             }
@@ -580,11 +498,7 @@ internal sealed class CaptureServer : IAsyncDisposable
             c =>
                 c.ResponseSent =
                     status.ToString(CultureInfo.InvariantCulture)
-                    + (
-                        extra.Count == 0
-                            ? ""
-                            : " + " + string.Join(", ", extra.Select(f => $"{f.Name}: {f.Value}"))
-                    )
+                    + (extra.Count == 0 ? "" : " + " + string.Join(", ", extra.Select(f => $"{f.Name}: {f.Value}")))
         );
     }
 
@@ -617,9 +531,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         CancellationToken cancellationToken
     )
     {
-        var bytes = await reader
-            .ReadSomeAsync(FIRST_BYTES_LIMIT, cancellationToken)
-            .ConfigureAwait(false);
+        var bytes = await reader.ReadSomeAsync(FIRST_BYTES_LIMIT, cancellationToken).ConfigureAwait(false);
         record.FirstBytesHex = Convert.ToHexString(bytes).ToLowerInvariant();
         if (bytes.Length == 0)
         {
@@ -627,15 +539,9 @@ internal sealed class CaptureServer : IAsyncDisposable
         }
     }
 
-    private static async Task DrainAsync(
-        WireReader reader,
-        StreamRecord record,
-        CancellationToken cancellationToken
-    )
+    private static async Task DrainAsync(WireReader reader, StreamRecord record, CancellationToken cancellationToken)
     {
-        while (
-            (await reader.ReadSomeAsync(4096, cancellationToken).ConfigureAwait(false)).Length > 0
-        ) { }
+        while ((await reader.ReadSomeAsync(4096, cancellationToken).ConfigureAwait(false)).Length > 0) { }
 
         record.PeerFinished = true;
     }
@@ -648,8 +554,7 @@ internal sealed class CaptureServer : IAsyncDisposable
         }
     }
 
-    private static string Hex(long value) =>
-        "0x" + value.ToString("x", CultureInfo.InvariantCulture);
+    private static string Hex(long value) => "0x" + value.ToString("x", CultureInfo.InvariantCulture);
 
     public async ValueTask DisposeAsync()
     {

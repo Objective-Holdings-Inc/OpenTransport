@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -20,12 +19,7 @@ internal static class QpackEncoder
         {
             // Literal with static name reference to :status (index 25).
             WritePrefixedInteger(bytes, 0x50, 4, STATIC_STATUS200);
-            WriteString(
-                bytes,
-                0x00,
-                7,
-                status.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            );
+            WriteString(bytes, 0x00, 7, status.ToString(CultureInfo.InvariantCulture));
         }
 
         foreach (var field in extraFields)
@@ -44,12 +38,7 @@ internal static class QpackEncoder
         bytes.AddRange(raw);
     }
 
-    private static void WritePrefixedInteger(
-        List<byte> bytes,
-        byte prefix,
-        int prefixBits,
-        int value
-    )
+    private static void WritePrefixedInteger(List<byte> bytes, byte prefix, int prefixBits, int value)
     {
         var max = (1 << prefixBits) - 1;
         if (value < max)

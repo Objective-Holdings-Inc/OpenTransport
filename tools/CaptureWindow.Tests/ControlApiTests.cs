@@ -1,23 +1,15 @@
-using System;
-using System.Collections.Generic;
 using System.Net;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace CaptureWindow.Tests;
 
 internal sealed class ControlApiTests
 {
-    private static readonly ProfileSpec _profile = new("all", "--profile", "all");
+    private static readonly ProfileSpec Profile = new("all", "--profile", "all");
 
     // a certificate and its private key in one text, as a --cert file may hold them
     private static readonly string CombinedPem = MakeCombinedPem();
@@ -44,19 +36,11 @@ internal sealed class ControlApiTests
         };
 
     private static WebApplication Build(IReadOnlyList<RunState> runs, Lock? gate = null) =>
-        ControlApi.Build(
-            LoopbackOptions(),
-            runs,
-            CombinedPem,
-            new CertificateHash("00", "AA=="),
-            gate ?? new Lock()
-        );
+        ControlApi.Build(LoopbackOptions(), runs, CombinedPem, new CertificateHash("00", "AA=="), gate ?? new Lock());
 
     private static async Task<JsonElement> GetAsync(HttpClient client, Uri address, string path)
     {
-        var text = await client
-            .GetStringAsync(new Uri(address, path), CancellationToken.None)
-            .ConfigureAwait(false);
+        var text = await client.GetStringAsync(new Uri(address, path), CancellationToken.None).ConfigureAwait(false);
         using var document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
     }
@@ -64,8 +48,8 @@ internal sealed class ControlApiTests
     [Test]
     public async Task TwoWindowsOnOneMachineBothStartAndListenOnDifferentControlPorts()
     {
-        var first = Build([new RunState("a", "rust", _profile)]);
-        var second = Build([new RunState("b", "rust", _profile)]);
+        var first = Build([new RunState("a", "rust", Profile)]);
+        var second = Build([new RunState("b", "rust", Profile)]);
         await first.StartAsync().ConfigureAwait(false);
         await second.StartAsync().ConfigureAwait(false);
         try
@@ -87,7 +71,7 @@ internal sealed class ControlApiTests
     [Test]
     public async Task TheWindowReportsTheUriItIsListeningOn()
     {
-        var app = Build([new RunState("a", "rust", _profile)]);
+        var app = Build([new RunState("a", "rust", Profile)]);
         await app.StartAsync().ConfigureAwait(false);
         try
         {
@@ -95,9 +79,7 @@ internal sealed class ControlApiTests
             using var client = new HttpClient();
             var window = await GetAsync(client, address, "/window").ConfigureAwait(false);
 
-            await Assert
-                .That(window.GetProperty("controlUrl").GetString())
-                .IsEqualTo(address.ToString());
+            await Assert.That(window.GetProperty("controlUrl").GetString()).IsEqualTo(address.ToString());
         }
         finally
         {
@@ -108,7 +90,7 @@ internal sealed class ControlApiTests
     [Test]
     public async Task ARunReportsThePortsItsServerBoundOnceItIsReady()
     {
-        var run = new RunState("a", "rust", _profile);
+        var run = new RunState("a", "rust", Profile);
         var gate = new Lock();
         var app = Build([run], gate);
         await app.StartAsync().ConfigureAwait(false);
@@ -119,12 +101,8 @@ internal sealed class ControlApiTests
 
             var before = await GetAsync(client, address, "/window").ConfigureAwait(false);
             var listed = before.GetProperty("runs")[0];
-            await Assert
-                .That(listed.GetProperty("quicUdpPort").ValueKind)
-                .IsEqualTo(JsonValueKind.Null);
-            await Assert
-                .That(listed.GetProperty("pageTcpPort").ValueKind)
-                .IsEqualTo(JsonValueKind.Null);
+            await Assert.That(listed.GetProperty("quicUdpPort").ValueKind).IsEqualTo(JsonValueKind.Null);
+            await Assert.That(listed.GetProperty("pageTcpPort").ValueKind).IsEqualTo(JsonValueKind.Null);
             var waiting = await GetAsync(client, address, "/current").ConfigureAwait(false);
             await Assert.That(waiting.GetProperty("state").GetString()).IsEqualTo("waiting");
 
@@ -135,15 +113,11 @@ internal sealed class ControlApiTests
             }
 
             var after = await GetAsync(client, address, "/window").ConfigureAwait(false);
-            await Assert
-                .That(after.GetProperty("runs")[0].GetProperty("quicUdpPort").GetInt32())
-                .IsEqualTo(50321);
+            await Assert.That(after.GetProperty("runs")[0].GetProperty("quicUdpPort").GetInt32()).IsEqualTo(50321);
             var current = await GetAsync(client, address, "/current").ConfigureAwait(false);
             await Assert.That(current.GetProperty("quicUdpPort").GetInt32()).IsEqualTo(50321);
             await Assert.That(current.GetProperty("pageTcpPort").GetInt32()).IsEqualTo(50322);
-            await Assert
-                .That(current.GetProperty("url").GetString())
-                .IsEqualTo("https://127.0.0.1:50321/capture");
+            await Assert.That(current.GetProperty("url").GetString()).IsEqualTo("https://127.0.0.1:50321/capture");
         }
         finally
         {
@@ -151,11 +125,9 @@ internal sealed class ControlApiTests
         }
     }
 
-    private static async Task<(WebApplication App, Uri Address, RunState Run)> StartedRunAsync(
-        RunStateKind state
-    )
+    private static async Task<(WebApplication App, Uri Address, RunState Run)> StartedRunAsync(RunStateKind state)
     {
-        var run = new RunState("a", "rust", _profile) { State = state };
+        var run = new RunState("a", "rust", Profile) { State = state };
         var app = Build([run]);
         await app.StartAsync().ConfigureAwait(false);
         return (app, ControlApi.BoundAddress(app), run);
@@ -195,8 +167,7 @@ internal sealed class ControlApiTests
         var (app, address, run) = await StartedRunAsync(RunStateKind.Ready).ConfigureAwait(false);
         try
         {
-            var status = await PostDoneAsync(address, new string('x', 64 * 1024 + 1))
-                .ConfigureAwait(false);
+            var status = await PostDoneAsync(address, new string('x', (64 * 1024) + 1)).ConfigureAwait(false);
 
             await Assert.That(status).IsEqualTo(HttpStatusCode.RequestEntityTooLarge);
             await Assert.That(run.ClientResult).IsNull();

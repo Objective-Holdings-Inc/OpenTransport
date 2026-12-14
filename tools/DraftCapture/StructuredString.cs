@@ -1,4 +1,3 @@
-using System;
 using System.Text;
 
 namespace DraftCapture;
@@ -46,8 +45,6 @@ internal static class StructuredString
 
     public static string Quote(string value) =>
         "\""
-        + value
-            .Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("\"", "\\\"", StringComparison.Ordinal)
+        + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
         + "\"";
 }

@@ -1,20 +1,12 @@
-using System;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using OpenTransport.Validation.Testing;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
 internal sealed class ValidationTests
 {
     private static readonly string Root =
-        CatalogRoot()
-        ?? throw new InvalidOperationException("no spec/catalog.md above the test binary");
+        CatalogRoot() ?? throw new InvalidOperationException("no spec/catalog.md above the test binary");
 
     private static readonly string Rich = File.ReadAllText(
         Path.Combine(Root, "conformance", "catalog", "rich.catalog.json")
@@ -28,9 +20,7 @@ internal sealed class ValidationTests
     public async Task TheJoinerDataIsPackedInTheAssemblyAndJudgesTheJoinersCatalog()
     {
         var names = typeof(CatalogChecker).Assembly.GetManifestResourceNames();
-        var joiners = await File.ReadAllTextAsync(
-                Path.Combine(Root, "conformance", "catalog", "joiners.catalog.json")
-            )
+        var joiners = await File.ReadAllTextAsync(Path.Combine(Root, "conformance", "catalog", "joiners.catalog.json"))
             .ConfigureAwait(false);
 
         var findings = new CatalogChecker().Check(joiners);
@@ -56,11 +46,7 @@ internal sealed class ValidationTests
 
     private static string? CatalogRoot()
     {
-        for (
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            dir is not null;
-            dir = dir.Parent
-        )
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "spec", "catalog.md")))
             {
@@ -72,17 +58,13 @@ internal sealed class ValidationTests
     }
 
     [Test]
-    public async Task ThePackedSchemaMatchesTheSpecFile()
-    {
+    public async Task ThePackedSchemaMatchesTheSpecFile() =>
         await Assert.That(EmbeddedSchemas.Catalog).IsEqualTo(CatalogSchemaText);
-    }
 
     [Test]
     public async Task SpecValidatorAcceptsTheRichCatalogAndDetectsItsKind()
     {
-        var result = new SpecValidator(
-            new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(Rich);
+        var result = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(Rich);
 
         await Assert.That(result.Kind).IsEqualTo(DocumentKind.Catalog);
         await Assert.That(result.IsValid).IsTrue();
@@ -93,13 +75,9 @@ internal sealed class ValidationTests
     public async Task SpecValidatorAcceptsBytesAndAStreamOfTheRichCatalog()
     {
         var utf8 = Encoding.UTF8.GetBytes(Rich);
-        var fromBytes = new SpecValidator(
-            new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(utf8.AsSpan());
+        var fromBytes = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(utf8.AsSpan());
         using var stream = new MemoryStream(utf8);
-        var fromStream = new SpecValidator(
-            new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(stream);
+        var fromStream = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(stream);
 
         await Assert.That(fromBytes.IsValid).IsTrue();
         await Assert.That(fromStream.IsValid).IsTrue();
@@ -134,9 +112,7 @@ internal sealed class ValidationTests
     public async Task SpecValidatorDetectsOpenApi32()
     {
         await Assert.That(SpecValidator.Detect(MINIMAL_OPEN_API)).IsEqualTo(DocumentKind.OpenApi32);
-        var result = new SpecValidator(
-            new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(MINIMAL_OPEN_API);
+        var result = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(MINIMAL_OPEN_API);
         await Assert.That(result.Kind).IsEqualTo(DocumentKind.OpenApi32);
         await Assert.That(result.IsValid).IsTrue();
     }
@@ -156,9 +132,7 @@ internal sealed class ValidationTests
             """;
         var findings = new OpenApiValidator().Check(json);
         await Assert.That(findings.Any(f => f.Code == "duplicate-operation-id")).IsTrue();
-        await Assert
-            .That(findings.First(f => f.Code == "duplicate-operation-id").RuleId)
-            .IsEqualTo("OT-OAS-002");
+        await Assert.That(findings.First(f => f.Code == "duplicate-operation-id").RuleId).IsEqualTo("OT-OAS-002");
     }
 
     [Test]
@@ -235,9 +209,7 @@ internal sealed class ValidationTests
             """{"format":"1.0","info":{"title":"B","version":"1.0"},"types":[{"name":"Note","entry":"enum","underlying":"int32","members":[{"name":"A","value":0}]}],"services":[]}""";
         var findings = MergedDocumentRules.CheckCatalogMerge([left, right]);
         await Assert.That(findings.Any(f => f.Code == "merge-type-conflict")).IsTrue();
-        await Assert
-            .That(findings.First(f => f.Code == "merge-type-conflict").RuleId)
-            .IsEqualTo("OT-CAT-090");
+        await Assert.That(findings.First(f => f.Code == "merge-type-conflict").RuleId).IsEqualTo("OT-CAT-090");
     }
 
     [Test]
@@ -245,13 +217,10 @@ internal sealed class ValidationTests
     {
         var previous =
             """{"format":"1.0","info":{"title":"A","version":"1.0"},"types":[{"name":"Note","entry":"object","members":[]}],"services":[]}""";
-        var current =
-            """{"format":"1.0","info":{"title":"A","version":"1.1"},"types":[],"services":[]}""";
+        var current = """{"format":"1.0","info":{"title":"A","version":"1.1"},"types":[],"services":[]}""";
         var findings = MergedDocumentRules.CheckCatalogDrift(previous, current);
         await Assert.That(findings.Any(f => f.Code == "removed-type")).IsTrue();
-        await Assert
-            .That(findings.First(f => f.Code == "removed-type").RuleId)
-            .IsEqualTo("OT-CAT-100");
+        await Assert.That(findings.First(f => f.Code == "removed-type").RuleId).IsEqualTo("OT-CAT-100");
     }
 
     private static readonly string Anonymous = File.ReadAllText(
@@ -266,11 +235,7 @@ internal sealed class ValidationTests
                 " },\n        { \"name\": \"Register\"",
                 StringComparison.Ordinal
             )
-            .Replace(
-                "\"version\": \"1.0\" }",
-                $"\"version\": \"{version}\" }}",
-                StringComparison.Ordinal
-            );
+            .Replace("\"version\": \"1.0\" }", $"\"version\": \"{version}\" }}", StringComparison.Ordinal);
 
     [Test]
     public async Task TheFixtureWithoutTheMarkerOfPingIsOneOperationShortOfTheMarker()
@@ -310,24 +275,16 @@ internal sealed class ValidationTests
             .That(
                 MergedDocumentRules.CheckCatalogDrift(
                     WithoutTheMarker("1.0"),
-                    Anonymous.Replace(
-                        "\"version\": \"1.0\" }",
-                        "\"version\": \"2.0\" }",
-                        StringComparison.Ordinal
-                    )
+                    Anonymous.Replace("\"version\": \"1.0\" }", "\"version\": \"2.0\" }", StringComparison.Ordinal)
                 )
             )
             .IsEmpty();
-        await Assert
-            .That(MergedDocumentRules.CheckCatalogDrift(Anonymous, WithoutTheMarker("2.0")))
-            .IsEmpty();
+        await Assert.That(MergedDocumentRules.CheckCatalogDrift(Anonymous, WithoutTheMarker("2.0"))).IsEmpty();
     }
 
     [Test]
-    public async Task CatalogDriftAcceptsAnUnchangedAnonymousCatalog()
-    {
+    public async Task CatalogDriftAcceptsAnUnchangedAnonymousCatalog() =>
         await Assert.That(MergedDocumentRules.CheckCatalogDrift(Anonymous, Anonymous)).IsEmpty();
-    }
 
     private const string MINIMAL_CATALOG =
         """{"format":"1.0","info":{"title":"A","version":"1.0"},"types":[],"services":[]}""";
@@ -415,9 +372,7 @@ internal sealed class ValidationTests
     [Arguments("[]")]
     [Arguments("""{"a":1,"a":2}""")]
     [Arguments("""{"openapi":"3.2.0","components":{"schemas":{"A":{"x":1,"x":2}}}}""")]
-    public async Task MergedOpenApiRefusesAnUnparsableDocumentWithAFindingOnEveryEntryPoint(
-        string text
-    )
+    public async Task MergedOpenApiRefusesAnUnparsableDocumentWithAFindingOnEveryEntryPoint(string text)
     {
         var direct = MergedDocumentRules.CheckMergedOpenApi(text);
         var merged = new SpecValidator(
@@ -443,9 +398,7 @@ internal sealed class ValidationTests
     )]
     public async Task AWronglyTypedOpenApiFieldIsAFindingOnEveryEntryPointNeverAThrow(string text)
     {
-        var plain = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(
-            text
-        );
+        var plain = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(text);
         var merged = new SpecValidator(
             new ValidationOptions { Kind = DocumentKind.Merged, IncludeLineColumn = false }
         ).Validate(text);
@@ -483,16 +436,11 @@ internal sealed class ValidationTests
     [Test]
     public async Task AWarningDoesNotFailIsValidAndAnErrorDoes()
     {
-        var warning = new Finding("advice", "/info", "consider a longer title")
-        {
-            Severity = FindingSeverity.Warning,
-        };
+        var warning = new Finding("advice", "/info", "consider a longer title") { Severity = FindingSeverity.Warning };
         var error = new Finding("schema", string.Empty, "broken");
 
         await Assert.That(new ValidationResult(DocumentKind.Catalog, [warning]).IsValid).IsTrue();
-        await Assert
-            .That(new ValidationResult(DocumentKind.Catalog, [warning, error]).IsValid)
-            .IsFalse();
+        await Assert.That(new ValidationResult(DocumentKind.Catalog, [warning, error]).IsValid).IsFalse();
         await Assert.That(new ValidationResult(DocumentKind.Catalog, []).IsValid).IsTrue();
     }
 
@@ -532,9 +480,7 @@ internal sealed class ValidationTests
         var bytes = Encoding.UTF8.GetBytes(Rich);
         using var stream = new MemoryStream(bytes);
 
-        var result = new SpecValidator(
-            new ValidationOptions { MaxDocumentBytes = int.MaxValue }
-        ).Validate(stream);
+        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = int.MaxValue }).Validate(stream);
 
         await Assert.That(result.IsValid).IsTrue();
     }
@@ -542,9 +488,7 @@ internal sealed class ValidationTests
     [Test]
     public async Task ASizeLimitRefusesADocumentThatExceedsIt()
     {
-        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = 8 }).Validate(
-            Rich
-        );
+        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = 8 }).Validate(Rich);
         await Assert.That(result.IsValid).IsFalse();
         await Assert.That(result.Findings[0].Message).Contains("the limit is 8");
     }
@@ -552,14 +496,12 @@ internal sealed class ValidationTests
     [Test]
     public async Task ASizeLimitRefusesAStreamBeforeCopyingItWhole()
     {
-        const int limit = 1024;
+        const int LIMIT = 1024;
         using var stream = new EndlessStream(64 * 1024 * 1024);
-        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = limit }).Validate(
-            stream
-        );
+        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = LIMIT }).Validate(stream);
         await Assert.That(result.IsValid).IsFalse();
         await Assert.That(result.Findings[0].Message).Contains("the limit is 1024");
-        await Assert.That(stream.BytesRead).IsLessThanOrEqualTo(limit + 1);
+        await Assert.That(stream.BytesRead).IsLessThanOrEqualTo(LIMIT + 1);
     }
 
     [Test]
@@ -567,9 +509,7 @@ internal sealed class ValidationTests
     {
         var bytes = Encoding.UTF8.GetBytes(Rich);
         using var stream = new MemoryStream(bytes);
-        var result = new SpecValidator(
-            new ValidationOptions { MaxDocumentBytes = bytes.Length }
-        ).Validate(stream);
+        var result = new SpecValidator(new ValidationOptions { MaxDocumentBytes = bytes.Length }).Validate(stream);
         await Assert.That(result.IsValid).IsTrue();
     }
 
@@ -577,9 +517,7 @@ internal sealed class ValidationTests
     public async Task TheSchemaEngineEvaluatesThePackedOpenApiSchema()
     {
         var findings = new OpenApiValidator().Check(MINIMAL_OPEN_API);
-        await Assert
-            .That(string.Join("\n", findings.Select(f => f.ToString())))
-            .IsEqualTo(string.Empty);
+        await Assert.That(string.Join("\n", findings.Select(f => f.ToString()))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -587,9 +525,7 @@ internal sealed class ValidationTests
     {
         SpecAssert.IsValid(Rich);
         SpecAssert.IsValid(Path.Combine(Root, "conformance", "catalog", "rich.catalog.json"));
-        await Assert
-            .That(File.Exists(Path.Combine(Root, "conformance", "catalog", "rich.catalog.json")))
-            .IsTrue();
+        await Assert.That(File.Exists(Path.Combine(Root, "conformance", "catalog", "rich.catalog.json"))).IsTrue();
     }
 
     [Test]
@@ -628,10 +564,7 @@ internal sealed class ValidationTests
     [Test]
     public async Task SpecFileValidatorRefusesAPathOutsideTheProjectDirectory()
     {
-        var folder = Path.Combine(
-            AppContext.BaseDirectory,
-            "ot-val-" + Guid.NewGuid().ToString("N")
-        );
+        var folder = Path.Combine(AppContext.BaseDirectory, "ot-val-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
@@ -648,9 +581,7 @@ internal sealed class ValidationTests
 /// <summary>A forward-only stream of spaces of a fixed length that counts the bytes handed out.</summary>
 internal sealed class EndlessStream(long length) : Stream
 {
-    private long _position;
-
-    public long BytesRead => _position;
+    public long BytesRead { get; private set; }
 
     public override bool CanRead => true;
 
@@ -662,15 +593,15 @@ internal sealed class EndlessStream(long length) : Stream
 
     public override long Position
     {
-        get => _position;
+        get => BytesRead;
         set => throw new NotSupportedException();
     }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        var n = (int)Math.Min(count, length - _position);
+        var n = (int)Math.Min(count, length - BytesRead);
         buffer.AsSpan(offset, n).Fill((byte)' ');
-        _position += n;
+        BytesRead += n;
         return n;
     }
 
@@ -680,6 +611,5 @@ internal sealed class EndlessStream(long length) : Stream
 
     public override void SetLength(long value) => throw new NotSupportedException();
 
-    public override void Write(byte[] buffer, int offset, int count) =>
-        throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

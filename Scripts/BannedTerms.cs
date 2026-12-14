@@ -53,12 +53,8 @@
 //   dotnet Scripts/BannedTerms.cs self-test    the matchers against built-in samples, then this script
 //                                              itself over temporary repositories (the exit codes, the reported
 //                                              line, a run from a subdirectory)
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -68,13 +64,7 @@ using System.Xml.Linq;
 // Package ids that no project of this repository may reference, matched by equality or prefix and
 // ignoring case. Extend this array to ban another. The json-everything packages carry the Open Source
 // Maintenance Fee agreement, not a permissive licence (OpenTransport-archive#87).
-string[] bannedPackages =
-[
-    "FluentAssertions",
-    "JsonSchema.Net",
-    "JsonPointer.Net",
-    "Json.More.Net",
-];
+string[] bannedPackages = ["FluentAssertions", "JsonSchema.Net", "JsonPointer.Net", "Json.More.Net"];
 
 // The project-file elements that name a package, and the attributes that carry its id (a `;` list).
 // The names are compared without regard to case.
@@ -89,11 +79,7 @@ string[] packageItems =
 string[] idAttributes = ["Include", "Update"];
 
 // global.json and the tool manifest are read by tools that allow comments and a trailing comma; so does the gate.
-var readerOptions = new JsonReaderOptions
-{
-    CommentHandling = JsonCommentHandling.Skip,
-    AllowTrailingCommas = true,
-};
+var readerOptions = new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
 // File names (without regard to case) whose extension marks an MSBuild file, imported or built.
 string[] projectExtensions = [".props", ".targets", ".projitems", ".shproj"];
@@ -136,12 +122,7 @@ string[] allowedTargets =
 ];
 
 // The MSBuild SDKs a tracked file may name (an SDK is a package that runs targets in the restore).
-string[] allowedSdks =
-[
-    "Microsoft.NET.Sdk",
-    "Microsoft.NET.Sdk.Web",
-    "Microsoft.NET.Sdk.BlazorWebAssembly",
-];
+string[] allowedSdks = ["Microsoft.NET.Sdk", "Microsoft.NET.Sdk.Web", "Microsoft.NET.Sdk.BlazorWebAssembly"];
 
 // The targets the MSBuild and CallTarget tasks may run: a nested build is not the restore.
 string[] allowedNestedTargets = ["Build", "Publish"];
@@ -184,8 +165,7 @@ try
         errors++;
     }
 }
-catch (Exception e)
-    when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
 {
     Console.Error.WriteLine("banned-terms: cannot list the tracked files: " + e.Message);
     return 2;
@@ -247,16 +227,10 @@ if (args is ["restored"])
         )
     )
     {
-        var expected = Path.Combine(
-            Path.GetDirectoryName(project) ?? string.Empty,
-            "obj",
-            "project.assets.json"
-        );
+        var expected = Path.Combine(Path.GetDirectoryName(project) ?? string.Empty, "obj", "project.assets.json");
         if (!File.Exists(expected))
         {
-            Console.WriteLine(
-                $"{project}: no {expected}: it was not restored, so its graph was not checked"
-            );
+            Console.WriteLine($"{project}: no {expected}: it was not restored, so its graph was not checked");
             errors++;
         }
     }
@@ -267,9 +241,7 @@ if (args is ["restored"])
         {
             foreach (var problem in RestoredProblems(File.ReadAllText(file)))
             {
-                Console.WriteLine(
-                    $"{file}:{problem.Line}: banned package {problem.Id} in the restored graph"
-                );
+                Console.WriteLine($"{file}:{problem.Line}: banned package {problem.Id} in the restored graph");
                 hits++;
             }
         }
@@ -398,20 +370,14 @@ if (args.Length > 0)
 var pattern = Environment.GetEnvironmentVariable("OT_BANNED_TERMS");
 if (string.IsNullOrWhiteSpace(pattern))
 {
-    Console.Error.WriteLine(
-        "OT_BANNED_TERMS is not set; set it to a regular expression (see CONTRIBUTING.md)."
-    );
+    Console.Error.WriteLine("OT_BANNED_TERMS is not set; set it to a regular expression (see CONTRIBUTING.md).");
     return 2;
 }
 
 Regex regex;
 try
 {
-    regex = new Regex(
-        pattern,
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(5)
-    );
+    regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 }
 catch (ArgumentException e)
 {
@@ -460,9 +426,7 @@ foreach (var name in names)
                 catch (RegexMatchTimeoutException)
                 {
                     // a line the pattern cannot judge in time is an error, never a clean line; the run goes on
-                    Console.WriteLine(
-                        $"{name}:{lineNumber}: the pattern did not finish within 5 seconds"
-                    );
+                    Console.WriteLine($"{name}:{lineNumber}: the pattern did not finish within 5 seconds");
                     errors++;
                 }
             }
@@ -486,10 +450,7 @@ static bool PointsInside(string link, string target)
     var root =
         Path.GetFullPath(Directory.GetCurrentDirectory()).TrimEnd(Path.DirectorySeparatorChar)
         + Path.DirectorySeparatorChar;
-    var resolved = Path.GetFullPath(
-        target,
-        Path.GetDirectoryName(Path.GetFullPath(link)) ?? string.Empty
-    );
+    var resolved = Path.GetFullPath(target, Path.GetDirectoryName(Path.GetFullPath(link)) ?? string.Empty);
     return resolved.StartsWith(root, StringComparison.Ordinal);
 }
 
@@ -508,8 +469,7 @@ string[] Gitlinks() =>
             .Select(entry => entry[(entry.IndexOf('\t', StringComparison.Ordinal) + 1)..]),
     ];
 
-string[] TrackedFiles() =>
-    Git(["ls-files", "-z"]).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+string[] TrackedFiles() => Git(["ls-files", "-z"]).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
 static string Git(string[] arguments)
 {
@@ -519,8 +479,7 @@ static string Git(string[] arguments)
         start.ArgumentList.Add(argument);
     }
 
-    using var process =
-        Process.Start(start) ?? throw new InvalidOperationException("git could not be started");
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("git could not be started");
     var output = process.StandardOutput.ReadToEnd();
     process.WaitForExit();
     if (process.ExitCode != 0)
@@ -536,18 +495,13 @@ static string Git(string[] arguments)
 static string? DecodeText(byte[] bytes)
 {
     var encoding =
-        bytes.Length >= 4 && bytes[0] == 0x3C && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0
-            ? Encoding.UTF32
+        bytes.Length >= 4 && bytes[0] == 0x3C && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0 ? Encoding.UTF32
         : bytes.Length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0x3C
             ? new UTF32Encoding(bigEndian: true, byteOrderMark: false)
         : bytes.Length >= 2 && bytes[0] == 0x3C && bytes[1] == 0 ? Encoding.Unicode
         : bytes.Length >= 2 && bytes[0] == 0 && bytes[1] == 0x3C ? Encoding.BigEndianUnicode
         : Encoding.UTF8;
-    using var reader = new StreamReader(
-        new MemoryStream(bytes),
-        encoding,
-        detectEncodingFromByteOrderMarks: true
-    );
+    using var reader = new StreamReader(new MemoryStream(bytes), encoding, detectEncodingFromByteOrderMarks: true);
     var text = reader.ReadToEnd();
     return text.Contains('\0', StringComparison.Ordinal) ? null : text;
 }
@@ -613,11 +567,7 @@ static bool IsProjectRoot(string text)
         return false;
     }
 
-    var settings = new XmlReaderSettings
-    {
-        DtdProcessing = DtdProcessing.Ignore,
-        XmlResolver = null,
-    };
+    var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
     try
     {
         using var reader = XmlReader.Create(new StringReader(text), settings);
@@ -658,8 +608,7 @@ IEnumerable<Problem> PackageProblems(FileKind kind, string text) =>
         _ => DirectiveProblems(text),
     };
 
-bool Banned(string id) =>
-    bannedPackages.Any(b => id.Trim().StartsWith(b, StringComparison.OrdinalIgnoreCase));
+bool Banned(string id) => bannedPackages.Any(b => id.Trim().StartsWith(b, StringComparison.OrdinalIgnoreCase));
 
 // MSBuild reads a property ($(X)), an item list (@(List)), a wildcard, an escape (%46) and a property function
 // as something other than the characters written, so the gate cannot read the id it names. Where wildcards are
@@ -696,11 +645,7 @@ IEnumerable<Problem> IdProblems(string id, int line, Literal literal)
 // Throws XmlException for a file that is not well-formed or that holds a DTD (a DTD is refused, never resolved).
 IEnumerable<Problem> XmlProblems(string text)
 {
-    var settings = new XmlReaderSettings
-    {
-        DtdProcessing = DtdProcessing.Prohibit,
-        XmlResolver = null,
-    };
+    var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
     using var reader = XmlReader.Create(new StringReader(text), settings);
     var document = XDocument.Load(reader, LoadOptions.SetLineInfo);
     var rootName = document.Root?.Name.LocalName ?? string.Empty;
@@ -724,9 +669,7 @@ IEnumerable<Problem> XmlProblems(string text)
 
             if (
                 IsNamed(local, ["Project"])
-                && element
-                    .Attributes()
-                    .Any(a => IsNamed(a.Name.LocalName, ["TreatAsLocalProperty"]))
+                && element.Attributes().Any(a => IsNamed(a.Name.LocalName, ["TreatAsLocalProperty"]))
             )
             {
                 yield return new Problem(
@@ -781,18 +724,10 @@ IEnumerable<Problem> XmlProblems(string text)
             // the names of an item are attributes or child elements, and some are patterns on purpose
             foreach (var attribute in element.Attributes())
             {
-                var literal = IsPackName(attribute.Name.LocalName)
-                    ? Literal.WildcardsAllowed
-                    : Literal.NotRequired;
+                var literal = IsPackName(attribute.Name.LocalName) ? Literal.WildcardsAllowed : Literal.NotRequired;
                 foreach (var part in attribute.Value.Split(';'))
                 {
-                    foreach (
-                        var problem in IdProblems(
-                            part,
-                            ((IXmlLineInfo)attribute).LineNumber,
-                            literal
-                        )
-                    )
+                    foreach (var problem in IdProblems(part, ((IXmlLineInfo)attribute).LineNumber, literal))
                     {
                         yield return problem;
                     }
@@ -801,14 +736,10 @@ IEnumerable<Problem> XmlProblems(string text)
 
             foreach (var child in element.Elements())
             {
-                var literal = IsPackName(child.Name.LocalName)
-                    ? Literal.WildcardsAllowed
-                    : Literal.NotRequired;
+                var literal = IsPackName(child.Name.LocalName) ? Literal.WildcardsAllowed : Literal.NotRequired;
                 foreach (var part in child.Value.Split(';'))
                 {
-                    foreach (
-                        var problem in IdProblems(part, ((IXmlLineInfo)child).LineNumber, literal)
-                    )
+                    foreach (var problem in IdProblems(part, ((IXmlLineInfo)child).LineNumber, literal))
                     {
                         yield return problem;
                     }
@@ -836,8 +767,7 @@ IEnumerable<Problem> XmlProblems(string text)
         }
         else if (
             IsNamed(local, ["Target"])
-            && element.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["Name"]))
-                is { } targetName
+            && element.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["Name"])) is { } targetName
             && !allowedTargets.Contains(targetName.Value, StringComparer.OrdinalIgnoreCase)
         )
         {
@@ -857,8 +787,7 @@ IEnumerable<Problem> XmlProblems(string text)
         }
         else if (
             IsNamed(local, ["Output"])
-            && element.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["ItemName"]))
-                is { } itemName
+            && element.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["ItemName"])) is { } itemName
             && (IsNamed(itemName.Value, packageItems) || NotLiteral(itemName.Value, false))
         )
         {
@@ -868,9 +797,7 @@ IEnumerable<Problem> XmlProblems(string text)
                 $"a task output that adds '{itemName.Value}' items may name packages the gate cannot read"
             );
         }
-        else if (
-            IsNamed(local, ["MSBuild", "CallTarget"]) && NestedBuildProblem(element) is { } nested
-        )
+        else if (IsNamed(local, ["MSBuild", "CallTarget"]) && NestedBuildProblem(element) is { } nested)
         {
             yield return new Problem(line, ProblemKind.Refused, nested);
         }
@@ -887,11 +814,7 @@ IEnumerable<Problem> XmlProblems(string text)
             && element.Attributes().Any(a => IsNamed(a.Name.LocalName, ["TaskFactory", "TaskBody"]))
         )
         {
-            yield return new Problem(
-                line,
-                ProblemKind.Refused,
-                "an inline task runs code the gate cannot read"
-            );
+            yield return new Problem(line, ProblemKind.Refused, "an inline task runs code the gate cannot read");
         }
         else if (IsNamed(local, ["Reference", "Analyzer", "ReferencePath"]))
         {
@@ -904,23 +827,14 @@ IEnumerable<Problem> XmlProblems(string text)
     }
 
     // the ids of the named attributes, a `;` list; an Sdk attribute writes Name or Name/Version
-    IEnumerable<Problem> AttributeIds(
-        XElement element,
-        string[] attributes,
-        Literal literal,
-        bool sdk = false
-    )
+    IEnumerable<Problem> AttributeIds(XElement element, string[] attributes, Literal literal, bool sdk = false)
     {
-        foreach (
-            var attribute in element.Attributes().Where(a => IsNamed(a.Name.LocalName, attributes))
-        )
+        foreach (var attribute in element.Attributes().Where(a => IsNamed(a.Name.LocalName, attributes)))
         {
             foreach (var part in attribute.Value.Split(';'))
             {
                 var id = sdk ? part.Split('/')[0] : part;
-                foreach (
-                    var problem in IdProblems(id, ((IXmlLineInfo)attribute).LineNumber, literal)
-                )
+                foreach (var problem in IdProblems(id, ((IXmlLineInfo)attribute).LineNumber, literal))
                 {
                     yield return problem;
                 }
@@ -949,9 +863,7 @@ IEnumerable<Problem> XmlProblems(string text)
             .Where(a => IsNamed(a.Name.LocalName, ["BeforeTargets", "AfterTargets"]))
             .SelectMany(a => a.Value.Split(';'))
             .Select(hook => hook.Trim())
-            .Any(hook =>
-                hook.Length > 0 && !allowedHooks.Contains(hook, StringComparer.OrdinalIgnoreCase)
-            );
+            .Any(hook => hook.Length > 0 && !allowedHooks.Contains(hook, StringComparer.OrdinalIgnoreCase));
 }
 
 // The assemblies a Reference, an Analyzer or a ReferencePath item names: the name of the assembly (Include up to the first comma)
@@ -959,15 +871,11 @@ IEnumerable<Problem> XmlProblems(string text)
 IEnumerable<Problem> AssemblyNames(XElement item)
 {
     var line = ((IXmlLineInfo)item).LineNumber;
-    var include =
-        item.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["Include"]))?.Value
-        ?? string.Empty;
+    var include = item.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["Include"]))?.Value ?? string.Empty;
     var hints = item.Attributes()
         .Where(a => IsNamed(a.Name.LocalName, ["HintPath"]))
         .Select(a => a.Value)
-        .Concat(
-            item.Elements().Where(e => IsNamed(e.Name.LocalName, ["HintPath"])).Select(e => e.Value)
-        );
+        .Concat(item.Elements().Where(e => IsNamed(e.Name.LocalName, ["HintPath"])).Select(e => e.Value));
     string[] names =
     [
         include.Split(',')[0],
@@ -1004,15 +912,8 @@ static bool IsPackName(string name) =>
 // a property that moves the restore.
 string? NestedBuildProblem(XElement task)
 {
-    var targets =
-        task.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["Targets"]))?.Value
-        ?? string.Empty;
-    foreach (
-        var target in targets.Split(
-            ';',
-            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
-        )
-    )
+    var targets = task.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["Targets"]))?.Value ?? string.Empty;
+    foreach (var target in targets.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
     {
         if (!allowedNestedTargets.Contains(target, StringComparer.OrdinalIgnoreCase))
         {
@@ -1035,11 +936,7 @@ string? NestedBuildProblem(XElement task)
             )
     )
     {
-        if (
-            restorePlacement.Any(p =>
-                attribute.Value.Contains(p, StringComparison.OrdinalIgnoreCase)
-            )
-        )
+        if (restorePlacement.Any(p => attribute.Value.Contains(p, StringComparison.OrdinalIgnoreCase)))
         {
             return $"the task '{task.Name.LocalName}' sets a property that changes where the restore reads packages from";
         }
@@ -1052,11 +949,7 @@ string? NestedBuildProblem(XElement task)
 // the folders packages are kept in and read from are not moved.
 IEnumerable<Problem> NuGetConfigProblems(string text)
 {
-    var settings = new XmlReaderSettings
-    {
-        DtdProcessing = DtdProcessing.Prohibit,
-        XmlResolver = null,
-    };
+    var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
     using var reader = XmlReader.Create(new StringReader(text), settings);
     var document = XDocument.Load(reader, LoadOptions.SetLineInfo);
     // settings that move where packages are read from or kept: the gate reads the restore output at a fixed place
@@ -1067,8 +960,7 @@ IEnumerable<Problem> NuGetConfigProblems(string text)
                 IsNamed(e.Name.LocalName, ["fallbackPackageFolders", "packageSourceMapping"])
                 || (
                     IsNamed(e.Name.LocalName, ["add"])
-                    && e.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["key"]))
-                        is { } key
+                    && e.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["key"])) is { } key
                     && IsNamed(key.Value, ["globalPackagesFolder", "repositoryPath"])
                 )
             )
@@ -1091,12 +983,8 @@ IEnumerable<Problem> NuGetConfigProblems(string text)
             )
     )
     {
-        var value =
-            add.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["value"]))?.Value
-            ?? string.Empty;
-        if (
-            !value.Equals("https://api.nuget.org/v3/index.json", StringComparison.OrdinalIgnoreCase)
-        )
+        var value = add.Attributes().FirstOrDefault(a => IsNamed(a.Name.LocalName, ["value"]))?.Value ?? string.Empty;
+        if (!value.Equals("https://api.nuget.org/v3/index.json", StringComparison.OrdinalIgnoreCase))
         {
             yield return new Problem(
                 ((IXmlLineInfo)add).LineNumber,
@@ -1110,9 +998,7 @@ IEnumerable<Problem> NuGetConfigProblems(string text)
 // A line ends as C# ends it: CR, LF, NEL (U+0085), the line separator and the paragraph separator.
 static bool EndsLine(char c) =>
     c is '\r' or '\n' or (char)0x85
-    || char.GetUnicodeCategory(c)
-        is UnicodeCategory.LineSeparator
-            or UnicodeCategory.ParagraphSeparator;
+    || char.GetUnicodeCategory(c) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
 // The #:package and #:sdk directives of a file-based app: `#:package Name@Version`, `#:sdk Name@Version`. A line ends
 // as C# ends it (CR, LF, CRLF, U+0085, U+2028, U+2029) and may start with any white space. A `#:` line the gate does not
@@ -1156,11 +1042,7 @@ IEnumerable<Problem> DirectiveLine(string directive, int line)
     var parts = directive.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
     if (parts.Length == 0 || !directiveNames.Contains(parts[0], StringComparer.OrdinalIgnoreCase))
     {
-        yield return new Problem(
-            line,
-            ProblemKind.Refused,
-            "a `#:` directive the gate does not understand"
-        );
+        yield return new Problem(line, ProblemKind.Refused, "a `#:` directive the gate does not understand");
         yield break;
     }
 
@@ -1171,11 +1053,7 @@ IEnumerable<Problem> DirectiveLine(string directive, int line)
     {
         if (parts.Length < 2)
         {
-            yield return new Problem(
-                line,
-                ProblemKind.Refused,
-                "a `#:package` or `#:sdk` directive without a name"
-            );
+            yield return new Problem(line, ProblemKind.Refused, "a `#:package` or `#:sdk` directive without a name");
             yield break;
         }
 
@@ -1262,12 +1140,7 @@ IEnumerable<Problem> JsonKeyProblems(string text, string? member)
                 );
                 break;
             case JsonTokenType.PropertyName
-                when depth == 1
-                    && string.Equals(
-                        member,
-                        reader.GetString(),
-                        StringComparison.OrdinalIgnoreCase
-                    ):
+                when depth == 1 && string.Equals(member, reader.GetString(), StringComparison.OrdinalIgnoreCase):
                 inMember = true;
                 break;
             case JsonTokenType.PropertyName when inMember && depth == 2:
@@ -1334,18 +1207,11 @@ IEnumerable<Problem> RestoredProblems(string text)
                 var id = (reader.GetString() ?? string.Empty).Split('/')[0];
                 if (Banned(id))
                 {
-                    found.Add(
-                        new Problem(
-                            LineAtByte(bytes, reader.TokenStartIndex),
-                            ProblemKind.Banned,
-                            id
-                        )
-                    );
+                    found.Add(new Problem(LineAtByte(bytes, reader.TokenStartIndex), ProblemKind.Banned, id));
                 }
 
                 break;
-            case JsonTokenType.PropertyName
-                when inLibraries && depth == 3 && reader.ValueTextEquals("files"):
+            case JsonTokenType.PropertyName when inLibraries && depth == 3 && reader.ValueTextEquals("files"):
                 inFiles = true;
                 break;
             case JsonTokenType.String when inFiles && depth == 4:
@@ -1353,22 +1219,14 @@ IEnumerable<Problem> RestoredProblems(string text)
                 var packed = FileNameWithoutExtension(reader.GetString() ?? string.Empty);
                 if (Banned(packed))
                 {
-                    found.Add(
-                        new Problem(
-                            LineAtByte(bytes, reader.TokenStartIndex),
-                            ProblemKind.Banned,
-                            packed
-                        )
-                    );
+                    found.Add(new Problem(LineAtByte(bytes, reader.TokenStartIndex), ProblemKind.Banned, packed));
                 }
 
                 break;
-            case JsonTokenType.PropertyName
-                when depth == 4 && reader.ValueTextEquals("downloadDependencies"):
+            case JsonTokenType.PropertyName when depth == 4 && reader.ValueTextEquals("downloadDependencies"):
                 inDownloads = true;
                 break;
-            case JsonTokenType.PropertyName
-                when inDownloads && depth == 6 && reader.ValueTextEquals("name"):
+            case JsonTokenType.PropertyName when inDownloads && depth == 6 && reader.ValueTextEquals("name"):
                 nameNext = true;
                 break;
             case JsonTokenType.String when nameNext:
@@ -1376,13 +1234,7 @@ IEnumerable<Problem> RestoredProblems(string text)
                 var downloaded = reader.GetString() ?? string.Empty;
                 if (Banned(downloaded))
                 {
-                    found.Add(
-                        new Problem(
-                            LineAtByte(bytes, reader.TokenStartIndex),
-                            ProblemKind.Banned,
-                            downloaded
-                        )
-                    );
+                    found.Add(new Problem(LineAtByte(bytes, reader.TokenStartIndex), ProblemKind.Banned, downloaded));
                 }
 
                 break;
@@ -1393,16 +1245,12 @@ IEnumerable<Problem> RestoredProblems(string text)
 
     return sawLibraries
         ? found
-        : throw new InvalidDataException(
-            "no \"libraries\" member: this is not a restore assets file"
-        );
+        : throw new InvalidDataException("no \"libraries\" member: this is not a restore assets file");
 }
 
-static int LineAtByte(byte[] bytes, long offset) =>
-    bytes.AsSpan(0, (int)offset).Count((byte)'\n') + 1;
+static int LineAtByte(byte[] bytes, long offset) => bytes.AsSpan(0, (int)offset).Count((byte)'\n') + 1;
 
-static bool IsNamed(string name, string[] candidates) =>
-    candidates.Contains(name, StringComparer.OrdinalIgnoreCase);
+static bool IsNamed(string name, string[] candidates) => candidates.Contains(name, StringComparer.OrdinalIgnoreCase);
 
 // Each sample is (file name, text, expected hits, expected errors: the ids that are not literal and everything the gate refuses);
 // expected hits -1 means the file is not one the gate reads.
@@ -1410,12 +1258,7 @@ int SelfTest()
 {
     (string Name, string Text, int Hits, int Errors)[] samples =
     [
-        (
-            "a.csproj",
-            "<Project><PackageReference Include=\"FluentAssertions\" Version=\"8\" /></Project>",
-            1,
-            0
-        ),
+        ("a.csproj", "<Project><PackageReference Include=\"FluentAssertions\" Version=\"8\" /></Project>", 1, 0),
         (
             "a.csproj",
             "<Project>\n<PackageReference\n  Include=\"FluentAssertions\"\n  Version=\"8\"\n/>\n</Project>",
@@ -1428,47 +1271,17 @@ int SelfTest()
         ("a.csproj", "<PackageReference Include=\"JsonSchema.Net\" Version=\"9.7.0\" />", 1, 0),
         ("a.csproj", "<PackageReference Include=\"JsonPointer.Net\" Version=\"7.1.0\" />", 1, 0),
         ("a.csproj", "<PackageReference Include=\"Json.More.Net\" Version=\"3.1.0\" />", 1, 0),
-        (
-            "a.csproj",
-            "<PackageReference Include=\"Corvus.Text.Json\" Version=\"[5.8.14]\" />",
-            0,
-            0
-        ),
+        ("a.csproj", "<PackageReference Include=\"Corvus.Text.Json\" Version=\"[5.8.14]\" />", 0, 0),
         ("a.csproj", "<PackageReference Update=\"FluentAssertions\" Version=\"8\" />", 1, 0),
         ("a.fsproj", "<PackageReference Include=\"FluentAssertions\" />", 1, 0),
         ("a.vbproj", "<PackageReference Include=\"FluentAssertions\" />", 1, 0),
         ("a.sqlproj", "<Project><PackageReference Include=\"FluentAssertions\" /></Project>", 1, 0),
-        (
-            "Directory.Packages.props",
-            "<PackageVersion Include=\"FluentAssertions\" Version=\"8\" />",
-            1,
-            0
-        ),
-        (
-            "Directory.Build.targets",
-            "<GlobalPackageReference Include=\"FluentAssertions\" Version=\"8\" />",
-            1,
-            0
-        ),
-        (
-            "shared.projitems",
-            "<Project><PackageReference Include=\"FluentAssertions\" /></Project>",
-            1,
-            0
-        ),
-        (
-            "shared.shproj",
-            "<Project><PackageReference Include=\"FluentAssertions\" /></Project>",
-            1,
-            0
-        ),
+        ("Directory.Packages.props", "<PackageVersion Include=\"FluentAssertions\" Version=\"8\" />", 1, 0),
+        ("Directory.Build.targets", "<GlobalPackageReference Include=\"FluentAssertions\" Version=\"8\" />", 1, 0),
+        ("shared.projitems", "<Project><PackageReference Include=\"FluentAssertions\" /></Project>", 1, 0),
+        ("shared.shproj", "<Project><PackageReference Include=\"FluentAssertions\" /></Project>", 1, 0),
         // a project file by its root element, whatever it is called (an Import names any file)
-        (
-            "a.csproj.user",
-            "<Project><PackageReference Include=\"FluentAssertions\" /></Project>",
-            1,
-            0
-        ),
+        ("a.csproj.user", "<Project><PackageReference Include=\"FluentAssertions\" /></Project>", 1, 0),
         (
             "shared.xml",
             "<?xml version=\"1.0\"?>\n<!-- a comment -->\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>",
@@ -1477,18 +1290,8 @@ int SelfTest()
         ),
         // not a project: another root element, or a Project that is not the root
         ("notes.xml", "<Root><PackageReference Include=\"FluentAssertions\" /></Root>", -1, 0),
-        (
-            "notes.md",
-            "text\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>",
-            -1,
-            0
-        ),
-        (
-            "notes.xml",
-            "<ProjectX><PackageReference Include=\"FluentAssertions\" /></ProjectX>",
-            -1,
-            0
-        ),
+        ("notes.md", "text\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>", -1, 0),
+        ("notes.xml", "<ProjectX><PackageReference Include=\"FluentAssertions\" /></ProjectX>", -1, 0),
         (
             "packages.lock.json",
             "{\n \"dependencies\": {\n  \"net11.0\": {\n   \"FluentAssertions\": { \"type\": \"Direct\" }\n  }\n }\n}",
@@ -1501,12 +1304,7 @@ int SelfTest()
             1,
             0
         ),
-        (
-            "packages.lock.json",
-            "{ \"dependencies\": { \"TUnit\": { \"type\": \"Direct\" } } }",
-            0,
-            0
-        ),
+        ("packages.lock.json", "{ \"dependencies\": { \"TUnit\": { \"type\": \"Direct\" } } }", 0, 0),
         ("tool.cs", "#!/usr/bin/env dotnet\n#:package FluentAssertions@8.0.0\nreturn 0;", 1, 0),
         ("tool.cs", "#:sdk FluentAssertions@8.0.0\nreturn 0;", 1, 0),
         ("tool.cs", "#:PACKAGE FluentAssertions@8.0.0\nreturn 0;", 1, 0),
@@ -1520,50 +1318,20 @@ int SelfTest()
             1,
             0
         ),
-        (
-            "Build.proj",
-            "<Project><PackageReference Include=\"JsonSchema.Net\" Version=\"9\" /></Project>",
-            1,
-            0
-        ),
-        (
-            "a.csproj",
-            "<Project><PackageDownload Include=\"Json.More.Net\" Version=\"[3.0.0]\" /></Project>",
-            1,
-            0
-        ),
-        (
-            "a.csproj",
-            "<Project><packagereference include=\"FluentAssertions\" version=\"8\" /></Project>",
-            1,
-            0
-        ),
+        ("Build.proj", "<Project><PackageReference Include=\"JsonSchema.Net\" Version=\"9\" /></Project>", 1, 0),
+        ("a.csproj", "<Project><PackageDownload Include=\"Json.More.Net\" Version=\"[3.0.0]\" /></Project>", 1, 0),
+        ("a.csproj", "<Project><packagereference include=\"FluentAssertions\" version=\"8\" /></Project>", 1, 0),
         (
             "a.csproj",
             "<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\"><PackageReference Include=\"FluentAssertions\" /></Project>",
             1,
             0
         ),
-        (
-            "a.csproj",
-            "<Project><PackageReference Include=\"&#70;luentAssertions\" /></Project>",
-            1,
-            0
-        ),
-        (
-            "a.csproj",
-            "<Project>\n<!-- <PackageReference Include=\"FluentAssertions\" /> -->\n</Project>",
-            0,
-            0
-        ),
+        ("a.csproj", "<Project><PackageReference Include=\"&#70;luentAssertions\" /></Project>", 1, 0),
+        ("a.csproj", "<Project>\n<!-- <PackageReference Include=\"FluentAssertions\" /> -->\n</Project>", 0, 0),
         // an id MSBuild would evaluate is not read as written: an error, not a clean file
         ("a.csproj", "<Project><PackageReference Include=\"Fluent*\" /></Project>", 0, 1),
-        (
-            "a.csproj",
-            "<Project><PackageReference Include=\"%46luentAssertions\" /></Project>",
-            0,
-            1
-        ),
+        ("a.csproj", "<Project><PackageReference Include=\"%46luentAssertions\" /></Project>", 0, 1),
         ("a.csproj", "<Project><PackageReference Include=\"$(Id)\" /></Project>", 0, 1),
         ("a.csproj", "<Project><PackageReference Include=\"@(Ids)\" /></Project>", 0, 1),
         ("a.csproj", "<Project><PackageReference Include=\"Fluent?ssertions\" /></Project>", 0, 1),
@@ -1573,12 +1341,7 @@ int SelfTest()
         ("a.csproj", "<Project Sdk=\"FluentAssertions/8.0.0\"></Project>", 1, 0),
         ("a.csproj", "<Project Sdk=\"Microsoft.NET.Sdk;JsonSchema.Net/9\"></Project>", 1, 0),
         ("a.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>", 0, 0),
-        (
-            "a.targets",
-            "<Project><Import Project=\"x.props\" Sdk=\"Json.More.Net\" /></Project>",
-            1,
-            0
-        ),
+        ("a.targets", "<Project><Import Project=\"x.props\" Sdk=\"Json.More.Net\" /></Project>", 1, 0),
         ("a.targets", "<Project><Sdk Name=\"JsonPointer.Net\" Version=\"7\" /></Project>", 1, 0),
         ("a.csproj", "<Project Sdk=\"$(Sdk)\"></Project>", 0, 1),
         // the packs an item names (patterns are legal there)
@@ -1601,12 +1364,7 @@ int SelfTest()
             0
         ),
         // packages.config, global.json, the tool manifest
-        (
-            "packages.config",
-            "<packages><package id=\"FluentAssertions\" version=\"8\" /></packages>",
-            1,
-            0
-        ),
+        ("packages.config", "<packages><package id=\"FluentAssertions\" version=\"8\" /></packages>", 1, 0),
         ("packages.config", "<packages><package id=\"TUnit\" version=\"1\" /></packages>", 0, 0),
         (
             "global.json",
@@ -1640,12 +1398,7 @@ int SelfTest()
         ("tool.cs", "#:include other.cs\nreturn 0;", 0, 1),
         ("tool.cs", "#:package\nreturn 0;", 0, 1),
         // an MSBuild file whatever its name, a DTD that is ignored by the sniff and refused when read, a namespace prefix
-        (
-            "build/refs.cs",
-            "<Project><PackageReference Include=\"FluentAssertions\" /></Project>",
-            1,
-            0
-        ),
+        ("build/refs.cs", "<Project><PackageReference Include=\"FluentAssertions\" /></Project>", 1, 0),
         (
             "a.xml",
             "<m:Project xmlns:m=\"http://schemas.microsoft.com/developer/msbuild/2003\"><m:PackageReference Include=\"FluentAssertions\" /></m:Project>",
@@ -1654,12 +1407,7 @@ int SelfTest()
         ),
         ("index.html", "<!DOCTYPE html>\n<html><head></head></html>", -1, 0),
         // NuGet names more files than packages.config and packages.lock.json
-        (
-            "packages.Tool.config",
-            "<packages><package id=\"FluentAssertions\" version=\"8\" /></packages>",
-            1,
-            0
-        ),
+        ("packages.Tool.config", "<packages><package id=\"FluentAssertions\" version=\"8\" /></packages>", 1, 0),
         (
             "packages.Tool.lock.json",
             "{ \"dependencies\": { \"net11.0\": { \"FluentAssertions\": { \"type\": \"Direct\" } } } }",
@@ -1698,24 +1446,14 @@ int SelfTest()
             0,
             1
         ),
-        (
-            "a.csproj",
-            "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"Restore\" /></Project>",
-            0,
-            1
-        ),
+        ("a.csproj", "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"Restore\" /></Project>", 0, 1),
         (
             "a.csproj",
             "<Project><Target Name=\"PackTaskAssemblies\" BeforeTargets=\"CollectPackageReferences\" /></Project>",
             0,
             1
         ),
-        (
-            "a.csproj",
-            "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"Build\" /></Project>",
-            0,
-            0
-        ),
+        ("a.csproj", "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"Build\" /></Project>", 0, 0),
         (
             "a.targets",
             "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"ResolveLockFileAnalyzers\" BeforeTargets=\"CoreCompile\" /></Project>",
@@ -1730,18 +1468,8 @@ int SelfTest()
         ),
         // the names of the members of global.json and the tool manifest, in any letter case, with comments and a trailing comma
         ("global.json", "{ \"MSBuild-SDKs\": { \"FluentAssertions\": \"8\" } }", 1, 0),
-        (
-            "global.json",
-            "{\n // the SDKs\n \"msbuild-sdks\": { \"FluentAssertions\": \"8\", }\n}",
-            1,
-            0
-        ),
-        (
-            ".config/dotnet-tools.json",
-            "{ \"Tools\": { \"fluentassertions.tool\": { \"version\": \"1\" } } }",
-            1,
-            0
-        ),
+        ("global.json", "{\n // the SDKs\n \"msbuild-sdks\": { \"FluentAssertions\": \"8\", }\n}", 1, 0),
+        (".config/dotnet-tools.json", "{ \"Tools\": { \"fluentassertions.tool\": { \"version\": \"1\" } } }", 1, 0),
         // a target may hook the build and nothing the restore runs; InitialTargets runs before every target
         (
             "a.csproj",
@@ -1749,12 +1477,7 @@ int SelfTest()
             0,
             1
         ),
-        (
-            "a.csproj",
-            "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"Build;Other\" /></Project>",
-            0,
-            1
-        ),
+        ("a.csproj", "<Project><Target Name=\"PackTaskAssemblies\" AfterTargets=\"Build;Other\" /></Project>", 0, 1),
         ("a.csproj", "<Project InitialTargets=\"X\"></Project>", 0, 1),
         (
             "a.targets",
@@ -1778,24 +1501,14 @@ int SelfTest()
             0,
             1
         ),
-        (
-            "a.csproj",
-            "<Project><ItemGroup><Analyzer Remove=\"@(Analyzer)\" /></ItemGroup></Project>",
-            0,
-            0
-        ),
+        ("a.csproj", "<Project><ItemGroup><Analyzer Remove=\"@(Analyzer)\" /></ItemGroup></Project>", 0, 0),
         (
             "a.csproj",
             "<Project><PropertyGroup><UseArtifactsOutput>true</UseArtifactsOutput><ArtifactsPath>/tmp/a</ArtifactsPath></PropertyGroup></Project>",
             0,
             2
         ),
-        (
-            "a.csproj",
-            "<Project><PropertyGroup><CscToolExe>run.sh</CscToolExe></PropertyGroup></Project>",
-            0,
-            1
-        ),
+        ("a.csproj", "<Project><PropertyGroup><CscToolExe>run.sh</CscToolExe></PropertyGroup></Project>", 0, 1),
         (
             "a.csproj",
             "<Project><Target Name=\"PackTaskAssemblies\"><WriteLinesToFile File=\"g.csproj\" Lines=\"x\" /></Target></Project>",
@@ -1852,12 +1565,7 @@ int SelfTest()
         ("a.csproj", "<Project Sdk=\"Other.Sdk\" />", 0, 1),
         ("a.targets", "<Project><Sdk Name=\"Other.Sdk\" /></Project>", 0, 1),
         ("a.csproj", "<Project><Import Project=\"x.props\" Sdk=\"Other.Sdk\" /></Project>", 0, 1),
-        (
-            "a.csproj",
-            "<Project><PropertyGroup><RestoreSources>x</RestoreSources></PropertyGroup></Project>",
-            0,
-            1
-        ),
+        ("a.csproj", "<Project><PropertyGroup><RestoreSources>x</RestoreSources></PropertyGroup></Project>", 0, 1),
         (
             "a.csproj",
             "<Project><PropertyGroup><RestoreConfigFile>x.config</RestoreConfigFile></PropertyGroup></Project>",
@@ -1876,12 +1584,7 @@ int SelfTest()
             0,
             1
         ),
-        (
-            "a.csproj",
-            "<Project><Target Name=\"PackTaskAssemblies\"><Exec Command=\"x\" /></Target></Project>",
-            0,
-            1
-        ),
+        ("a.csproj", "<Project><Target Name=\"PackTaskAssemblies\"><Exec Command=\"x\" /></Target></Project>", 0, 1),
         (
             "a.csproj",
             "<Project><UsingTask TaskName=\"T\" TaskFactory=\"RoslynCodeTaskFactory\" AssemblyFile=\"x\" /></Project>",
@@ -1913,12 +1616,7 @@ int SelfTest()
             1,
             0
         ),
-        (
-            "a.csproj",
-            "<Project><ItemGroup><Reference Include=\"System.Xml\" /></ItemGroup></Project>",
-            0,
-            0
-        ),
+        ("a.csproj", "<Project><ItemGroup><Reference Include=\"System.Xml\" /></ItemGroup></Project>", 0, 0),
         // NuGet.config: only nuget.org
         (
             "NuGet.Config",
@@ -1947,10 +1645,7 @@ int SelfTest()
         ("packages.lock.json", "{ \"dependencies\": { \"FluentAssertions\": "),
         ("global.json", "{ \"msbuild-sdks\": { \"FluentAssertions\": "),
         ("packages.config", "<packages><package id=\"FluentAssertions\"></packages>"),
-        (
-            "shared.xml",
-            "<!DOCTYPE Project>\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>"
-        ),
+        ("shared.xml", "<!DOCTYPE Project>\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>"),
         ("packages.lock.json", "{ \"dependencies\": { \"\\ud800\": { } } }"),
     ];
     var failures = 0;
@@ -1972,9 +1667,7 @@ int SelfTest()
 
         if (kind is null)
         {
-            Console.WriteLine(
-                $"self-test: {name} is not read by the gate: {text.ReplaceLineEndings(" ")}"
-            );
+            Console.WriteLine($"self-test: {name} is not read by the gate: {text.ReplaceLineEndings(" ")}");
             failures++;
             continue;
         }
@@ -1996,9 +1689,7 @@ int SelfTest()
         // a file the gate does not read is not an unreadable file: it must be a kind first
         if (KindOf(name, text) is not { } unreadableKind)
         {
-            Console.WriteLine(
-                $"self-test: {name} is not read by the gate: {text.ReplaceLineEndings(" ")}"
-            );
+            Console.WriteLine($"self-test: {name} is not read by the gate: {text.ReplaceLineEndings(" ")}");
             failures++;
             continue;
         }
@@ -2006,9 +1697,7 @@ int SelfTest()
         try
         {
             _ = PackageProblems(unreadableKind, text).ToList();
-            Console.WriteLine(
-                $"self-test: {name} expected a read error, found none: {text.ReplaceLineEndings(" ")}"
-            );
+            Console.WriteLine($"self-test: {name} expected a read error, found none: {text.ReplaceLineEndings(" ")}");
             failures++;
         }
         catch (Exception e) when (e is XmlException or JsonException or InvalidOperationException)
@@ -2040,10 +1729,7 @@ int SelfTest()
             "{ \"version\": 3, \"libraries\": { \"TUnit/1.0.0\": { \"type\": \"package\" } }, \"targets\": { \"net11.0\": { \"FluentAssertions/8.0.0\": { } } } }",
             0
         ),
-        (
-            "{ \"version\": 3, \"libraries\": { \"Json.More.Net/3.1.0\": { }, \"JsonPointer.Net/7.1.0\": { } } }",
-            2
-        ),
+        ("{ \"version\": 3, \"libraries\": { \"Json.More.Net/3.1.0\": { }, \"JsonPointer.Net/7.1.0\": { } } }", 2),
         ("{ \"version\": 3, \"libraries\": { } }", 0),
         (
             "{ \"version\": 3, \"libraries\": { }, \"project\": { \"frameworks\": { \"net11.0\": { \"downloadDependencies\": [ { \"name\": \"FluentAssertions\", \"version\": \"[8.0.0, )\" }, { \"name\": \"TUnit\", \"version\": \"[1.0.0, )\" } ] } } } }",
@@ -2060,9 +1746,7 @@ int SelfTest()
         var found = RestoredProblems(text).Count();
         if (found != expected)
         {
-            Console.WriteLine(
-                $"self-test: restored graph expected {expected} hit(s), found {found}: {text}"
-            );
+            Console.WriteLine($"self-test: restored graph expected {expected} hit(s), found {found}: {text}");
             failures++;
         }
     }
@@ -2070,9 +1754,7 @@ int SelfTest()
     try
     {
         _ = RestoredProblems("{ \"version\": 3 }").ToList();
-        Console.WriteLine(
-            "self-test: a JSON file without libraries was taken for a restore assets file"
-        );
+        Console.WriteLine("self-test: a JSON file without libraries was taken for a restore assets file");
         failures++;
     }
     catch (InvalidDataException)
@@ -2109,11 +1791,7 @@ int SelfTest()
     (string Case, byte[] Bytes, string? Expected)[] decodings =
     [
         ("UTF-8", Encoding.UTF8.GetBytes(project), project),
-        (
-            "UTF-8 with a byte order mark",
-            [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(project)],
-            project
-        ),
+        ("UTF-8 with a byte order mark", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(project)], project),
         (
             "UTF-16 with a byte order mark",
             [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(project)],
@@ -2121,18 +1799,11 @@ int SelfTest()
         ),
         (
             "UTF-16 big-endian with a byte order mark",
-            [
-                .. Encoding.BigEndianUnicode.GetPreamble(),
-                .. Encoding.BigEndianUnicode.GetBytes(project),
-            ],
+            [.. Encoding.BigEndianUnicode.GetPreamble(), .. Encoding.BigEndianUnicode.GetBytes(project)],
             project
         ),
         ("UTF-16 without a byte order mark", Encoding.Unicode.GetBytes(project), project),
-        (
-            "UTF-16 big-endian without a byte order mark",
-            Encoding.BigEndianUnicode.GetBytes(project),
-            project
-        ),
+        ("UTF-16 big-endian without a byte order mark", Encoding.BigEndianUnicode.GetBytes(project), project),
         ("UTF-32 without a byte order mark", Encoding.UTF32.GetBytes(project), project),
         (
             "UTF-32 big-endian without a byte order mark",
@@ -2156,10 +1827,7 @@ int SelfTest()
     }
 
     // a project saved as UTF-16 is read: through the decoding, the kind and the problems
-    var utf16 = DecodeText([
-        .. Encoding.Unicode.GetPreamble(),
-        .. Encoding.Unicode.GetBytes(project),
-    ]);
+    var utf16 = DecodeText([.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(project)]);
     if (
         utf16 is null
         || KindOf("a.csproj", utf16) is not { } utf16Kind
@@ -2198,8 +1866,7 @@ int SelfTest()
 // and not as a user who may read anything).
 int EndToEnd()
 {
-    var script = AppContext.GetData("EntryPointFilePath") as string;
-    if (script is null)
+    if (AppContext.GetData("EntryPointFilePath") is not string script)
     {
         Console.Error.WriteLine(
             "self-test: the path of this script is not known (run it with `dotnet Scripts/BannedTerms.cs`)"
@@ -2207,10 +1874,9 @@ int EndToEnd()
         return 1;
     }
 
-    const string TermsPattern = "forbiddenword";
-    const string BannedProject =
-        "<Project><PackageReference Include=\"FluentAssertions\" /></Project>";
-    const string EmptyProject = "<Project />";
+    const string TERMS_PATTERN = "forbiddenword";
+    const string BANNED_PROJECT = "<Project><PackageReference Include=\"FluentAssertions\" /></Project>";
+    const string EMPTY_PROJECT = "<Project />";
     var restoredPath = Path.Combine("obj", "project.assets.json");
     (
         string Case,
@@ -2252,12 +1918,7 @@ int EndToEnd()
             null,
             2,
             ["broken.csproj: could not be read"],
-            [
-                (
-                    "broken.csproj",
-                    "<Project><PackageReference Include=\"FluentAssertions\"></Project>"
-                ),
-            ]
+            [("broken.csproj", "<Project><PackageReference Include=\"FluentAssertions\"></Project>")]
         ),
         (
             "a project file that is no text is exit 2, not skipped",
@@ -2297,9 +1958,7 @@ int EndToEnd()
             "packages",
             null,
             2,
-            [
-                "a.csproj:1: a target that hooks anything but Build, CoreCompile or ResolveLockFileAnalyzers",
-            ],
+            ["a.csproj:1: a target that hooks anything but Build, CoreCompile or ResolveLockFileAnalyzers"],
             [
                 (
                     "a.csproj",
@@ -2370,7 +2029,7 @@ int EndToEnd()
             "a file with NUL bytes is scanned as Latin-1 and UTF-16, not passed over",
             "",
             "",
-            TermsPattern,
+            TERMS_PATTERN,
             1,
             ["blob.bin:1: banned term"],
             [("blob.bin", "\0\0\0forbiddenword")]
@@ -2382,12 +2041,7 @@ int EndToEnd()
             null,
             2,
             ["shared.xml: could not be read"],
-            [
-                (
-                    "shared.xml",
-                    "<!DOCTYPE Project>\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>"
-                ),
-            ]
+            [("shared.xml", "<!DOCTYPE Project>\n<Project><PackageReference Include=\"FluentAssertions\" /></Project>")]
         ),
         (
             "a task output that adds package items is exit 2",
@@ -2410,10 +2064,7 @@ int EndToEnd()
             null,
             1,
             ["Directory.Packages.props:1: banned package"],
-            [
-                ("Directory.Packages.props", BannedProject),
-                (Path.Combine("sub", "deeper", "x.txt"), "x"),
-            ]
+            [("Directory.Packages.props", BANNED_PROJECT), (Path.Combine("sub", "deeper", "x.txt"), "x")]
         ),
         (
             "a project file saved as UTF-16 is read",
@@ -2422,7 +2073,7 @@ int EndToEnd()
             null,
             1,
             ["bad.csproj:1: banned package"],
-            [("utf16:bad.csproj", BannedProject)]
+            [("utf16:bad.csproj", BANNED_PROJECT)]
         ),
         (
             "a file-based app saved with a byte order mark is read",
@@ -2440,19 +2091,15 @@ int EndToEnd()
             null,
             1,
             ["build/refs.cs:1: banned package"],
-            [("build/refs.cs", BannedProject)]
+            [("build/refs.cs", BANNED_PROJECT)]
         ),
         (
             "a file that is not well-formed does not hide the term hits of the run",
             "",
             "",
-            TermsPattern,
+            TERMS_PATTERN,
             2,
-            [
-                "broken.csproj: could not be read",
-                "notes.txt:2: banned term",
-                "banned-terms: 1 hit(s)",
-            ],
+            ["broken.csproj: could not be read", "notes.txt:2: banned term", "banned-terms: 1 hit(s)"],
             [
                 ("broken.csproj", "<Project><PackageReference Include=\"TUnit\"></Project>"),
                 ("notes.txt", "fine\nthe forbiddenword is here\n"),
@@ -2462,7 +2109,7 @@ int EndToEnd()
             "a term hit and a clean package check is exit 1",
             "",
             "",
-            TermsPattern,
+            TERMS_PATTERN,
             1,
             ["notes.txt:1: banned term"],
             [("notes.txt", "forbiddenword\n")]
@@ -2471,7 +2118,7 @@ int EndToEnd()
             "a term in a file saved as UTF-16 is found",
             "",
             "",
-            TermsPattern,
+            TERMS_PATTERN,
             1,
             ["notes.txt:1: banned term"],
             [("utf16:notes.txt", "forbiddenword\n")]
@@ -2483,7 +2130,7 @@ int EndToEnd()
             null,
             2,
             ["bad.csproj:1: banned package", "banned-packages: 1 hit(s)"],
-            [("bad.csproj", BannedProject)]
+            [("bad.csproj", BANNED_PROJECT)]
         ),
         (
             "a pattern that is not a regular expression is exit 2",
@@ -2492,7 +2139,7 @@ int EndToEnd()
             "(",
             2,
             ["OT_BANNED_TERMS is not a regular expression"],
-            [("a.csproj", EmptyProject)]
+            [("a.csproj", EMPTY_PROJECT)]
         ),
         (
             "a banned package in the restored graph is exit 1 with the file and the line",
@@ -2505,11 +2152,8 @@ int EndToEnd()
                     + ":4: banned package FluentAssertions in the restored graph",
             ],
             [
-                ("a.csproj", EmptyProject),
-                (
-                    restoredPath,
-                    "{\n  \"version\": 3,\n  \"libraries\": {\n    \"FluentAssertions/8.0.0\": { }\n  }\n}"
-                ),
+                ("a.csproj", EMPTY_PROJECT),
+                (restoredPath, "{\n  \"version\": 3,\n  \"libraries\": {\n    \"FluentAssertions/8.0.0\": { }\n  }\n}"),
             ]
         ),
         (
@@ -2519,10 +2163,7 @@ int EndToEnd()
             null,
             0,
             ["banned-packages (restored): ok (1 assets file(s))"],
-            [
-                ("a.csproj", EmptyProject),
-                (restoredPath, "{ \"version\": 3, \"libraries\": { \"TUnit/1.0.0\": { } } }"),
-            ]
+            [("a.csproj", EMPTY_PROJECT), (restoredPath, "{ \"version\": 3, \"libraries\": { \"TUnit/1.0.0\": { } } }")]
         ),
         (
             "a banned package in an assets file of a hidden directory is found",
@@ -2535,7 +2176,7 @@ int EndToEnd()
                     + ":2: banned package FluentAssertions in the restored graph",
             ],
             [
-                ("a.csproj", EmptyProject),
+                ("a.csproj", EMPTY_PROJECT),
                 (restoredPath, "{ \"version\": 3, \"libraries\": { } }"),
                 (
                     Path.Combine(".hidden", "obj", "project.assets.json"),
@@ -2551,7 +2192,7 @@ int EndToEnd()
             1,
             ["banned package FluentAssertions in the restored graph"],
             [
-                ("a.csproj", EmptyProject),
+                ("a.csproj", EMPTY_PROJECT),
                 (
                     restoredPath,
                     "{ \"version\": 3, \"libraries\": { }, \"project\": { \"frameworks\": { \"net11.0\": { \"downloadDependencies\": [ { \"name\": \"FluentAssertions\", \"version\": \"[8.0.0, )\" } ] } } } }"
@@ -2565,10 +2206,7 @@ int EndToEnd()
             null,
             2,
             ["a tracked assets file is not the output of this restore"],
-            [
-                ("a.csproj", EmptyProject),
-                ("tracked:" + restoredPath, "{ \"version\": 3, \"libraries\": { } }"),
-            ]
+            [("a.csproj", EMPTY_PROJECT), ("tracked:" + restoredPath, "{ \"version\": 3, \"libraries\": { } }")]
         ),
         (
             "a directory that cannot be listed is exit 2, not a crash",
@@ -2578,7 +2216,7 @@ int EndToEnd()
             2,
             ["cannot list the assets files"],
             [
-                ("a.csproj", EmptyProject),
+                ("a.csproj", EMPTY_PROJECT),
                 (restoredPath, "{ \"version\": 3, \"libraries\": { } }"),
                 (Path.Combine("locked:private", "x.txt"), "x"),
             ]
@@ -2590,7 +2228,7 @@ int EndToEnd()
             null,
             2,
             ["no project.assets.json under the repository"],
-            [("a.csproj", EmptyProject)]
+            [("a.csproj", EMPTY_PROJECT)]
         ),
         (
             "a tracked project that was not restored is exit 2",
@@ -2600,9 +2238,9 @@ int EndToEnd()
             2,
             ["b/b.csproj: no "],
             [
-                (Path.Combine("a", "a.csproj"), EmptyProject),
+                (Path.Combine("a", "a.csproj"), EMPTY_PROJECT),
                 (Path.Combine("a", restoredPath), "{ \"version\": 3, \"libraries\": { } }"),
-                (Path.Combine("b", "b.csproj"), EmptyProject),
+                (Path.Combine("b", "b.csproj"), EMPTY_PROJECT),
             ]
         ),
         (
@@ -2612,7 +2250,7 @@ int EndToEnd()
             null,
             2,
             ["could not be read as a restore assets file"],
-            [("a.csproj", EmptyProject), (restoredPath, "{ \"version\": 3")]
+            [("a.csproj", EMPTY_PROJECT), (restoredPath, "{ \"version\": 3")]
         ),
         (
             "an assets file without libraries is exit 2",
@@ -2621,20 +2259,14 @@ int EndToEnd()
             null,
             2,
             ["could not be read as a restore assets file", "this is not a restore assets file"],
-            [("a.csproj", EmptyProject), (restoredPath, "{ \"version\": 3 }")]
+            [("a.csproj", EMPTY_PROJECT), (restoredPath, "{ \"version\": 3 }")]
         ),
     ];
-    var globalJson = Path.Combine(
-        Path.GetDirectoryName(Path.GetDirectoryName(script)) ?? string.Empty,
-        "global.json"
-    );
+    var globalJson = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(script)) ?? string.Empty, "global.json");
     var failures = 0;
     foreach (var (name, from, mode, terms, expectedExit, expectedOutput, files) in cases)
     {
-        var directory = Path.Combine(
-            Path.GetTempPath(),
-            "bannedterms-" + Guid.NewGuid().ToString("N")
-        );
+        var directory = Path.Combine(Path.GetTempPath(), "bannedterms-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         List<string> locked = [];
         List<(string Path, string Target)> links = [];
@@ -2711,27 +2343,22 @@ int EndToEnd()
                 }
             }
 
-            var git = Run("git", ["init", "--quiet"], directory, null);
-            var add = Run("git", ["add", "."], directory, null);
+            var (gitExit, gitOutput) = Run("git", ["init", "--quiet"], directory, null);
+            var (addExit, addOutput) = Run("git", ["add", "."], directory, null);
             foreach (var file in tracked)
             {
-                add = Run("git", ["add", "--force", file], directory, null);
+                (addExit, addOutput) = Run("git", ["add", "--force", file], directory, null);
             }
 
-            if (git.ExitCode != 0 || add.ExitCode != 0)
+            if (gitExit != 0 || addExit != 0)
             {
-                Console.WriteLine(
-                    $"self-test: {name}: git could not prepare the repository: {git.Output}{add.Output}"
-                );
+                Console.WriteLine($"self-test: {name}: git could not prepare the repository: {gitOutput}{addOutput}");
                 failures++;
                 continue;
             }
 
             // a directory nobody may read: the gate must report it, not crash (not tested on Windows or as a user who may read anything)
-            if (
-                locked.Count > 0
-                && (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
-            )
+            if (locked.Count > 0 && (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess))
             {
                 continue;
             }
@@ -2742,14 +2369,12 @@ int EndToEnd()
             }
 
             string[] arguments = mode.Length == 0 ? [script] : [script, mode];
-            var result = Run("dotnet", arguments, Path.Combine(directory, from), terms);
-            var missing = expectedOutput
-                .Where(o => !result.Output.Contains(o, StringComparison.Ordinal))
-                .ToList();
-            if (result.ExitCode != expectedExit || missing.Count > 0)
+            var (exitCode, output) = Run("dotnet", arguments, Path.Combine(directory, from), terms);
+            var missing = expectedOutput.Where(o => !output.Contains(o, StringComparison.Ordinal)).ToList();
+            if (exitCode != expectedExit || missing.Count > 0)
             {
                 Console.WriteLine(
-                    $"self-test: {name}: expected exit {expectedExit}, got {result.ExitCode}; missing output: {string.Join(" | ", missing)}; output was:\n{result.Output}"
+                    $"self-test: {name}: expected exit {expectedExit}, got {exitCode}; missing output: {string.Join(" | ", missing)}; output was:\n{output}"
                 );
                 failures++;
             }
@@ -2769,9 +2394,7 @@ int EndToEnd()
             }
 
             // git writes its object files read-only, and Windows does not delete those
-            foreach (
-                var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-            )
+            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
             {
                 File.SetAttributes(file, FileAttributes.Normal);
             }
@@ -2783,12 +2406,7 @@ int EndToEnd()
     return failures;
 
     // One run of a child process in a directory; the pattern of the terms scan is set for the child only.
-    static (int ExitCode, string Output) Run(
-        string fileName,
-        string[] arguments,
-        string directory,
-        string? terms
-    )
+    static (int ExitCode, string Output) Run(string fileName, string[] arguments, string directory, string? terms)
     {
         var start = new ProcessStartInfo(fileName)
         {
@@ -2805,9 +2423,7 @@ int EndToEnd()
         // GIT_WORK_TREE) points a child git elsewhere, and no configuration of the machine changes what it lists
         foreach (
             var key in start
-                .Environment.Keys.Where(k =>
-                    k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)
-                )
+                .Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
                 .ToList()
         )
         {
@@ -2823,8 +2439,7 @@ int EndToEnd()
         }
 
         using var process =
-            Process.Start(start)
-            ?? throw new InvalidOperationException($"{fileName} could not be started");
+            Process.Start(start) ?? throw new InvalidOperationException($"{fileName} could not be started");
         // the error output is read by the runtime as it arrives, so a child that fills either pipe does not block; WaitForExit
         // returns after the last line of it has been handled
         var error = new StringBuilder();
@@ -2845,7 +2460,7 @@ int EndToEnd()
     }
 }
 
-enum FileKind
+internal enum FileKind
 {
     Xml,
     LockFile,
@@ -2856,7 +2471,7 @@ enum FileKind
     NuGetConfig,
 }
 
-enum ProblemKind
+internal enum ProblemKind
 {
     /// <summary>The id is a banned package: a hit.</summary>
     Banned,
@@ -2868,7 +2483,7 @@ enum ProblemKind
     Refused,
 }
 
-enum Literal
+internal enum Literal
 {
     /// <summary>The id must be written as MSBuild reads it: no property, item list, wildcard or escape.</summary>
     Required,
@@ -2881,7 +2496,7 @@ enum Literal
 }
 
 // One thing the gate reports about a file: the 1-based line, what kind of thing it is, and the id (or the reason).
-readonly record struct Problem(int Line, ProblemKind Kind, string Id);
+internal readonly record struct Problem(int Line, ProblemKind Kind, string Id);
 
 // The names of the files of packages, as patterns known at compile time: a quantified part is followed by a literal, and a
 // match that does not finish in 5 seconds throws.

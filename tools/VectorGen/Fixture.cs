@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 
@@ -32,30 +29,9 @@ internal static class Fixture
         ),
         Obj("Root", null, [], M("kind", "string"), M("id", "uuid", 1)),
         Obj("Mid", "Root", [], M("createdAt", "datetime")),
-        Obj(
-            "Leaf",
-            "Mid",
-            [],
-            M("title", "string"),
-            M("zoom", "nullable<int32>", 1),
-            M("note", "nullable<string>")
-        ),
-        Obj(
-            "Holder",
-            null,
-            [],
-            M("rows", "list<Flat5>"),
-            M("leaf", "nullable<Leaf>"),
-            M("flat", "Flat5")
-        ),
-        Obj(
-            "Page",
-            null,
-            ["T"],
-            M("total", "int32"),
-            M("next", "nullable<string>"),
-            M("items", "list<T>")
-        ),
+        Obj("Leaf", "Mid", [], M("title", "string"), M("zoom", "nullable<int32>", 1), M("note", "nullable<string>")),
+        Obj("Holder", null, [], M("rows", "list<Flat5>"), M("leaf", "nullable<Leaf>"), M("flat", "Flat5")),
+        Obj("Page", null, ["T"], M("total", "int32"), M("next", "nullable<string>"), M("items", "list<T>")),
         Obj("Pair2", null, [], M("second", "string"), M("first", "string")),
         Obj("Registry", null, [], M("size", "int32"), M("byId", "map<uuid,string>")),
         Obj("Wide16", null, [], Wide(16)),
@@ -63,10 +39,7 @@ internal static class Fixture
         Obj("Empty", null, []),
         Obj("Circle", null, [], M("radius", "int32"), M("label", "nullable<string>")),
         Obj("Square", null, [], M("side", "int32")),
-        new UnionDef(
-            "Shape",
-            [new UnionCase("circle", "Circle"), new UnionCase("square", "Square")]
-        ),
+        new UnionDef("Shape", [new UnionCase("circle", "Circle"), new UnionCase("square", "Square")]),
         new EnumDef(
             "Color",
             "int32",
@@ -97,12 +70,7 @@ internal static class Fixture
             true,
             [new EnumMember("low", 1), new EnumMember("mid", 2), new EnumMember("high", 64)]
         ),
-        new EnumDef(
-            "Mask64",
-            "uint64",
-            true,
-            [new EnumMember("low", 1), new EnumMember("high", System.Numerics.BigInteger.One << 63)]
-        ),
+        new EnumDef("Mask64", "uint64", true, [new EnumMember("low", 1), new EnumMember("high", BigInteger.One << 63)]),
     ]);
 
     /// <summary>Reads a fixture catalog file back (what a language runner does with it).</summary>
@@ -123,11 +91,7 @@ internal static class Fixture
                             [
                                 .. node["members"]!
                                     .AsArray()
-                                    .Select(m => new Member(
-                                        (string)m!["name"]!,
-                                        (string)m["type"]!,
-                                        (int?)m["order"]
-                                    )),
+                                    .Select(m => new Member((string)m!["name"]!, (string)m["type"]!, (int?)m["order"])),
                             ]
                         )
                     );
@@ -141,10 +105,7 @@ internal static class Fixture
                             [
                                 .. node["members"]!
                                     .AsArray()
-                                    .Select(m => new EnumMember(
-                                        (string)m!["name"]!,
-                                        Big.Parse((string)m["value"]!)
-                                    )),
+                                    .Select(m => new EnumMember((string)m!["name"]!, Big.Parse((string)m["value"]!))),
                             ]
                         )
                     );
@@ -156,10 +117,7 @@ internal static class Fixture
                             [
                                 .. node["cases"]!
                                     .AsArray()
-                                    .Select(c => new UnionCase(
-                                        (string)c!["id"]!,
-                                        (string)c["type"]!
-                                    )),
+                                    .Select(c => new UnionCase((string)c!["id"]!, (string)c["type"]!)),
                             ]
                         )
                     );
@@ -184,17 +142,13 @@ internal static class Fixture
 
     private static Member M(string name, string type, int? order = null) => new(name, type, order);
 
-    private static ObjectDef Obj(
-        string name,
-        string? parent,
-        string[] parameters,
-        params Member[] members
-    ) => new(name, parent, parameters, members);
+    private static ObjectDef Obj(string name, string? parent, string[] parameters, params Member[] members) =>
+        new(name, parent, parameters, members);
 
     /// <summary>The catalog file: each type with its members, their orders and their positions.</summary>
     public static string ToJson()
     {
-        using var stream = new System.IO.MemoryStream();
+        using var stream = new MemoryStream();
         using (var w = CaseJson.Writer(stream))
         {
             w.WriteStartObject();
@@ -220,7 +174,7 @@ internal static class Fixture
     /// </summary>
     public static string ToCatalogJson(IReadOnlyList<string> closedUses)
     {
-        using var stream = new System.IO.MemoryStream();
+        using var stream = new MemoryStream();
         using (var w = CaseJson.Writer(stream))
         {
             w.WriteStartObject();
@@ -268,10 +222,7 @@ internal static class Fixture
             .Types.OfType<ObjectDef>()
             .Where(t => t.Parameters.Count > 0)
             .ToDictionary(t => t.Name, StringComparer.Ordinal);
-        var named = Reached(
-            Catalog.Types.OfType<ObjectDef>().SelectMany(t => Expressions(t)),
-            templates
-        );
+        var named = Reached(Catalog.Types.OfType<ObjectDef>().SelectMany(Expressions), templates);
         var candidates = cases
             .Where(c => c.Slot is not null)
             .SelectMany(c => Uses(c.Type, templates))
@@ -300,15 +251,10 @@ internal static class Fixture
     }
 
     private static IEnumerable<TypeRef> Expressions(ObjectDef type) =>
-        type
-            .Members.Select(m => TypeRef.Parse(m.Type))
-            .Concat(type.Base is null ? [] : [TypeRef.Parse(type.Base)]);
+        type.Members.Select(m => TypeRef.Parse(m.Type)).Concat(type.Base is null ? [] : [TypeRef.Parse(type.Base)]);
 
     /// <summary>The closed uses in the expressions, and those that closing each of them leads to.</summary>
-    private static HashSet<string> Reached(
-        IEnumerable<TypeRef> expressions,
-        Dictionary<string, ObjectDef> templates
-    )
+    private static HashSet<string> Reached(IEnumerable<TypeRef> expressions, Dictionary<string, ObjectDef> templates)
     {
         var reached = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<NamedRef>();
@@ -341,18 +287,11 @@ internal static class Fixture
         return reached;
     }
 
-    private static TypeRef Substitute(
-        TypeRef type,
-        IReadOnlyDictionary<string, TypeRef> bindings
-    ) =>
+    private static TypeRef Substitute(TypeRef type, IReadOnlyDictionary<string, TypeRef> bindings) =>
         type switch
         {
-            NamedRef { Arguments.Count: 0 } named
-                when bindings.TryGetValue(named.Name, out var bound) => bound,
-            NamedRef named => named with
-            {
-                Arguments = [.. named.Arguments.Select(a => Substitute(a, bindings))],
-            },
+            NamedRef { Arguments.Count: 0 } named when bindings.TryGetValue(named.Name, out var bound) => bound,
+            NamedRef named => named with { Arguments = [.. named.Arguments.Select(a => Substitute(a, bindings))] },
             ListRef list => list with { Item = Substitute(list.Item, bindings) },
             MapRef map => map with { Value = Substitute(map.Value, bindings) },
             NullableRef nullable => nullable with { Inner = Substitute(nullable.Inner, bindings) },
@@ -417,10 +356,7 @@ internal static class Fixture
                 // a union is the abstract base of its cases: a case that has no other base derives from it (OT-CAT-040)
                 var parent =
                     def.Base
-                    ?? Catalog
-                        .Types.OfType<UnionDef>()
-                        .FirstOrDefault(u => u.Cases.Any(c => c.Type == def.Name))
-                        ?.Name;
+                    ?? Catalog.Types.OfType<UnionDef>().FirstOrDefault(u => u.Cases.Any(c => c.Type == def.Name))?.Name;
                 if (parent is not null)
                 {
                     w.WriteString("parent", parent);
@@ -464,11 +400,7 @@ internal static class Fixture
                 }
 
                 w.WriteStartArray("members");
-                foreach (
-                    var member in def
-                        .Members.OrderBy(m => m.Value)
-                        .ThenBy(m => m.Name, StringComparer.Ordinal)
-                )
+                foreach (var member in def.Members.OrderBy(m => m.Value).ThenBy(m => m.Name, StringComparer.Ordinal))
                 {
                     w.WriteStartObject();
                     w.WriteString("name", member.Name);

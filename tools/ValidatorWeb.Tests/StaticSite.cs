@@ -1,8 +1,4 @@
-using System;
-using System.IO;
-using System.Linq;
 using System.Net;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -71,9 +67,7 @@ internal sealed class StaticSite : IAsyncDisposable
                 context.Response.ContentType = "application/json";
                 var input = file.CreateReadStream();
                 await using var inputScope = input.ConfigureAwait(false);
-                await input
-                    .CopyToAsync(context.Response.Body, context.RequestAborted)
-                    .ConfigureAwait(false);
+                await input.CopyToAsync(context.Response.Body, context.RequestAborted).ConfigureAwait(false);
             }
         );
         await app.StartAsync().ConfigureAwait(false);

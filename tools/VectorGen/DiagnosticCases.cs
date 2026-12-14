@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -38,12 +34,7 @@ internal static class DiagnosticCases
 
     public static readonly IReadOnlyList<Diagnostic> All =
     [
-        new(
-            "duplicate-order.same-level",
-            Order,
-            "duplicate-order",
-            [Obj("A", null, M("a", 1), M("b", 1))]
-        ),
+        new("duplicate-order.same-level", Order, "duplicate-order", [Obj("A", null, M("a", 1), M("b", 1))]),
         new(
             "duplicate-order.three-members",
             Order,
@@ -51,12 +42,7 @@ internal static class DiagnosticCases
             [Obj("A", null, M("a", 1), M("b", 2), M("c", 1))]
         ),
         new("negative-order.minus-one", Order, "negative-order", [Obj("A", null, M("a", -1))]),
-        new(
-            "duplicate-member-name.same-level",
-            Order,
-            "duplicate-member-name",
-            [Obj("A", null, M("a"), M("a"))]
-        ),
+        new("duplicate-member-name.same-level", Order, "duplicate-member-name", [Obj("A", null, M("a"), M("a"))]),
         new(
             "duplicate-member-name.hiding-base-member",
             Order,
@@ -69,60 +55,20 @@ internal static class DiagnosticCases
             "duplicate-member-name",
             [Obj("A", null, M("a")), Obj("B", "A", M("b")), Obj("C", "B", M("a"))]
         ),
-        new(
-            "invalid-member-name.uppercase-first-letter",
-            Names,
-            "invalid-member-name",
-            [Obj("A", null, M("Alpha"))]
-        ),
-        new(
-            "invalid-member-name.non-ascii",
-            Names,
-            "invalid-member-name",
-            [Obj("A", null, M("élan"))]
-        ),
-        new(
-            "invalid-member-name.underscore",
-            Names,
-            "invalid-member-name",
-            [Obj("A", null, M("a_b"))]
-        ),
-        new(
-            "invalid-member-name.leading-digit",
-            Names,
-            "invalid-member-name",
-            [Obj("A", null, M("1a"))]
-        ),
+        new("invalid-member-name.uppercase-first-letter", Names, "invalid-member-name", [Obj("A", null, M("Alpha"))]),
+        new("invalid-member-name.non-ascii", Names, "invalid-member-name", [Obj("A", null, M("élan"))]),
+        new("invalid-member-name.underscore", Names, "invalid-member-name", [Obj("A", null, M("a_b"))]),
+        new("invalid-member-name.leading-digit", Names, "invalid-member-name", [Obj("A", null, M("1a"))]),
         new(
             "invalid-case-id.uppercase-first-letter",
             Names,
             "invalid-case-id",
             [Obj("A", null, M("a")), Union("U", "circle", "Square")]
         ),
-        new(
-            "invalid-case-id.non-ascii",
-            Names,
-            "invalid-case-id",
-            [Obj("A", null, M("a")), Union("U", "\u00e9lan")]
-        ),
-        new(
-            "invalid-case-id.underscore",
-            Names,
-            "invalid-case-id",
-            [Obj("A", null, M("a")), Union("U", "a_b")]
-        ),
-        new(
-            "invalid-case-id.leading-digit",
-            Names,
-            "invalid-case-id",
-            [Obj("A", null, M("a")), Union("U", "1a")]
-        ),
-        new(
-            "invalid-case-id.empty",
-            Names,
-            "invalid-case-id",
-            [Obj("A", null, M("a")), Union("U", "")]
-        ),
+        new("invalid-case-id.non-ascii", Names, "invalid-case-id", [Obj("A", null, M("a")), Union("U", "\u00e9lan")]),
+        new("invalid-case-id.underscore", Names, "invalid-case-id", [Obj("A", null, M("a")), Union("U", "a_b")]),
+        new("invalid-case-id.leading-digit", Names, "invalid-case-id", [Obj("A", null, M("a")), Union("U", "1a")]),
+        new("invalid-case-id.empty", Names, "invalid-case-id", [Obj("A", null, M("a")), Union("U", "")]),
         new(
             "invalid-position.catalog-positions-differ-from-ranks",
             Position,
@@ -159,14 +105,7 @@ internal static class DiagnosticCases
             null,
             "B"
         ),
-        new(
-            "accept.order-is-a-sort-key-not-an-index",
-            Both,
-            null,
-            [Obj("A", null, M("only", 5))],
-            null,
-            "A"
-        ),
+        new("accept.order-is-a-sort-key-not-an-index", Both, null, [Obj("A", null, M("only", 5))], null, "A"),
         new(
             "accept.names-by-bytes-not-by-case",
             Both,
@@ -175,36 +114,16 @@ internal static class DiagnosticCases
             null,
             "A"
         ),
-        new(
-            "invalid-map-key.integer",
-            MapKey,
-            "invalid-map-key",
-            [Obj("A", null, MT("a", "map<int32,string>"))]
-        ),
-        new(
-            "invalid-map-key.bytes",
-            MapKey,
-            "invalid-map-key",
-            [Obj("A", null, MT("a", "map<bytes,string>"))]
-        ),
-        new(
-            "invalid-map-key.json",
-            MapKey,
-            "invalid-map-key",
-            [Obj("A", null, MT("a", "map<json,string>"))]
-        ),
+        new("invalid-map-key.integer", MapKey, "invalid-map-key", [Obj("A", null, MT("a", "map<int32,string>"))]),
+        new("invalid-map-key.bytes", MapKey, "invalid-map-key", [Obj("A", null, MT("a", "map<bytes,string>"))]),
+        new("invalid-map-key.json", MapKey, "invalid-map-key", [Obj("A", null, MT("a", "map<json,string>"))]),
         new(
             "invalid-map-key.nullable-uuid",
             MapKey,
             "invalid-map-key",
             [Obj("A", null, MT("a", "map<nullable<uuid>,int32>"))]
         ),
-        new(
-            "invalid-map-key.list",
-            MapKey,
-            "invalid-map-key",
-            [Obj("A", null, MT("a", "map<list<string>,int32>"))]
-        ),
+        new("invalid-map-key.list", MapKey, "invalid-map-key", [Obj("A", null, MT("a", "map<list<string>,int32>"))]),
         new(
             "invalid-map-key.object-type",
             MapKey,
@@ -242,19 +161,13 @@ internal static class DiagnosticCases
             "invalid-map-key.closed-generic",
             MapKey,
             "invalid-map-key",
-            [
-                new ObjectDef("Page", null, ["T"], [MT("item", "T")]),
-                Obj("A", null, MT("a", "map<Page<string>,int32>")),
-            ]
+            [new ObjectDef("Page", null, ["T"], [MT("item", "T")]), Obj("A", null, MT("a", "map<Page<string>,int32>"))]
         ),
         new(
             "accept.type-parameter-as-a-map-value",
             MapKey,
             null,
-            [
-                new ObjectDef("Page", null, ["T"], [MT("byId", "map<uuid,T>")]),
-                Obj("A", null, MT("page", "Page<uuid>")),
-            ],
+            [new ObjectDef("Page", null, ["T"], [MT("byId", "map<uuid,T>")]), Obj("A", null, MT("page", "Page<uuid>"))],
             null,
             "A"
         ),
@@ -286,9 +199,7 @@ internal static class DiagnosticCases
             var actual = Catalog.Diagnose(d.Types, d.DeclaredPositions);
             if (actual != d.Expected)
             {
-                problems.Add(
-                    $"{d.Id}: expected {d.Expected ?? "accept"}, the reference says {actual ?? "accept"}"
-                );
+                problems.Add($"{d.Id}: expected {d.Expected ?? "accept"}, the reference says {actual ?? "accept"}");
             }
         }
 

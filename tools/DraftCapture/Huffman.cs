@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-
 namespace DraftCapture;
 
 /// <summary>The HPACK/QPACK Huffman code (RFC 7541 Appendix B), decode only.</summary>
@@ -11,12 +7,12 @@ internal static class Huffman
 
     private sealed class Node
     {
-        public Node? Zero;
-        public Node? One;
-        public int Symbol = -1;
+        internal Node? Zero { get; set; }
+        internal Node? One { get; set; }
+        internal int Symbol { get; set; } = -1;
     }
 
-    private static readonly Node _root = BuildTree();
+    private static readonly Node Root = BuildTree();
 
     private static Node BuildTree()
     {
@@ -48,7 +44,7 @@ internal static class Huffman
     public static byte[] Decode(ReadOnlySpan<byte> input)
     {
         var output = new List<byte>(input.Length * 2);
-        var node = _root;
+        var node = Root;
         var bitsSinceSymbol = 0;
         var allOnes = true;
         foreach (var value in input)
@@ -72,7 +68,7 @@ internal static class Huffman
                 }
 
                 output.Add((byte)node.Symbol);
-                node = _root;
+                node = Root;
                 bitsSinceSymbol = 0;
                 allOnes = true;
             }

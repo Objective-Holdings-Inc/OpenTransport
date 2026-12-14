@@ -1,9 +1,3 @@
-using System;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace DraftCapture.Tests;
 
 internal sealed class VarintTests
@@ -63,9 +57,7 @@ internal sealed class VarintTests
     [Test]
     public async Task RefusesValuesOutsideTheSixtyTwoBitRange()
     {
-        await Assert
-            .That(() => Varint.GetLength(Varint.MAX_VALUE + 1))
-            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Varint.GetLength(Varint.MAX_VALUE + 1)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Varint.GetLength(-1)).Throws<ArgumentOutOfRangeException>();
     }
 }

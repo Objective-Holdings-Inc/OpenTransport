@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using static VectorGen.Builder;
 
 namespace VectorGen;
@@ -35,7 +33,7 @@ internal static class ReaderRuleCases
     /// </summary>
     private static void TextOrder(Builder b, List<Case> cases)
     {
-        const string slot = "map<int32>";
+        const string SLOT = "map<int32>";
         var rules = R("OT-WIRE-007");
         cases.Add(
             b.RefuseMp(
@@ -44,7 +42,7 @@ internal static class ReaderRuleCases
                 "82a161a178a162c1",
                 "wrong-type",
                 rules,
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -54,7 +52,7 @@ internal static class ReaderRuleCases
                 "82a161c1a162a178",
                 "syntax",
                 rules,
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -64,7 +62,7 @@ internal static class ReaderRuleCases
                 "{\"a\":\"x\",\"b\":tru",
                 "wrong-type",
                 R("OT-WIRE-007", "OT-WIRE-026"),
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -74,7 +72,7 @@ internal static class ReaderRuleCases
                 "{\"a\":x,\"b\":\"y\"}",
                 "syntax",
                 R("OT-WIRE-007", "OT-WIRE-026"),
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -84,7 +82,7 @@ internal static class ReaderRuleCases
                 "{\"b\":1,\"a\":2,",
                 "unsorted-key",
                 R("OT-WIRE-007", "OT-WIRE-512"),
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -110,96 +108,35 @@ internal static class ReaderRuleCases
     /// <summary>OT-WIRE-512 and 022: the empty string and keys that need escapes are ordinary map keys.</summary>
     private static void MapKeys(Builder b, List<Case> cases)
     {
-        const string slot = "map<int32>";
+        const string SLOT = "map<int32>";
         var rules = R("OT-WIRE-022", "OT-WIRE-511", "OT-WIRE-512");
-        cases.Add(b.Golden("map", "empty-key", Members(("", Int(1))), rules, slot: slot));
-        cases.Add(
-            b.Golden(
-                "map",
-                "empty-key-sorts-first",
-                Members(("", Int(1)), ("a", Int(2))),
-                rules,
-                slot: slot
-            )
-        );
+        cases.Add(b.Golden("map", "empty-key", Members(("", Int(1))), rules, slot: SLOT));
+        cases.Add(b.Golden("map", "empty-key-sorts-first", Members(("", Int(1)), ("a", Int(2))), rules, slot: SLOT));
         cases.Add(
             b.Golden(
                 "map",
                 "keys-needing-escapes",
                 Members(("a\"b", Int(1)), ("c\nd", Int(2)), ("e\\f", Int(3))),
                 rules,
-                slot: slot
+                slot: SLOT
             )
         );
+        cases.Add(b.RefuseMp("map", "duplicate-empty-key-msgpack", "82a001a002", "duplicate-key", rules, slot: SLOT));
+        cases.Add(b.RefuseJs("map", "duplicate-empty-key-json", "{\"\":1,\"\":2}", "duplicate-key", rules, slot: SLOT));
         cases.Add(
-            b.RefuseMp(
-                "map",
-                "duplicate-empty-key-msgpack",
-                "82a001a002",
-                "duplicate-key",
-                rules,
-                slot: slot
-            )
+            b.RefuseMp("map", "empty-key-after-nonempty-msgpack", "82a16101a002", "unsorted-key", rules, slot: SLOT)
         );
         cases.Add(
-            b.RefuseJs(
-                "map",
-                "duplicate-empty-key-json",
-                "{\"\":1,\"\":2}",
-                "duplicate-key",
-                rules,
-                slot: slot
-            )
+            b.RefuseJs("map", "empty-key-after-nonempty-json", "{\"a\":1,\"\":2}", "unsorted-key", rules, slot: SLOT)
         );
         cases.Add(
-            b.RefuseMp(
-                "map",
-                "empty-key-after-nonempty-msgpack",
-                "82a16101a002",
-                "unsorted-key",
-                rules,
-                slot: slot
-            )
+            b.RefuseJs("map", "json-key-needless-escape", "{\"\\u0061\":1}", "non-canonical-text", rules, slot: SLOT)
         );
         cases.Add(
-            b.RefuseJs(
-                "map",
-                "empty-key-after-nonempty-json",
-                "{\"a\":1,\"\":2}",
-                "unsorted-key",
-                rules,
-                slot: slot
-            )
+            b.RefuseJs("map", "json-key-escaped-solidus", "{\"a\\/b\":1}", "non-canonical-text", rules, slot: SLOT)
         );
         cases.Add(
-            b.RefuseJs(
-                "map",
-                "json-key-needless-escape",
-                "{\"\\u0061\":1}",
-                "non-canonical-text",
-                rules,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "map",
-                "json-key-escaped-solidus",
-                "{\"a\\/b\":1}",
-                "non-canonical-text",
-                rules,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "map",
-                "json-key-escaped-surrogate",
-                "{\"\\ud800\":1}",
-                "non-canonical-text",
-                rules,
-                slot: slot
-            )
+            b.RefuseJs("map", "json-key-escaped-surrogate", "{\"\\ud800\":1}", "non-canonical-text", rules, slot: SLOT)
         );
         cases.Add(
             b.RefuseJs(
@@ -208,19 +145,10 @@ internal static class ReaderRuleCases
                 "{\"\\x\":1}",
                 "syntax",
                 R("OT-WIRE-027", "OT-WIRE-512"),
-                slot: slot
+                slot: SLOT
             )
         );
-        cases.Add(
-            b.RefuseJs(
-                "map",
-                "json-key-raw-control-character",
-                "{\"a\nb\":1}",
-                "syntax",
-                rules,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseJs("map", "json-key-raw-control-character", "{\"a\nb\":1}", "syntax", rules, slot: SLOT));
         cases.Add(
             b.RefuseMp(
                 "map",
@@ -228,7 +156,7 @@ internal static class ReaderRuleCases
                 "81a2c08001",
                 "invalid-utf8",
                 R("OT-WIRE-014", "OT-WIRE-512"),
-                slot: slot
+                slot: SLOT
             )
         );
     }
@@ -236,15 +164,7 @@ internal static class ReaderRuleCases
     /// <summary>json-numbers.json: a number token is syntax before it is too long.</summary>
     public static void AddJsonNumbers(Builder b, List<Case> cases)
     {
-        cases.Add(
-            b.RefuseJs(
-                "int8",
-                "text.syntax-before-length",
-                "+11111",
-                "syntax",
-                R("OT-WIRE-007", "OT-WIRE-103")
-            )
-        );
+        cases.Add(b.RefuseJs("int8", "text.syntax-before-length", "+11111", "syntax", R("OT-WIRE-007", "OT-WIRE-103")));
         cases.Add(
             b.RefuseJs(
                 "decimal32",
@@ -254,9 +174,7 @@ internal static class ReaderRuleCases
                 R("OT-WIRE-007", "OT-WIRE-308")
             )
         );
-        cases.Add(
-            b.RefuseJs("int32", "text.minus-only", "-", "syntax", R("OT-WIRE-007", "OT-WIRE-102"))
-        );
+        cases.Add(b.RefuseJs("int32", "text.minus-only", "-", "syntax", R("OT-WIRE-007", "OT-WIRE-102")));
     }
 
     /// <summary>ieee.json: an ext token in a numeric slot that is not an ext slot is wrong-type.</summary>
@@ -272,31 +190,21 @@ internal static class ReaderRuleCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "binary64",
-                "ext-token-binary16",
-                "d5183c00",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-015")
-            )
+            b.RefuseMp("binary64", "ext-token-binary16", "d5183c00", "wrong-type", R("OT-WIRE-002", "OT-WIRE-015"))
         );
     }
 
     private static void Literals(Builder b, List<Case> cases)
     {
         cases.Add(b.RefuseJs("boolean", "json-cut-literal", "tru", "under-read", R("OT-WIRE-026")));
-        cases.Add(
-            b.RefuseJs("boolean", "json-misspelt-literal", "trux", "syntax", R("OT-WIRE-026"))
-        );
+        cases.Add(b.RefuseJs("boolean", "json-misspelt-literal", "trux", "syntax", R("OT-WIRE-026")));
     }
 
     /// <summary>OT-WIRE-015: every ext token is another format in a slot that is not an ext slot.</summary>
     private static void ExtTokens(Builder b, List<Case> cases)
     {
         var rules = R("OT-WIRE-002", "OT-WIRE-015");
-        cases.Add(
-            b.RefuseMp("boolean", "ext-token-fixext-16", "d811" + Zeros(16), "wrong-type", rules)
-        );
+        cases.Add(b.RefuseMp("boolean", "ext-token-fixext-16", "d811" + Zeros(16), "wrong-type", rules));
         cases.Add(b.RefuseMp("boolean", "ext-token-ext-8", "c7011100", "wrong-type", rules));
         cases.Add(b.RefuseMp("boolean", "ext-token-fixext-1", "d41100", "wrong-type", rules));
     }
@@ -305,32 +213,12 @@ internal static class ReaderRuleCases
     {
         var cut = R("OT-WIRE-026");
         cases.Add(
-            b.RefuseJs(
-                "string",
-                "json-empty-input",
-                string.Empty,
-                "under-read",
-                R("OT-WIRE-003", "OT-WIRE-026")
-            )
+            b.RefuseJs("string", "json-empty-input", string.Empty, "under-read", R("OT-WIRE-003", "OT-WIRE-026"))
         );
-        cases.Add(
-            b.RefuseMp(
-                "string",
-                "msgpack-empty-input",
-                string.Empty,
-                "under-read",
-                R("OT-WIRE-003")
-            )
-        );
+        cases.Add(b.RefuseMp("string", "msgpack-empty-input", string.Empty, "under-read", R("OT-WIRE-003")));
         cases.Add(b.RefuseJs("string", "json-cut-inside-string", "\"abc", "under-read", cut));
         cases.Add(
-            b.RefuseJs(
-                "string",
-                "json-cut-after-backslash",
-                "\"ab\\",
-                "under-read",
-                R("OT-WIRE-026", "OT-WIRE-027")
-            )
+            b.RefuseJs("string", "json-cut-after-backslash", "\"ab\\", "under-read", R("OT-WIRE-026", "OT-WIRE-027"))
         );
         cases.Add(
             b.RefuseJs(
@@ -342,13 +230,7 @@ internal static class ReaderRuleCases
             )
         );
         cases.Add(
-            b.RefuseJs(
-                "string",
-                "json-cut-after-escape",
-                "\"a\\n",
-                "under-read",
-                R("OT-WIRE-026", "OT-WIRE-022")
-            )
+            b.RefuseJs("string", "json-cut-after-escape", "\"a\\n", "under-read", R("OT-WIRE-026", "OT-WIRE-022"))
         );
         cases.Add(
             b.RefuseJsBytes(
@@ -362,15 +244,9 @@ internal static class ReaderRuleCases
 
         var malformed = R("OT-WIRE-027");
         cases.Add(b.RefuseJs("string", "json-escape-x", "\"\\x\"", "syntax", malformed));
-        cases.Add(
-            b.RefuseJs("string", "json-escape-u-two-digits", "\"\\u12\"", "syntax", malformed)
-        );
-        cases.Add(
-            b.RefuseJs("string", "json-escape-u-non-hex", "\"\\u12G4\"", "syntax", malformed)
-        );
-        cases.Add(
-            b.RefuseJs("string", "json-escape-capital-u", "\"\\U0041\"", "syntax", malformed)
-        );
+        cases.Add(b.RefuseJs("string", "json-escape-u-two-digits", "\"\\u12\"", "syntax", malformed));
+        cases.Add(b.RefuseJs("string", "json-escape-u-non-hex", "\"\\u12G4\"", "syntax", malformed));
+        cases.Add(b.RefuseJs("string", "json-escape-capital-u", "\"\\U0041\"", "syntax", malformed));
         cases.Add(b.RefuseJs("string", "json-escape-apostrophe", "\"\\'\"", "syntax", malformed));
 
         var canonical = R("OT-WIRE-022");
@@ -411,13 +287,7 @@ internal static class ReaderRuleCases
         cases.Add(b.RefuseJs("string", "json-bytes-after-value", "\"a\"x", "syntax", cut));
         cases.Add(b.RefuseJs("string", "json-two-values", "\"a\"\"b\"", "syntax", cut));
         cases.Add(
-            b.RefuseJs(
-                "string",
-                "json-whitespace-after-value",
-                "\"a\" ",
-                "syntax",
-                R("OT-WIRE-026", "OT-WIRE-020")
-            )
+            b.RefuseJs("string", "json-whitespace-after-value", "\"a\" ", "syntax", R("OT-WIRE-026", "OT-WIRE-020"))
         );
     }
 
@@ -482,35 +352,12 @@ internal static class ReaderRuleCases
 
     private static void Lists(Builder b, List<Case> cases)
     {
+        cases.Add(b.RefuseJs("list", "json-cut-array", "[1,2", "under-read", R("OT-WIRE-026"), slot: "list<int32>"));
         cases.Add(
-            b.RefuseJs(
-                "list",
-                "json-cut-array",
-                "[1,2",
-                "under-read",
-                R("OT-WIRE-026"),
-                slot: "list<int32>"
-            )
+            b.RefuseJs("list", "json-bytes-after-value", "[1],", "syntax", R("OT-WIRE-026"), slot: "list<int32>")
         );
         cases.Add(
-            b.RefuseJs(
-                "list",
-                "json-bytes-after-value",
-                "[1],",
-                "syntax",
-                R("OT-WIRE-026"),
-                slot: "list<int32>"
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "list",
-                "json-cut-after-comma",
-                "[1,2,",
-                "under-read",
-                R("OT-WIRE-026"),
-                slot: "list<int32>"
-            )
+            b.RefuseJs("list", "json-cut-after-comma", "[1,2,", "under-read", R("OT-WIRE-026"), slot: "list<int32>")
         );
 
         // a number token that ends early inside a container is syntax (OT-WIRE-007), never under-read
@@ -522,22 +369,13 @@ internal static class ReaderRuleCases
         ];
         foreach (var (name, text) in cutNumbers)
         {
-            cases.Add(
-                b.RefuseJs(
-                    "list",
-                    name,
-                    text,
-                    "syntax",
-                    R("OT-WIRE-007", "OT-WIRE-026"),
-                    slot: "list<int32>"
-                )
-            );
+            cases.Add(b.RefuseJs("list", name, text, "syntax", R("OT-WIRE-007", "OT-WIRE-026"), slot: "list<int32>"));
         }
     }
 
     private static void Maps(Builder b, List<Case> cases)
     {
-        const string slot = "map<int32>";
+        const string SLOT = "map<int32>";
         var rules = R("OT-WIRE-021", "OT-WIRE-512");
         cases.Add(
             b.RefuseMp(
@@ -546,7 +384,7 @@ internal static class ReaderRuleCases
                 "83a16101a16202a16103",
                 "unsorted-key",
                 rules,
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -556,24 +394,13 @@ internal static class ReaderRuleCases
                 "{\"a\":1,\"b\":2,\"a\":3}",
                 "unsorted-key",
                 rules,
-                slot: slot
+                slot: SLOT
             )
         );
+        cases.Add(b.RefuseJs("map", "json-integer-key", "{1:2}", "syntax", R("OT-WIRE-512"), slot: SLOT));
+        cases.Add(b.RefuseJs("map", "json-null-key", "{null:1}", "syntax", R("OT-WIRE-512"), slot: SLOT));
         cases.Add(
-            b.RefuseJs("map", "json-integer-key", "{1:2}", "syntax", R("OT-WIRE-512"), slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("map", "json-null-key", "{null:1}", "syntax", R("OT-WIRE-512"), slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp(
-                "map",
-                "msgpack-bool-key",
-                "81c301",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-512"),
-                slot: slot
-            )
+            b.RefuseMp("map", "msgpack-bool-key", "81c301", "wrong-type", R("OT-WIRE-002", "OT-WIRE-512"), slot: SLOT)
         );
         cases.Add(
             b.RefuseMp(
@@ -582,7 +409,7 @@ internal static class ReaderRuleCases
                 "81c4016101",
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-512"),
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -592,19 +419,10 @@ internal static class ReaderRuleCases
                 "81c001",
                 "null-not-allowed",
                 R("OT-WIRE-512", "OT-WIRE-550"),
-                slot: slot
+                slot: SLOT
             )
         );
-        cases.Add(
-            b.RefuseJs(
-                "map",
-                "json-cut-object",
-                "{\"a\":1",
-                "under-read",
-                R("OT-WIRE-026"),
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseJs("map", "json-cut-object", "{\"a\":1", "under-read", R("OT-WIRE-026"), slot: SLOT));
         cases.Add(
             b.RefuseJs(
                 "map",
@@ -612,7 +430,7 @@ internal static class ReaderRuleCases
                 "{\"a\":-",
                 "syntax",
                 R("OT-WIRE-007", "OT-WIRE-026"),
-                slot: slot
+                slot: SLOT
             )
         );
     }
@@ -620,7 +438,7 @@ internal static class ReaderRuleCases
     /// <summary>objects.json: the same key rule on a json tree, and the first-fault-in-text-order rule on an object.</summary>
     public static void AddJson(Builder b, List<Case> cases)
     {
-        const string flat = "Flat5";
+        const string FLAT = "Flat5";
         cases.Add(
             b.RefuseMp(
                 "ref",
@@ -628,7 +446,7 @@ internal static class ReaderRuleCases
                 "95a178c1c1c1",
                 "wrong-type",
                 R("OT-WIRE-007", "OT-WIRE-521"),
-                slot: flat
+                slot: FLAT
             )
         );
         cases.Add(
@@ -638,7 +456,7 @@ internal static class ReaderRuleCases
                 "95c1a1780000",
                 "syntax",
                 R("OT-WIRE-007", "OT-WIRE-521"),
-                slot: flat
+                slot: FLAT
             )
         );
         cases.Add(
@@ -648,7 +466,7 @@ internal static class ReaderRuleCases
                 "{\"alpha\":\"x\",\"beta\"",
                 "wrong-type",
                 R("OT-WIRE-007", "OT-WIRE-526"),
-                slot: flat
+                slot: FLAT
             )
         );
         cases.Add(
@@ -658,27 +476,15 @@ internal static class ReaderRuleCases
                 "{\"alpha\":x,\"beta\":\"y\"}",
                 "syntax",
                 R("OT-WIRE-007", "OT-WIRE-526"),
-                slot: flat
+                slot: FLAT
             )
         );
         var rules = R("OT-WIRE-021", "OT-WIRE-512");
         cases.Add(
-            b.RefuseMp(
-                "json",
-                "repeated-key-not-adjacent-msgpack",
-                "83a16101a16202a16103",
-                "unsorted-key",
-                rules
-            )
+            b.RefuseMp("json", "repeated-key-not-adjacent-msgpack", "83a16101a16202a16103", "unsorted-key", rules)
         );
         cases.Add(
-            b.RefuseJs(
-                "json",
-                "repeated-key-not-adjacent-json",
-                "{\"a\":1,\"b\":2,\"a\":3}",
-                "unsorted-key",
-                rules
-            )
+            b.RefuseJs("json", "repeated-key-not-adjacent-json", "{\"a\":1,\"b\":2,\"a\":3}", "unsorted-key", rules)
         );
     }
 }

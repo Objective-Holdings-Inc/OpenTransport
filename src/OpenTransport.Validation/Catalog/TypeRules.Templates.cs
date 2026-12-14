@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-
 namespace OpenTransport.Validation;
 
 /// <summary>The rules of the generic templates that look at the catalog as a whole: regular recursion and finite values.</summary>
@@ -66,10 +62,7 @@ internal sealed partial class TypeRules
 
     private static bool NamesOwnParameters(ObjectDecl template, NamedExpr use) =>
         use.Args.Count == template.Parameters.Count
-        && use.Args.Select(
-                (a, k) =>
-                    a is NamedExpr { Args.Count: 0 } bare && bare.Name == template.Parameters[k]
-            )
+        && use.Args.Select((a, k) => a is NamedExpr { Args.Count: 0 } bare && bare.Name == template.Parameters[k])
             .All(same => same);
 
     /// <summary>The strongly connected component of every node (Tarjan's algorithm, with an explicit stack).</summary>
@@ -162,7 +155,7 @@ internal sealed partial class TypeRules
 
         public List<string> Needs { get; } = [];
 
-        public HashSet<string> NeedSet { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> NeedSet { get; } = [with(StringComparer.Ordinal)];
     }
 
     /// <summary>A use of a template inside a required member, and the arguments of it that are already required.</summary>
@@ -182,8 +175,7 @@ internal sealed partial class TypeRules
     private void CheckFiniteValues()
     {
         var requirers = new Dictionary<string, Requirer>(StringComparer.Ordinal);
-        var work =
-            new Queue<(Requirer Holder, TypeExpr? Expression, RequiredUse? Use, int Argument)>();
+        var work = new Queue<(Requirer Holder, TypeExpr? Expression, RequiredUse? Use, int Argument)>();
         foreach (var o in _model.Objects.Where(o => _objects[o.Name] == o))
         {
             var parameters = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -225,10 +217,7 @@ internal sealed partial class TypeRules
                 else if (chainValid)
                 {
                     // a parent that parent-cycle refuses is not followed; a union as a parent is its base members
-                    if (
-                        expression is NamedExpr { Args.Count: 0 } named
-                        && _unionBases.Contains(named.Name)
-                    )
+                    if (expression is NamedExpr { Args.Count: 0 } named && _unionBases.Contains(named.Name))
                     {
                         Need(holder, "@" + named.Name);
                     }
@@ -284,10 +273,7 @@ internal sealed partial class TypeRules
                             }
                         }
                     }
-                    else if (
-                        requirers.ContainsKey(named.Name)
-                        && _objects[named.Name].Parameters.Count == 0
-                    )
+                    else if (requirers.ContainsKey(named.Name) && _objects[named.Name].Parameters.Count == 0)
                     {
                         Need(holder, named.Name);
                     }
@@ -317,11 +303,7 @@ internal sealed partial class TypeRules
             StringComparer.Ordinal
         );
         var inhabited = Inhabited(nodes);
-        foreach (
-            var o in _model.Objects.Where(o =>
-                _objects[o.Name] == o && ChainOf(o) is { Valid: true }
-            )
-        )
+        foreach (var o in _model.Objects.Where(o => _objects[o.Name] == o && ChainOf(o) is { Valid: true }))
         {
             if (!inhabited.Contains(o.Name))
             {
@@ -361,9 +343,7 @@ internal sealed partial class TypeRules
         var queue = new Queue<string>();
         foreach (var (key, (needs, anyOf)) in nodes)
         {
-            pending[key] = anyOf
-                ? (needs.Count == 0 || needs.Any(Trivial) ? 0 : 1)
-                : needs.Count(n => !Trivial(n));
+            pending[key] = anyOf ? (needs.Count == 0 || needs.Any(Trivial) ? 0 : 1) : needs.Count(n => !Trivial(n));
             foreach (var need in needs.Where(n => !Trivial(n)))
             {
                 if (!reverse.TryGetValue(need, out var list))

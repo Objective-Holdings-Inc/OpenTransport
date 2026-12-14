@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -42,12 +39,11 @@ internal static class JsonTextLocator
             }
 
             var before = text.AsSpan(0, start);
-            var at = (Line: before.Count('\n') + 1, Column: start - before.LastIndexOf('\n'));
+            var (atLine, atColumn) = (before.Count('\n') + 1, start - before.LastIndexOf('\n'));
             var rootOnly = new Finding[findings.Count];
             for (var i = 0; i < findings.Count; i++)
             {
-                rootOnly[i] =
-                    wanted[i] == root ? findings[i].WithLocation(at.Line, at.Column) : findings[i];
+                rootOnly[i] = wanted[i] == root ? findings[i].WithLocation(atLine, atColumn) : findings[i];
             }
 
             return rootOnly;
@@ -90,7 +86,7 @@ internal static class JsonTextLocator
         var node = root;
         foreach (var segment in pointer[1..].Split('/'))
         {
-            node.Children ??= new Dictionary<string, Wanted>(StringComparer.Ordinal);
+            node.Children ??= [with(StringComparer.Ordinal)];
             if (!node.Children.TryGetValue(segment, out var child))
             {
                 child = new Wanted();
@@ -129,10 +125,7 @@ internal static class JsonTextLocator
                     break;
                 default:
                     var node = ValueNode(frames, root);
-                    if (node is not null)
-                    {
-                        node.Offset = checked((int)reader.TokenStartIndex);
-                    }
+                    node?.Offset = checked((int)reader.TokenStartIndex);
 
                     if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
                     {
@@ -144,9 +137,7 @@ internal static class JsonTextLocator
                         }
                         else
                         {
-                            frames.Add(
-                                new Frame(node, reader.TokenType == JsonTokenType.StartArray)
-                            );
+                            frames.Add(new Frame(node, reader.TokenType == JsonTokenType.StartArray));
                         }
                     }
                     else
@@ -175,10 +166,7 @@ internal static class JsonTextLocator
 
         return
             top.Node.Children is { } elements
-            && elements.TryGetValue(
-                top.Index.ToString(CultureInfo.InvariantCulture),
-                out var element
-            )
+            && elements.TryGetValue(top.Index.ToString(CultureInfo.InvariantCulture), out var element)
             ? element
             : null;
     }

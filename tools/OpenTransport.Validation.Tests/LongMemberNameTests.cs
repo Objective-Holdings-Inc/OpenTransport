@@ -1,10 +1,4 @@
-using System;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -51,7 +45,7 @@ internal sealed class LongMemberNameTests
     public async Task TheLimitIsInBytesOfUtf8NotInCharacters()
     {
         // a euro sign is three bytes: 1,366 of them are 4,098 bytes in 1,366 characters
-        var name = new string('€', LIMIT / 3 + 1);
+        var name = new string('€', (LIMIT / 3) + 1);
 
         var findings = new SpecValidator().Validate(Catalog(name)).Findings;
 
@@ -88,9 +82,7 @@ internal sealed class LongMemberNameTests
     {
         // info is missing: the schema refuses the document, and no result can describe the name
         var text =
-            "{\"openapi\":\"3.2.0\",\"paths\":{},\"components\":{\"schemas\":{\""
-            + new string('a', 5000)
-            + "\":{}}}}";
+            "{\"openapi\":\"3.2.0\",\"paths\":{},\"components\":{\"schemas\":{\"" + new string('a', 5000) + "\":{}}}}";
 
         var result = new SpecValidator().Validate(text);
 
@@ -107,7 +99,7 @@ internal sealed class LongMemberNameTests
     [Arguments('~')]
     public async Task ANameOfPointerEscapedBytesOverTheLimitIsOneFindingAtTheDocument(char escaped)
     {
-        var name = new string(escaped, LIMIT / 2 + 1);
+        var name = new string(escaped, (LIMIT / 2) + 1);
 
         var findings = new CatalogChecker().Check(Catalog(name));
 
@@ -157,14 +149,10 @@ internal sealed class LongMemberNameTests
     [Arguments("\"", "\\\"")]
     [Arguments("\\", "\\\\")]
     [Arguments("\u0001", "\\u0001")]
-    public async Task ANameOfTheLimitIsDescribedWhateverItsCharactersAre(
-        string character,
-        string written
-    )
+    public async Task ANameOfTheLimitIsDescribedWhateverItsCharactersAre(string character, string written)
     {
         var name = string.Concat(Enumerable.Repeat(character, LIMIT));
-        var text =
-            "{\"format\":\"1.0\",\"" + string.Concat(Enumerable.Repeat(written, LIMIT)) + "\":1}";
+        var text = "{\"format\":\"1.0\",\"" + string.Concat(Enumerable.Repeat(written, LIMIT)) + "\":1}";
 
         var findings = new CatalogChecker().Check(text);
 
@@ -182,30 +170,25 @@ internal sealed class LongMemberNameTests
         // 4 levels of names of 1,000 bytes: the pointer of a value at the bottom is 4,004 bytes, within what the results describe, and
         // each of the values there fails the schema and names its pointer: 24 million characters of locations for 6,000 of them (over what
         // is made into text), and 80 million characters of pointers for 20,000 (over what the collector holds)
-        const int levels = 4;
+        const int LEVELS = 4;
         var inner = "{\"type\":\"integer\"}";
-        for (var i = 0; i < levels; i++)
+        for (var i = 0; i < LEVELS; i++)
         {
             inner = "{\"type\":\"object\",\"additionalProperties\":" + inner + "}";
         }
 
         var schema = CompiledSchema.FromSuppliedText(
-            "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":"
-                + inner
-                + "}"
+            "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":" + inner + "}"
         );
         var name = new string('n', 1_000);
-        var bottom = string.Join(
-            ',',
-            Enumerable.Range(0, leaves).Select(i => "\"k" + i + "\":\"x\"")
-        );
+        var bottom = string.Join(',', Enumerable.Range(0, leaves).Select(i => "\"k" + i + "\":\"x\""));
         var document = new StringBuilder();
-        for (var i = 0; i < levels; i++)
+        for (var i = 0; i < LEVELS; i++)
         {
             document.Append("{\"").Append(name).Append("\":");
         }
 
-        document.Append('{').Append(bottom).Append('}').Append('}', levels);
+        document.Append('{').Append(bottom).Append('}').Append('}', LEVELS);
 
         var failures = schema.Failures(document.ToString(), 64);
 
@@ -224,8 +207,7 @@ internal sealed class LongMemberNameTests
         var schema = CompiledSchema.FromSuppliedText(
             "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"additionalProperties\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"integer\"}}}"
         );
-        var document =
-            "{\"" + new string('a', 2_000) + "\":{\"" + new string('b', secondName) + "\":\"x\"}}";
+        var document = "{\"" + new string('a', 2_000) + "\":{\"" + new string('b', secondName) + "\":\"x\"}}";
 
         var failures = schema.Failures(document, 64);
 
@@ -234,10 +216,7 @@ internal sealed class LongMemberNameTests
         await Assert
             .That(
                 failures.Any(f =>
-                    f.Message.Contains(
-                        "results of the schema can describe at most",
-                        StringComparison.Ordinal
-                    )
+                    f.Message.Contains("results of the schema can describe at most", StringComparison.Ordinal)
                 )
             )
             .IsEqualTo(refused);
@@ -258,9 +237,7 @@ internal sealed class LongMemberNameTests
         var describedWithin = schema.Failures(within, 64);
         var describedOver = schema.Failures(over, 64);
 
-        await Assert
-            .That(describedWithin.Any(f => f.Message.Contains("at most", StringComparison.Ordinal)))
-            .IsFalse();
+        await Assert.That(describedWithin.Any(f => f.Message.Contains("at most", StringComparison.Ordinal))).IsFalse();
         await Assert.That(describedOver.Count).IsEqualTo(1);
         await Assert.That(describedOver[0].Message).Contains("JSON pointer of 4097 bytes");
     }

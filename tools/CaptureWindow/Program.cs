@@ -1,9 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-
 // Runs one DraftCapture server per (client, profile) pair, one after the other, on one certificate, and exposes a
 // small control API on the LAN address so a client on another machine can learn what to connect to and say when it
 // is done. It binds only the capture ports and the control port, on one address. Every port defaults to 0: the
@@ -41,9 +35,7 @@ var gate = new Lock();
 var app = ControlApi.Build(options, runs, certificatePem, certificateHash, gate);
 
 await app.StartAsync().ConfigureAwait(false);
-Console.WriteLine(
-    $"control {new Uri(ControlApi.BoundAddress(app), "/window")} ; {runs.Count} runs"
-);
+Console.WriteLine($"control {new Uri(ControlApi.BoundAddress(app), "/window")} ; {runs.Count} runs");
 
 using var windowLimit = new CancellationTokenSource(options.WindowTimeout);
 try
@@ -51,9 +43,7 @@ try
     foreach (var run in runs)
     {
         windowLimit.Token.ThrowIfCancellationRequested();
-        await new DraftCaptureRun(options, run)
-            .ExecuteAsync(gate, windowLimit.Token)
-            .ConfigureAwait(false);
+        await new DraftCaptureRun(options, run).ExecuteAsync(gate, windowLimit.Token).ConfigureAwait(false);
     }
 
     Console.WriteLine("all runs finished");

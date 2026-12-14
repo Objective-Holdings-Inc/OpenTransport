@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -91,11 +89,7 @@ internal sealed class CompiledSchema
         }
         catch (JsonSchemaCompilationException e)
         {
-            throw new ArgumentException(
-                "the schema text does not compile: " + e.Message,
-                nameof(text),
-                e
-            );
+            throw new ArgumentException("the schema text does not compile: " + e.Message, nameof(text), e);
         }
     }
 
@@ -104,16 +98,14 @@ internal sealed class CompiledSchema
     /// The text is over a limit of <see cref="SuppliedSchema"/> (size, depth, one strict JSON form, the forms it may use, a
     /// loop of references, the chain and the expansion of its subschemas), or is not a schema this engine compiles.
     /// </exception>
-    public static CompiledSchema FromSuppliedText(string text) =>
-        FromJudgedText(text, allowLoops: false);
+    public static CompiledSchema FromSuppliedText(string text) => FromJudgedText(text, allowLoops: false);
 
     /// <summary>
     /// Compiles a schema file of this repository, after <see cref="SuppliedSchema"/> has judged it: the same limits, and a
     /// recursive schema is allowed, because a reviewed file may describe a recursive document.
     /// </summary>
     /// <exception cref="ArgumentException">As <see cref="FromSuppliedText"/>, except for a loop of references.</exception>
-    public static CompiledSchema FromRepositoryText(string text) =>
-        FromJudgedText(text, allowLoops: true);
+    public static CompiledSchema FromRepositoryText(string text) => FromJudgedText(text, allowLoops: true);
 
     private static CompiledSchema FromJudgedText(string text, bool allowLoops)
     {
@@ -121,10 +113,7 @@ internal sealed class CompiledSchema
         var (refusal, expanded) = SuppliedSchema.Judge(text, allowLoops);
         if (refusal is not null)
         {
-            throw new ArgumentException(
-                "the schema text does not compile: " + refusal,
-                nameof(text)
-            );
+            throw new ArgumentException("the schema text does not compile: " + refusal, nameof(text));
         }
 
         return new CompiledSchema(FromText(text)._evaluator, expanded);
@@ -280,18 +269,12 @@ internal sealed class CompiledSchema
     // limit the caller's gate passed the document at, and throws a reader exception for a document between the two.
     // The document is therefore parsed here, at the depth the caller allows, and the engine evaluates that element.
     private static ParsedJsonDocument<JsonElement> Parse(string json, int maxDepth) =>
-        ParsedJsonDocument<JsonElement>.Parse(
-            json,
-            new JsonDocumentOptions { MaxDepth = maxDepth }
-        );
+        ParsedJsonDocument<JsonElement>.Parse(json, new JsonDocumentOptions { MaxDepth = maxDepth });
 
     // The values of the text, and the most bytes the JSON pointer to a value of it takes: the UTF-8 bytes of each name on its
     // way, one more for each `~` and `/` of a name (a pointer writes them as two), and a slash before each segment. The text is
     // well-formed JSON read at `maxDepth`.
-    private static (long Values, int LongestPointer, long PointerBytes) Survey(
-        string json,
-        int maxDepth
-    )
+    private static (long Values, int LongestPointer, long PointerBytes) Survey(string json, int maxDepth)
     {
         var reader = new System.Text.Json.Utf8JsonReader(
             Encoding.UTF8.GetBytes(json),
@@ -312,11 +295,7 @@ internal sealed class CompiledSchema
                 continue;
             }
 
-            if (
-                token
-                is System.Text.Json.JsonTokenType.EndObject
-                    or System.Text.Json.JsonTokenType.EndArray
-            )
+            if (token is System.Text.Json.JsonTokenType.EndObject or System.Text.Json.JsonTokenType.EndArray)
             {
                 _ = open.Pop();
                 continue;
@@ -407,10 +386,7 @@ internal sealed class CompiledSchema
         }
         catch (JsonSchemaEvaluationException e)
         {
-            throw new SchemaEvaluationException(
-                "the schema text cannot be evaluated: " + e.Message,
-                e
-            );
+            throw new SchemaEvaluationException("the schema text cannot be evaluated: " + e.Message, e);
         }
         catch (RegexMatchTimeoutException e)
         {
@@ -467,8 +443,7 @@ internal sealed record SchemaFailure(
                 return string.Empty;
             }
 
-            return
-                segments[^2] is "properties" or "$defs" or "patternProperties" or "dependentSchemas"
+            return segments[^2] is "properties" or "$defs" or "patternProperties" or "dependentSchemas"
                 ? string.Empty
                 : segments[^1];
         }

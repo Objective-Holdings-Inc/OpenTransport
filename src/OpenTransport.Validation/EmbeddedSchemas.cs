@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Reflection;
 
 namespace OpenTransport.Validation;
@@ -8,8 +6,7 @@ namespace OpenTransport.Validation;
 internal static class EmbeddedSchemas
 {
     internal const string CATALOG_NAME = "OpenTransport.Validation.Schemas.catalog.schema.json";
-    internal const string OPEN_API32_NAME =
-        "OpenTransport.Validation.Schemas.openapi-3.2.schema.json";
+    internal const string OPEN_API32_NAME = "OpenTransport.Validation.Schemas.openapi-3.2.schema.json";
 
     /// <summary>The OpenTransport catalog 1.x schema (<c>spec/catalog.schema.json</c>).</summary>
     internal static string Catalog => Load(CATALOG_NAME);

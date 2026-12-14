@@ -1,9 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Numerics;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace CatalogCheck;
@@ -21,29 +17,17 @@ internal static class FixtureParity
         var legacy = Describe(legacyText);
         var catalog = Describe(catalogText);
         var differences = new List<string>();
-        foreach (
-            var name in legacy
-                .Keys.Except(catalog.Keys, StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)
-        )
+        foreach (var name in legacy.Keys.Except(catalog.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             differences.Add($"the type '{name}' of the fixture is missing here");
         }
 
-        foreach (
-            var name in catalog
-                .Keys.Except(legacy.Keys, StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)
-        )
+        foreach (var name in catalog.Keys.Except(legacy.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             differences.Add($"the type '{name}' is not in the fixture");
         }
 
-        foreach (
-            var name in legacy
-                .Keys.Intersect(catalog.Keys, StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)
-        )
+        foreach (var name in legacy.Keys.Intersect(catalog.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             if (legacy[name] != catalog[name])
             {
@@ -83,14 +67,9 @@ internal static class FixtureParity
     {
         var members = entry["members"]!
             .AsArray()
-            .Select(m =>
-                $"{(string)m!["name"]!}:{(string)m["type"]!}:{m["order"]?.ToString()}:{(int)m["position"]!}"
-            )
+            .Select(m => $"{(string)m!["name"]!}:{(string)m["type"]!}:{m["order"]?.ToString()}:{(int)m["position"]!}")
             .Order(StringComparer.Ordinal);
-        var parameters = string.Join(
-            ",",
-            (entry["parameters"]?.AsArray() ?? []).Select(p => (string)p!)
-        );
+        var parameters = string.Join(",", (entry["parameters"]?.AsArray() ?? []).Select(p => (string)p!));
         var parent = (string?)entry["parent"];
         if (parent is not null && unions.Contains(parent))
         {
@@ -106,7 +85,7 @@ internal static class FixtureParity
             .AsArray()
             .Select(m => $"{(string)m!["name"]!}={ValueText(m["value"]!)}")
             .Order(StringComparer.Ordinal);
-        return $"enum underlying={(string)entry["underlying"]!} flags={(entry["flags"] is not null).ToString()} members=[{string.Join(";", members)}]";
+        return $"enum underlying={(string)entry["underlying"]!} flags={entry["flags"] is not null} members=[{string.Join(";", members)}]";
     }
 
     private static string DescribeUnion(JsonObject entry)
@@ -122,9 +101,7 @@ internal static class FixtureParity
     private static string ValueText(JsonNode value) =>
         BigInteger
             .Parse(
-                value is JsonValue v && v.TryGetValue<string>(out var text)
-                    ? text
-                    : value.ToJsonString(),
+                value is JsonValue v && v.TryGetValue<string>(out var text) ? text : value.ToJsonString(),
                 CultureInfo.InvariantCulture
             )
             .ToString(CultureInfo.InvariantCulture);

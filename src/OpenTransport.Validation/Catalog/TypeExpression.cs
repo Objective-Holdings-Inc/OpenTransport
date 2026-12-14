@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -10,7 +7,7 @@ namespace OpenTransport.Validation;
 /// <summary>A parsed type expression (spec/catalog.md section 5).</summary>
 internal abstract record TypeExpr
 {
-    private static readonly ConditionalWeakTable<TypeExpr, string> Texts = new();
+    private static readonly ConditionalWeakTable<TypeExpr, string> Texts = [];
 
     /// <summary>The canonical text of the expression, built once per node.</summary>
     public string Text => Texts.GetValue(this, static e => e.BuildText());
@@ -37,8 +34,7 @@ internal sealed record ListExpr(TypeExpr Item) : TypeExpr
 internal sealed record MapExpr(bool UuidKeys, TypeExpr Value) : TypeExpr
 {
     /// <inheritdoc/>
-    protected override string BuildText() =>
-        UuidKeys ? "map<uuid," + Value.Text + ">" : "map<" + Value.Text + ">";
+    protected override string BuildText() => UuidKeys ? "map<uuid," + Value.Text + ">" : "map<" + Value.Text + ">";
 }
 
 /// <summary><c>nullable&lt;T&gt;</c>.</summary>
@@ -64,8 +60,8 @@ internal sealed record NamedExpr(string Name, IReadOnlyList<TypeExpr> Args) : Ty
 /// </summary>
 internal sealed class TypeInterner
 {
-    private readonly Dictionary<TypeExpr, int> _byNode = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<string, int> _byKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<TypeExpr, int> _byNode = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<string, int> _byKey = [with(StringComparer.Ordinal)];
 
     /// <summary>The id of <paramref name="expression"/>; equal for equal texts, computed once per node, with no recursion.</summary>
     public int Id(TypeExpr expression)
@@ -122,8 +118,7 @@ internal sealed class TypeInterner
             case ListExpr list:
                 return "l" + Id(list.Item).ToString(CultureInfo.InvariantCulture);
             case MapExpr map:
-                return (map.UuidKeys ? "u" : "m")
-                    + Id(map.Value).ToString(CultureInfo.InvariantCulture);
+                return (map.UuidKeys ? "u" : "m") + Id(map.Value).ToString(CultureInfo.InvariantCulture);
             case NullableExpr nullable:
                 return "n" + Id(nullable.Inner).ToString(CultureInfo.InvariantCulture);
             case NamedExpr named:
@@ -219,9 +214,7 @@ internal sealed record ExpressionFault(string Code, string Message);
 internal static class TypeExpressions
 {
     /// <summary>The 27 leaf kinds of the slot table that a type expression names.</summary>
-    public static readonly IReadOnlySet<string> LeafKinds = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> LeafKinds = new HashSet<string>(StringComparer.Ordinal)
     {
         "int8",
         "int16",
@@ -253,9 +246,7 @@ internal static class TypeExpressions
     };
 
     /// <summary>The kinds of a path parameter that need no declared type (OT-CAT-062).</summary>
-    public static readonly IReadOnlySet<string> PathKinds = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> PathKinds = new HashSet<string>(StringComparer.Ordinal)
     {
         "int8",
         "int16",
@@ -276,10 +267,9 @@ internal static class TypeExpressions
     };
 
     /// <summary>CLR-only and legacy kind names, each with the name that replaces it (OT-CAT-050).</summary>
-    public static readonly IReadOnlyDictionary<string, string> BannedKinds = new Dictionary<
-        string,
-        string
-    >(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, string> BannedKinds = new Dictionary<string, string>(
+        StringComparer.Ordinal
+    )
     {
         ["money"] = "decimal128",
         ["decimal"] = "decimal128",
@@ -320,8 +310,7 @@ internal static class TypeExpressions
         return expression switch
         {
             KindExpr kind => kind.Kind,
-            NamedExpr named => named.Name
-                + string.Concat(named.Args.Select(argument => "_" + DerivedName(argument))),
+            NamedExpr named => named.Name + string.Concat(named.Args.Select(argument => "_" + DerivedName(argument))),
             NullableExpr nullable => "Nullable_" + DerivedName(nullable.Inner),
             _ => throw new ArgumentException(
                 $"'{TypeInterner.Describe(expression)}' is a collection, which is never a closed-generic argument and has no derived name (OT-CAT-054)",
@@ -438,10 +427,7 @@ internal static class TypeExpressions
             var name = text[start..Position];
             if (name.Length == 0)
             {
-                return Fail(
-                    "invalid-type-expression",
-                    $"'{text}' needs a name at position {start}"
-                );
+                return Fail("invalid-type-expression", $"'{text}' needs a name at position {start}");
             }
 
             var arguments = new List<TypeExpr>();
@@ -468,10 +454,7 @@ internal static class TypeExpressions
 
                 if (Position >= text.Length || text[Position] != '>')
                 {
-                    return Fail(
-                        "invalid-type-expression",
-                        $"'{text}' has an unclosed '<' at position {Position}"
-                    );
+                    return Fail("invalid-type-expression", $"'{text}' has an unclosed '<' at position {Position}");
                 }
 
                 Position++;
@@ -487,10 +470,7 @@ internal static class TypeExpressions
                 case "list":
                     return arguments.Count == 1
                         ? new ListExpr(arguments[0])
-                        : Fail(
-                            "arity-mismatch",
-                            $"'list' takes one type argument, '{text}' gives {arguments.Count}"
-                        );
+                        : Fail("arity-mismatch", $"'list' takes one type argument, '{text}' gives {arguments.Count}");
                 case "nullable":
                     return arguments.Count == 1
                         ? new NullableExpr(arguments[0])
@@ -511,10 +491,7 @@ internal static class TypeExpressions
 
             if (BannedKinds.TryGetValue(name, out var replacement))
             {
-                return Fail(
-                    "banned-kind",
-                    $"'{name}' is not a kind of the catalog; use {replacement}"
-                );
+                return Fail("banned-kind", $"'{name}' is not a kind of the catalog; use {replacement}");
             }
 
             return new NamedExpr(name, arguments);
@@ -542,10 +519,7 @@ internal static class TypeExpressions
                     "non-canonical-type-expression",
                     "a map with string keys is written map<V>, not map<string,V>"
                 ),
-                _ => Fail(
-                    "invalid-map-key",
-                    $"a map key is string or uuid, not '{arguments[0].Text}' (OT-WIRE-514)"
-                ),
+                _ => Fail("invalid-map-key", $"a map key is string or uuid, not '{arguments[0].Text}' (OT-WIRE-514)"),
             };
         }
 

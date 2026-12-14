@@ -4,9 +4,7 @@
 // files (the catalog form of the object-vector fixture included); then runs tools/SlotsCheck and tools/CatalogCheck.
 // Exit 0 when nothing drifted and every tool is clean, 1 otherwise.
 //   dotnet Scripts/CheckVectors.cs
-using System;
 using System.Diagnostics;
-using System.IO;
 
 var root = Directory.GetCurrentDirectory();
 while (root is not null && !File.Exists(Path.Combine(root, "spec", "slots.json")))
@@ -23,10 +21,10 @@ if (root is null)
 var failed = false;
 foreach (var tool in new[] { "VectorGen", "SlotsCheck", "CatalogCheck" })
 {
-    var arguments =
+    string[] arguments =
         tool == "VectorGen"
-            ? new[] { "run", "--project", Path.Combine("tools", tool), "--", "check", root }
-            : new[] { "run", "--project", Path.Combine("tools", tool), "--", root };
+            ? ["run", "--project", Path.Combine("tools", tool), "--", "check", root]
+            : ["run", "--project", Path.Combine("tools", tool), "--", root];
     var info = new ProcessStartInfo("dotnet") { WorkingDirectory = root };
     foreach (var argument in arguments)
     {

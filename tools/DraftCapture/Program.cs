@@ -1,27 +1,16 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Net;
 using System.Runtime.Versioning;
-using System.Threading;
-using System.Threading.Tasks;
 using DraftCapture;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Extensions.DependencyInjection;
 
 [assembly: SupportedOSPlatform("linux")]
 [assembly: SupportedOSPlatform("macos")]
 [assembly: SupportedOSPlatform("windows")]
 
 var options = CaptureOptions.Parse(args);
-var profiles = DraftProfiles.Build(
-    options.MaxSessions,
-    options.InitialMaxStreams,
-    options.InitialMaxData
-);
+var profiles = DraftProfiles.Build(options.MaxSessions, options.InitialMaxStreams, options.InitialMaxData);
 if (options.PrintProfiles)
 {
     foreach (var profile in profiles)
@@ -29,9 +18,7 @@ if (options.PrintProfiles)
         Console.WriteLine($"{profile.Name}: {profile.Description}");
         foreach (var setting in profile.Settings)
         {
-            Console.WriteLine(
-                $"    0x{setting.Id:x} = {setting.Value}  {Http3.GetSettingName(setting.Id)}"
-            );
+            Console.WriteLine($"    0x{setting.Id:x} = {setting.Value}  {Http3.GetSettingName(setting.Id)}");
         }
     }
 
@@ -41,20 +28,12 @@ if (options.PrintProfiles)
 var selected = options.CustomSettings is not null
     ? new DraftProfile("custom", "settings given on the command line", options.CustomSettings)
     : profiles.FirstOrDefault(p => p.Name == options.Profile)
-        ?? throw new ArgumentException(
-            $"Unknown profile '{options.Profile}'. Use --list-profiles."
-        );
-IReadOnlyList<Setting> serverSettings =
-[
-    .. options.NoBase ? [] : DraftProfiles.Base,
-    .. selected.Settings,
-];
+        ?? throw new ArgumentException($"Unknown profile '{options.Profile}'. Use --list-profiles.");
+IReadOnlyList<Setting> serverSettings = [.. options.NoBase ? [] : DraftProfiles.Base, .. selected.Settings];
 
 if (!(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() || OperatingSystem.IsWindows()))
 {
-    throw new PlatformNotSupportedException(
-        "System.Net.Quic runs on Linux, macOS and Windows only."
-    );
+    throw new PlatformNotSupportedException("System.Net.Quic runs on Linux, macOS and Windows only.");
 }
 
 if (options.QuicDatagrams)
@@ -71,16 +50,11 @@ if (options.QuicDatagrams)
 
 if (options.WriteCertDirectory is not null)
 {
-    using var created = TestCertificate.Create(
-        TimeProvider.System,
-        options.SubjectAlternativeNames
-    );
+    using var created = TestCertificate.Create(TimeProvider.System, options.SubjectAlternativeNames);
     var (certificatePath, keyPath) = created.WritePemFiles(options.WriteCertDirectory);
     Console.WriteLine($"certificate={certificatePath}");
     Console.WriteLine($"key={keyPath}");
-    Console.WriteLine(
-        $"subject={created.Certificate.Subject} names={string.Join(',', created.Names)}"
-    );
+    Console.WriteLine($"subject={created.Certificate.Subject} names={string.Join(',', created.Names)}");
     Console.WriteLine(
         $"sha256={Convert.ToHexString(created.GetSha256()).ToLowerInvariant()} (copy only the certificate, never the key)"
     );
@@ -100,15 +74,9 @@ Directory.CreateDirectory(options.OutDirectory);
 // a reader that looks for the ready file before this run wrote it must not find an earlier run's ports
 File.Delete(options.ReadyFile);
 
-var captureServer = new CaptureServer(
-    options,
-    certificate,
-    serverSettings,
-    selected.Name,
-    TimeProvider.System
-);
+var captureServer = new CaptureServer(options, serverSettings, selected.Name, TimeProvider.System);
 await using var captureServerScope = captureServer.ConfigureAwait(false);
-await captureServer.StartAsync().ConfigureAwait(false);
+await captureServer.StartAsync(certificate).ConfigureAwait(false);
 
 var app = PageHost.Build(
     IPAddress.Parse(options.PageAddress),
@@ -118,9 +86,7 @@ var app = PageHost.Build(
 );
 await app.StartAsync().ConfigureAwait(false);
 var httpPort = new Uri(
-    app.Services.GetRequiredService<IServer>()
-        .Features.Get<IServerAddressesFeature>()!
-        .Addresses.Single()
+    app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()
 ).Port;
 
 var certPemPath = Path.Combine(options.OutDirectory, $"{options.Label}-server-cert.pem");

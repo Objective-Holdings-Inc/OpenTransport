@@ -1,8 +1,5 @@
-using System;
 using System.Buffers;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Unicode;
@@ -90,10 +87,7 @@ internal static class DocumentGate
         using var buffer = new MemoryStream();
         var chunk = new byte[(int)Math.Min(81_920, limit + 1L)];
         int read;
-        while (
-            (read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, limit + 1L - buffer.Length)))
-            > 0
-        )
+        while ((read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, limit + 1L - buffer.Length))) > 0)
         {
             buffer.Write(chunk, 0, read);
             if (buffer.Length > limit)
@@ -135,12 +129,7 @@ internal static class DocumentGate
         Check(utf8, maxDepth, mode, MAX_BYTES);
 
     /// <summary>The refusal of a document given as UTF-8 bytes that may be at most <paramref name="maxBytes"/> long, or null when it is well formed.</summary>
-    internal static string? Check(
-        ReadOnlySpan<byte> utf8,
-        int maxDepth,
-        DocumentGateMode mode,
-        int maxBytes
-    )
+    internal static string? Check(ReadOnlySpan<byte> utf8, int maxDepth, DocumentGateMode mode, int maxBytes)
     {
         if (utf8.Length > maxBytes)
         {
@@ -243,9 +232,7 @@ internal static class DocumentGate
         var offset = 0;
         while (offset < utf8.Length)
         {
-            if (
-                Rune.DecodeFromUtf8(utf8[offset..], out _, out var consumed) != OperationStatus.Done
-            )
+            if (Rune.DecodeFromUtf8(utf8[offset..], out _, out var consumed) != OperationStatus.Done)
             {
                 return offset;
             }
@@ -312,34 +299,23 @@ internal static class DocumentGate
         return false;
     }
 
-    private static string? TokenFault(
-        ref Utf8JsonReader reader,
-        DocumentGateMode mode,
-        bool wideIntegerAllowed
-    )
-    {
-        switch (reader.TokenType)
+    private static string? TokenFault(ref Utf8JsonReader reader, DocumentGateMode mode, bool wideIntegerAllowed) =>
+        reader.TokenType switch
         {
-            case JsonTokenType.PropertyName
-                when reader.ValueIsEscaped && HasUnpairedSurrogateEscape(reader.ValueSpan):
-                return $"not JSON text: a member name has an unpaired surrogate escape at byte offset {At(ref reader)}";
-            case JsonTokenType.String
+            JsonTokenType.PropertyName when reader.ValueIsEscaped && HasUnpairedSurrogateEscape(reader.ValueSpan) =>
+                $"not JSON text: a member name has an unpaired surrogate escape at byte offset {At(ref reader)}",
+            JsonTokenType.String
                 when !mode.HasFlag(DocumentGateMode.SurrogateValues)
                     && reader.ValueIsEscaped
-                    && HasUnpairedSurrogateEscape(reader.ValueSpan):
-                return $"not JSON text: a string has an unpaired surrogate escape at byte offset {At(ref reader)}";
-            case JsonTokenType.Number
+                    && HasUnpairedSurrogateEscape(reader.ValueSpan) =>
+                $"not JSON text: a string has an unpaired surrogate escape at byte offset {At(ref reader)}",
+            JsonTokenType.Number
                 when !reader.TryGetDouble(out var number)
                     || !double.IsFinite(number)
-                    || (
-                        !reader.TryGetDecimal(out _)
-                        && !(wideIntegerAllowed && IsInteger(reader.ValueSpan))
-                    ):
-                return $"not JSON text: the number at byte offset {At(ref reader)} is not representable as a finite double and a decimal";
-            default:
-                return null;
-        }
-    }
+                    || (!reader.TryGetDecimal(out _) && !(wideIntegerAllowed && IsInteger(reader.ValueSpan))) =>
+                $"not JSON text: the number at byte offset {At(ref reader)} is not representable as a finite double and a decimal",
+            _ => null,
+        };
 
     // digits with an optional minus: no fraction, no exponent
     private static bool IsInteger(ReadOnlySpan<byte> number)

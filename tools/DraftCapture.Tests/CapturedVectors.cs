@@ -7,8 +7,7 @@ namespace DraftCapture.Tests;
 internal static class CapturedVectors
 {
     // chrome-all-1.json (Chrome 158.0.8127.88): SETTINGS payload.
-    public const string CHROME_SETTINGS =
-        "01800100000680004000074064330180ffd27701ab60374201c0000019283ba87d8983d0cb";
+    public const string CHROME_SETTINGS = "01800100000680004000074064330180ffd27701ab60374201c0000019283ba87d8983d0cb";
 
     // chrome-all-1.json: request field section of the extended CONNECT.
     public const string CHROME_FIELD_SECTION =

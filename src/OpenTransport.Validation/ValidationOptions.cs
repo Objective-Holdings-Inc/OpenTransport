@@ -1,5 +1,3 @@
-using System;
-
 namespace OpenTransport.Validation;
 
 /// <summary>

@@ -1,20 +1,12 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text;
 
 namespace VectorGen;
 
 /// <summary>The reference codec: writers and strict readers for both wires, written from the spec.</summary>
-internal sealed partial class Codec
+internal sealed partial class Codec(Catalog catalog)
 {
-    private readonly Catalog _catalog;
-
-    public Codec(Catalog catalog)
-    {
-        _catalog = catalog;
-    }
+    private readonly Catalog _catalog = catalog;
 
     public byte[] WriteMsgPack(TypeRef type, V value)
     {
@@ -99,12 +91,7 @@ internal sealed partial class Codec
         switch (_catalog.Find(named.Name))
         {
             case EnumDef def:
-                WriteMpKind(
-                    w,
-                    def.Underlying,
-                    new VInt(CheckEnum(def, ((VInt)value).Value)),
-                    depth
-                );
+                WriteMpKind(w, def.Underlying, new VInt(CheckEnum(def, ((VInt)value).Value)), depth);
                 break;
             case ObjectDef def:
                 CheckDepth(depth);
@@ -116,8 +103,7 @@ internal sealed partial class Codec
                 CheckDepth(depth);
                 var members = ((VMembers)value).Members;
                 var id = ((VText)members[0].Value).Text;
-                var caseType =
-                    def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
+                var caseType = def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
                 var caseOrder = _catalog.MemberOrder((ObjectDef)_catalog.Find(caseType.Type), []);
                 w.ArrayHeader(1 + caseOrder.Count);
                 w.Int(Catalog.CaseTag(def, id));
@@ -183,10 +169,7 @@ internal sealed partial class Codec
                     var n = CheckInteger(kind, ((VInt)value).Value);
                     if (Kinds.IsWideInteger(kind))
                     {
-                        w.Fixext(
-                            Kinds.ExtCode(kind),
-                            Big.ToBytes(n < 0 ? n + Big.Pow2(128) : n, 16)
-                        );
+                        w.Fixext(Kinds.ExtCode(kind), Big.ToBytes(n < 0 ? n + Big.Pow2(128) : n, 16));
                     }
                     else
                     {
@@ -300,9 +283,7 @@ internal sealed partial class Codec
                 var entries = SortedMembers(((VMembers)value).Members, map.HasUuidKeys);
                 for (var i = 0; i < entries.Count; i++)
                 {
-                    b.Append(i > 0 ? "," : string.Empty)
-                        .Append(JsonStrings.Write(entries[i].Key))
-                        .Append(':');
+                    b.Append(i > 0 ? "," : string.Empty).Append(JsonStrings.Write(entries[i].Key)).Append(':');
                     WriteJs(b, map.Value, entries[i].Value, depth + 1);
                 }
 
@@ -321,29 +302,17 @@ internal sealed partial class Codec
         switch (_catalog.Find(named.Name))
         {
             case EnumDef def:
-                WriteJsKind(
-                    b,
-                    def.Underlying,
-                    new VInt(CheckEnum(def, ((VInt)value).Value)),
-                    depth
-                );
+                WriteJsKind(b, def.Underlying, new VInt(CheckEnum(def, ((VInt)value).Value)), depth);
                 break;
             case ObjectDef def:
                 CheckDepth(depth);
-                WriteJsMembers(
-                    b,
-                    _catalog.MemberOrder(def, named.Arguments),
-                    ((VMembers)value).Members,
-                    0,
-                    depth + 1
-                );
+                WriteJsMembers(b, _catalog.MemberOrder(def, named.Arguments), ((VMembers)value).Members, 0, depth + 1);
                 break;
             case UnionDef def:
                 CheckDepth(depth);
                 var members = ((VMembers)value).Members;
                 var id = ((VText)members[0].Value).Text;
-                var caseType =
-                    def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
+                var caseType = def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
                 var order = _catalog.MemberOrder((ObjectDef)_catalog.Find(caseType.Type), []);
                 b.Append("{\"$type\":").Append(JsonStrings.Write(id));
                 WriteJsMembers(b, order, members, 1, depth + 1, true);
@@ -421,9 +390,7 @@ internal sealed partial class Codec
                 }
                 else if (Kinds.IsFloat(kind))
                 {
-                    b.Append(
-                        FloatFormat.ForKind(kind).Text(CheckFloat(kind, ((VBits)value).Bytes))
-                    );
+                    b.Append(FloatFormat.ForKind(kind).Text(CheckFloat(kind, ((VBits)value).Bytes)));
                 }
                 else if (Kinds.IsDecimal(kind))
                 {
@@ -476,9 +443,7 @@ internal sealed partial class Codec
                 var entries = SortedMembers(members.Members);
                 for (var i = 0; i < entries.Count; i++)
                 {
-                    b.Append(i > 0 ? "," : string.Empty)
-                        .Append(JsonStrings.Write(entries[i].Key))
-                        .Append(':');
+                    b.Append(i > 0 ? "," : string.Empty).Append(JsonStrings.Write(entries[i].Key)).Append(':');
                     WriteJsJson(b, entries[i].Value, depth + 1);
                 }
 
@@ -499,10 +464,7 @@ internal sealed partial class Codec
     )
     {
         var sorted = members
-            .OrderBy(
-                m => uuidKeys ? Scalars.UuidRead(m.Key) : Utf8.Strict.GetBytes(m.Key),
-                ByteComparer.Instance
-            )
+            .OrderBy(m => uuidKeys ? Scalars.UuidRead(m.Key) : Utf8.Strict.GetBytes(m.Key), ByteComparer.Instance)
             .ToList();
         for (var i = 1; i < sorted.Count; i++)
         {

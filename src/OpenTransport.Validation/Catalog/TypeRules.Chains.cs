@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 
 namespace OpenTransport.Validation;
@@ -36,9 +33,7 @@ internal sealed partial class TypeRules
         public List<(MemberDecl Member, string Level)> Hidden { get; } = [];
     }
 
-    private readonly Dictionary<ObjectDecl, ChainInfo> _chains = new(
-        ReferenceEqualityComparer.Instance
-    );
+    private readonly Dictionary<ObjectDecl, ChainInfo> _chains = [with(ReferenceEqualityComparer.Instance)];
 
     /// <summary>The most ancestors a type has (OT-CAT-021): the depth limit of OT-CAT-053 and of a value.</summary>
     private const int MAX_PARENT_CHAIN = 64;
@@ -75,9 +70,7 @@ internal sealed partial class TypeRules
     {
         var universe = new List<ObjectDecl>(_model.Objects);
         universe.AddRange(_unionBases.Select(name => _objects[name]));
-        var children = new Dictionary<ObjectDecl, List<ObjectDecl>>(
-            ReferenceEqualityComparer.Instance
-        );
+        var children = new Dictionary<ObjectDecl, List<ObjectDecl>>(ReferenceEqualityComparer.Instance);
         var roots = new List<ObjectDecl>();
         foreach (var o in universe)
         {
@@ -130,7 +123,7 @@ internal sealed partial class TypeRules
             {
                 Valid = valid,
                 Root = above?.Root ?? node,
-                RootHasParent = above?.RootHasParent ?? node.Parent is not null,
+                RootHasParent = above?.RootHasParent ?? (node.Parent is not null),
                 FaultAtOrAbove = (above?.FaultAtOrAbove ?? false) || HasLocalFault(node),
                 AncestorMembers = above is null ? 0 : above.AncestorMembers + above.LevelMembers,
                 LevelMembers = node.Members.Count,

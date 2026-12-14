@@ -1,10 +1,3 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace OpenTransport.Validation.Tests;
 
 /// <summary>
@@ -52,9 +45,7 @@ internal sealed class PatternTextTests
     public async Task AVersionWithALineFeedAtTheEndOrANonAsciiDigitIsNotOpenApi32(string version)
     {
         var findings = new OpenApiValidator().Check(Document(version, "application/json"));
-        await Assert
-            .That(findings.Any(f => f.Code == "unsupported-openapi" && f.Path == "/openapi"))
-            .IsTrue();
+        await Assert.That(findings.Any(f => f.Code == "unsupported-openapi" && f.Path == "/openapi")).IsTrue();
     }
 
     [Test]

@@ -1,6 +1,4 @@
-using System;
 using System.Buffers;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -32,8 +30,7 @@ internal sealed record JString(byte[] Raw) : JNode
 {
     public bool HasEscape => Array.IndexOf(Raw, (byte)'\\') >= 0;
 
-    public bool Equals(JString? other) =>
-        other is not null && Raw.AsSpan().SequenceEqual(other.Raw);
+    public bool Equals(JString? other) => other is not null && Raw.AsSpan().SequenceEqual(other.Raw);
 
     public override int GetHashCode() => Raw.Length;
 }
@@ -82,25 +79,17 @@ internal sealed class JsonParser
         }
 
         var c = _data[_position];
-        switch (c)
+        return c switch
         {
-            case (byte)'{':
-                return Object(depth + 1);
-            case (byte)'[':
-                return Array(depth + 1);
-            case (byte)'"':
-                return String();
-            case (byte)'t':
-                return Mark(new JBool(true) { Fault = Literal("true") });
-            case (byte)'f':
-                return Mark(new JBool(false) { Fault = Literal("false") });
-            case (byte)'n':
-                return Mark(new JNull { Fault = Literal("null") });
-            case (byte)'-' or (>= (byte)'0' and <= (byte)'9'):
-                return Number();
-            default:
-                return Stop("syntax");
-        }
+            (byte)'{' => Object(depth + 1),
+            (byte)'[' => Array(depth + 1),
+            (byte)'"' => String(),
+            (byte)'t' => Mark(new JBool(true) { Fault = Literal("true") }),
+            (byte)'f' => Mark(new JBool(false) { Fault = Literal("false") }),
+            (byte)'n' => Mark(new JNull { Fault = Literal("null") }),
+            (byte)'-' or (>= (byte)'0' and <= (byte)'9') => Number(),
+            _ => Stop("syntax"),
+        };
     }
 
     /// <summary>The fault of a cut or misspelt literal, or null.</summary>
@@ -127,11 +116,7 @@ internal sealed class JsonParser
         var start = _position;
         var fault = ScanNumber();
         return Mark(
-            new JNumber(
-                fault is null
-                    ? Encoding.ASCII.GetString(_data, start, _position - start)
-                    : string.Empty
-            )
+            new JNumber(fault is null ? Encoding.ASCII.GetString(_data, start, _position - start) : string.Empty)
             {
                 Fault = fault,
             }
@@ -217,8 +202,8 @@ internal sealed class JsonParser
         _position++; // opening quote
         var start = _position;
         var segment = start;
-        var valid = start;
         string? fault = null;
+        int valid;
         while (true)
         {
             var atEnd = _position >= _data.Length;
@@ -258,7 +243,6 @@ internal sealed class JsonParser
             }
 
             segment = _position;
-            valid = _position;
         }
 
         var raw = _data[start..valid];
@@ -309,14 +293,11 @@ internal sealed class JsonParser
 
                 var h = _data[_position++];
                 if (
-                    !(
-                        h
-                        is >= (byte)'0'
-                            and <= (byte)'9'
-                            or >= (byte)'a'
-                            and <= (byte)'f'
-                            or >= (byte)'A'
-                            and <= (byte)'F'
+                    h
+                    is not (
+                        (>= (byte)'0' and <= (byte)'9')
+                        or (>= (byte)'a' and <= (byte)'f')
+                        or (>= (byte)'A' and <= (byte)'F')
                     )
                 )
                 {
@@ -328,15 +309,7 @@ internal sealed class JsonParser
         }
 
         return
-            e
-                is (byte)'"'
-                    or (byte)'\\'
-                    or (byte)'/'
-                    or (byte)'b'
-                    or (byte)'f'
-                    or (byte)'n'
-                    or (byte)'r'
-                    or (byte)'t'
+            e is (byte)'"' or (byte)'\\' or (byte)'/' or (byte)'b' or (byte)'f' or (byte)'n' or (byte)'r' or (byte)'t'
             ? null
             : "syntax";
     }
@@ -478,9 +451,7 @@ internal static class JsonStrings
                     builder.Append("\\r");
                     break;
                 case < ' ':
-                    builder
-                        .Append("\\u00")
-                        .Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
+                    builder.Append("\\u00").Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
                     break;
                 default:
                     builder.Append(c);

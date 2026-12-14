@@ -81,6 +81,38 @@ not deferred", and so do the reports of the vendored skills (`code-review`, `dia
 label such as "scope creep", "judgement call" or "note it" never excuses leaving a finding unfixed.
 A change merges after green CI and an APPROVE ledger.
 
+## C# style baseline
+
+`.editorconfig` and `Directory.Build.props` are the maintainer's C# baseline (issue #73, option (a)), adapted from
+the consumer repositories. `LICENSE-EditorConfig-MIT.txt` is the licence of the upstream editorconfig the baseline
+starts from. The differences from the consumer files, and the reason of each:
+
+- `Directory.Build.props`: `TreatWarningsAsErrors true` (the consumer has `WarningsAsErrors Nullable`) and
+  `AnalysisLevel latest-all` (consumer: `latest`) are the stricter gate of this repository; `LangVersion latest`
+  (consumer: `preview`) because a shipped library needs no preview language. The consumer's `WarningsNotAsErrors`
+  for NU1900 to NU1905, `TieredPGO`, Meziantou mode, Blazor, container and IDE project-data settings belong to its
+  applications and are not adopted. `ImplicitUsings enable`, `InvariantGlobalization true` and
+  `NoWarn IDE0053;IDE0055;IDE0021` are the consumer's (IDE0055, formatting, is owned by `csharpier`, which the rule
+  would contradict; IDE0021 and IDE0053, the expression bodies of constructors and lambdas, are off as in the
+  consumer, so both body forms are allowed); the copies of `InvariantGlobalization` in the other props and
+  project files are gone, and the test projects now run with the invariant culture too.
+- `Directory.Build.props` also keeps this repository's own `GenerateDocumentationFile`, `Deterministic`,
+  `ContinuousIntegrationBuild` and the package metadata (`Version`, `Authors`, `Copyright`, `PackageLicenseExpression`,
+  `PackageProjectUrl`, `RepositoryUrl`, `RepositoryType`, `PublishRepositoryUrl`).
+- `.editorconfig`: the nine rules CA1000, CA1008, CA1711, CA1715, CA1716, CA1725, CA1859, CA1860 and CA1873, which
+  the consumer file turns off or silences, are `warning` here (an error in the build), each at the line of the
+  consumer's setting with a comment, because they were build errors in this repository before the adoption;
+  `CA1812` is not silenced for the same reason.
+- `.editorconfig`: no StyleCop, Meziantou or Roslynator severities and no Blazor code-behind section, because those
+  analyzer packages and `[Parameter]` properties do not exist here. `.slnx` files use the two-space XML indent.
+- Dead or contradictory lines of the consumer file are removed: a second using placement (`inside_namespace`), the
+  malformed `[resharper_]` line, an enum member naming rule whose symbol group `enum_member` is not defined and a style `enum_member_pascal_case`
+  that no rule uses, a duplicate
+  IDE0058 line, a commented-out StyleCop line, and a product name in the CA1848 comment.
+- Unchanged from the consumer: `CA1707` is off because a `const` is SCREAMING_SNAKE. The naming rules for `const` fields, public fields and
+  private fields are `error`; those for static readonly fields, parameters and the other elements are `warning`
+  (an error in the build); the naming of local variables is `silent`, so the review checks it.
+
 ## Git identity (before the first commit in any new clone)
 
 Run `git config user.email noreply@objective.holdings` in every clone and worktree you use

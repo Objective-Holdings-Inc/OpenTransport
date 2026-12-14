@@ -1,17 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Text;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -62,8 +54,8 @@ internal sealed class ConsumerBuildTests
         try
         {
             var feed = Path.Combine(work.FullName, "feed");
-            var pack = await PackAsync("OpenTransport.Validation", feed).ConfigureAwait(false);
-            await Assert.That(pack.ExitCode).IsEqualTo(0).Because(pack.Output);
+            var (exitCode, output) = await PackAsync("OpenTransport.Validation", feed).ConfigureAwait(false);
+            await Assert.That(exitCode).IsEqualTo(0).Because(output);
             var cache = await GlobalPackagesFolderAsync().ConfigureAwait(false);
 
             await File.WriteAllTextAsync(
@@ -99,18 +91,15 @@ internal sealed class ConsumerBuildTests
                     """
                 )
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(
-                    Path.Combine(work.FullName, "Program.cs"),
-                    CONSUMER_PROGRAM
-                )
+            await File.WriteAllTextAsync(Path.Combine(work.FullName, "Program.cs"), CONSUMER_PROGRAM)
                 .ConfigureAwait(false);
 
-            var build = await RunAsync(work.FullName, "build", "Consumer.csproj", "-nologo")
+            var (buildExitCode, buildOutput) = await RunAsync(work.FullName, "build", "Consumer.csproj", "-nologo")
                 .ConfigureAwait(false);
-            await Assert.That(build.ExitCode).IsEqualTo(0).Because(build.Output);
-            await Assert.That(build.Output).DoesNotContain("CTJ0");
+            await Assert.That(buildExitCode).IsEqualTo(0).Because(buildOutput);
+            await Assert.That(buildOutput).DoesNotContain("CTJ0");
 
-            var run = await RunAsync(
+            var (runExitCode, runOutput) = await RunAsync(
                     work.FullName,
                     "run",
                     "--no-build",
@@ -118,8 +107,8 @@ internal sealed class ConsumerBuildTests
                     "Consumer.csproj"
                 )
                 .ConfigureAwait(false);
-            await Assert.That(run.ExitCode).IsEqualTo(0).Because(run.Output);
-            await Assert.That(run.Output.Trim()).IsEqualTo("1.0 True False");
+            await Assert.That(runExitCode).IsEqualTo(0).Because(runOutput);
+            await Assert.That(runOutput.Trim()).IsEqualTo("1.0 True False");
         }
         finally
         {
@@ -135,8 +124,8 @@ internal sealed class ConsumerBuildTests
         var work = Directory.CreateTempSubdirectory("ot-notices-check-");
         try
         {
-            var pack = await PackAsync(project, work.FullName).ConfigureAwait(false);
-            await Assert.That(pack.ExitCode).IsEqualTo(0).Because(pack.Output);
+            var (exitCode, output) = await PackAsync(project, work.FullName).ConfigureAwait(false);
+            await Assert.That(exitCode).IsEqualTo(0).Because(output);
             using var package = await ZipFile
                 .OpenReadAsync(Directory.GetFiles(work.FullName, project + ".*.nupkg").Single())
                 .ConfigureAwait(false);
@@ -166,9 +155,7 @@ internal sealed class ConsumerBuildTests
             Path.Combine(Root(), "src", project),
             "--no-build",
             "-c",
-            typeof(ConsumerBuildTests)
-                .Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!
-                .Configuration,
+            typeof(ConsumerBuildTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration,
             "-o",
             output,
             $"-p:Version={VERSION}",
@@ -179,41 +166,27 @@ internal sealed class ConsumerBuildTests
     private static string TargetFramework()
     {
         var name = new FrameworkName(
-            typeof(ConsumerBuildTests)
-                .Assembly.GetCustomAttribute<TargetFrameworkAttribute>()!
-                .FrameworkName
+            typeof(ConsumerBuildTests).Assembly.GetCustomAttribute<TargetFrameworkAttribute>()!.FrameworkName
         );
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"net{name.Version.Major}.{name.Version.Minor}"
-        );
+        return string.Create(CultureInfo.InvariantCulture, $"net{name.Version.Major}.{name.Version.Minor}");
     }
 
     // The machine's NuGet package cache: the repository's restore has put every package the consumer needs there.
     private static async Task<string> GlobalPackagesFolderAsync()
     {
-        var locals = await RunAsync(
-                Path.GetTempPath(),
-                "nuget",
-                "locals",
-                "global-packages",
-                "--list"
-            )
+        var (exitCode, output) = await RunAsync(Path.GetTempPath(), "nuget", "locals", "global-packages", "--list")
             .ConfigureAwait(false);
+        await Assert.That(exitCode).IsEqualTo(0).Because(output);
         const string PREFIX = "global-packages: ";
-        return locals
-            .Output.Split('\n')
+        return output
+            .Split('\n')
             .Select(line => line.Trim())
             .Single(line => line.StartsWith(PREFIX, StringComparison.Ordinal))[PREFIX.Length..];
     }
 
     private static string Root()
     {
-        for (
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            dir is not null;
-            dir = dir.Parent
-        )
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "spec", "catalog.md")))
             {
@@ -229,9 +202,7 @@ internal sealed class ConsumerBuildTests
         params IReadOnlyList<string> arguments
     )
     {
-        var start = new ProcessStartInfo(
-            Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet"
-        )
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
             WorkingDirectory = directory,
             RedirectStandardOutput = true,

@@ -1,6 +1,4 @@
-using System;
 using System.Buffers;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -87,12 +85,7 @@ internal static class TextRules
     /// The fault of a free text, or null when it conforms. <paramref name="singleLine"/> also refuses a line feed.
     /// <paramref name="refuseEveryControl"/> refuses tab and line feed too, which a string <c>clientDefault</c> does.
     /// </summary>
-    public static string? Fault(
-        string text,
-        int maxLength,
-        bool singleLine,
-        bool refuseEveryControl = false
-    )
+    public static string? Fault(string text, int maxLength, bool singleLine, bool refuseEveryControl = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length > maxLength)
@@ -103,10 +96,7 @@ internal static class TextRules
         var index = 0;
         while (index < text.Length)
         {
-            if (
-                Rune.DecodeFromUtf16(text.AsSpan(index), out var rune, out var consumed)
-                != OperationStatus.Done
-            )
+            if (Rune.DecodeFromUtf16(text.AsSpan(index), out var rune, out var consumed) != OperationStatus.Done)
             {
                 return $"has a lone surrogate at index {index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-011)";
             }
@@ -132,11 +122,7 @@ internal static class TextRules
     /// Why a code point may not occur in a free text, or null when it may. U+200C and U+200D are refused here as any
     /// format character is: <see cref="Fault"/> lets them stand where <see cref="JoinerContexts"/> allows them.
     /// </summary>
-    public static string? Refusal(
-        int codePoint,
-        bool singleLine,
-        bool refuseEveryControl = false
-    ) =>
+    public static string? Refusal(int codePoint, bool singleLine, bool refuseEveryControl = false) =>
         codePoint switch
         {
             0x09 => refuseEveryControl ? "a control character" : null,
@@ -145,9 +131,8 @@ internal static class TextRules
             : null,
             < 0x20 or (>= 0x7F and <= 0x9F) => "a control character",
             0x2028 or 0x2029 => "a line or paragraph separator",
-            (>= 0xE000 and <= 0xF8FF)
-            or (>= 0xF0000 and <= 0xFFFFD)
-            or (>= 0x100000 and <= 0x10FFFD) => "a private-use character",
+            (>= 0xE000 and <= 0xF8FF) or (>= 0xF0000 and <= 0xFFFFD) or (>= 0x100000 and <= 0x10FFFD) =>
+                "a private-use character",
             >= 0xFDD0 and <= 0xFDEF => "a noncharacter",
             _ when (codePoint & 0xFFFE) == 0xFFFE => "a noncharacter",
             _ when IsFormat(codePoint) => "a format character (invisible or bidirectional control)",
@@ -207,20 +192,13 @@ internal static class TextRules
             "description" or "obsolete" => (MAX_DESCRIPTION_LENGTH, false, false),
             "summary" => (MAX_TITLE_LENGTH, true, false),
             // /info/title and /$schema: the member of the root's member info, and a member of the root
-            "title" when walk.Depth == 2 && walk.NameAt(0) == "info" => (
-                MAX_TITLE_LENGTH,
-                true,
-                false
-            ),
+            "title" when walk.Depth == 2 && walk.NameAt(0) == "info" => (MAX_TITLE_LENGTH, true, false),
             "$schema" when walk.Depth == 1 => (MAX_TITLE_LENGTH, true, false),
             // A string clientDefault is one literal. The cap is the one-line cap, and every control is refused.
             "clientDefault" => (MAX_TITLE_LENGTH, true, true),
             _ => null,
         };
-        if (
-            limit is { } rule
-            && Fault(text, rule.Max, rule.SingleLine, rule.RefuseEveryControl) is { } fault
-        )
+        if (limit is { } rule && Fault(text, rule.Max, rule.SingleLine, rule.RefuseEveryControl) is { } fault)
         {
             if (budget.TryTake(walk.PointerLength))
             {

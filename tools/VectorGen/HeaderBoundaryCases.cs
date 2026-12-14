@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using static VectorGen.Builder;
 
 namespace VectorGen;
@@ -15,7 +13,7 @@ internal static class HeaderBoundaryCases
     public static void Add(Builder b, List<Case> cases)
     {
         var rules = R("OT-WIRE-011");
-        var text = (int n) => string.Concat(Enumerable.Repeat("61", n));
+        static string Text(int n) => string.Concat(Enumerable.Repeat("61", n));
         (string Name, string Header, int Length)[] strings =
         [
             ("str8-header-holding-0-bytes", "d900", 0),
@@ -26,15 +24,7 @@ internal static class HeaderBoundaryCases
         ];
         foreach (var (name, header, length) in strings)
         {
-            cases.Add(
-                b.RefuseMp(
-                    "string",
-                    "non-shortest-" + name,
-                    header + text(length),
-                    "non-shortest",
-                    rules
-                )
-            );
+            cases.Add(b.RefuseMp("string", "non-shortest-" + name, header + Text(length), "non-shortest", rules));
         }
 
         (string Name, string Header, int Length)[] blobs =
@@ -45,15 +35,7 @@ internal static class HeaderBoundaryCases
         ];
         foreach (var (name, header, length) in blobs)
         {
-            cases.Add(
-                b.RefuseMp(
-                    "bytes",
-                    "non-shortest-" + name,
-                    header + text(length),
-                    "non-shortest",
-                    rules
-                )
-            );
+            cases.Add(b.RefuseMp("bytes", "non-shortest-" + name, header + Text(length), "non-shortest", rules));
         }
 
         (string Name, string Header, int Length)[] lists =
@@ -86,19 +68,10 @@ internal static class HeaderBoundaryCases
         {
             // one-letter keys a, b, ... in byte order, each with the value 0
             var entries = string.Concat(
-                Enumerable
-                    .Range(0, length)
-                    .Select(i => "a1" + Hex.Encode([(byte)(0x61 + i)]) + "00")
+                Enumerable.Range(0, length).Select(i => "a1" + Hex.Encode([(byte)(0x61 + i)]) + "00")
             );
             cases.Add(
-                b.RefuseMp(
-                    "map",
-                    "non-shortest-" + name,
-                    header + entries,
-                    "non-shortest",
-                    rules,
-                    slot: "map<int32>"
-                )
+                b.RefuseMp("map", "non-shortest-" + name, header + entries, "non-shortest", rules, slot: "map<int32>")
             );
         }
     }

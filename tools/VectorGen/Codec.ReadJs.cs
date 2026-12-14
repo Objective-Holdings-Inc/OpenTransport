@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 
@@ -89,9 +86,7 @@ internal sealed partial class Codec
                 return CheckEnumRead(def, ((VInt)underlying).Value);
             case ObjectDef def:
                 return node is JObject obj
-                    ? new VMembers(
-                        ReadJsMembers(obj, _catalog.MemberOrder(def, named.Arguments), 0)
-                    )
+                    ? new VMembers(ReadJsMembers(obj, _catalog.MemberOrder(def, named.Arguments), 0))
                     : throw new Refusal("wrong-type");
             case UnionDef def:
                 if (node is not JObject union)
@@ -127,8 +122,7 @@ internal sealed partial class Codec
 
                 // a string that is no valid case id (OT-WIRE-527) names no declared case: union-tag
                 var id = JsonStrings.Read(tag);
-                var caseType =
-                    def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
+                var caseType = def.Cases.FirstOrDefault(c => c.Id == id) ?? throw new Refusal("union-tag");
                 var order = _catalog.MemberOrder((ObjectDef)_catalog.Find(caseType.Type), []);
                 var members = new List<KeyValuePair<string, V>> { new("$type", new VText(id)) };
                 members.AddRange(ReadJsMembers(union, order, 1));
@@ -139,11 +133,7 @@ internal sealed partial class Codec
     }
 
     /// <summary>The entry-by-entry procedure of OT-WIRE-521.</summary>
-    private List<KeyValuePair<string, V>> ReadJsMembers(
-        JObject obj,
-        IReadOnlyList<OrderedMember> order,
-        int firstEntry
-    )
+    private List<KeyValuePair<string, V>> ReadJsMembers(JObject obj, IReadOnlyList<OrderedMember> order, int firstEntry)
     {
         var result = new List<KeyValuePair<string, V>>();
         var expected = 0;
@@ -185,11 +175,7 @@ internal sealed partial class Codec
     /// A key is judged by itself first (a uuid key holds the canonical text and no escape, OT-WIRE-405 and 028), then
     /// against the key before it only (OT-WIRE-512), as on MessagePack. A uuid key is compared by its 16 bytes.
     /// </summary>
-    private static List<KeyValuePair<string, V>> ReadJsMap(
-        JObject obj,
-        bool uuidKeys,
-        Func<JNode, V> readValue
-    )
+    private static List<KeyValuePair<string, V>> ReadJsMap(JObject obj, bool uuidKeys, Func<JNode, V> readValue)
     {
         var entries = new List<KeyValuePair<string, V>>();
         byte[]? previous = null;
@@ -229,9 +215,7 @@ internal sealed partial class Codec
                 Unfault(b);
                 return new VBool(b.Value);
             case "string":
-                return node is JString s
-                    ? new VText(JsonStrings.Read(s))
-                    : throw new Refusal("wrong-type");
+                return node is JString s ? new VText(JsonStrings.Read(s)) : throw new Refusal("wrong-type");
             case "bytes":
                 return node is JString base64
                     ? new VBytes(Scalars.Base64Read(JsonStrings.Read(base64)))
@@ -302,9 +286,7 @@ internal sealed partial class Codec
         }
 
         var value = Big.Parse(token);
-        return value < Kinds.Min(kind) || value > Kinds.Max(kind)
-            ? throw new Refusal("range")
-            : new VInt(value);
+        return value < Kinds.Min(kind) || value > Kinds.Max(kind) ? throw new Refusal("range") : new VInt(value);
     }
 
     /// <summary>The bits a number token rounds to, without any canonical-text check (generator helper).</summary>
@@ -328,9 +310,7 @@ internal sealed partial class Codec
 
         var (negative, num, den) = ExactValue(token);
         var bits = format.FromRational(negative, num, den) ?? throw new Refusal("range");
-        return format.Text(bits) == token
-            ? new VBits(bits)
-            : throw new Refusal("non-canonical-text");
+        return format.Text(bits) == token ? new VBits(bits) : throw new Refusal("non-canonical-text");
     }
 
     /// <summary>The exact value of a JSON number token as a non-negative rational and a sign.</summary>
@@ -365,13 +345,7 @@ internal sealed partial class Codec
         var body = negative ? token[1..] : token;
         var e = body.IndexOfAny(['e', 'E']);
         var exponent =
-            e < 0
-                ? 0
-                : int.Parse(
-                    body[(e + 1)..],
-                    NumberStyles.AllowLeadingSign,
-                    CultureInfo.InvariantCulture
-                );
+            e < 0 ? 0 : int.Parse(body[(e + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
         var mantissa = e < 0 ? body : body[..e];
         var dot = mantissa.IndexOf('.', StringComparison.Ordinal);
         var fraction = dot < 0 ? 0 : mantissa.Length - dot - 1;
@@ -441,7 +415,7 @@ internal sealed partial class Codec
                 }
 
                 var value = ReadJsFloat(number.Raw, FloatFormat.Binary64);
-                CheckJsonFloat(((VBits)value).Bytes);
+                CheckJsonFloat(value.Bytes);
                 return value;
             default:
                 throw new NotSupportedException(node.GetType().Name);

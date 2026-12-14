@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using OpenTransport.Validation;
-
 namespace OpenTransport.Validation.Testing;
 
 /// <summary>
@@ -36,11 +31,7 @@ internal static class SpecFileValidator
                 results.Add(
                     (
                         item,
-                        new Finding(
-                            "path",
-                            string.Empty,
-                            "spec path '" + item + "' is outside the project directory"
-                        )
+                        new Finding("path", string.Empty, "spec path '" + item + "' is outside the project directory")
                     )
                 );
                 continue;
@@ -48,12 +39,7 @@ internal static class SpecFileValidator
 
             if (!File.Exists(full))
             {
-                results.Add(
-                    (
-                        item,
-                        new Finding("path", string.Empty, "spec file '" + item + "' was not found")
-                    )
-                );
+                results.Add((item, new Finding("path", string.Empty, "spec file '" + item + "' was not found")));
                 continue;
             }
 
@@ -78,10 +64,7 @@ internal static class SpecFileValidator
         return candidate.StartsWith(rootWithSeparator, StringComparison.Ordinal)
             || string.Equals(
                 candidate.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                rootWithSeparator.TrimEnd(
-                    Path.DirectorySeparatorChar,
-                    Path.AltDirectorySeparatorChar
-                ),
+                rootWithSeparator.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                 StringComparison.Ordinal
             );
     }

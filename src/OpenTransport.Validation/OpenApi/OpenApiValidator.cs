@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -26,10 +22,7 @@ internal sealed partial class OpenApiValidator
         _documentOptions = new JsonDocumentOptions
         {
             AllowDuplicateProperties = false,
-            MaxDepth =
-                _options.MaxJsonDepth > 0
-                    ? _options.MaxJsonDepth
-                    : CatalogChecker.DefaultMaxJsonDepth,
+            MaxDepth = _options.MaxJsonDepth > 0 ? _options.MaxJsonDepth : CatalogChecker.DEFAULT_MAX_JSON_DEPTH,
         };
     }
 
@@ -46,10 +39,7 @@ internal sealed partial class OpenApiValidator
     internal IReadOnlyList<Finding> Check(string text, FindingBudget budget)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (
-            DocumentGate.Check(text, _documentOptions.MaxDepth, DocumentGateMode.Strict) is
-            { } fault
-        )
+        if (DocumentGate.Check(text, _documentOptions.MaxDepth, DocumentGateMode.Strict) is { } fault)
         {
             return [new Finding("schema", string.Empty, fault + " (OT-OAS-001)")];
         }
@@ -58,14 +48,7 @@ internal sealed partial class OpenApiValidator
         {
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
-                return
-                [
-                    new Finding(
-                        "schema",
-                        string.Empty,
-                        "an OpenAPI document is a JSON object (OT-OAS-001)"
-                    ),
-                ];
+                return [new Finding("schema", string.Empty, "an OpenAPI document is a JSON object (OT-OAS-001)")];
             }
 
             var findings = new List<Finding>();
@@ -108,15 +91,16 @@ internal sealed partial class OpenApiValidator
     /// The keywords that only say that a branch of an applicator failed. Their finding is the summary of the faults below
     /// them (point P95): it is kept only when no other failure is at, or below, the same place of the document.
     /// </summary>
-    private static readonly HashSet<string> Applicators = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> Applicators =
+    [
+        with(StringComparer.Ordinal),
         "allOf",
         "anyOf",
         "oneOf",
         "then",
         "else",
         "not",
-    };
+    ];
 
     private List<Finding> SchemaFindings(JsonElement document)
     {
@@ -150,11 +134,7 @@ internal sealed partial class OpenApiValidator
             var node = trie;
             foreach (var segment in new SegmentWalker(leaf.EvaluationPath))
             {
-                if (
-                    !node
-                        .Children.GetAlternateLookup<ReadOnlySpan<char>>()
-                        .TryGetValue(segment, out node!)
-                )
+                if (!node.Children.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(segment, out node))
                 {
                     break;
                 }
@@ -188,10 +168,7 @@ internal sealed partial class OpenApiValidator
         // it): the document is refused, once, where it failed, and is never reported as valid.
         if (
             findings.Count == 0
-            && (
-                refused.FirstOrDefault(f => !f.IsCondition)
-                ?? (refused.Count > 0 ? refused[0] : null)
-            )
+            && (refused.FirstOrDefault(f => !f.IsCondition) ?? (refused.Count > 0 ? refused[0] : null))
                 is { } unexplained
         )
         {
@@ -210,7 +187,7 @@ internal sealed partial class OpenApiValidator
     /// <summary>A place in the trie of the evaluation paths of the applicator failures.</summary>
     private sealed class PathNode
     {
-        public Dictionary<string, PathNode> Children { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, PathNode> Children { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>The instance locations of the leaf failures under this path; null when no applicator failure has this path.</summary>
         public List<string>? Leaves { get; set; }
@@ -294,11 +271,7 @@ internal sealed partial class OpenApiValidator
         return at < locations.Count && locations[at].StartsWith(below, StringComparison.Ordinal);
     }
 
-    private static void CheckOperationIds(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    private static void CheckOperationIds(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
         // the places are kept as what they are made of, and a pointer is built for a finding only
         var seen = new Dictionary<string, OperationAt>(StringComparer.Ordinal);
@@ -329,11 +302,7 @@ internal sealed partial class OpenApiValidator
         }
     }
 
-    private static void CheckComponentNames(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    private static void CheckComponentNames(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
         if (document["components"] is not JsonObject components)
         {
@@ -374,11 +343,7 @@ internal sealed partial class OpenApiValidator
         }
     }
 
-    private static void CheckPathParameters(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    private static void CheckPathParameters(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
         if (document["paths"] is not JsonObject paths)
         {
@@ -411,11 +376,7 @@ internal sealed partial class OpenApiValidator
                 string? at = null;
                 foreach (var name in names.Where(n => !local.Contains(n)))
                 {
-                    if (
-                        !budget.TryTake(
-                            "/paths".Length + NodeWalk.SegmentLength(template) + 1 + method.Length
-                        )
-                    )
+                    if (!budget.TryTake("/paths".Length + NodeWalk.SegmentLength(template) + 1 + method.Length))
                     {
                         return;
                     }
@@ -455,11 +416,7 @@ internal sealed partial class OpenApiValidator
 
     // Every value of the document, parents first and in document order, without recursion: a document is as deep as
     // MaxJsonDepth allows and a small stack must not decide that. The pointer is built only for a finding.
-    private static void CheckMediaTypes(
-        JsonObject document,
-        List<Finding> findings,
-        FindingBudget budget
-    )
+    private static void CheckMediaTypes(JsonObject document, List<Finding> findings, FindingBudget budget)
     {
         var walk = new NodeWalk();
         foreach (var node in walk.Nodes(document))
@@ -476,11 +433,7 @@ internal sealed partial class OpenApiValidator
                     continue;
                 }
 
-                if (
-                    !budget.TryTake(
-                        walk.PointerLength + "/content".Length + NodeWalk.SegmentLength(type)
-                    )
-                )
+                if (!budget.TryTake(walk.PointerLength + "/content".Length + NodeWalk.SegmentLength(type)))
                 {
                     return;
                 }
@@ -499,15 +452,12 @@ internal sealed partial class OpenApiValidator
     /// <summary>The place of an operation: the section (<c>paths</c> or <c>webhooks</c>), the key of the path item and the method.</summary>
     private readonly record struct OperationAt(string Section, string Key, string Method)
     {
-        public int PointerLength =>
-            1 + Section.Length + NodeWalk.SegmentLength(Key) + 1 + Method.Length;
+        public int PointerLength => 1 + Section.Length + NodeWalk.SegmentLength(Key) + 1 + Method.Length;
 
         public string Pointer() => "/" + Section + "/" + CatalogChecker.Escape(Key) + "/" + Method;
     }
 
-    private static IEnumerable<(OperationAt Place, JsonObject Operation)> Operations(
-        JsonObject document
-    )
+    private static IEnumerable<(OperationAt Place, JsonObject Operation)> Operations(JsonObject document)
     {
         if (document["paths"] is JsonObject paths)
         {
@@ -549,16 +499,7 @@ internal sealed partial class OpenApiValidator
     }
 
     private static bool IsMethod(string name) =>
-        name
-            is "get"
-                or "put"
-                or "post"
-                or "delete"
-                or "options"
-                or "head"
-                or "patch"
-                or "trace"
-                or "query";
+        name is "get" or "put" or "post" or "delete" or "options" or "head" or "patch" or "trace" or "query";
 
     [GeneratedRegex(@"^3\.2\.[0-9]+(-.+)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex OpenApi32();

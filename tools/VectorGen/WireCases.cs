@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using static VectorGen.Builder;
 
 namespace VectorGen;
@@ -35,18 +33,8 @@ internal static class WireCases
     {
         cases.Add(b.Golden("boolean", "true", new VBool(true), R("OT-WIRE-001", "OT-WIRE-400")));
         cases.Add(b.Golden("boolean", "false", new VBool(false), R("OT-WIRE-400")));
-        cases.Add(
-            b.RefuseMp("boolean", "int-family", "01", "wrong-type", R("OT-WIRE-002", "OT-WIRE-400"))
-        );
-        cases.Add(
-            b.RefuseJs(
-                "boolean",
-                "quoted",
-                "\"true\"",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-400")
-            )
-        );
+        cases.Add(b.RefuseMp("boolean", "int-family", "01", "wrong-type", R("OT-WIRE-002", "OT-WIRE-400")));
+        cases.Add(b.RefuseJs("boolean", "quoted", "\"true\"", "wrong-type", R("OT-WIRE-002", "OT-WIRE-400")));
         cases.Add(b.RefuseMp("boolean", "never-used-marker-c1", "c1", "syntax", R("OT-WIRE-010")));
     }
 
@@ -69,81 +57,21 @@ internal static class WireCases
         cases.Add(b.Golden("string", "str8-32-bytes", T(new string('b', 32)), header));
         cases.Add(b.Golden("string", "str16-256-bytes", T(new string('c', 256)), header));
 
+        cases.Add(b.RefuseMp("string", "non-shortest-str8-header", "d90568656c6c6f", "non-shortest", R("OT-WIRE-011")));
+        cases.Add(b.RefuseMp("string", "bin-family", "c40161", "wrong-type", R("OT-WIRE-002", "OT-WIRE-401")));
+        cases.Add(b.RefuseMp("string", "overlong-utf8", "a2c080", "invalid-utf8", R("OT-WIRE-014")));
+        cases.Add(b.RefuseMp("string", "encoded-surrogate", "a3eda080", "invalid-utf8", R("OT-WIRE-014")));
+        cases.Add(b.RefuseMp("string", "above-u10ffff", "a4f4908080", "invalid-utf8", R("OT-WIRE-014")));
+        cases.Add(b.RefuseMp("string", "truncated-sequence", "a2e282", "invalid-utf8", R("OT-WIRE-014")));
         cases.Add(
-            b.RefuseMp(
-                "string",
-                "non-shortest-str8-header",
-                "d90568656c6c6f",
-                "non-shortest",
-                R("OT-WIRE-011")
-            )
+            b.RefuseMp("string", "declared-longer-than-body", "a5616263", "under-read", R("OT-WIRE-003", "OT-WIRE-601"))
         );
+        cases.Add(b.RefuseMp("string", "trailing-bytes", "a16100", "trailing-bytes", R("OT-WIRE-004", "OT-WIRE-005")));
+        cases.Add(b.RefuseJs("string", "escaped-solidus", "\"a\\/b\"", "non-canonical-text", R("OT-WIRE-022")));
         cases.Add(
-            b.RefuseMp(
-                "string",
-                "bin-family",
-                "c40161",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-401")
-            )
+            b.RefuseJs("string", "needless-unicode-escape", "\"\\u0041\"", "non-canonical-text", R("OT-WIRE-022"))
         );
-        cases.Add(
-            b.RefuseMp("string", "overlong-utf8", "a2c080", "invalid-utf8", R("OT-WIRE-014"))
-        );
-        cases.Add(
-            b.RefuseMp("string", "encoded-surrogate", "a3eda080", "invalid-utf8", R("OT-WIRE-014"))
-        );
-        cases.Add(
-            b.RefuseMp("string", "above-u10ffff", "a4f4908080", "invalid-utf8", R("OT-WIRE-014"))
-        );
-        cases.Add(
-            b.RefuseMp("string", "truncated-sequence", "a2e282", "invalid-utf8", R("OT-WIRE-014"))
-        );
-        cases.Add(
-            b.RefuseMp(
-                "string",
-                "declared-longer-than-body",
-                "a5616263",
-                "under-read",
-                R("OT-WIRE-003", "OT-WIRE-601")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "string",
-                "trailing-bytes",
-                "a16100",
-                "trailing-bytes",
-                R("OT-WIRE-004", "OT-WIRE-005")
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "string",
-                "escaped-solidus",
-                "\"a\\/b\"",
-                "non-canonical-text",
-                R("OT-WIRE-022")
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "string",
-                "needless-unicode-escape",
-                "\"\\u0041\"",
-                "non-canonical-text",
-                R("OT-WIRE-022")
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "string",
-                "uppercase-hex-escape",
-                "\"\\u001F\"",
-                "non-canonical-text",
-                R("OT-WIRE-022")
-            )
-        );
+        cases.Add(b.RefuseJs("string", "uppercase-hex-escape", "\"\\u001F\"", "non-canonical-text", R("OT-WIRE-022")));
         cases.Add(
             b.RefuseJs(
                 "string",
@@ -153,24 +81,12 @@ internal static class WireCases
                 R("OT-WIRE-022", "OT-WIRE-024")
             )
         );
+        cases.Add(b.RefuseJs("string", "raw-control-character", "\"a\nb\"", "syntax", R("OT-WIRE-022")));
+        cases.Add(b.RefuseJs("string", "byte-order-mark", "\ufeff\"a\"", "syntax", R("OT-WIRE-020")));
         cases.Add(
-            b.RefuseJs("string", "raw-control-character", "\"a\nb\"", "syntax", R("OT-WIRE-022"))
+            b.RefuseJsBytes("string", "invalid-utf8-bytes", "22ff22", "invalid-utf8", R("OT-WIRE-014", "OT-WIRE-024"))
         );
-        cases.Add(
-            b.RefuseJs("string", "byte-order-mark", "\ufeff\"a\"", "syntax", R("OT-WIRE-020"))
-        );
-        cases.Add(
-            b.RefuseJsBytes(
-                "string",
-                "invalid-utf8-bytes",
-                "22ff22",
-                "invalid-utf8",
-                R("OT-WIRE-014", "OT-WIRE-024")
-            )
-        );
-        cases.Add(
-            b.RefuseJs("string", "number", "1", "wrong-type", R("OT-WIRE-002", "OT-WIRE-401"))
-        );
+        cases.Add(b.RefuseJs("string", "number", "1", "wrong-type", R("OT-WIRE-002", "OT-WIRE-401")));
         cases.Add(
             b.WriteRefuse(
                 "string",
@@ -189,14 +105,7 @@ internal static class WireCases
         cases.Add(b.Golden("bytes", "one-byte", new VBytes([0x41]), rules));
         cases.Add(b.Golden("bytes", "two-bytes", new VBytes([0x41, 0x42]), rules));
         cases.Add(b.Golden("bytes", "three-bytes", new VBytes([0x41, 0x42, 0x43]), rules));
-        cases.Add(
-            b.Golden(
-                "bytes",
-                "all-alphabet-characters",
-                new VBytes([0xfb, 0xff, 0xbf, 0x00, 0xff]),
-                rules
-            )
-        );
+        cases.Add(b.Golden("bytes", "all-alphabet-characters", new VBytes([0xfb, 0xff, 0xbf, 0x00, 0xff]), rules));
         cases.Add(
             b.Golden(
                 "bytes",
@@ -205,63 +114,19 @@ internal static class WireCases
                 R("OT-WIRE-011", "OT-WIRE-402", "OT-WIRE-403")
             )
         );
+        cases.Add(b.RefuseMp("bytes", "str-family", "a141", "wrong-type", R("OT-WIRE-002", "OT-WIRE-402")));
         cases.Add(
-            b.RefuseMp("bytes", "str-family", "a141", "wrong-type", R("OT-WIRE-002", "OT-WIRE-402"))
+            b.RefuseMp("bytes", "array-of-integers-msgpack", "9141", "wrong-type", R("OT-WIRE-002", "OT-WIRE-402"))
         );
+        cases.Add(b.RefuseMp("bytes", "non-shortest-bin16", "c5000141", "non-shortest", R("OT-WIRE-011")));
         cases.Add(
-            b.RefuseMp(
-                "bytes",
-                "array-of-integers-msgpack",
-                "9141",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-402")
-            )
+            b.RefuseMp("bytes", "declared-longer-than-body", "c40341", "under-read", R("OT-WIRE-003", "OT-WIRE-601"))
         );
-        cases.Add(
-            b.RefuseMp("bytes", "non-shortest-bin16", "c5000141", "non-shortest", R("OT-WIRE-011"))
-        );
-        cases.Add(
-            b.RefuseMp(
-                "bytes",
-                "declared-longer-than-body",
-                "c40341",
-                "under-read",
-                R("OT-WIRE-003", "OT-WIRE-601")
-            )
-        );
-        cases.Add(
-            b.RefuseJs("bytes", "unpadded", "\"QQ\"", "non-canonical-text", R("OT-WIRE-403"))
-        );
-        cases.Add(
-            b.RefuseJs(
-                "bytes",
-                "url-safe-alphabet",
-                "\"-_8=\"",
-                "non-canonical-text",
-                R("OT-WIRE-403")
-            )
-        );
-        cases.Add(
-            b.RefuseJs("bytes", "whitespace", "\"QQ ==\"", "non-canonical-text", R("OT-WIRE-403"))
-        );
-        cases.Add(
-            b.RefuseJs(
-                "bytes",
-                "nonzero-unused-bits",
-                "\"QR==\"",
-                "non-canonical-text",
-                R("OT-WIRE-403")
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "bytes",
-                "array-of-integers-json",
-                "[65]",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-402")
-            )
-        );
+        cases.Add(b.RefuseJs("bytes", "unpadded", "\"QQ\"", "non-canonical-text", R("OT-WIRE-403")));
+        cases.Add(b.RefuseJs("bytes", "url-safe-alphabet", "\"-_8=\"", "non-canonical-text", R("OT-WIRE-403")));
+        cases.Add(b.RefuseJs("bytes", "whitespace", "\"QQ ==\"", "non-canonical-text", R("OT-WIRE-403")));
+        cases.Add(b.RefuseJs("bytes", "nonzero-unused-bits", "\"QR==\"", "non-canonical-text", R("OT-WIRE-403")));
+        cases.Add(b.RefuseJs("bytes", "array-of-integers-json", "[65]", "wrong-type", R("OT-WIRE-002", "OT-WIRE-402")));
     }
 
     private static void Uuids(Builder b, List<Case> cases)
@@ -271,9 +136,7 @@ internal static class WireCases
         cases.Add(b.Golden("uuid", "max", T("ffffffff-ffff-ffff-ffff-ffffffffffff"), rules));
         cases.Add(b.Golden("uuid", "version-4", T("123e4567-e89b-42d3-a456-426614174000"), rules));
         cases.Add(b.Golden("uuid", "version-7", T("01934f3c-8a2b-7c4d-9e1f-0a1b2c3d4e5f"), rules));
-        cases.Add(
-            b.Golden("uuid", "byte-order-check", T("00010203-0405-0607-0809-0a0b0c0d0e0f"), rules)
-        );
+        cases.Add(b.Golden("uuid", "byte-order-check", T("00010203-0405-0607-0809-0a0b0c0d0e0f"), rules));
         var zero16 = new string('0', 32);
         cases.Add(
             b.RefuseMp(
@@ -284,36 +147,12 @@ internal static class WireCases
                 R("OT-WIRE-002", "OT-WIRE-404")
             )
         );
+        cases.Add(b.RefuseMp("uuid", "other-ext-code", "d812" + zero16, "ext-mismatch", R("OT-WIRE-012")));
         cases.Add(
-            b.RefuseMp("uuid", "other-ext-code", "d812" + zero16, "ext-mismatch", R("OT-WIRE-012"))
+            b.RefuseMp("uuid", "retired-ext-code", "d810" + zero16, "ext-mismatch", R("OT-WIRE-012", "OT-WIRE-013"))
         );
-        cases.Add(
-            b.RefuseMp(
-                "uuid",
-                "retired-ext-code",
-                "d810" + zero16,
-                "ext-mismatch",
-                R("OT-WIRE-012", "OT-WIRE-013")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uuid",
-                "fixext-8-width",
-                "d711" + new string('0', 16),
-                "length",
-                R("OT-WIRE-012")
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "uuid",
-                "under-read",
-                "d811" + new string('0', 30),
-                "under-read",
-                R("OT-WIRE-003")
-            )
-        );
+        cases.Add(b.RefuseMp("uuid", "fixext-8-width", "d711" + new string('0', 16), "length", R("OT-WIRE-012")));
+        cases.Add(b.RefuseMp("uuid", "under-read", "d811" + new string('0', 30), "under-read", R("OT-WIRE-003")));
         cases.Add(
             b.RefuseJs(
                 "uuid",
@@ -368,9 +207,7 @@ internal static class WireCases
         ];
         foreach (var (name, text) in spellings)
         {
-            cases.Add(
-                b.RefuseJs("uuid", name, "\"" + text + "\"", "non-canonical-text", R("OT-WIRE-405"))
-            );
+            cases.Add(b.RefuseJs("uuid", name, "\"" + text + "\"", "non-canonical-text", R("OT-WIRE-405")));
         }
     }
 
@@ -399,9 +236,7 @@ internal static class WireCases
                     "datetime",
                     name,
                     T(text),
-                    name.StartsWith("year-", System.StringComparison.Ordinal)
-                        ? R("OT-WIRE-410", "OT-WIRE-411")
-                        : rules
+                    name.StartsWith("year-", StringComparison.Ordinal) ? R("OT-WIRE-410", "OT-WIRE-411") : rules
                 )
             );
         }
@@ -430,9 +265,7 @@ internal static class WireCases
         ];
         foreach (var (name, text) in refuse)
         {
-            cases.Add(
-                b.RefuseJs("datetime", name, "\"" + text + "\"", "non-canonical-text", rules)
-            );
+            cases.Add(b.RefuseJs("datetime", name, "\"" + text + "\"", "non-canonical-text", rules));
         }
 
         // the text is well formed and its offset is legal; the instant in UTC leaves years 0001 to 9999 (OT-WIRE-411)
@@ -449,23 +282,9 @@ internal static class WireCases
             cases.Add(b.RefuseJs("datetime", name, "\"" + text + "\"", "range", R("OT-WIRE-411")));
         }
         cases.Add(
-            b.RefuseMp(
-                "datetime",
-                "integer-ticks",
-                "cf0000000000000000",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-414")
-            )
+            b.RefuseMp("datetime", "integer-ticks", "cf0000000000000000", "wrong-type", R("OT-WIRE-002", "OT-WIRE-414"))
         );
-        cases.Add(
-            b.RefuseMp(
-                "datetime",
-                "timestamp-extension",
-                "d6ff00000000",
-                "wrong-type",
-                R("OT-WIRE-414")
-            )
-        );
+        cases.Add(b.RefuseMp("datetime", "timestamp-extension", "d6ff00000000", "wrong-type", R("OT-WIRE-414")));
         cases.Add(
             b.WriteRefuse(
                 "datetime",
@@ -512,13 +331,7 @@ internal static class WireCases
         }
 
         cases.Add(
-            b.RefuseMp(
-                "date",
-                "day-number-integer",
-                "ce000b4a5e",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-414")
-            )
+            b.RefuseMp("date", "day-number-integer", "ce000b4a5e", "wrong-type", R("OT-WIRE-002", "OT-WIRE-414"))
         );
     }
 
@@ -562,15 +375,7 @@ internal static class WireCases
                 R("OT-WIRE-002", "OT-WIRE-414")
             )
         );
-        cases.Add(
-            b.WriteRefuse(
-                "time",
-                "sub-microsecond",
-                T("09:30:00.0000005"),
-                "sub-microsecond",
-                R("OT-WIRE-415")
-            )
-        );
+        cases.Add(b.WriteRefuse("time", "sub-microsecond", T("09:30:00.0000005"), "sub-microsecond", R("OT-WIRE-415")));
     }
 
     private static V NestedJson(int depth)
@@ -588,15 +393,7 @@ internal static class WireCases
     {
         var rules = R("OT-WIRE-510");
         cases.Add(b.Golden("list", "empty", Items(), rules, slot: "list<int32>"));
-        cases.Add(
-            b.Golden(
-                "list",
-                "strings-in-order",
-                Items(T("b"), T("a"), T("b")),
-                rules,
-                slot: "list<string>"
-            )
-        );
+        cases.Add(b.Golden("list", "strings-in-order", Items(T("b"), T("a"), T("b")), rules, slot: "list<string>"));
         cases.Add(
             b.Golden(
                 "list",
@@ -607,13 +404,7 @@ internal static class WireCases
             )
         );
         cases.Add(
-            b.Golden(
-                "list",
-                "depth-64",
-                Items(NestedJson(63)),
-                R("OT-WIRE-510", "OT-WIRE-600"),
-                slot: "list<json>"
-            )
+            b.Golden("list", "depth-64", Items(NestedJson(63)), R("OT-WIRE-510", "OT-WIRE-600"), slot: "list<json>")
         );
         cases.Add(
             b.RefuseJs(
@@ -671,15 +462,7 @@ internal static class WireCases
     {
         var rules = R("OT-WIRE-511");
         cases.Add(b.Golden("map", "empty", Members(), rules, slot: "map<int32>"));
-        cases.Add(
-            b.Golden(
-                "map",
-                "two-keys",
-                Members(("a", Int(1)), ("b", Int(2))),
-                rules,
-                slot: "map<int32>"
-            )
-        );
+        cases.Add(b.Golden("map", "two-keys", Members(("a", Int(1)), ("b", Int(2))), rules, slot: "map<int32>"));
         cases.Add(
             b.Golden(
                 "map",
@@ -697,14 +480,7 @@ internal static class WireCases
                     .. Enumerable
                         .Range(0, 16)
                         .Select(i =>
-                            (
-                                "k"
-                                    + i.ToString(
-                                        "00",
-                                        System.Globalization.CultureInfo.InvariantCulture
-                                    ),
-                                (V)Int(i)
-                            )
+                            ("k" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture), (V)Int(i))
                         ),
                 ]),
                 R("OT-WIRE-011", "OT-WIRE-511"),
@@ -819,20 +595,11 @@ internal static class WireCases
         const string MAX = "ffffffff-ffff-ffff-ffff-ffffffffffff";
         var golden = R("OT-WIRE-404", "OT-WIRE-405", "OT-WIRE-513");
         var order = R("OT-WIRE-512", "OT-WIRE-513");
-        string Key(string uuid) =>
-            "d811" + uuid.Replace("-", string.Empty, System.StringComparison.Ordinal);
+        static string Key(string uuid) => "d811" + uuid.Replace("-", string.Empty, StringComparison.Ordinal);
         var zero16 = new string('0', 32);
 
         cases.Add(b.Golden("map", "uuid-keys-empty", Members(), golden, slot: SLOT));
-        cases.Add(
-            b.Golden(
-                "map",
-                "uuid-keys-two",
-                Members((NIL, Int(1)), (V4, Int(2))),
-                golden,
-                slot: SLOT
-            )
-        );
+        cases.Add(b.Golden("map", "uuid-keys-two", Members((NIL, Int(1)), (V4, Int(2))), golden, slot: SLOT));
         cases.Add(
             b.Golden(
                 "map",
@@ -873,10 +640,7 @@ internal static class WireCases
                         .Select(i =>
                             (
                                 "00000000-0000-0000-0000-0000000000"
-                                    + i.ToString(
-                                        "x2",
-                                        System.Globalization.CultureInfo.InvariantCulture
-                                    ),
+                                    + i.ToString("x2", System.Globalization.CultureInfo.InvariantCulture),
                                 (V)Int(i)
                             )
                         ),
@@ -1054,14 +818,7 @@ internal static class WireCases
             )
         );
         cases.Add(
-            b.RefuseMp(
-                "map",
-                "uuid-key-integer",
-                "810101",
-                "wrong-type",
-                R("OT-WIRE-002", "OT-WIRE-513"),
-                slot: SLOT
-            )
+            b.RefuseMp("map", "uuid-key-integer", "810101", "wrong-type", R("OT-WIRE-002", "OT-WIRE-513"), slot: SLOT)
         );
         cases.Add(
             b.RefuseMp(
@@ -1235,24 +992,10 @@ internal static class WireCases
             )
         );
         cases.Add(
-            b.RefuseJs(
-                "map",
-                "uuid-key-integer-json",
-                "{1:2}",
-                "syntax",
-                R("OT-WIRE-512", "OT-WIRE-513"),
-                slot: SLOT
-            )
+            b.RefuseJs("map", "uuid-key-integer-json", "{1:2}", "syntax", R("OT-WIRE-512", "OT-WIRE-513"), slot: SLOT)
         );
         cases.Add(
-            b.RefuseJs(
-                "map",
-                "uuid-key-null-json",
-                "{null:1}",
-                "syntax",
-                R("OT-WIRE-512", "OT-WIRE-513"),
-                slot: SLOT
-            )
+            b.RefuseJs("map", "uuid-key-null-json", "{null:1}", "syntax", R("OT-WIRE-512", "OT-WIRE-513"), slot: SLOT)
         );
         cases.Add(
             b.RefuseJs(
@@ -1310,24 +1053,8 @@ internal static class WireCases
 
     private static void Nullables(Builder b, List<Case> cases)
     {
-        cases.Add(
-            b.Golden(
-                "nullable",
-                "string-null",
-                new VNull(),
-                R("OT-WIRE-550"),
-                slot: "nullable<string>"
-            )
-        );
-        cases.Add(
-            b.Golden(
-                "nullable",
-                "string-present",
-                T("x"),
-                R("OT-WIRE-550"),
-                slot: "nullable<string>"
-            )
-        );
+        cases.Add(b.Golden("nullable", "string-null", new VNull(), R("OT-WIRE-550"), slot: "nullable<string>"));
+        cases.Add(b.Golden("nullable", "string-present", T("x"), R("OT-WIRE-550"), slot: "nullable<string>"));
         cases.Add(
             b.RefuseMp(
                 "nullable",

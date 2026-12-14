@@ -1,11 +1,3 @@
-using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace DraftCapture.Tests;
 
 internal sealed class CertificateIdentityTests
@@ -26,9 +18,7 @@ internal sealed class CertificateIdentityTests
 
         await Assert.That(first.Certificate.Subject).IsNotEqualTo(second.Certificate.Subject);
         await Assert.That(first.Names[0]).IsNotEqualTo(second.Names[0]);
-        await Assert
-            .That(Convert.ToHexString(first.GetSha256()))
-            .IsNotEqualTo(Convert.ToHexString(second.GetSha256()));
+        await Assert.That(Convert.ToHexString(first.GetSha256())).IsNotEqualTo(Convert.ToHexString(second.GetSha256()));
         await Assert.That(first.GetSpkiSha256()).IsNotEquivalentTo(second.GetSpkiSha256());
     }
 
@@ -43,20 +33,11 @@ internal sealed class CertificateIdentityTests
     [Test]
     public async Task TheLoopbackNamesAndEveryRequestedNameStayInTheCertificateForBrowsers()
     {
-        using var created = TestCertificate.Create(
-            TimeProvider.System,
-            ["10.99.0.99", "capture-host.example.test"]
-        );
+        using var created = TestCertificate.Create(TimeProvider.System, ["10.99.0.99", "capture-host.example.test"]);
 
         await Assert
             .That(created.Names.Skip(1))
-            .IsEquivalentTo([
-                "localhost",
-                "127.0.0.1",
-                "::1",
-                "10.99.0.99",
-                "capture-host.example.test",
-            ]);
+            .IsEquivalentTo(["localhost", "127.0.0.1", "::1", "10.99.0.99", "capture-host.example.test"]);
     }
 
     [Test]

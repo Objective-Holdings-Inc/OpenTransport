@@ -1,11 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace SlotsCheck.Tests;
 
@@ -23,11 +16,7 @@ internal sealed class SlotChecksTests
     public async Task ADocumentWithAMemberNameThatHoldsAnUnpairedSurrogateEscapeIsAFindingNotAnException()
     {
         // the name cannot be read as text, so the document is read as one that is not JSON (one value for each name is checked)
-        var findings = SlotChecks.Validate(
-            "{\"type\":\"object\",\"required\":[\"x\"]}",
-            "{\"\\udc00\":1}",
-            "doc"
-        );
+        var findings = SlotChecks.Validate("{\"type\":\"object\",\"required\":[\"x\"]}", "{\"\\udc00\":1}", "doc");
 
         await Assert.That(Joined(findings)).Contains("doc: not JSON");
     }
@@ -86,17 +75,13 @@ internal sealed class SlotChecksTests
             entry["kind"] = "decimal128";
         });
 
-        await Assert
-            .That(Joined(findings))
-            .Contains("ext code 0x10 is retired and must never be reused");
+        await Assert.That(Joined(findings)).Contains("ext code 0x10 is retired and must never be reused");
     }
 
     [Test]
     public async Task AKindUsingAnotherKindsExtCodeIsReported()
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "decimal64")["msgpack"]!["extCode"] = "0x12"
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "decimal64")["msgpack"]!["extCode"] = "0x12");
 
         await Assert.That(Joined(findings)).Contains("kind 'decimal64' uses ext code 0x12");
     }
@@ -106,17 +91,13 @@ internal sealed class SlotChecksTests
     {
         var findings = RunWithSlots(slots => Kind(slots, "decimal32")["msgpack"]!["marker"] = "d8");
 
-        await Assert
-            .That(Joined(findings))
-            .Contains("kind 'decimal32' marker d8 does not carry 4 payload bytes");
+        await Assert.That(Joined(findings)).Contains("kind 'decimal32' marker d8 does not carry 4 payload bytes");
     }
 
     [Test]
     public async Task AMissingLanguageColumnIsReported()
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "binary128")["languages"]!.AsObject().Remove("rust")
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "binary128")["languages"]!.AsObject().Remove("rust"));
 
         await Assert.That(Joined(findings)).Contains("spec/slots.json: does not match its schema");
     }
@@ -124,9 +105,7 @@ internal sealed class SlotChecksTests
     [Test]
     public async Task ARuleTheProtocolDoesNotDefineIsReported()
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "uuid")["rules"]!.AsArray().Add("OT-WIRE-999")
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "uuid")["rules"]!.AsArray().Add("OT-WIRE-999"));
 
         await Assert.That(Joined(findings)).Contains("kind 'uuid' cites OT-WIRE-999");
     }
@@ -138,14 +117,11 @@ internal sealed class SlotChecksTests
         Kind(slots, "string")["rules"]!.AsArray().Add("OT-WIRE-997");
         var set = Repository with
         {
-            ProtocolMarkdown =
-                Repository.ProtocolMarkdown + "\n- **OT-WIRE-997 (proposed).** A proposed rule.\n",
+            ProtocolMarkdown = Repository.ProtocolMarkdown + "\n- **OT-WIRE-997 (proposed).** A proposed rule.\n",
             SlotsJson = slots.ToJsonString(),
         };
 
-        await Assert
-            .That(Joined(SlotChecks.Run(set)))
-            .Contains("stable kind 'string' cites proposed rule OT-WIRE-997");
+        await Assert.That(Joined(SlotChecks.Run(set))).Contains("stable kind 'string' cites proposed rule OT-WIRE-997");
     }
 
     [Test]
@@ -155,16 +131,10 @@ internal sealed class SlotChecksTests
         var covered = manifest["files"]!
             .AsArray()
             .SelectMany(f => f!["covers"]!.AsArray().Select(r => (string)r!))
-            .Concat(
-                manifest["diagnostics"]!
-                    .AsArray()
-                    .SelectMany(d => d!["covers"]!.AsArray().Select(r => (string)r!))
-            )
+            .Concat(manifest["diagnostics"]!.AsArray().SelectMany(d => d!["covers"]!.AsArray().Select(r => (string)r!)))
             .Concat(manifest["coveredElsewhere"]!.AsArray().Select(e => (string)e!["rule"]!))
             .ToHashSet(StringComparer.Ordinal);
-        var objectsCases = JsonNode.Parse(Repository.VectorFiles["objects.json"])![
-            "cases"
-        ]!.AsArray();
+        var objectsCases = JsonNode.Parse(Repository.VectorFiles["objects.json"])!["cases"]!.AsArray();
         var cited = objectsCases
             .SelectMany(c => c!["rules"]!.AsArray().Select(r => (string)r!))
             .Concat(
@@ -205,9 +175,7 @@ internal sealed class SlotChecksTests
             }
         }
 
-        foreach (
-            var example in new[] { "Worked example 1", "Worked example 2", "Worked example 3" }
-        )
+        foreach (var example in new[] { "Worked example 1", "Worked example 2", "Worked example 3" })
         {
             if (!Repository.ProtocolMarkdown.Contains(example, StringComparison.Ordinal))
             {
@@ -277,9 +245,7 @@ internal sealed class SlotChecksTests
     [Arguments("typescript", "string")]
     public async Task AUuidHeldAsAStringInAnyLanguageIsReported(string language, string type)
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "uuid")["languages"]![language]!["type"] = type
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "uuid")["languages"]![language]!["type"] = type);
 
         await Assert
             .That(Joined(findings))
@@ -293,15 +259,9 @@ internal sealed class SlotChecksTests
     [Arguments("csharp", "byte[]", "System.Guid")]
     [Arguments("dart", "WireUuid", "UuidValue")]
     [Arguments("dart", "Uint8List", "UuidValue")]
-    public async Task ACSharpOrDartUuidThatIsNotTheOwnersTypeIsReported(
-        string language,
-        string type,
-        string required
-    )
+    public async Task ACSharpOrDartUuidThatIsNotTheOwnersTypeIsReported(string language, string type, string required)
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "uuid")["languages"]![language]!["type"] = type
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "uuid")["languages"]![language]!["type"] = type);
 
         await Assert
             .That(Joined(findings))
@@ -313,9 +273,7 @@ internal sealed class SlotChecksTests
     [Test]
     public async Task AMapKeyKindOtherThanStringAndUuidInTheSlotTableIsReported()
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "map")["catalog"]!["keyKinds"]!.AsArray().Add("int32")
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "map")["catalog"]!["keyKinds"]!.AsArray().Add("int32"));
 
         await Assert.That(Joined(findings)).Contains("does not match its schema");
     }
@@ -345,12 +303,7 @@ internal sealed class SlotChecksTests
             .ToList();
         var wireCases = JsonNode.Parse(Repository.VectorFiles["wire.json"])!["cases"]!.AsArray();
         var keyed = wireCases
-            .Where(c =>
-                ((string?)c!["slot"] ?? string.Empty).StartsWith(
-                    "map<uuid,",
-                    StringComparison.Ordinal
-                )
-            )
+            .Where(c => ((string?)c!["slot"] ?? string.Empty).StartsWith("map<uuid,", StringComparison.Ordinal))
             .ToList();
         var problems = new List<string>();
         foreach (var rule in new[] { "OT-WIRE-513", "OT-WIRE-514" })
@@ -408,19 +361,12 @@ internal sealed class SlotChecksTests
         var root =
             SpecSet.FindRoot(AppContext.BaseDirectory)
             ?? throw new InvalidOperationException("no spec/slots.json above the test binary");
-        var contract = await System
-            .IO.File.ReadAllTextAsync(
-                System.IO.Path.Combine(root, "docs", "design", "generator-requirements.md")
-            )
+        var contract = await File.ReadAllTextAsync(Path.Combine(root, "docs", "design", "generator-requirements.md"))
             .ConfigureAwait(false);
         var manifest = JsonNode.Parse(Repository.ManifestJson)!.AsObject();
         var elsewhere = manifest["coveredElsewhere"]!
             .AsArray()
-            .ToDictionary(
-                e => (string)e!["rule"]!,
-                e => (string)e!["where"]!,
-                StringComparer.Ordinal
-            );
+            .ToDictionary(e => (string)e!["rule"]!, e => (string)e!["where"]!, StringComparer.Ordinal);
         var problems = new List<string>();
         foreach (var rule in new[] { "OT-WIRE-407", "OT-WIRE-408" })
         {
@@ -462,9 +408,7 @@ internal sealed class SlotChecksTests
     [Test]
     public async Task ADtoKindThatDoesNotSayHowItIsHeldImmutablyIsReported()
     {
-        var findings = RunWithSlots(slots =>
-            Kind(slots, "ref")["languages"]!["dart"]!["note"] = "a generated class"
-        );
+        var findings = RunWithSlots(slots => Kind(slots, "ref")["languages"]!["dart"]!["note"] = "a generated class");
 
         await Assert
             .That(Joined(findings))
@@ -483,9 +427,7 @@ internal sealed class SlotChecksTests
             ),
         };
 
-        await Assert
-            .That(Joined(SlotChecks.Run(set)))
-            .Contains("OT-WIRE-408 does not say 'no public setter'");
+        await Assert.That(Joined(SlotChecks.Run(set))).Contains("OT-WIRE-408 does not say 'no public setter'");
     }
 
     [Test]
@@ -501,10 +443,7 @@ internal sealed class SlotChecksTests
 
             foreach (var vector in cases)
             {
-                if (
-                    (string?)vector!["status"] == "pending-owner"
-                    || (string?)vector["openPoint"] == "P15"
-                )
+                if ((string?)vector!["status"] == "pending-owner" || (string?)vector["openPoint"] == "P15")
                 {
                     pending.Add($"{file}: {(string)vector["id"]!}");
                 }
@@ -513,9 +452,7 @@ internal sealed class SlotChecksTests
 
         var positional = JsonNode.Parse(Repository.VectorFiles["objects.json"])!["cases"]!
             .AsArray()
-            .Count(c =>
-                c!["groups"] is JsonArray groups && groups.Any(g => (string?)g == "positional")
-            );
+            .Count(c => c!["groups"] is JsonArray groups && groups.Any(g => (string?)g == "positional"));
 
         await Assert.That(Joined(pending)).IsEqualTo(string.Empty);
         await Assert.That(positional).IsEqualTo(POSITIONAL_OBJECT_VECTORS);
@@ -529,9 +466,7 @@ internal sealed class SlotChecksTests
             ProtocolMarkdown = Repository.ProtocolMarkdown + "\n- **OT-WIRE-998.** A new rule.\n",
         };
 
-        await Assert
-            .That(Joined(SlotChecks.Run(set)))
-            .Contains("no vector file covers OT-WIRE-998");
+        await Assert.That(Joined(SlotChecks.Run(set))).Contains("no vector file covers OT-WIRE-998");
     }
 
     [Test]
@@ -556,13 +491,8 @@ internal sealed class SlotChecksTests
             .SelectMany(f => f["planned"]!.AsArray().Select(p => p!.AsObject()))
             .Where(p =>
             {
-                var category = (string)
-                    kinds.First(k => (string)k["id"]! == (string)p["kind"]!)["category"]!;
-                return category
-                        is "signed-integer"
-                            or "unsigned-integer"
-                            or "binary-float"
-                            or "decimal"
+                var category = (string)kinds.First(k => (string)k["id"]! == (string)p["kind"]!)["category"]!;
+                return category is "signed-integer" or "unsigned-integer" or "binary-float" or "decimal"
                     || (string)p["kind"]! is "duration" or "enum" or "flags";
             })
             .Sum(p => (int)p["golden"]! + (int)p["refuse"]! + (int)p["write"]!);
@@ -584,9 +514,7 @@ internal sealed class SlotChecksTests
         };
         var set = Repository with { VectorFiles = files };
 
-        await Assert
-            .That(Joined(SlotChecks.Run(set)))
-            .Contains("reason 'depth' is not in decimal128 readRefusals");
+        await Assert.That(Joined(SlotChecks.Run(set))).Contains("reason 'depth' is not in decimal128 readRefusals");
     }
 
     private static IReadOnlyList<string> RunWithSlots(Action<JsonObject> change)
@@ -597,10 +525,9 @@ internal sealed class SlotChecksTests
     }
 
     private static List<JsonObject> Kinds(JsonObject slots) =>
-        slots["kinds"]!.AsArray().Select(k => k!.AsObject()).ToList();
+        [.. slots["kinds"]!.AsArray().Select(k => k!.AsObject())];
 
-    private static JsonObject Kind(JsonObject slots, string id) =>
-        Kinds(slots).Single(k => (string)k["id"]! == id);
+    private static JsonObject Kind(JsonObject slots, string id) => Kinds(slots).Single(k => (string)k["id"]! == id);
 
     private static string Joined(IReadOnlyList<string> findings) => string.Join('\n', findings);
 

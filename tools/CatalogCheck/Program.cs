@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using CatalogCheck;
 using OpenTransport.Validation;
 
@@ -21,9 +17,7 @@ if (args.Length > 0 && args[0] == "file")
 var root = args.Length > 0 ? args[0] : CatalogFiles.FindRoot(Directory.GetCurrentDirectory());
 if (root is null || !File.Exists(Path.Combine(root, "spec", "catalog.md")))
 {
-    Console.Error.WriteLine(
-        "usage: CatalogCheck [<repo root>] | file <catalog.json> [--schema <path>] [--summary]"
-    );
+    Console.Error.WriteLine("usage: CatalogCheck [<repo root>] | file <catalog.json> [--schema <path>] [--summary]");
     return 2;
 }
 
@@ -33,22 +27,17 @@ foreach (var problem in problems)
     Console.WriteLine(problem);
 }
 
-Console.WriteLine(
-    problems.Count == 0 ? "catalog-check: ok" : $"catalog-check: {problems.Count} finding(s)"
-);
+Console.WriteLine(problems.Count == 0 ? "catalog-check: ok" : $"catalog-check: {problems.Count} finding(s)");
 return problems.Count == 0 ? 0 : 1;
 
 static int CheckFile(string[] args)
 {
     var path = args.Length > 1 ? args[1] : null;
     var schemaIndex = Array.IndexOf(args, "--schema");
-    var schemaPath =
-        schemaIndex >= 0 && schemaIndex + 1 < args.Length ? args[schemaIndex + 1] : null;
+    var schemaPath = schemaIndex >= 0 && schemaIndex + 1 < args.Length ? args[schemaIndex + 1] : null;
     if (path is null || !File.Exists(path))
     {
-        Console.Error.WriteLine(
-            "usage: CatalogCheck file <catalog.json> [--schema <path>] [--summary]"
-        );
+        Console.Error.WriteLine("usage: CatalogCheck file <catalog.json> [--schema <path>] [--summary]");
         return 2;
     }
 
@@ -61,9 +50,7 @@ static int CheckFile(string[] args)
     CatalogChecker checker;
     try
     {
-        checker = schemaPath is null
-            ? new CatalogChecker()
-            : new CatalogChecker(File.ReadAllText(schemaPath));
+        checker = schemaPath is null ? new CatalogChecker() : new CatalogChecker(File.ReadAllText(schemaPath));
     }
     catch (ArgumentException e)
     {
@@ -102,8 +89,6 @@ static int CheckFile(string[] args)
         }
     }
 
-    Console.WriteLine(
-        findings.Count == 0 ? "catalog-check: ok" : $"catalog-check: {findings.Count} finding(s)"
-    );
+    Console.WriteLine(findings.Count == 0 ? "catalog-check: ok" : $"catalog-check: {findings.Count} finding(s)");
     return findings.Count == 0 ? 0 : 1;
 }

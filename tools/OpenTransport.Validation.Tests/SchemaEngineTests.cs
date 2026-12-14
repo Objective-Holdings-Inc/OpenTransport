@@ -1,17 +1,7 @@
-using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -52,11 +42,7 @@ internal sealed class SchemaEngineTests
 
     private static string Root()
     {
-        for (
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            dir is not null;
-            dir = dir.Parent
-        )
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "spec", "catalog.md")))
             {
@@ -67,8 +53,7 @@ internal sealed class SchemaEngineTests
         throw new DirectoryNotFoundException("the repository root was not found");
     }
 
-    private static string Folder() =>
-        Path.Combine(Root(), "tools", "OpenTransport.Validation.Tests", "SchemaEngine");
+    private static string Folder() => Path.Combine(Root(), "tools", "OpenTransport.Validation.Tests", "SchemaEngine");
 
     [Test]
     public async Task EveryProbeHasTheAnswerOfTheSpecification()
@@ -93,10 +78,7 @@ internal sealed class SchemaEngineTests
             }
 
             var expected = probe.GetProperty("valid"u8).GetBoolean();
-            if (
-                CompiledSchema.FromText(schema).IsValid(instance, DocumentGate.DEFAULT_MAX_DEPTH)
-                != expected
-            )
+            if (CompiledSchema.FromText(schema).IsValid(instance, DocumentGate.DEFAULT_MAX_DEPTH) != expected)
             {
                 wrong.Add($"{id}: the engine says {!expected}, the specification says {expected}");
             }
@@ -127,13 +109,11 @@ internal sealed class SchemaEngineTests
     [Arguments("{\"pattern\":\"\\udc00\"}")]
     [Arguments("{\"properties\":{\"\\ud800\":{}}}")]
     [Arguments("{\"enum\":[\"\\ud800\"]}")]
-    public async Task ASchemaTextThatDoesNotCompileIsAnArgumentException(string schemaText)
-    {
+    public async Task ASchemaTextThatDoesNotCompileIsAnArgumentException(string schemaText) =>
         await Assert
             .That(() => new CatalogChecker(schemaText))
             .Throws<ArgumentException>()
             .WithMessageContaining("the schema text does not compile", StringComparison.Ordinal);
-    }
 
     // A schema whose references loop is evaluated once for each level of the document, which no limit of the text bounds: it
     // is refused when it is read. (The engine itself compiles one that loops without consuming the document and refuses it
@@ -142,21 +122,17 @@ internal sealed class SchemaEngineTests
     [Arguments("{\"$ref\":\"#\"}")]
     [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}")]
     [Arguments("{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}")]
-    public async Task ASchemaWhoseReferencesLoopIsAnArgumentException(string schemaText)
-    {
+    public async Task ASchemaWhoseReferencesLoopIsAnArgumentException(string schemaText) =>
         await Assert
             .That(() => new CatalogChecker(schemaText))
             .Throws<ArgumentException>()
             .WithMessageContaining("its references loop", StringComparison.Ordinal);
-    }
 
     [Test]
     public async Task EveryMutatedSchemaTextEitherCompilesOrIsAnArgumentException()
     {
         var root = Root();
-        var seeds = SchemaFuzzSeeds
-            .Select(name => File.ReadAllText(Path.Combine(root, name)))
-            .ToArray();
+        var seeds = SchemaFuzzSeeds.Select(name => File.ReadAllText(Path.Combine(root, name))).ToArray();
         var random = new SeededSource(SCHEMA_FUZZ_SEED);
         var compiled = 0;
         var refused = 0;
@@ -202,14 +178,8 @@ internal sealed class SchemaEngineTests
         const string TYPE_NAME = "\"pattern\": \"^[A-Z][A-Za-z0-9]*$\"";
         await Assert.That(schema.Contains(TYPE_NAME, StringComparison.Ordinal)).IsTrue();
         // the same $id, and type names that must start with a lowercase letter
-        var lowercase = schema.Replace(
-            TYPE_NAME,
-            "\"pattern\": \"^[a-z][A-Za-z0-9]*$\"",
-            StringComparison.Ordinal
-        );
-        var catalog = await File.ReadAllTextAsync(
-                Path.Combine(root, "conformance", "catalog", "rich.catalog.json")
-            )
+        var lowercase = schema.Replace(TYPE_NAME, "\"pattern\": \"^[a-z][A-Za-z0-9]*$\"", StringComparison.Ordinal);
+        var catalog = await File.ReadAllTextAsync(Path.Combine(root, "conformance", "catalog", "rich.catalog.json"))
             .ConfigureAwait(false);
         var wrong = 0;
         await Parallel
@@ -238,13 +208,11 @@ internal sealed class SchemaEngineTests
     {
         var folder = Folder();
         var actual = CatalogFindings(Path.Combine(Root(), "conformance", "catalog"));
-        var expected = await File.ReadAllTextAsync(Path.Combine(folder, "catalog-findings.txt"))
-            .ConfigureAwait(false);
+        var expected = await File.ReadAllTextAsync(Path.Combine(folder, "catalog-findings.txt")).ConfigureAwait(false);
         // OT_RECORD_CATALOG_FINDINGS=1 records the new list after a reviewed change of the engine or of a fixture, and nothing else writes it.
         if (Environment.GetEnvironmentVariable("OT_RECORD_CATALOG_FINDINGS") == "1")
         {
-            await File.WriteAllTextAsync(Path.Combine(folder, "catalog-findings.txt"), actual)
-                .ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(folder, "catalog-findings.txt"), actual).ConfigureAwait(false);
             return;
         }
 
@@ -264,11 +232,7 @@ internal sealed class SchemaEngineTests
             var now = after.GetValueOrDefault(label, "(absent)\n");
             if (was != now && shown++ < 20)
             {
-                text.Append(label)
-                    .Append("\n recorded:\n")
-                    .Append(was)
-                    .Append(" now:\n")
-                    .Append(now);
+                text.Append(label).Append("\n recorded:\n").Append(was).Append(" now:\n").Append(now);
             }
         }
 
@@ -314,9 +278,7 @@ internal sealed class SchemaEngineTests
     {
         var checker = new CatalogChecker();
         var documents = new List<(string Label, string Text)>();
-        var seeds = CorpusFixtures
-            .Select(name => (name, File.ReadAllText(Path.Combine(fixtures, name))))
-            .ToArray();
+        var seeds = CorpusFixtures.Select(name => (name, File.ReadAllText(Path.Combine(fixtures, name)))).ToArray();
         // one stream of mutations per fixture, seeded by its name: a change of one fixture changes the mutations of
         // that fixture only, so the recorded list stays reviewable
         foreach (var (name, seed) in seeds)
@@ -339,11 +301,7 @@ internal sealed class SchemaEngineTests
             text.Append(label).Append('\n');
             foreach (var finding in checker.Check(document))
             {
-                text.Append("  ")
-                    .Append(finding.Code)
-                    .Append(' ')
-                    .Append(finding.Path)
-                    .Append('\n');
+                text.Append("  ").Append(finding.Code).Append(' ').Append(finding.Path).Append('\n');
             }
         }
 
@@ -351,10 +309,7 @@ internal sealed class SchemaEngineTests
     }
 
     // Every fifth string of the fixture with a line feed at its end, one per document.
-    private static IEnumerable<(string Label, string Text)> LineFeedVariants(
-        string name,
-        string seed
-    )
+    private static IEnumerable<(string Label, string Text)> LineFeedVariants(string name, string seed)
     {
         var count = Strings(JsonNode.Parse(seed)!).Count();
         for (var k = 0; k < count; k += LINE_FEED_STRIDE)

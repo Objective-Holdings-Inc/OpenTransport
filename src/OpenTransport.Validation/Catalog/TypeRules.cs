@@ -1,9 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Numerics;
-using System.Text;
 
 namespace OpenTransport.Validation;
 
@@ -13,9 +9,7 @@ namespace OpenTransport.Validation;
 /// </summary>
 internal sealed partial class TypeRules
 {
-    private static readonly Dictionary<string, (BigInteger Min, BigInteger Max)> Ranges = new(
-        StringComparer.Ordinal
-    )
+    private static readonly Dictionary<string, (BigInteger Min, BigInteger Max)> Ranges = new(StringComparer.Ordinal)
     {
         ["int8"] = (sbyte.MinValue, sbyte.MaxValue),
         ["int16"] = (short.MinValue, short.MaxValue),
@@ -29,14 +23,14 @@ internal sealed partial class TypeRules
 
     private readonly CatalogModel _model;
     private readonly List<Finding> _findings;
-    private readonly Dictionary<string, ObjectDecl> _objects = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, EnumDecl> _enums = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, UnionDecl> _unions = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _declared = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _unionBases = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _nonRegular = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _caseOwner = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _closureRefused = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObjectDecl> _objects = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, EnumDecl> _enums = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, UnionDecl> _unions = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _declared = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _unionBases = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _nonRegular = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, string> _caseOwner = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _closureRefused = [with(StringComparer.Ordinal)];
     private bool _limitReported;
 
     /// <summary>The distinct closed uses of the catalog, each counted once wherever it is written or reached (OT-CAT-022).</summary>
@@ -46,10 +40,8 @@ internal sealed partial class TypeRules
     private readonly TypeInterner _interner = new();
 
     /// <summary>The members of each object parsed once, by the index of the entry.</summary>
-    private readonly Dictionary<
-        int,
-        IReadOnlyList<(string Path, string Name, TypeExpr Expression)>
-    > _parsedMembers = [];
+    private readonly Dictionary<int, IReadOnlyList<(string Path, string Name, TypeExpr Expression)>> _parsedMembers =
+    [];
 
     /// <summary>The closed members of each closed use, by its id; null once the use is refused.</summary>
     private readonly Dictionary<int, IReadOnlyList<ClosedMember>?> _closedMembers = [];
@@ -78,14 +70,10 @@ internal sealed partial class TypeRules
     /// <summary>The most levels a type expression may nest: the depth limit of a value, OT-WIRE-600 (OT-CAT-053).</summary>
     public const int MAX_NESTING = 64;
 
-    private static readonly IReadOnlySet<string> NoParameters = new HashSet<string>(
-        StringComparer.Ordinal
-    );
+    private static readonly IReadOnlySet<string> NoParameters = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>Names that shadow a core type of C# or Dart in generated code (OT-CAT-091).</summary>
-    public static readonly IReadOnlySet<string> CoreTypeNames = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> CoreTypeNames = new HashSet<string>(StringComparer.Ordinal)
     {
         // every type name of the C# and Dart columns of spec/slots.json (a test keeps this list a superset)
         "System",
@@ -198,9 +186,7 @@ internal sealed partial class TypeRules
     /// <c>spec/slots.json</c> names (<c>int</c>, <c>double</c>, <c>bool</c>) are the ones generated code uses; the rest are
     /// the other lower-case types of the language (OT-CAT-093). <c>void</c> and <c>null</c> are reserved words.
     /// </summary>
-    public static readonly IReadOnlySet<string> DartCoreTypeIdentifiers = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> DartCoreTypeIdentifiers = new HashSet<string>(StringComparer.Ordinal)
     {
         "bool",
         "double",
@@ -215,9 +201,7 @@ internal sealed partial class TypeRules
     /// wire name, an enum member, an operation name (first letter lowered) or a path parameter that is one of these is refused
     /// (OT-CAT-093).
     /// </summary>
-    public static readonly IReadOnlySet<string> DartReservedWords = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> DartReservedWords = new HashSet<string>(StringComparer.Ordinal)
     {
         "assert",
         "await",
@@ -260,9 +244,7 @@ internal sealed partial class TypeRules
     /// The built-in identifiers of Dart that are written with a capital letter and so can be a type name: Dart refuses to
     /// declare a type with one (<c>built_in_identifier_in_declaration</c>). The others are lower case, so no type name is one.
     /// </summary>
-    public static readonly IReadOnlySet<string> DartBuiltInTypeNames = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> DartBuiltInTypeNames = new HashSet<string>(StringComparer.Ordinal)
     {
         "Function",
     };
@@ -272,9 +254,7 @@ internal sealed partial class TypeRules
     /// where a generator uses it as an identifier (<c>@class</c>); the contextual keywords need none. Not a refusal: C#
     /// has an escape (OT-CAT-093).
     /// </summary>
-    public static readonly IReadOnlySet<string> CSharpKeywords = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> CSharpKeywords = new HashSet<string>(StringComparer.Ordinal)
     {
         "abstract",
         "as",
@@ -361,9 +341,7 @@ internal sealed partial class TypeRules
     /// <c>System.Object</c> and the ones a C# record synthesises, the members of <c>dart:core</c> <c>Object</c>, and
     /// <c>copyWith</c> of dart_mappable (OT-CAT-092).
     /// </summary>
-    public static readonly IReadOnlySet<string> ReservedMemberNames = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> ReservedMemberNames = new HashSet<string>(StringComparer.Ordinal)
     {
         "equals",
         "getHashCode",
@@ -385,9 +363,7 @@ internal sealed partial class TypeRules
     };
 
     /// <summary>The members a Dart <c>enum</c> defines itself (OT-CAT-092), with the first letter lowered.</summary>
-    public static readonly IReadOnlySet<string> ReservedEnumMemberNames = new HashSet<string>(
-        StringComparer.Ordinal
-    )
+    public static readonly IReadOnlySet<string> ReservedEnumMemberNames = new HashSet<string>(StringComparer.Ordinal)
     {
         "values",
         "index",
@@ -415,19 +391,14 @@ internal sealed partial class TypeRules
     public IEnumerable<string> CaseTypes(string union) =>
         _unions.TryGetValue(union, out var u) ? u.Cases.Select(c => c.Type) : [];
 
-    private readonly Dictionary<string, HashSet<string>> _caseTypeSets = new(
-        StringComparer.Ordinal
-    );
+    private readonly Dictionary<string, HashSet<string>> _caseTypeSets = [with(StringComparer.Ordinal)];
 
     /// <summary>The case types of the union <paramref name="union"/> as a set, built once.</summary>
     private HashSet<string> CaseTypesOf(string union)
     {
         if (!_caseTypeSets.TryGetValue(union, out var set))
         {
-            _caseTypeSets[union] = set = new HashSet<string>(
-                CaseTypes(union),
-                StringComparer.Ordinal
-            );
+            _caseTypeSets[union] = set = new HashSet<string>(CaseTypes(union), StringComparer.Ordinal);
         }
 
         return set;
@@ -530,10 +501,7 @@ internal sealed partial class TypeRules
             }
         }
 
-        if (
-            uses.Zip(uses.Skip(1))
-                .Any(pair => MemberOrder.CompareBytes(pair.First, pair.Second) > 0)
-        )
+        if (uses.Zip(uses.Skip(1)).Any(pair => MemberOrder.CompareBytes(pair.First, pair.Second) > 0))
         {
             _findings.Add(
                 new Finding(
@@ -740,14 +708,9 @@ internal sealed partial class TypeRules
     }
 
     /// <summary>The closed uses of <paramref name="expression"/> that mention none of <paramref name="parameters"/>.</summary>
-    private IEnumerable<NamedExpr> DirectUses(
-        TypeExpr expression,
-        IReadOnlySet<string> parameters
-    ) =>
+    private IEnumerable<NamedExpr> DirectUses(TypeExpr expression, IReadOnlySet<string> parameters) =>
         NamedUses(expression)
-            .Where(n =>
-                n.Args.Count > 0 && IsTemplate(n.Name, n.Args.Count) && !Mentions(n, parameters)
-            );
+            .Where(n => n.Args.Count > 0 && IsTemplate(n.Name, n.Args.Count) && !Mentions(n, parameters));
 
     /// <summary>
     /// The closed uses that closing <paramref name="use"/> once reaches, none for a use that is refused or too large. It is
@@ -805,12 +768,7 @@ internal sealed partial class TypeRules
         _closedMembers.GetValueOrDefault(_interner.Id(use));
 
     /// <summary>One member (or the parent) of a template, as written and as closed by a use.</summary>
-    internal sealed record ClosedMember(
-        string Path,
-        string Name,
-        TypeExpr Expression,
-        TypeExpr Closed
-    );
+    internal sealed record ClosedMember(string Path, string Name, TypeExpr Expression, TypeExpr Closed);
 
     /// <summary>
     /// The members and the parent of the template of <paramref name="use"/> with the arguments of the use substituted,
@@ -818,11 +776,7 @@ internal sealed partial class TypeRules
     /// one <c>generic-instantiation-limit</c> reported at <paramref name="path"/>, when a closed member would have more
     /// than <see cref="MAX_NODES"/> parts (the size is counted before anything is built) or the budget is spent.
     /// </summary>
-    private IReadOnlyList<ClosedMember>? ClosedMembers(
-        ObjectDecl template,
-        NamedExpr use,
-        string path
-    )
+    private IReadOnlyList<ClosedMember>? ClosedMembers(ObjectDecl template, NamedExpr use, string path)
     {
         var useId = _interner.Id(use);
         if (_closedMembers.TryGetValue(useId, out var known))
@@ -1025,8 +979,7 @@ internal sealed partial class TypeRules
     }
 
     /// <summary>A union is the abstract base of its cases (OT-CAT-040): its own members are the first level of every case.</summary>
-    private static ObjectDecl UnionBase(UnionDecl u) =>
-        new(u.Index, u.Name, null, [], true, u.Members);
+    private static ObjectDecl UnionBase(UnionDecl u) => new(u.Index, u.Name, null, [], true, u.Members);
 
     /// <summary>
     /// The arguments of a use bound to the parameters of its template. A parameter name that is repeated is
@@ -1061,13 +1014,7 @@ internal sealed partial class TypeRules
                 break;
             case NullableExpr nullable:
                 CheckNullable(nullable, path, parameters, insideNullable);
-                Resolve(
-                    nullable.Inner,
-                    path,
-                    parameters,
-                    allowAbstract: false,
-                    insideNullable: true
-                );
+                Resolve(nullable.Inner, path, parameters, allowAbstract: false, insideNullable: true);
                 break;
             case NamedExpr named:
                 ResolveNamed(named, path, parameters, allowAbstract);
@@ -1077,12 +1024,7 @@ internal sealed partial class TypeRules
         }
     }
 
-    private void CheckNullable(
-        NullableExpr nullable,
-        string path,
-        IReadOnlySet<string> parameters,
-        bool insideNullable
-    )
+    private void CheckNullable(NullableExpr nullable, string path, IReadOnlySet<string> parameters, bool insideNullable)
     {
         if (nullable.Inner is NamedExpr { Args.Count: 0 } bare && parameters.Contains(bare.Name))
         {
@@ -1121,12 +1063,7 @@ internal sealed partial class TypeRules
         }
     }
 
-    private void ResolveNamed(
-        NamedExpr named,
-        string path,
-        IReadOnlySet<string> parameters,
-        bool allowAbstract
-    )
+    private void ResolveNamed(NamedExpr named, string path, IReadOnlySet<string> parameters, bool allowAbstract)
     {
         foreach (var argument in named.Args)
         {
@@ -1381,10 +1318,7 @@ internal sealed partial class TypeRules
         while (stack.Count > 0 && count <= MAX_NODES)
         {
             var next = stack.Pop();
-            if (
-                next is NamedExpr { Args.Count: 0 } named
-                && sizes.TryGetValue(named.Name, out var size)
-            )
+            if (next is NamedExpr { Args.Count: 0 } named && sizes.TryGetValue(named.Name, out var size))
             {
                 count += size;
                 continue;
@@ -1431,18 +1365,11 @@ internal sealed partial class TypeRules
         }
     }
 
-    private static TypeExpr Substitute(
-        TypeExpr expression,
-        Dictionary<string, TypeExpr> bindings
-    ) =>
+    private static TypeExpr Substitute(TypeExpr expression, Dictionary<string, TypeExpr> bindings) =>
         expression switch
         {
-            NamedExpr { Args.Count: 0 } named
-                when bindings.TryGetValue(named.Name, out var bound) => bound,
-            NamedExpr named => named with
-            {
-                Args = [.. named.Args.Select(a => Substitute(a, bindings))],
-            },
+            NamedExpr { Args.Count: 0 } named when bindings.TryGetValue(named.Name, out var bound) => bound,
+            NamedExpr named => named with { Args = [.. named.Args.Select(a => Substitute(a, bindings))] },
             ListExpr list => list with { Item = Substitute(list.Item, bindings) },
             MapExpr map => map with { Value = Substitute(map.Value, bindings) },
             NullableExpr nullable => nullable with { Inner = Substitute(nullable.Inner, bindings) },
@@ -1466,10 +1393,7 @@ internal sealed partial class TypeRules
 
         for (var k = 0; k < o.Parameters.Count; k++)
         {
-            if (
-                CoreTypeNames.Contains(o.Parameters[k])
-                || DartBuiltInTypeNames.Contains(o.Parameters[k])
-            )
+            if (CoreTypeNames.Contains(o.Parameters[k]) || DartBuiltInTypeNames.Contains(o.Parameters[k]))
             {
                 _findings.Add(
                     new Finding(
@@ -1547,18 +1471,11 @@ internal sealed partial class TypeRules
                 }
 
                 return;
-            case NamedExpr named
-                when !_declared.Contains(named.Name) && !parameters.Contains(named.Name):
+            case NamedExpr named when !_declared.Contains(named.Name) && !parameters.Contains(named.Name):
                 // an undeclared name: CheckExpression has reported it as unknown-type
                 return;
             default:
-                _findings.Add(
-                    new Finding(
-                        "parent-not-object",
-                        path,
-                        $"'{parent.Text}' does not name an object type"
-                    )
-                );
+                _findings.Add(new Finding("parent-not-object", path, $"'{parent.Text}' does not name an object type"));
                 return;
         }
     }
@@ -1680,9 +1597,7 @@ internal sealed partial class TypeRules
                     )
                 );
             }
-            else if (
-                DartCoreTypeIdentifiers.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..])
-            )
+            else if (DartCoreTypeIdentifiers.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..]))
             {
                 _findings.Add(
                     new Finding(
@@ -1692,9 +1607,7 @@ internal sealed partial class TypeRules
                     )
                 );
             }
-            else if (
-                ReservedEnumMemberNames.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..])
-            )
+            else if (ReservedEnumMemberNames.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..]))
             {
                 _findings.Add(
                     new Finding(
@@ -1822,9 +1735,7 @@ internal sealed partial class TypeRules
 
         var rankOf = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (
-            var id in u
-                .Cases.Select(c => c.Id)
-                .OrderBy(id => id, Comparer<string>.Create(MemberOrder.CompareBytes))
+            var id in u.Cases.Select(c => c.Id).OrderBy(id => id, Comparer<string>.Create(MemberOrder.CompareBytes))
         )
         {
             rankOf[id] = rankOf.Count;

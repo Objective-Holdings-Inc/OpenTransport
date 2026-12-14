@@ -34,8 +34,8 @@ you edit. File-based apps (`Scripts/*.cs`) follow it too.
 | Locals, parameters | camelCase | `catalogPath` |
 | Private instance fields | `_camelCase` | `_findings` |
 | `static readonly` fields, any accessibility | PascalCase | `Utf8NoBom` |
-| `const` fields that are not externally visible | SCREAMING_SNAKE (the naming rule of `.editorconfig`) | `MAX_BYTES` |
-| `const` fields that are `public` or `protected` in a public type | PascalCase: CA1707 refuses an underscore in an externally visible name and fails the build | `DefaultMaxJsonDepth` |
+| `const` fields, any accessibility, locals and parameters (the naming rule of `.editorconfig`, an error) | SCREAMING_SNAKE (CA1707 is off in `.editorconfig` for this reason) | `MAX_BYTES`, `DEFAULT_MAX_JSON_DEPTH` |
+| Fields that are public or protected and not `const` | none: a field is `private` (or `internal` in a type that is a plain record of interop memory); the rule is an error | |
 | Async methods | PascalCase with the `Async` suffix | `ValidateAsync` |
 
 - Spec identifiers on the wire are lowerCamelCase (`AGENTS.md` rule 7); C# names are never taken from the wire
@@ -44,9 +44,9 @@ you edit. File-based apps (`Scripts/*.cs`) follow it too.
   warning; name it by this table. If `.editorconfig` and this table disagree, stop and report it to the maintainer;
   a change to a naming rule needs their quoted permission, like any other change to an analyzer setting (section 6 of
   this skill).
-- `dotnet build` does not report IDE1006 for these rules, so the review checks every name against this table. The
-  one known disagreement is that `private_instance_fields` of `.editorconfig` also matches a `private static
-  readonly` field in the IDE; this table wins, and the file is replaced under issue #73.
+- `dotnet build` reports IDE1006 for the field, `const` and member rules of `.editorconfig` (errors), so the build
+  fails on a name that does not follow this table. The naming of local variables is not enforced by the
+  build: the review checks it.
 
 ### 2. `var` for locals
 
@@ -108,7 +108,8 @@ so a warning is a failed build.
   files you changed), then `dotnet build OpenTransport.slnx`. Do not format or build on every edit.
 - "Pre-existing" is no reason to leave a warning in a file you changed.
 - Do not add a suppression (`#pragma`, `[SuppressMessage]`, `NoWarn`, a severity edit in `.editorconfig`) to get a
-  green build. A suppression is a weakened check (`AGENTS.md`, NO HACKS); it needs the maintainer's quoted
+  green build (the repository-wide `NoWarn` of `Directory.Build.props` and the severities of `.editorconfig` are the
+  maintainer's decision, recorded in `AGENTS.md`, "C# style baseline"). A suppression is a weakened check (`AGENTS.md`, NO HACKS); it needs the maintainer's quoted
   permission. The suppressions that are already in the tree stay (each has its reason in a comment or a `Justification`): `[SuppressMessage]`
   CA1819 in `src/OpenTransport.Validation.Testing/ValidateSpecTask.cs`, `NoWarn` NU5100 in that project file,
   `NoWarn` CA1515 and CA2007 in `tools/ValidatorWeb`, and `#pragma` CTJ001 in
@@ -121,7 +122,7 @@ so a warning is a failed build.
   `new` with a comment).
 - File-scoped namespaces (IDE0161), `using` directives outside the namespace (IDE0065) and braces (IDE0011) are
   warnings in `.editorconfig`; the order of `using` directives comes from `dotnet csharpier format`.
-  `ImplicitUsings` is off: write the `using` you need.
+  `ImplicitUsings` is on (the SDK's global usings): write any other `using` you need and none that the SDK adds.
 - Expression-bodied members for a one-line method or property; no single-caller wrapper that only forwards to
   another method with the same signature.
 

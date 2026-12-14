@@ -1,11 +1,3 @@
-using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace SlotsCheck.Tests;
 
 internal sealed class GuardPathsTests
@@ -68,9 +60,7 @@ internal sealed class GuardPathsTests
 
         await Assert.That(findings.Length).IsEqualTo(1);
         await Assert.That(findings[0]).StartsWith("DESIGN-LOCK.md:9:");
-        await Assert
-            .That(findings[0])
-            .Contains("'missing-group' does not occur in 'vectors/a.json'");
+        await Assert.That(findings[0]).Contains("'missing-group' does not occur in 'vectors/a.json'");
     }
 
     [Test]
@@ -87,10 +77,7 @@ internal sealed class GuardPathsTests
     [Test]
     [Arguments("false", 0)]
     [Arguments("true", 1)]
-    public async Task AMissingPathIsPlannedWhileNothingIsBuiltAndAFindingOnceItIs(
-        string built,
-        int expected
-    )
+    public async Task AMissingPathIsPlannedWhileNothingIsBuiltAndAFindingOnceItIs(string built, int expected)
     {
         var findings = Check(Lock(built, "`conformance/scenarios/later.json::x`"));
 
@@ -102,17 +89,12 @@ internal sealed class GuardPathsTests
         var root = Directory.CreateTempSubdirectory("ot-guards-");
         try
         {
-            File.WriteAllText(
-                Path.Combine(root.FullName, "DESIGN-LOCK.md"),
-                Lock("true", "`vectors/a.json::golden`")
-            );
+            File.WriteAllText(Path.Combine(root.FullName, "DESIGN-LOCK.md"), Lock("true", "`vectors/a.json::golden`"));
             Directory.CreateDirectory(Path.Combine(root.FullName, "vectors"));
             File.WriteAllText(Path.Combine(root.FullName, "vectors", "a.json"), "\"golden\"");
             return
             [
-                .. GuardPaths.Check(
-                    trailingSeparator ? root.FullName + Path.DirectorySeparatorChar : root.FullName
-                ),
+                .. GuardPaths.Check(trailingSeparator ? root.FullName + Path.DirectorySeparatorChar : root.FullName),
             ];
         }
         finally
@@ -124,10 +106,8 @@ internal sealed class GuardPathsTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task ARootResolvesTheSameGuardsWithOrWithoutATrailingSeparator(bool separator)
-    {
+    public async Task ARootResolvesTheSameGuardsWithOrWithoutATrailingSeparator(bool separator) =>
         await Assert.That(CheckCleanRoot(separator)).IsEmpty();
-    }
 
     [Test]
     public async Task ATestNameIsFoundInADirectoryOfCSharpFilesAndNotInBuildOutput()
@@ -145,9 +125,7 @@ internal sealed class GuardPathsTests
     [Test]
     public async Task WildcardsAndPlainWordsAreProseAndAreNotChecked()
     {
-        var findings = Check(
-            Lock("true", "the vectors `map.refuse.*`, `pending-owner` and `json`")
-        );
+        var findings = Check(Lock("true", "the vectors `map.refuse.*`, `pending-owner` and `json`"));
 
         await Assert.That(findings).IsEmpty();
     }

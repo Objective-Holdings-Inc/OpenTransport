@@ -1,23 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using OpenTransport.Validation;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace OpenTransport.Validation.Tests;
 
 /// <summary>The OT-OAS-001 findings: a leaf fault reports, an applicator summary reports only when nothing below it does.</summary>
 internal sealed class OpenApiFindingsTests
 {
-    private static readonly List<string> Leaves =
-    [
-        "/paths/~1a/get/parameters/0",
-        "/paths/~1b",
-        "/x/y",
-    ];
+    private static readonly List<string> Leaves = ["/paths/~1a/get/parameters/0", "/paths/~1b", "/x/y"];
 
     [Test]
     [Arguments("/paths/~1a/get/parameters/0", true)]
@@ -30,10 +16,7 @@ internal sealed class OpenApiFindingsTests
     [Arguments("/x/y-z", false)]
     [Arguments("/x", true)]
     [Arguments("/x/yy", false)]
-    public async Task AnApplicatorFailureIsASummaryOnlyWhenALeafFaultIsAtOrBelowItsPlace(
-        string place,
-        bool summary
-    )
+    public async Task AnApplicatorFailureIsASummaryOnlyWhenALeafFaultIsAtOrBelowItsPlace(string place, bool summary)
     {
         var sorted = new List<string>(Leaves);
         sorted.Sort(StringComparer.Ordinal);
@@ -55,14 +38,14 @@ internal sealed class OpenApiFindingsTests
         // both parameters meet the same oneOf of the schema, so the evaluation path of the summary of each is the same:
         // the leaf fault of the second parameter is a fault of another keyword, not under that oneOf, and only the place in
         // the document says which summary a leaf explains
-        const string Document = """
+        const string DOCUMENT = """
             {"openapi":"3.2.0","info":{"title":"t","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok"}},"parameters":[
               {"name":"p","in":"query","schema":{"type":"string"},"content":{"application/json":{"schema":{"type":"string"}}}},
               {"name":"q","in":"nowhere"}]}}}}
             """;
 
         var findings = new SpecValidator(new ValidationOptions { IncludeLineColumn = false })
-            .Validate(Document)
+            .Validate(DOCUMENT)
             .Findings;
 
         foreach (var parameter in new[] { "0", "1" })

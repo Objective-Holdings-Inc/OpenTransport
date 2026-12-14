@@ -1,8 +1,3 @@
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
-
 namespace DraftCapture.Tests;
 
 internal sealed class StructuredStringTests
@@ -36,8 +31,6 @@ internal sealed class StructuredStringTests
     }
 
     [Test]
-    public async Task QuotesAndEscapesAString()
-    {
+    public async Task QuotesAndEscapesAString() =>
         await Assert.That(StructuredString.Quote("a\"b\\c")).IsEqualTo("\"a\\\"b\\\\c\"");
-    }
 }

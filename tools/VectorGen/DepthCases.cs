@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using static VectorGen.Builder;
 
@@ -27,26 +25,10 @@ internal static class DepthCases
     public static void AddWire(Builder b, List<Case> cases)
     {
         var rules = R("OT-WIRE-600", "OT-WIRE-603");
-        const string slot = "list<json>";
+        const string SLOT = "list<json>";
+        cases.Add(b.RefuseJs("list", "depth-65-json", Rep("[", 65) + Rep("]", 65), "depth", rules, slot: SLOT));
         cases.Add(
-            b.RefuseJs(
-                "list",
-                "depth-65-json",
-                Rep("[", 65) + Rep("]", 65),
-                "depth",
-                rules,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "list",
-                "depth-65-holding-a-value-msgpack",
-                Rep("91", 65) + "00",
-                "depth",
-                rules,
-                slot: slot
-            )
+            b.RefuseMp("list", "depth-65-holding-a-value-msgpack", Rep("91", 65) + "00", "depth", rules, slot: SLOT)
         );
         cases.Add(
             b.RefuseJs(
@@ -55,19 +37,10 @@ internal static class DepthCases
                 Rep("[", 65) + "0" + Rep("]", 65),
                 "depth",
                 rules,
-                slot: slot
+                slot: SLOT
             )
         );
-        cases.Add(
-            b.RefuseJs(
-                "list",
-                "depth-65-bracket-only-json",
-                Rep("[", 65),
-                "depth",
-                rules,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseJs("list", "depth-65-bracket-only-json", Rep("[", 65), "depth", rules, slot: SLOT));
         cases.Add(
             b.RefuseMp(
                 "list",
@@ -75,7 +48,7 @@ internal static class DepthCases
                 Rep("91", 65),
                 "under-read",
                 R("OT-WIRE-007", "OT-WIRE-601", "OT-WIRE-603"),
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -85,30 +58,16 @@ internal static class DepthCases
                 Rep("91", 64) + "dc0000",
                 "non-shortest",
                 R("OT-WIRE-007", "OT-WIRE-011", "OT-WIRE-603"),
-                slot: slot
+                slot: SLOT
             )
         );
 
         var maps = Rep("map<", 65) + "int32" + Rep(">", 65);
         cases.Add(
-            b.RefuseMp(
-                "map",
-                "depth-65-holding-a-value-msgpack",
-                Rep("81a161", 65) + "00",
-                "depth",
-                rules,
-                slot: maps
-            )
+            b.RefuseMp("map", "depth-65-holding-a-value-msgpack", Rep("81a161", 65) + "00", "depth", rules, slot: maps)
         );
         cases.Add(
-            b.RefuseMp(
-                "map",
-                "depth-65-empty-innermost-msgpack",
-                Rep("81a161", 64) + "80",
-                "depth",
-                rules,
-                slot: maps
-            )
+            b.RefuseMp("map", "depth-65-empty-innermost-msgpack", Rep("81a161", 64) + "80", "depth", rules, slot: maps)
         );
         cases.Add(
             b.RefuseJs(
@@ -353,8 +312,7 @@ internal static class DepthCases
         return slot.Append(inner).Append('>', depth).ToString();
     }
 
-    private static string Rep(string text, int count) =>
-        string.Concat(Enumerable.Repeat(text, count));
+    private static string Rep(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
 
     /// <summary>The MessagePack bytes (hex) of a chain: a one-item array is <c>91</c>, a one-entry map with the key <c>a</c> is <c>81a161</c>.</summary>
     private static string MsgPackChain(string shape, int depth, bool leaf)

@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -54,13 +51,7 @@ internal static class DocumentMutator
         "170141183460469231731687303715884105727",
     ];
 
-    private static readonly string[] LoneSurrogates =
-    [
-        "\"\\ud800\"",
-        "\"a\\udfffb\"",
-        "\"raw\ud800\"",
-        "\"\udc00\"",
-    ];
+    private static readonly string[] LoneSurrogates = ["\"\\ud800\"", "\"a\\udfffb\"", "\"raw\ud800\"", "\"\udc00\""];
 
     /// <summary>The document as text and as UTF-8 bytes (the bytes differ from the text when the text is not UTF-8).</summary>
     public static (string Text, byte[] Bytes) Mutate(string seed, SeededSource random)
@@ -80,10 +71,7 @@ internal static class DocumentMutator
             case 4:
                 var good = Encoding.UTF8.GetBytes(seed);
                 var at = good.AsSpan().IndexOf((byte)'"') + 1;
-                var bad = good[..at]
-                    .Concat(new byte[] { 0xED, 0xA0, 0x80, 0xC3 })
-                    .Concat(good[at..])
-                    .ToArray();
+                var bad = good[..at].Concat(new byte[] { 0xED, 0xA0, 0x80, 0xC3 }).Concat(good[at..]).ToArray();
                 return (Encoding.UTF8.GetString(bad), bad);
             default:
                 break;
@@ -128,9 +116,7 @@ internal static class DocumentMutator
                     Node.Raw(
                         random.Next(2) == 0
                             ? new string('[', 10_000) + new string(']', 10_000)
-                            : string.Concat(Enumerable.Repeat("{\"a\":", 10_000))
-                                + "1"
-                                + new string('}', 10_000)
+                            : string.Concat(Enumerable.Repeat("{\"a\":", 10_000)) + "1" + new string('}', 10_000)
                     )
                 );
                 break;
@@ -154,10 +140,7 @@ internal static class DocumentMutator
                 // an integer wider than int32 where the catalog states a rank or a sort key
                 var props = target.Props!;
                 var ranked = props.FindIndex(p => RankKeys.Contains(p.Key));
-                props[ranked] = (
-                    props[ranked].Key,
-                    Node.Raw(RankNumbers[random.Next(RankNumbers.Length)])
-                );
+                props[ranked] = (props[ranked].Key, Node.Raw(RankNumbers[random.Next(RankNumbers.Length)]));
                 break;
             case 8 or 9 when parent.Items is not null:
                 // a repeated entry of an array: a type, a parameter or a member declared twice
@@ -184,15 +167,9 @@ internal static class DocumentMutator
             {
                 JsonValueKind.Object => new Node
                 {
-                    Props =
-                    [
-                        .. element.EnumerateObject().Select(p => (Escape(p.Name), From(p.Value))),
-                    ],
+                    Props = [.. element.EnumerateObject().Select(p => (Escape(p.Name), From(p.Value)))],
                 },
-                JsonValueKind.Array => new Node
-                {
-                    Items = [.. element.EnumerateArray().Select(From)],
-                },
+                JsonValueKind.Array => new Node { Items = [.. element.EnumerateArray().Select(From)] },
                 _ => Raw(element.GetRawText()),
             };
 

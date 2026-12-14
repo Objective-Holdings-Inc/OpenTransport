@@ -1,13 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -40,8 +32,7 @@ internal sealed class JsonTextLocatorTests
         return (located.Line, located.Column);
     }
 
-    private const string DOCUMENT =
-        "{\n  \"name\": \"x\",\n  \"obj\": {\n    \"k\": [1, 2]\n  },\n  \"n\": 5\n}";
+    private const string DOCUMENT = "{\n  \"name\": \"x\",\n  \"obj\": {\n    \"k\": [1, 2]\n  },\n  \"n\": 5\n}";
 
     [Test]
     [Arguments("", 1, 1)]
@@ -51,29 +42,17 @@ internal sealed class JsonTextLocatorTests
     [Arguments("/obj/k/0", 4, 11)]
     [Arguments("/obj/k/1", 4, 14)]
     [Arguments("/n", 6, 8)]
-    public async Task APointerIsWhereItsValueStartsNotWhereItsNameStarts(
-        string pointer,
-        int line,
-        int column
-    )
-    {
-        await Assert.That(Position(DOCUMENT, pointer)).IsEqualTo(((int?)line, (int?)column));
-    }
+    public async Task APointerIsWhereItsValueStartsNotWhereItsNameStarts(string pointer, int line, int column) =>
+        await Assert.That(Position(DOCUMENT, pointer)).IsEqualTo((line, column));
 
     [Test]
-    public async Task AnElementAfterSkippedContainersOfAnArrayKeepsItsIndex()
-    {
+    public async Task AnElementAfterSkippedContainersOfAnArrayKeepsItsIndex() =>
         // [1] and {"b":2} are skipped, no finding points into them; the index of the next element must still be 2
-        await Assert
-            .That(Position("{\"a\":[[1],{\"b\":2},3]}", "/a/2"))
-            .IsEqualTo(((int?)1, (int?)19));
-    }
+        await Assert.That(Position("{\"a\":[[1],{\"b\":2},3]}", "/a/2")).IsEqualTo((1, 19));
 
     [Test]
-    public async Task TheRootStartsAfterTheWhiteSpaceBeforeIt()
-    {
-        await Assert.That(Position("\n  {}", string.Empty)).IsEqualTo(((int?)2, (int?)3));
-    }
+    public async Task TheRootStartsAfterTheWhiteSpaceBeforeIt() =>
+        await Assert.That(Position("\n  {}", string.Empty)).IsEqualTo((2, 3));
 
     [Test]
     [Arguments("/missing")]
@@ -81,28 +60,23 @@ internal sealed class JsonTextLocatorTests
     [Arguments("/name/deeper")]
     [Arguments("name")]
     [Arguments("/obj/k/01")]
-    public async Task APointerThatNamesNoValueIsLeftWithoutAPosition(string pointer)
-    {
-        await Assert.That(Position(DOCUMENT, pointer)).IsEqualTo(((int?)null, (int?)null));
-    }
+    public async Task APointerThatNamesNoValueIsLeftWithoutAPosition(string pointer) =>
+        await Assert.That(Position(DOCUMENT, pointer)).IsEqualTo((null, null));
 
     [Test]
     public async Task AnEscapedNameIsFoundByItsEscapedPointer()
     {
-        const string text = "{\"a/b\": 1, \"c~d\": 2, \"\": 3}";
+        const string TEXT = "{\"a/b\": 1, \"c~d\": 2, \"\": 3}";
 
-        await Assert.That(Position(text, "/a~1b")).IsEqualTo(((int?)1, (int?)9));
-        await Assert.That(Position(text, "/c~0d")).IsEqualTo(((int?)1, (int?)19));
-        await Assert.That(Position(text, "/")).IsEqualTo(((int?)1, (int?)26));
+        await Assert.That(Position(TEXT, "/a~1b")).IsEqualTo((1, 9));
+        await Assert.That(Position(TEXT, "/c~0d")).IsEqualTo((1, 19));
+        await Assert.That(Position(TEXT, "/")).IsEqualTo((1, 26));
     }
 
     [Test]
     public async Task EveryFindingOfOneCallGetsItsOwnPosition()
     {
-        var located = JsonTextLocator.Locate(
-            DOCUMENT,
-            [At("/n"), At("/missing"), At("/obj/k/1"), At("/n"), At("")]
-        );
+        var located = JsonTextLocator.Locate(DOCUMENT, [At("/n"), At("/missing"), At("/obj/k/1"), At("/n"), At("")]);
 
         await Assert
             .That(located.Select(f => (f.Line, f.Column)).ToArray())
@@ -231,9 +205,7 @@ internal sealed class JsonTextLocatorTests
                 var expectedAt = expected[subset[i]];
                 if ((located[i].Line, located[i].Column) != (expectedAt.Line, expectedAt.Column))
                 {
-                    wrong.Add(
-                        $"{subset[i]}: {located[i].Line}:{located[i].Column} instead of {expectedAt}"
-                    );
+                    wrong.Add($"{subset[i]}: {located[i].Line}:{located[i].Column} instead of {expectedAt}");
                 }
             }
         }
@@ -245,8 +217,7 @@ internal sealed class JsonTextLocatorTests
     [Test]
     public async Task AFindingAtTheRootReadsNothingOfTheDocument()
     {
-        var text = await File.ReadAllTextAsync(Path.Combine(Root, "vectors", "ieee.json"))
-            .ConfigureAwait(false);
+        var text = await File.ReadAllTextAsync(Path.Combine(Root, "vectors", "ieee.json")).ConfigureAwait(false);
         var findings = new[] { At(string.Empty) };
         _ = JsonTextLocator.Locate(text, findings);
 
@@ -261,11 +232,8 @@ internal sealed class JsonTextLocatorTests
     [Test]
     public async Task AFindingBelowTheRootDoesNotMakeTheLocatorBuildAPointerForEachNode()
     {
-        var text = await File.ReadAllTextAsync(Path.Combine(Root, "vectors", "ieee.json"))
-            .ConfigureAwait(false);
-        var pointer = FullMap(text)
-            .Keys.Order(StringComparer.Ordinal)
-            .First(k => k.Count(c => c == '/') == 3);
+        var text = await File.ReadAllTextAsync(Path.Combine(Root, "vectors", "ieee.json")).ConfigureAwait(false);
+        var pointer = FullMap(text).Keys.Order(StringComparer.Ordinal).First(k => k.Count(c => c == '/') == 3);
         var findings = new[] { At(pointer) };
         _ = JsonTextLocator.Locate(text, findings);
 

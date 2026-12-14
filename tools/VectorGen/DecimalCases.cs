@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using static VectorGen.Builder;
 
@@ -8,12 +6,7 @@ namespace VectorGen;
 /// <summary>decimal.json: decimal32, decimal64 and decimal128 goldens, MessagePack refusals, write refusals and folds.</summary>
 internal static class DecimalCases
 {
-    private static readonly string[] Golden = R(
-        "OT-WIRE-300",
-        "OT-WIRE-301",
-        "OT-WIRE-303",
-        "OT-WIRE-306"
-    );
+    private static readonly string[] Golden = R("OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-303", "OT-WIRE-306");
     private static readonly string[] Cohort = ["cohort"];
     private static readonly string[] NonFiniteGroup = ["refuse-nan-infinity"];
     private static readonly string[] NegativeZeroGroup = ["negative-zero"];
@@ -21,14 +14,7 @@ internal static class DecimalCases
     public static List<Case> Build(Builder b)
     {
         var cases = new List<Case>();
-        foreach (
-            var format in new[]
-            {
-                DecimalFormat.Decimal32,
-                DecimalFormat.Decimal64,
-                DecimalFormat.Decimal128,
-            }
-        )
+        foreach (var format in new[] { DecimalFormat.Decimal32, DecimalFormat.Decimal64, DecimalFormat.Decimal128 })
         {
             Goldens(b, cases, format);
             Refusals(b, cases, format);
@@ -38,8 +24,7 @@ internal static class DecimalCases
         return cases;
     }
 
-    private static VDec D(int sign, string coefficient, int exponent) =>
-        Dec(sign, coefficient, exponent);
+    private static VDec D(int sign, string coefficient, int exponent) => Dec(sign, coefficient, exponent);
 
     private static void Goldens(Builder b, List<Case> cases, DecimalFormat f)
     {
@@ -92,11 +77,7 @@ internal static class DecimalCases
                     ("money-1234567.89", D(0, "123456789", -2), null),
                     ("hundred-two-places", D(0, "10000", -2), Cohort),
                     ("forty-two-bytes-max", D(1, nines, f.MaxExponent), null),
-                    (
-                        "forty-two-bytes-plain",
-                        D(1, "1234567890123456789012345678901234", -39),
-                        null
-                    ),
+                    ("forty-two-bytes-plain", D(1, "1234567890123456789012345678901234", -39), null),
                     ("forty-two-bytes-min-exponent", D(1, nines, f.MinExponent), null),
                     ("sixteen-nines", D(0, "9999999999999999", 0), null),
                     ("34-digit-fraction", D(0, "3141592653589793238462643383279503", -33), null),
@@ -129,10 +110,7 @@ internal static class DecimalCases
         var dropped = kind == "decimal128" ? [] : DroppedNames(kind);
         foreach (var (name, value, groups) in list.Where(c => !dropped.Contains(c.Name)))
         {
-            var id =
-                name == "max-coefficient" && kind != "decimal128"
-                    ? "large-form-max-coefficient"
-                    : name;
+            var id = name == "max-coefficient" && kind != "decimal128" ? "large-form-max-coefficient" : name;
             var rules = (kind, id) switch
             {
                 ("decimal128", "max-value" or "min-subnormal") => R(
@@ -149,13 +127,7 @@ internal static class DecimalCases
                     "OT-WIRE-306",
                     "OT-WIRE-012"
                 ),
-                ("decimal64", "zero") => R(
-                    "OT-WIRE-001",
-                    "OT-WIRE-300",
-                    "OT-WIRE-301",
-                    "OT-WIRE-303",
-                    "OT-WIRE-306"
-                ),
+                ("decimal64", "zero") => R("OT-WIRE-001", "OT-WIRE-300", "OT-WIRE-301", "OT-WIRE-303", "OT-WIRE-306"),
                 _ => Golden,
             };
             cases.Add(b.Golden(kind, id, value, rules, groups));
@@ -164,7 +136,7 @@ internal static class DecimalCases
 
     private static HashSet<string> DroppedNames(string kind)
     {
-        var names = new HashSet<string>(System.StringComparer.Ordinal)
+        var names = new HashSet<string>(StringComparer.Ordinal)
         {
             "point-five",
             "adjusted-minus-six",
@@ -187,20 +159,12 @@ internal static class DecimalCases
     }
 
     /// <summary>BID bits of any pattern: the small form (c below 2^t) or the large form (the trailing bits after the implied 100).</summary>
-    private static string BidBits(
-        DecimalFormat f,
-        int sign,
-        int biased,
-        BigInteger coefficient,
-        bool large
-    )
+    private static string BidBits(DecimalFormat f, int sign, int biased, BigInteger coefficient, bool large)
     {
         var n = f.Bytes * 8;
         var t = f.SmallCoefficientBits;
         var bits = large
-            ? (new BigInteger(3) << (n - 3))
-                | (new BigInteger(biased) << (t - 2))
-                | (coefficient - Big.Pow2(t))
+            ? (new BigInteger(3) << (n - 3)) | (new BigInteger(biased) << (t - 2)) | (coefficient - Big.Pow2(t))
             : (new BigInteger(biased) << t) | coefficient;
         if (sign == 1)
         {
@@ -210,8 +174,7 @@ internal static class DecimalCases
         return Hex.Encode(Big.ToBytes(bits, f.Bytes));
     }
 
-    private static string Header(DecimalFormat f) =>
-        Hex.Encode([Kinds.ExtMarker(f.Kind), (byte)Kinds.ExtCode(f.Kind)]);
+    private static string Header(DecimalFormat f) => Hex.Encode([Kinds.ExtMarker(f.Kind), (byte)Kinds.ExtCode(f.Kind)]);
 
     private static void Refusals(Builder b, List<Case> cases, DecimalFormat f)
     {
@@ -237,38 +200,17 @@ internal static class DecimalCases
 
         var list = new List<Case>
         {
-            b.RefuseMp(
-                kind,
-                "quiet-nan",
-                header + Pad("fc"),
-                "non-finite",
-                R("OT-WIRE-302"),
-                NonFiniteGroup
-            ),
+            b.RefuseMp(kind, "quiet-nan", header + Pad("fc"), "non-finite", R("OT-WIRE-302"), NonFiniteGroup),
             b.RefuseMp(
                 kind,
                 "signalling-nan-payload",
-                header + Pad("7e").Remove(n - 1) + "1",
+                header + Pad("7e")[..(n - 1)] + "1",
                 "non-finite",
                 R("OT-WIRE-302"),
                 NonFiniteGroup
             ),
-            b.RefuseMp(
-                kind,
-                "positive-infinity",
-                header + Pad("78"),
-                "non-finite",
-                R("OT-WIRE-302"),
-                NonFiniteGroup
-            ),
-            b.RefuseMp(
-                kind,
-                "negative-infinity",
-                header + Pad("f8"),
-                "non-finite",
-                R("OT-WIRE-302"),
-                NonFiniteGroup
-            ),
+            b.RefuseMp(kind, "positive-infinity", header + Pad("78"), "non-finite", R("OT-WIRE-302"), NonFiniteGroup),
+            b.RefuseMp(kind, "negative-infinity", header + Pad("f8"), "non-finite", R("OT-WIRE-302"), NonFiniteGroup),
             b.RefuseMp(
                 kind,
                 "coefficient-10e" + f.Digits,
@@ -292,18 +234,11 @@ internal static class DecimalCases
                 R("OT-WIRE-012")
             ),
             b.RefuseMp(kind, "under-read", header + one[..(n - 2)], "under-read", R("OT-WIRE-003")),
-            b.RefuseMp(
-                kind,
-                "nan-negative",
-                header + Pad("fe"),
-                "non-finite",
-                R("OT-WIRE-302"),
-                NonFiniteGroup
-            ),
+            b.RefuseMp(kind, "nan-negative", header + Pad("fe"), "non-finite", R("OT-WIRE-302"), NonFiniteGroup),
             b.RefuseMp(
                 kind,
                 "nan-large-payload",
-                header + Pad("7e").Remove(n - 8) + "ffffffff",
+                header + Pad("7e")[..(n - 8)] + "ffffffff",
                 "non-finite",
                 R("OT-WIRE-302"),
                 NonFiniteGroup
@@ -326,8 +261,7 @@ internal static class DecimalCases
             b.RefuseMp(
                 kind,
                 "other-decimal-ext-code",
-                Hex.Encode([Kinds.ExtMarker(kind), (byte)(kind == "decimal64" ? 0x12 : 0x13)])
-                    + one,
+                Hex.Encode([Kinds.ExtMarker(kind), (byte)(kind == "decimal64" ? 0x12 : 0x13)]) + one,
                 "ext-mismatch",
                 R("OT-WIRE-012")
             ),
@@ -359,33 +293,14 @@ internal static class DecimalCases
                 "ext-mismatch",
                 R("OT-WIRE-010", "OT-WIRE-012")
             ),
-            b.RefuseMp(
-                kind,
-                "fixext1-format",
-                "d4" + code + "00",
-                "ext-mismatch",
-                R("OT-WIRE-010")
-            ),
-            b.RefuseMp(
-                kind,
-                "trailing-bytes",
-                header + one + "00",
-                "trailing-bytes",
-                R("OT-WIRE-004", "OT-WIRE-005")
-            ),
+            b.RefuseMp(kind, "fixext1-format", "d4" + code + "00", "ext-mismatch", R("OT-WIRE-010")),
+            b.RefuseMp(kind, "trailing-bytes", header + one + "00", "trailing-bytes", R("OT-WIRE-004", "OT-WIRE-005")),
             b.RefuseMp(kind, "int-family", "05", "wrong-type", R("OT-WIRE-002")),
             b.RefuseMp(kind, "header-only", header, "under-read", R("OT-WIRE-003", "OT-WIRE-007")),
             b.RefuseMp(
                 kind,
                 "large-form-coefficient-above-limit",
-                header
-                    + BidBits(
-                        f,
-                        0,
-                        bias,
-                        BigInteger.Max(Big.Pow2(f.SmallCoefficientBits) + 1, limit + 5),
-                        true
-                    ),
+                header + BidBits(f, 0, bias, BigInteger.Max(Big.Pow2(f.SmallCoefficientBits) + 1, limit + 5), true),
                 "non-canonical",
                 R("OT-WIRE-301")
             ),
@@ -399,32 +314,13 @@ internal static class DecimalCases
             b.RefuseMp(
                 kind,
                 "coefficient-10e" + f.Digits + "-plus-one",
-                header
-                    + BidBits(
-                        f,
-                        0,
-                        bias,
-                        limit + 1,
-                        !(limit + 1 < Big.Pow2(f.SmallCoefficientBits))
-                    ),
+                header + BidBits(f, 0, bias, limit + 1, !(limit + 1 < Big.Pow2(f.SmallCoefficientBits))),
                 "non-canonical",
                 R("OT-WIRE-301")
             ),
             b.RefuseMp(kind, "str-family", "a3312e35", "wrong-type", R("OT-WIRE-002")),
-            b.RefuseMp(
-                kind,
-                "binary64-marker",
-                "cb3ff8000000000000",
-                "wrong-type",
-                R("OT-WIRE-002")
-            ),
-            b.RefuseMp(
-                kind,
-                "bin-family",
-                "c4" + Hex.Encode([(byte)width]) + one,
-                "wrong-type",
-                R("OT-WIRE-002")
-            ),
+            b.RefuseMp(kind, "binary64-marker", "cb3ff8000000000000", "wrong-type", R("OT-WIRE-002")),
+            b.RefuseMp(kind, "bin-family", "c4" + Hex.Encode([(byte)width]) + one, "wrong-type", R("OT-WIRE-002")),
         };
         var take = kind switch
         {
@@ -449,29 +345,13 @@ internal static class DecimalCases
         var foldCount = kind == "decimal128" ? 3 : 2;
         foreach (var (name, exponent) in folds.Take(foldCount))
         {
-            cases.Add(
-                b.WriteFold(
-                    kind,
-                    name,
-                    D(1, "0", exponent),
-                    D(0, "0", exponent),
-                    foldRules,
-                    NegativeZeroGroup
-                )
-            );
+            cases.Add(b.WriteFold(kind, name, D(1, "0", exponent), D(0, "0", exponent), foldRules, NegativeZeroGroup));
         }
 
-        var nanBits = new string('0', f.Bytes * 2 - 2);
+        var nanBits = new string('0', (f.Bytes * 2) - 2);
         cases.Add(
             kind == "decimal128"
-                ? b.WriteRefuse(
-                    kind,
-                    "nan",
-                    Bits("fc" + nanBits),
-                    "non-finite",
-                    R("OT-WIRE-302"),
-                    NonFiniteGroup
-                )
+                ? b.WriteRefuse(kind, "nan", Bits("fc" + nanBits), "non-finite", R("OT-WIRE-302"), NonFiniteGroup)
                 : b.WriteRefuse(
                     kind,
                     "nan",

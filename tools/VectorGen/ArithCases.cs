@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
 using System.Numerics;
 using System.Text;
 
@@ -35,11 +32,11 @@ internal static class ArithCases
         string? to = null
     )
     {
-        var result = Evaluate(op, operands, mode, from, to);
+        var result = Evaluate(op, operands, mode, to);
         var text = result is VInt i ? Big.Str(i.Value) : Text(result);
         if (text != expected)
         {
-            throw new System.InvalidOperationException(
+            throw new InvalidOperationException(
                 $"decimal128.golden.{name}: the reference gives {text}, the table says {expected}"
             );
         }
@@ -74,7 +71,7 @@ internal static class ArithCases
     {
         try
         {
-            Evaluate(op, operands, mode, from, to);
+            Evaluate(op, operands, mode, to);
         }
         catch (Refusal refusal) when (refusal.Reason == reason)
         {
@@ -97,55 +94,35 @@ internal static class ArithCases
         }
         catch (Refusal refusal)
         {
-            throw new System.InvalidOperationException(
-                $"{name}: expected {reason}, the reference refused {refusal.Reason}"
-            );
+            throw new InvalidOperationException($"{name}: expected {reason}, the reference refused {refusal.Reason}");
         }
 
-        throw new System.InvalidOperationException(
-            $"{name}: expected refusal {reason}, the reference computed a result"
-        );
+        throw new InvalidOperationException($"{name}: expected refusal {reason}, the reference computed a result");
     }
 
     /// <summary>The result of an operation; conversions and compare follow decimal.md section 4.</summary>
-    public static V Evaluate(
-        string op,
-        IReadOnlyList<V> operands,
-        string? mode,
-        string? from,
-        string? to
-    )
+    public static V Evaluate(string op, IReadOnlyList<V> operands, string? mode, string? to)
     {
         VDec A(int i) => (VDec)operands[i];
-        switch (op)
+        return op switch
         {
-            case "add":
-                return Arith.Add(A(0), A(1));
-            case "subtract":
-                return Arith.Subtract(A(0), A(1));
-            case "multiply":
-                return Arith.Multiply(A(0), A(1));
-            case "divide":
-                return Arith.Divide(A(0), A(1), A(2).Exponent, mode!);
-            case "quantize":
-                return Arith.Quantize(A(0), A(1).Exponent, mode!);
-            case "round":
-                return Arith.Round(A(0), (int)((VInt)operands[1]).Value, mode!);
-            case "compare":
-                return new VInt(Arith.Compare(A(0), A(1)));
-            default:
-                return Convert(from!, to!, operands[0]);
-        }
+            "add" => Arith.Add(A(0), A(1)),
+            "subtract" => Arith.Subtract(A(0), A(1)),
+            "multiply" => Arith.Multiply(A(0), A(1)),
+            "divide" => Arith.Divide(A(0), A(1), A(2).Exponent, mode!),
+            "quantize" => Arith.Quantize(A(0), A(1).Exponent, mode!),
+            "round" => Arith.Round(A(0), (int)((VInt)operands[1]).Value, mode!),
+            "compare" => new VInt(Arith.Compare(A(0), A(1))),
+            _ => Convert(to!, operands[0]),
+        };
     }
 
-    private static VDec Convert(string from, string to, V operand)
+    private static VDec Convert(string to, V operand)
     {
         if (operand is VInt n)
         {
             var c = BigInteger.Abs(n.Value);
-            return Big.Digits(c) > 34
-                ? throw new Refusal("range")
-                : new VDec(n.Value.Sign < 0 ? 1 : 0, c, 0);
+            return Big.Digits(c) > 34 ? throw new Refusal("range") : new VDec(n.Value.Sign < 0 ? 1 : 0, c, 0);
         }
 
         var d = (VDec)operand;
@@ -162,9 +139,7 @@ internal static class ArithCases
                     ? throw new Refusal("range")
                     : d;
             default: // fixed96: a 96-bit coefficient and a scale of 0 to 28
-                return d.Coefficient >= Big.Pow2(96) || d.Exponent > 0 || d.Exponent < -28
-                    ? throw new Refusal("range")
-                    : d;
+                return d.Coefficient >= Big.Pow2(96) || d.Exponent > 0 || d.Exponent < -28 ? throw new Refusal("range") : d;
         }
     }
 
@@ -227,13 +202,7 @@ internal static class ArithCases
             ("multiply-two-places-each", "multiply", "1.00", "1.00", "1.0000"),
             ("multiply-negative", "multiply", "-2", "3.5", "-7.0"),
             ("multiply-fractions", "multiply", "0.1", "0.1", "0.01"),
-            (
-                "multiply-large-coefficient",
-                "multiply",
-                "12345678901234567",
-                "2",
-                "24691357802469134"
-            ),
+            ("multiply-large-coefficient", "multiply", "12345678901234567", "2", "24691357802469134"),
             ("multiply-by-zero", "multiply", "0", "5", "0"),
             ("multiply-tiny-exponents", "multiply", "1E-3000", "1E-3000", "1E-6000"),
             (
@@ -268,14 +237,7 @@ internal static class ArithCases
             ("divide-tie-away-from-zero", "1", "8", "0.01", "AwayFromZero", "0.13"),
             ("divide-tie-toward-zero", "1", "8", "0.01", "ToZero", "0.12"),
             ("divide-tie-toward-positive-infinity", "1", "8", "0.01", "ToPositiveInfinity", "0.13"),
-            (
-                "divide-negative-toward-negative-infinity",
-                "-1",
-                "8",
-                "0.01",
-                "ToNegativeInfinity",
-                "-0.13"
-            ),
+            ("divide-negative-toward-negative-infinity", "-1", "8", "0.01", "ToNegativeInfinity", "-0.13"),
             ("divide-negative-tie-to-even", "-1", "8", "0.01", even, "-0.12"),
             ("divide-exact-three-places", "1", "8", "0.001", even, "0.125"),
             ("divide-to-integer-even-down", "5", "2", "1", even, "2"),
@@ -292,42 +254,12 @@ internal static class ArithCases
         cases.Add(Golden("round-half-away", "round", [P("2.5"), new VInt(0)], "3", "AwayFromZero"));
         cases.Add(Golden("round-two-places", "round", [P("1.2345"), new VInt(2)], "1.23", even));
         cases.Add(Golden("round-never-extends", "round", [P("1.5"), new VInt(4)], "1.5", even));
-        cases.Add(
-            Golden("quantize-two-places", "quantize", [P("1.2345"), P("0.01")], "1.23", even)
-        );
-        cases.Add(
-            Golden(
-                "quantize-extends-with-zeros",
-                "quantize",
-                [P("1.5"), P("0.0001")],
-                "1.5000",
-                even
-            )
-        );
-        cases.Add(
-            Golden(
-                "quantize-half-away",
-                "quantize",
-                [P("0.005"), P("0.01")],
-                "0.01",
-                "AwayFromZero"
-            )
-        );
-        cases.Add(
-            Golden(
-                "quantize-to-positive-exponent",
-                "quantize",
-                [P("1234.5678"), P("1E+2")],
-                "1.2E+3",
-                even
-            )
-        );
-        cases.Add(
-            Golden("quantize-carries-to-hundred", "quantize", [P("99.5"), P("1")], "100", even)
-        );
-        cases.Add(
-            Golden("quantize-ceiling", "quantize", [P("0.4"), P("1")], "1", "ToPositiveInfinity")
-        );
+        cases.Add(Golden("quantize-two-places", "quantize", [P("1.2345"), P("0.01")], "1.23", even));
+        cases.Add(Golden("quantize-extends-with-zeros", "quantize", [P("1.5"), P("0.0001")], "1.5000", even));
+        cases.Add(Golden("quantize-half-away", "quantize", [P("0.005"), P("0.01")], "0.01", "AwayFromZero"));
+        cases.Add(Golden("quantize-to-positive-exponent", "quantize", [P("1234.5678"), P("1E+2")], "1.2E+3", even));
+        cases.Add(Golden("quantize-carries-to-hundred", "quantize", [P("99.5"), P("1")], "100", even));
+        cases.Add(Golden("quantize-ceiling", "quantize", [P("0.4"), P("1")], "1", "ToPositiveInfinity"));
         cases.Add(Golden("compare-cohort-members-equal", "compare", [P("1.50"), P("1.5")], "0"));
         cases.Add(Golden("compare-less", "compare", [P("1"), P("2")], "-1"));
         cases.Add(Golden("compare-negative-greater", "compare", [P("-1"), P("-2")], "1"));
@@ -335,34 +267,17 @@ internal static class ArithCases
 
         // refusals: inexact results, overflow, underflow, division by zero
         cases.Add(Refuse("add-inexact-at-34-digits", "add", [P("1E+33"), P("0.5")], "range"));
-        cases.Add(
-            Refuse(
-                "add-inexact-35-digits",
-                "add",
-                [P("9999999999999999999999999999999999"), P("0.5")],
-                "range"
-            )
-        );
+        cases.Add(Refuse("add-inexact-35-digits", "add", [P("9999999999999999999999999999999999"), P("0.5")], "range"));
         cases.Add(
             Refuse(
                 "add-overflow",
                 "add",
-                [
-                    P("9.999999999999999999999999999999999E+6144"),
-                    P("9.999999999999999999999999999999999E+6144"),
-                ],
+                [P("9.999999999999999999999999999999999E+6144"), P("9.999999999999999999999999999999999E+6144")],
                 "non-finite"
             )
         );
         cases.Add(Refuse("subtract-inexact", "subtract", [P("1E+34"), P("0.5")], "range"));
-        cases.Add(
-            Refuse(
-                "multiply-inexact",
-                "multiply",
-                [P("9999999999999999999999999999999999"), P("9")],
-                "range"
-            )
-        );
+        cases.Add(Refuse("multiply-inexact", "multiply", [P("9999999999999999999999999999999999"), P("9")], "range"));
         cases.Add(
             Refuse(
                 "multiply-overflow",
@@ -372,39 +287,11 @@ internal static class ArithCases
             )
         );
         cases.Add(Refuse("multiply-underflow", "multiply", [P("1E-6176"), P("0.1")], "range"));
-        cases.Add(
-            Refuse("divide-by-zero", "divide", [P("1"), P("0"), P("0.01")], "non-finite", even)
-        );
-        cases.Add(
-            Refuse("divide-zero-by-zero", "divide", [P("0"), P("0"), P("0.01")], "non-finite", even)
-        );
-        cases.Add(
-            Refuse(
-                "divide-negative-by-zero",
-                "divide",
-                [P("-1"), P("0"), P("0.01")],
-                "non-finite",
-                even
-            )
-        );
-        cases.Add(
-            Refuse(
-                "divide-quotient-too-wide",
-                "divide",
-                [P("1E+30"), P("3"), P("1E-10")],
-                "range",
-                even
-            )
-        );
-        cases.Add(
-            Refuse(
-                "quantize-coefficient-too-wide",
-                "quantize",
-                [P("1E+30"), P("1E-10")],
-                "range",
-                even
-            )
-        );
+        cases.Add(Refuse("divide-by-zero", "divide", [P("1"), P("0"), P("0.01")], "non-finite", even));
+        cases.Add(Refuse("divide-zero-by-zero", "divide", [P("0"), P("0"), P("0.01")], "non-finite", even));
+        cases.Add(Refuse("divide-negative-by-zero", "divide", [P("-1"), P("0"), P("0.01")], "non-finite", even));
+        cases.Add(Refuse("divide-quotient-too-wide", "divide", [P("1E+30"), P("3"), P("1E-10")], "range", even));
+        cases.Add(Refuse("quantize-coefficient-too-wide", "quantize", [P("1E+30"), P("1E-10")], "range", even));
     }
 
     private static void Conversions(List<Case> cases)
@@ -415,13 +302,7 @@ internal static class ArithCases
             cases.Add(Refuse(name, "convert", [operand], "range", null, from, to));
 
         G("to-decimal64-simple", "decimal128", "decimal64", P("1.5"), "1.5");
-        G(
-            "to-decimal64-sixteen-digits",
-            "decimal128",
-            "decimal64",
-            P("9999999999999999"),
-            "9999999999999999"
-        );
+        G("to-decimal64-sixteen-digits", "decimal128", "decimal64", P("9999999999999999"), "9999999999999999");
         G("to-decimal64-max-exponent", "decimal128", "decimal64", P("1E+369"), "1E+369");
         G("to-decimal64-min-exponent", "decimal128", "decimal64", P("1E-398"), "1E-398");
         G("to-decimal32-cohort-kept", "decimal128", "decimal32", P("1.50"), "1.50");
@@ -437,13 +318,7 @@ internal static class ArithCases
         );
         G("from-decimal64-min-value", "decimal64", "decimal128", new VDec(0, 1, -398), "1E-398");
         G("from-decimal32-cohort-kept", "decimal32", "decimal128", new VDec(0, 150, -2), "1.50");
-        G(
-            "from-decimal32-max-value",
-            "decimal32",
-            "decimal128",
-            new VDec(0, 9999999, 90),
-            "9.999999E+96"
-        );
+        G("from-decimal32-max-value", "decimal32", "decimal128", new VDec(0, 9999999, 90), "9.999999E+96");
         G("to-fixed96-cohort-kept", "decimal128", "fixed96", P("1.50"), "1.50");
         G(
             "to-fixed96-max-coefficient",
@@ -494,48 +369,22 @@ internal static class ArithCases
             new VInt(-(Big.Pow10(34) - 1)),
             "-9999999999999999999999999999999999"
         );
-        G(
-            "from-uint64-max",
-            "uint64",
-            "decimal128",
-            new VInt(ulong.MaxValue),
-            "18446744073709551615"
-        );
+        G("from-uint64-max", "uint64", "decimal128", new VInt(ulong.MaxValue), "18446744073709551615");
         G("from-uint64-zero", "uint64", "decimal128", new VInt(0), "0");
 
         R("to-decimal64-seventeen-digits", "decimal128", "decimal64", P("12345678901234567"));
         R("to-decimal64-exponent-too-high", "decimal128", "decimal64", P("1E+370"));
         R("to-decimal64-exponent-too-low", "decimal128", "decimal64", P("1E-399"));
-        R(
-            "to-decimal64-thirty-four-digits",
-            "decimal128",
-            "decimal64",
-            P("1234567890123456789012345678901234")
-        );
+        R("to-decimal64-thirty-four-digits", "decimal128", "decimal64", P("1234567890123456789012345678901234"));
         R("to-decimal32-eight-digits", "decimal128", "decimal32", P("12345678"));
         R("to-decimal32-exponent-too-high", "decimal128", "decimal32", P("1E+91"));
         R("to-decimal32-exponent-too-low", "decimal128", "decimal32", P("1E-102"));
         R("to-decimal32-ten-digits", "decimal128", "decimal32", P("1234567890"));
         R("to-fixed96-positive-exponent", "decimal128", "fixed96", P("1E+3"));
         R("to-fixed96-scale-29", "decimal128", "fixed96", P("1E-29"));
-        R(
-            "to-fixed96-coefficient-2-pow-96",
-            "decimal128",
-            "fixed96",
-            P("79228162514264337593543950336")
-        );
-        R(
-            "to-fixed96-coefficient-ten-pow-29",
-            "decimal128",
-            "fixed96",
-            P("100000000000000000000000000000")
-        );
-        R(
-            "to-fixed96-negative-coefficient-2-pow-96",
-            "decimal128",
-            "fixed96",
-            P("-79228162514264337593543950336")
-        );
+        R("to-fixed96-coefficient-2-pow-96", "decimal128", "fixed96", P("79228162514264337593543950336"));
+        R("to-fixed96-coefficient-ten-pow-29", "decimal128", "fixed96", P("100000000000000000000000000000"));
+        R("to-fixed96-negative-coefficient-2-pow-96", "decimal128", "fixed96", P("-79228162514264337593543950336"));
         R("from-int128-ten-pow-34", "int128", "decimal128", new VInt(Big.Pow10(34)));
         R("from-int128-maximum", "int128", "decimal128", new VInt(Big.Pow2(127) - 1));
         R("from-int128-minimum", "int128", "decimal128", new VInt(-Big.Pow2(127)));

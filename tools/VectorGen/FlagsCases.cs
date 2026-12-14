@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using static VectorGen.Builder;
 
 namespace VectorGen;
@@ -32,54 +31,30 @@ internal static class FlagsCases
     /// </summary>
     private static void Mask8(Builder b, List<Case> cases)
     {
-        const string slot = "Mask8";
+        const string SLOT = "Mask8";
         var rule = R("OT-WIRE-501");
-        cases.Add(b.Golden("flags", "int8-zero", Int(0), rule, slot: slot));
-        cases.Add(b.Golden("flags", "int8-low-and-mid", Int(3), rule, slot: slot));
-        cases.Add(b.Golden("flags", "int8-every-declared-bit", Int(67), rule, slot: slot));
+        cases.Add(b.Golden("flags", "int8-zero", Int(0), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "int8-low-and-mid", Int(3), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "int8-every-declared-bit", Int(67), rule, slot: SLOT));
 
         var mask = R("OT-WIRE-007", "OT-WIRE-501");
-        cases.Add(
-            b.RefuseMp("flags", "int8-negative-one-msgpack", "ff", "flags-mask", mask, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "int8-negative-one-json", "-1", "flags-mask", mask, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp("flags", "int8-minimum-msgpack", "d080", "flags-mask", mask, slot: slot)
-        );
-        cases.Add(b.RefuseJs("flags", "int8-minimum-json", "-128", "flags-mask", mask, slot: slot));
-        cases.Add(
-            b.RefuseMp("flags", "int8-maximum-msgpack", "7f", "flags-mask", mask, slot: slot)
-        );
-        cases.Add(b.RefuseJs("flags", "int8-maximum-json", "127", "flags-mask", mask, slot: slot));
-        cases.Add(
-            b.RefuseMp("flags", "int8-undeclared-bit-msgpack", "04", "flags-mask", mask, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "int8-undeclared-bit-json", "4", "flags-mask", mask, slot: slot)
-        );
+        cases.Add(b.RefuseMp("flags", "int8-negative-one-msgpack", "ff", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-negative-one-json", "-1", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "int8-minimum-msgpack", "d080", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-minimum-json", "-128", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "int8-maximum-msgpack", "7f", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-maximum-json", "127", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "int8-undeclared-bit-msgpack", "04", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-undeclared-bit-json", "4", "flags-mask", mask, slot: SLOT));
 
         var range = R("OT-WIRE-007", "OT-WIRE-100", "OT-WIRE-501");
         var rangeJson = R("OT-WIRE-007", "OT-WIRE-102", "OT-WIRE-501");
-        cases.Add(
-            b.RefuseMp("flags", "int8-above-range-128-msgpack", "cc80", "range", range, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "int8-above-range-128-json", "128", "range", rangeJson, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp("flags", "int8-above-range-200-msgpack", "ccc8", "range", range, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "int8-above-range-200-json", "200", "range", rangeJson, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp("flags", "int8-below-range-msgpack", "d1ff7f", "range", range, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "int8-below-range-json", "-129", "range", rangeJson, slot: slot)
-        );
+        cases.Add(b.RefuseMp("flags", "int8-above-range-128-msgpack", "cc80", "range", range, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-above-range-128-json", "128", "range", rangeJson, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "int8-above-range-200-msgpack", "ccc8", "range", range, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-above-range-200-json", "200", "range", rangeJson, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "int8-below-range-msgpack", "d1ff7f", "range", range, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "int8-below-range-json", "-129", "range", rangeJson, slot: SLOT));
         cases.Add(
             b.WriteRefuse(
                 "flags",
@@ -87,22 +62,22 @@ internal static class FlagsCases
                 Int(-1),
                 "flags-mask",
                 R("OT-WIRE-006", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
     }
 
     private static void Permission(Builder b, List<Case> cases)
     {
-        const string slot = "Permission";
+        const string SLOT = "Permission";
         var rule = R("OT-WIRE-501");
-        cases.Add(b.Golden("flags", "read-write", Int(3), rule, slot: slot));
+        cases.Add(b.Golden("flags", "read-write", Int(3), rule, slot: SLOT));
 
         // A bit outside the mask, at the top of the underlying kind and with every bit set.
-        cases.Add(b.RefuseMp("flags", "top-bit-msgpack", "cc80", "flags-mask", rule, slot: slot));
-        cases.Add(b.RefuseJs("flags", "top-bit-json", "128", "flags-mask", rule, slot: slot));
-        cases.Add(b.RefuseMp("flags", "all-bits-msgpack", "ccff", "flags-mask", rule, slot: slot));
-        cases.Add(b.RefuseJs("flags", "all-bits-json", "255", "flags-mask", rule, slot: slot));
+        cases.Add(b.RefuseMp("flags", "top-bit-msgpack", "cc80", "flags-mask", rule, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "top-bit-json", "128", "flags-mask", rule, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "all-bits-msgpack", "ccff", "flags-mask", rule, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "all-bits-json", "255", "flags-mask", rule, slot: SLOT));
         cases.Add(
             b.WriteRefuse(
                 "flags",
@@ -110,7 +85,7 @@ internal static class FlagsCases
                 Int(8),
                 "flags-mask",
                 R("OT-WIRE-006", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
 
@@ -122,7 +97,7 @@ internal static class FlagsCases
                 Int(256),
                 "flags-mask",
                 R("OT-WIRE-006", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
 
@@ -130,40 +105,16 @@ internal static class FlagsCases
         // value of the kind (range) before the mask is looked at, although -1 has every mask bit set.
         var negative = R("OT-WIRE-007", "OT-WIRE-100", "OT-WIRE-501");
         var negativeJson = R("OT-WIRE-007", "OT-WIRE-102", "OT-WIRE-501");
-        cases.Add(b.RefuseMp("flags", "negative-one-msgpack", "ff", "range", negative, slot: slot));
-        cases.Add(
-            b.RefuseJs("flags", "negative-one-json", "-1", "range", negativeJson, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp("flags", "negative-int8-min-msgpack", "d080", "range", negative, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "negative-three-digits-json",
-                "-99",
-                "range",
-                negativeJson,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseMp("flags", "negative-one-msgpack", "ff", "range", negative, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "negative-one-json", "-1", "range", negativeJson, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "negative-int8-min-msgpack", "d080", "range", negative, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "negative-three-digits-json", "-99", "range", negativeJson, slot: SLOT));
 
         // Above the range of the underlying kind (bit 8 and higher are outside the mask too, but range comes first).
+        cases.Add(b.RefuseMp("flags", "above-range-256-msgpack", "cd0100", "range", negative, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "above-range-256-json", "256", "range", negativeJson, slot: SLOT));
         cases.Add(
-            b.RefuseMp("flags", "above-range-256-msgpack", "cd0100", "range", negative, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "above-range-256-json", "256", "range", negativeJson, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "above-range-uint64-max-msgpack",
-                "cfffffffffffffffff",
-                "range",
-                negative,
-                slot: slot
-            )
+            b.RefuseMp("flags", "above-range-uint64-max-msgpack", "cfffffffffffffffff", "range", negative, slot: SLOT)
         );
         cases.Add(
             b.RefuseJs(
@@ -172,33 +123,15 @@ internal static class FlagsCases
                 "1000",
                 "too-long",
                 R("OT-WIRE-007", "OT-WIRE-103", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
 
         // A valid mask in a longer integer format is not shortest, whatever its bits; the shortest form is judged
         // before the mask.
         var shortest = R("OT-WIRE-101", "OT-WIRE-501");
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "non-shortest-uint8-format",
-                "cc05",
-                "non-shortest",
-                shortest,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "non-shortest-int8-format",
-                "d005",
-                "non-shortest",
-                shortest,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseMp("flags", "non-shortest-uint8-format", "cc05", "non-shortest", shortest, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "non-shortest-int8-format", "d005", "non-shortest", shortest, slot: SLOT));
         cases.Add(
             b.RefuseMp(
                 "flags",
@@ -206,7 +139,7 @@ internal static class FlagsCases
                 "cc08",
                 "non-shortest",
                 R("OT-WIRE-007", "OT-WIRE-101", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -216,7 +149,7 @@ internal static class FlagsCases
                 "05",
                 "syntax",
                 R("OT-WIRE-020", "OT-WIRE-102", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
     }
@@ -224,12 +157,12 @@ internal static class FlagsCases
     /// <summary>Every token that is not an integer is refused as it is, never read as the integer it holds.</summary>
     private static void NonIntegers(Builder b, List<Case> cases)
     {
-        const string slot = "Permission";
+        const string SLOT = "Permission";
         var wrong = R("OT-WIRE-002", "OT-WIRE-501");
         void Mp(string name, string hex, string reason, string[] rules) =>
-            cases.Add(b.RefuseMp("flags", name, hex, reason, rules, slot: slot));
+            cases.Add(b.RefuseMp("flags", name, hex, reason, rules, slot: SLOT));
         void Js(string name, string text, string reason, string[] rules) =>
-            cases.Add(b.RefuseJs("flags", name, text, reason, rules, slot: slot));
+            cases.Add(b.RefuseJs("flags", name, text, reason, rules, slot: SLOT));
 
         Mp("float32-holding-3-msgpack", "ca40400000", "wrong-type", wrong);
         Mp("float64-holding-3-msgpack", "cb4008000000000000", "wrong-type", wrong);
@@ -261,41 +194,15 @@ internal static class FlagsCases
     {
         var list = R("OT-WIRE-501", "OT-WIRE-510");
         var nullable = R("OT-WIRE-501", "OT-WIRE-550");
-        cases.Add(
-            b.Golden(
-                "flags",
-                "in-list",
-                Items(Int(1), Int(0), Int(7)),
-                list,
-                slot: "list<Permission>"
-            )
-        );
+        cases.Add(b.Golden("flags", "in-list", Items(Int(1), Int(0), Int(7)), list, slot: "list<Permission>"));
         cases.Add(b.Golden("flags", "nullable-null", N, nullable, slot: "nullable<Permission>"));
-        cases.Add(
-            b.Golden("flags", "nullable-present", Int(5), nullable, slot: "nullable<Permission>")
-        );
+        cases.Add(b.Golden("flags", "nullable-present", Int(5), nullable, slot: "nullable<Permission>"));
 
-        const string inList = "list<Permission>";
+        const string IN_LIST = "list<Permission>";
         cases.Add(
-            b.RefuseMp(
-                "flags",
-                "list-item-bit-outside-mask-msgpack",
-                "93010801",
-                "flags-mask",
-                list,
-                slot: inList
-            )
+            b.RefuseMp("flags", "list-item-bit-outside-mask-msgpack", "93010801", "flags-mask", list, slot: IN_LIST)
         );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "list-item-bit-outside-mask-json",
-                "[1,8,1]",
-                "flags-mask",
-                list,
-                slot: inList
-            )
-        );
+        cases.Add(b.RefuseJs("flags", "list-item-bit-outside-mask-json", "[1,8,1]", "flags-mask", list, slot: IN_LIST));
         cases.Add(
             b.RefuseMp(
                 "flags",
@@ -303,7 +210,7 @@ internal static class FlagsCases
                 "9201ff",
                 "range",
                 R("OT-WIRE-100", "OT-WIRE-501", "OT-WIRE-510"),
-                slot: inList
+                slot: IN_LIST
             )
         );
         cases.Add(
@@ -313,7 +220,7 @@ internal static class FlagsCases
                 "[1,-1]",
                 "range",
                 R("OT-WIRE-102", "OT-WIRE-501", "OT-WIRE-510"),
-                slot: inList
+                slot: IN_LIST
             )
         );
         cases.Add(
@@ -323,7 +230,7 @@ internal static class FlagsCases
                 "9201cb3ff8000000000000",
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-501", "OT-WIRE-510"),
-                slot: inList
+                slot: IN_LIST
             )
         );
         cases.Add(
@@ -333,7 +240,7 @@ internal static class FlagsCases
                 "[1,1.5]",
                 "non-canonical-text",
                 R("OT-WIRE-102", "OT-WIRE-501", "OT-WIRE-510"),
-                slot: inList
+                slot: IN_LIST
             )
         );
         cases.Add(
@@ -343,7 +250,7 @@ internal static class FlagsCases
                 "9201c0",
                 "null-not-allowed",
                 R("OT-WIRE-007", "OT-WIRE-501", "OT-WIRE-510", "OT-WIRE-550"),
-                slot: inList
+                slot: IN_LIST
             )
         );
         cases.Add(
@@ -353,30 +260,16 @@ internal static class FlagsCases
                 "[1,null]",
                 "null-not-allowed",
                 R("OT-WIRE-007", "OT-WIRE-501", "OT-WIRE-510", "OT-WIRE-550"),
-                slot: inList
+                slot: IN_LIST
             )
         );
 
-        const string nullableSlot = "nullable<Permission>";
+        const string NULLABLE_SLOT = "nullable<Permission>";
         cases.Add(
-            b.RefuseMp(
-                "flags",
-                "nullable-bit-outside-mask-msgpack",
-                "08",
-                "flags-mask",
-                nullable,
-                slot: nullableSlot
-            )
+            b.RefuseMp("flags", "nullable-bit-outside-mask-msgpack", "08", "flags-mask", nullable, slot: NULLABLE_SLOT)
         );
         cases.Add(
-            b.RefuseJs(
-                "flags",
-                "nullable-bit-outside-mask-json",
-                "8",
-                "flags-mask",
-                nullable,
-                slot: nullableSlot
-            )
+            b.RefuseJs("flags", "nullable-bit-outside-mask-json", "8", "flags-mask", nullable, slot: NULLABLE_SLOT)
         );
         cases.Add(
             b.RefuseMp(
@@ -385,7 +278,7 @@ internal static class FlagsCases
                 "ff",
                 "range",
                 R("OT-WIRE-100", "OT-WIRE-501", "OT-WIRE-550"),
-                slot: nullableSlot
+                slot: NULLABLE_SLOT
             )
         );
         cases.Add(
@@ -395,7 +288,7 @@ internal static class FlagsCases
                 "-1",
                 "range",
                 R("OT-WIRE-102", "OT-WIRE-501", "OT-WIRE-550"),
-                slot: nullableSlot
+                slot: NULLABLE_SLOT
             )
         );
         cases.Add(
@@ -405,7 +298,7 @@ internal static class FlagsCases
                 "a133",
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-501", "OT-WIRE-550"),
-                slot: nullableSlot
+                slot: NULLABLE_SLOT
             )
         );
         cases.Add(
@@ -415,7 +308,7 @@ internal static class FlagsCases
                 "\"3\"",
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-501", "OT-WIRE-550"),
-                slot: nullableSlot
+                slot: NULLABLE_SLOT
             )
         );
     }
@@ -427,49 +320,22 @@ internal static class FlagsCases
     /// </summary>
     private static void Access(Builder b, List<Case> cases)
     {
-        const string slot = "Access";
+        const string SLOT = "Access";
         var rule = R("OT-WIRE-501");
-        cases.Add(b.Golden("flags", "declared-zero", Int(0), rule, slot: slot));
-        cases.Add(b.Golden("flags", "combined-member-whole", Int(12), rule, slot: slot));
-        cases.Add(b.Golden("flags", "combined-member-low-bit-only", Int(4), rule, slot: slot));
-        cases.Add(b.Golden("flags", "combined-member-high-bit-only", Int(8), rule, slot: slot));
-        cases.Add(b.Golden("flags", "view-and-part-of-combined-member", Int(5), rule, slot: slot));
-        cases.Add(b.Golden("flags", "every-declared-bit", Int(13), rule, slot: slot));
+        cases.Add(b.Golden("flags", "declared-zero", Int(0), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "combined-member-whole", Int(12), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "combined-member-low-bit-only", Int(4), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "combined-member-high-bit-only", Int(8), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "view-and-part-of-combined-member", Int(5), rule, slot: SLOT));
+        cases.Add(b.Golden("flags", "every-declared-bit", Int(13), rule, slot: SLOT));
 
         // Bit 1 is declared by no member; it sits between two declared bits.
+        cases.Add(b.RefuseMp("flags", "undeclared-bit-between-msgpack", "02", "flags-mask", rule, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "undeclared-bit-between-json", "2", "flags-mask", rule, slot: SLOT));
         cases.Add(
-            b.RefuseMp(
-                "flags",
-                "undeclared-bit-between-msgpack",
-                "02",
-                "flags-mask",
-                rule,
-                slot: slot
-            )
+            b.RefuseMp("flags", "combined-member-and-undeclared-bit-msgpack", "0e", "flags-mask", rule, slot: SLOT)
         );
-        cases.Add(
-            b.RefuseJs("flags", "undeclared-bit-between-json", "2", "flags-mask", rule, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "combined-member-and-undeclared-bit-msgpack",
-                "0e",
-                "flags-mask",
-                rule,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "combined-member-and-undeclared-bit-json",
-                "14",
-                "flags-mask",
-                rule,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseJs("flags", "combined-member-and-undeclared-bit-json", "14", "flags-mask", rule, slot: SLOT));
         cases.Add(
             b.WriteRefuse(
                 "flags",
@@ -477,7 +343,7 @@ internal static class FlagsCases
                 Int(2),
                 "flags-mask",
                 R("OT-WIRE-006", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
     }
@@ -488,64 +354,22 @@ internal static class FlagsCases
     /// </summary>
     private static void Mask64(Builder b, List<Case> cases)
     {
-        const string slot = "Mask64";
+        const string SLOT = "Mask64";
         var golden = R("OT-WIRE-100", "OT-WIRE-101", "OT-WIRE-102", "OT-WIRE-501");
-        cases.Add(b.Golden("flags", "uint64-zero", Int(0), golden, slot: slot));
-        cases.Add(b.Golden("flags", "uint64-low-bit", Int(1), golden, slot: slot));
-        cases.Add(
-            b.Golden("flags", "uint64-top-bit", Int("9223372036854775808"), golden, slot: slot)
-        );
-        cases.Add(
-            b.Golden(
-                "flags",
-                "uint64-top-and-low-bit",
-                Int("9223372036854775809"),
-                golden,
-                slot: slot
-            )
-        );
+        cases.Add(b.Golden("flags", "uint64-zero", Int(0), golden, slot: SLOT));
+        cases.Add(b.Golden("flags", "uint64-low-bit", Int(1), golden, slot: SLOT));
+        cases.Add(b.Golden("flags", "uint64-top-bit", Int("9223372036854775808"), golden, slot: SLOT));
+        cases.Add(b.Golden("flags", "uint64-top-and-low-bit", Int("9223372036854775809"), golden, slot: SLOT));
 
         var mask = R("OT-WIRE-501");
         cases.Add(
-            b.RefuseMp(
-                "flags",
-                "uint64-bit-below-top-msgpack",
-                "cf4000000000000000",
-                "flags-mask",
-                mask,
-                slot: slot
-            )
+            b.RefuseMp("flags", "uint64-bit-below-top-msgpack", "cf4000000000000000", "flags-mask", mask, slot: SLOT)
         );
         cases.Add(
-            b.RefuseJs(
-                "flags",
-                "uint64-bit-below-top-json",
-                "4611686018427387904",
-                "flags-mask",
-                mask,
-                slot: slot
-            )
+            b.RefuseJs("flags", "uint64-bit-below-top-json", "4611686018427387904", "flags-mask", mask, slot: SLOT)
         );
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "uint64-all-bits-msgpack",
-                "cfffffffffffffffff",
-                "flags-mask",
-                mask,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "uint64-all-bits-json",
-                "18446744073709551615",
-                "flags-mask",
-                mask,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseMp("flags", "uint64-all-bits-msgpack", "cfffffffffffffffff", "flags-mask", mask, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "uint64-all-bits-json", "18446744073709551615", "flags-mask", mask, slot: SLOT));
         cases.Add(
             b.WriteRefuse(
                 "flags",
@@ -553,48 +377,19 @@ internal static class FlagsCases
                 Int("4611686018427387904"),
                 "flags-mask",
                 R("OT-WIRE-006", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
 
         var range = R("OT-WIRE-007", "OT-WIRE-100", "OT-WIRE-501");
         var rangeJson = R("OT-WIRE-007", "OT-WIRE-102", "OT-WIRE-501");
         cases.Add(
-            b.RefuseJs(
-                "flags",
-                "uint64-above-range-json",
-                "18446744073709551616",
-                "range",
-                rangeJson,
-                slot: slot
-            )
+            b.RefuseJs("flags", "uint64-above-range-json", "18446744073709551616", "range", rangeJson, slot: SLOT)
         );
-        cases.Add(
-            b.RefuseMp("flags", "uint64-negative-one-msgpack", "ff", "range", range, slot: slot)
-        );
-        cases.Add(
-            b.RefuseJs("flags", "uint64-negative-one-json", "-1", "range", rangeJson, slot: slot)
-        );
-        cases.Add(
-            b.RefuseMp(
-                "flags",
-                "uint64-int64-min-msgpack",
-                "d38000000000000000",
-                "range",
-                range,
-                slot: slot
-            )
-        );
-        cases.Add(
-            b.RefuseJs(
-                "flags",
-                "uint64-int64-min-json",
-                "-9223372036854775808",
-                "range",
-                rangeJson,
-                slot: slot
-            )
-        );
+        cases.Add(b.RefuseMp("flags", "uint64-negative-one-msgpack", "ff", "range", range, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "uint64-negative-one-json", "-1", "range", rangeJson, slot: SLOT));
+        cases.Add(b.RefuseMp("flags", "uint64-int64-min-msgpack", "d38000000000000000", "range", range, slot: SLOT));
+        cases.Add(b.RefuseJs("flags", "uint64-int64-min-json", "-9223372036854775808", "range", rangeJson, slot: SLOT));
 
         var shortest = R("OT-WIRE-101", "OT-WIRE-501");
         cases.Add(
@@ -604,7 +399,7 @@ internal static class FlagsCases
                 "cf0000000000000001",
                 "non-shortest",
                 shortest,
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -614,7 +409,7 @@ internal static class FlagsCases
                 "d30000000000000001",
                 "non-shortest",
                 shortest,
-                slot: slot
+                slot: SLOT
             )
         );
         cases.Add(
@@ -624,7 +419,7 @@ internal static class FlagsCases
                 "cb43e0000000000000",
                 "wrong-type",
                 R("OT-WIRE-002", "OT-WIRE-501"),
-                slot: slot
+                slot: SLOT
             )
         );
     }

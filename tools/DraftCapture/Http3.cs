@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace DraftCapture;
 
 /// <summary>HTTP/3 and WebTransport codepoints used by the capture tool.</summary>
@@ -45,7 +43,7 @@ internal static class Http3
     public const string DRAFT02_REQUEST_HEADER = "sec-webtransport-http3-draft02";
     public const string DRAFT02_RESPONSE_HEADER = "sec-webtransport-http3-draft";
 
-    private static readonly Dictionary<long, string> _settingNames = new()
+    private static readonly Dictionary<long, string> SettingNames = new()
     {
         [SETTINGS_QPACK_MAX_TABLE_CAPACITY] = "SETTINGS_QPACK_MAX_TABLE_CAPACITY",
         [SETTINGS_MAX_FIELD_SECTION_SIZE] = "SETTINGS_MAX_FIELD_SECTION_SIZE",
@@ -54,8 +52,7 @@ internal static class Http3
         [SETTINGS_H3_DATAGRAM] = "SETTINGS_H3_DATAGRAM (RFC 9297)",
         [SETTINGS_H3_DATAGRAM_DRAFT] = "SETTINGS_H3_DATAGRAM (draft codepoint)",
         [SETTINGS_ENABLE_WEB_TRANSPORT_DRAFT02] = "SETTINGS_ENABLE_WEBTRANSPORT (draft-02..06)",
-        [SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07] =
-            "SETTINGS_WEBTRANSPORT_MAX_SESSIONS (draft-07..12)",
+        [SETTINGS_WEB_TRANSPORT_MAX_SESSIONS_DRAFT07] = "SETTINGS_WEBTRANSPORT_MAX_SESSIONS (draft-07..12)",
         [SETTINGS_WT_MAX_SESSIONS_DRAFT13] = "SETTINGS_WT_MAX_SESSIONS (draft-13..14)",
         [SETTINGS_WT_ENABLED_DRAFT15] = "SETTINGS_WT_ENABLED (draft-15..16)",
         [SETTINGS_WT_ENABLED_DRAFT17] = "SETTINGS_WT_ENABLED (draft-17)",
@@ -66,7 +63,7 @@ internal static class Http3
 
     /// <summary>The name this tool knows for a setting id, or null for an unknown or reserved id.</summary>
     public static string? GetSettingName(long id) =>
-        _settingNames.TryGetValue(id, out var name) ? name
+        SettingNames.TryGetValue(id, out var name) ? name
         : IsGrease(id) ? "GREASE (0x1f * N + 0x21)"
         : null;
 

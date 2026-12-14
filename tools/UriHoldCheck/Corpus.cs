@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using VectorGen;
 
 namespace UriHoldCheck;
@@ -68,28 +64,12 @@ internal static class Corpus
     /// <summary>The longest hostname (253 bytes) and the longest label (63 bytes).</summary>
     private static readonly string[] LongHosts =
     [
-        string.Join(
-            '.',
-            new string('a', 63),
-            new string('b', 63),
-            new string('c', 63),
-            new string('d', 61)
-        ),
+        string.Join('.', new string('a', 63), new string('b', 63), new string('c', 63), new string('d', 61)),
         new string('a', 63) + ".example",
         new string('9', 63),
     ];
 
-    private static readonly string[] Ports =
-    [
-        "",
-        ":",
-        ":0",
-        ":1",
-        ":80",
-        ":443",
-        ":65535",
-        ":00080",
-    ];
+    private static readonly string[] Ports = ["", ":", ":0", ":1", ":80", ":443", ":65535", ":00080"];
 
     private static readonly string[] Tails =
     [
@@ -144,12 +124,8 @@ internal static class Corpus
 
         while (texts.Count < count)
         {
-            var scheme =
-                random.Next(3) == 0 ? RandomScheme(random) : names[random.Next(names.Count)];
-            Add(
-                texts,
-                scheme + "://" + RandomHost(random) + RandomPort(random) + RandomTail(random)
-            );
+            var scheme = random.Next(3) == 0 ? RandomScheme(random) : names[random.Next(names.Count)];
+            Add(texts, scheme + "://" + RandomHost(random) + RandomPort(random) + RandomTail(random));
         }
 
         return [.. texts.Order(StringComparer.Ordinal)];
@@ -184,23 +160,13 @@ internal static class Corpus
         var first = Pick(random, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", 1, 1);
         var length = random.Next(8) == 0 ? random.Next(1, 63) : random.Next(1, 8);
         return first
-            + Pick(
-                random,
-                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.",
-                length,
-                length
-            );
+            + Pick(random, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.", length, length);
     }
 
     private static string RandomLabel(Prng random)
     {
         var length = random.Next(20) == 0 ? random.Next(1, 63) : random.Next(1, 8);
-        var label = Pick(
-            random,
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-",
-            length,
-            length
-        );
+        var label = Pick(random, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", length, length);
         return label.Trim('-') is { Length: > 0 } trimmed ? trimmed : "h";
     }
 
@@ -218,11 +184,7 @@ internal static class Corpus
                 '.',
                 Enumerable
                     .Range(0, random.Next(1, 5))
-                    .Select(_ =>
-                        random
-                            .Next(0, 1000000)
-                            .ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    )
+                    .Select(_ => random.Next(0, 1000000).ToString(System.Globalization.CultureInfo.InvariantCulture))
             );
         }
 
@@ -231,10 +193,7 @@ internal static class Corpus
             return string.Join('.', Enumerable.Range(0, random.Next(30, 60)).Select(_ => "a"));
         }
 
-        return string.Join(
-            '.',
-            Enumerable.Range(0, random.Next(1, 5)).Select(_ => RandomLabel(random))
-        );
+        return string.Join('.', Enumerable.Range(0, random.Next(1, 5)).Select(_ => RandomLabel(random)));
     }
 
     private static string RandomPort(Prng random)
@@ -247,8 +206,7 @@ internal static class Corpus
             6 => ":"
                 + new string('0', random.Next(1, 4000))
                 + random.Next(0, 65536).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            _ => ":"
-                + random.Next(0, 65536).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ => ":" + random.Next(0, 65536).ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
     }
 
@@ -281,7 +239,7 @@ internal static class Corpus
 /// <summary>A small deterministic generator (SplitMix64), so a seed gives the same corpus on every machine and runtime.</summary>
 internal sealed class Prng(int seed)
 {
-    private ulong _state = (ulong)(uint)seed;
+    private ulong _state = (uint)seed;
 
     private ulong NextBits()
     {

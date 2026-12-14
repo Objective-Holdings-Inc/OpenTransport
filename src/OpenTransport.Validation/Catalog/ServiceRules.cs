@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -31,23 +28,24 @@ internal sealed partial class ServiceRules
     /// OT-CAT-095: the parameters that every generated method of an operation adds to its path parameters: the
     /// request body, the cancellation token, the call of a server stub, and the session field that every client method calls.
     /// </summary>
-    private static readonly HashSet<string> GeneratedParameters = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> GeneratedParameters =
+    [
+        with(StringComparer.Ordinal),
         "request",
         "cancellationToken",
         "call",
         SESSION_MEMBER,
-    };
+    ];
 
     private readonly JsonObject _catalog;
     private readonly TypeRules _types;
     private readonly List<Finding> _findings;
     private readonly RouteTable _composedPaths = new(r => RouteKey.Normalize(Compose(r)));
     private readonly RouteTable _foldedPaths = new(r => RouteKey.Fold(Compose(r)));
-    private readonly HashSet<string> _noParameters = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _mounts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _noParameters = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, string> _mounts = [with(StringComparer.Ordinal)];
     private readonly List<(string Name, string Path)> _clientNames = [];
-    private readonly HashSet<string> _serviceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _serviceIds = [with(StringComparer.Ordinal)];
     private readonly ReservedRoutes _reservedRoutes = new();
     private readonly RouteTable _hubRoots = new(r => RouteKey.Fold(Join(r.Service, r.Hub)));
 
@@ -79,11 +77,7 @@ internal sealed partial class ServiceRules
             var id = (string)service["id"]!;
             if (!ids.TryAdd(id, path))
             {
-                Add(
-                    "duplicate-service-id",
-                    path + "/id",
-                    $"the service id '{id}' is already used at {ids[id]}"
-                );
+                Add("duplicate-service-id", path + "/id", $"the service id '{id}' is already used at {ids[id]}");
             }
 
             CheckService(service, path);
@@ -171,8 +165,7 @@ internal sealed partial class ServiceRules
     )]
     private static partial Regex MountPattern();
 
-    private void Add(string code, string path, string message) =>
-        _findings.Add(new Finding(code, path, message));
+    private void Add(string code, string path, string message) => _findings.Add(new Finding(code, path, message));
 
     private void CheckService(JsonObject service, string path)
     {
@@ -202,8 +195,7 @@ internal sealed partial class ServiceRules
             foreach (var route in new[] { mount, mount + "-ws" })
             {
                 var other = _mounts.FirstOrDefault(m =>
-                    RouteKey.Fold(m.Key) == RouteKey.Fold(route)
-                    || RouteKey.Fold(m.Key + "-ws") == RouteKey.Fold(route)
+                    RouteKey.Fold(m.Key) == RouteKey.Fold(route) || RouteKey.Fold(m.Key + "-ws") == RouteKey.Fold(route)
                 );
                 if (other.Key is not null && other.Value != path)
                 {
@@ -433,17 +425,10 @@ internal sealed partial class ServiceRules
     }
 
     /// <summary>A service or a hub that names at least one role: its operations need a principal that holds one.</summary>
-    private static bool HasRoles(JsonObject element) =>
-        element["security"]?["roles"]?.AsArray().Count > 0;
+    private static bool HasRoles(JsonObject element) => element["security"]?["roles"]?.AsArray().Count > 0;
 
     /// <summary>OT-CAT-120 and 121: an anonymous operation is one a caller without a principal can reach.</summary>
-    private void CheckAnonymous(
-        JsonObject operation,
-        string path,
-        string name,
-        bool gated,
-        bool inRecordHub
-    )
+    private void CheckAnonymous(JsonObject operation, string path, string name, bool gated, bool inRecordHub)
     {
         if (operation["security"] is null)
         {
@@ -516,12 +501,7 @@ internal sealed partial class ServiceRules
     private bool IsReserved(string folded) => _reservedRoutes.IsAtOrBelow(folded);
 
     /// <summary>The patterns a route is composed of, strings the catalog holds, and what owns it: a route is never kept as its text.</summary>
-    private readonly record struct Route(
-        string? Service,
-        string? Hub,
-        string? Operation,
-        string Owner
-    );
+    private readonly record struct Route(string? Service, string? Hub, string? Operation, string Owner);
 
     private static string Compose(Route route) => Join(route.Service, route.Hub, route.Operation);
 
@@ -537,7 +517,7 @@ internal sealed partial class ServiceRules
         // length over 2^61 whatever they are (a hash modulo 2^64 collides for every base on some pairs of routes)
         private const ulong PRIME = (1UL << 61) - 1;
         private readonly ulong _multiplier =
-            2UL + BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) % (PRIME - 3);
+            2UL + (BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) % (PRIME - 3));
         private readonly Dictionary<ulong, List<(string? Service, string Hub)>> _byHash = [];
 
         public void Add(string? service, string hub)
@@ -574,8 +554,7 @@ internal sealed partial class ServiceRules
             return false;
         }
 
-        private ulong Step(ulong hash, char c) =>
-            (ulong)(((UInt128)hash * _multiplier + (c + 1UL)) % PRIME);
+        private ulong Step(ulong hash, char c) => (ulong)((((UInt128)hash * _multiplier) + (c + 1UL)) % PRIME);
 
         private ulong Hash(string text)
         {
@@ -604,8 +583,7 @@ internal sealed partial class ServiceRules
             return false;
         }
 
-        private static string Text(string? service, string hub) =>
-            RouteKey.Fold(Join(service, hub, "client"));
+        private static string Text(string? service, string hub) => RouteKey.Fold(Join(service, hub, "client"));
     }
 
     /// <summary>
@@ -720,10 +698,7 @@ internal sealed partial class ServiceRules
         for (var j = 0; j < operations.Count; j++)
         {
             var operation = operations[j]!;
-            if (
-                (string)operation["shape"]! != "push"
-                && (string)operation["name"]! == OPEN_CHANNEL_OPERATION
-            )
+            if ((string)operation["shape"]! != "push" && (string)operation["name"]! == OPEN_CHANNEL_OPERATION)
             {
                 Add(
                     "generated-name-collision",
@@ -784,11 +759,7 @@ internal sealed partial class ServiceRules
             }
 
             var typePath = $"{path}/parameters/{Ordinal(k)}/type";
-            var expression = _types.CheckExpression(
-                (string)parameters[k]!["type"]!,
-                typePath,
-                _noParameters
-            );
+            var expression = _types.CheckExpression((string)parameters[k]!["type"]!, typePath, _noParameters);
             if (expression is null)
             {
                 continue;
@@ -820,11 +791,7 @@ internal sealed partial class ServiceRules
         var rest = operation["transports"]!.AsArray().Any(t => (string)t! == "rest");
         if (rest && method is null)
         {
-            Add(
-                "invalid-method",
-                path,
-                "an operation that lists rest has the HTTP method of its route (OT-CAT-060)"
-            );
+            Add("invalid-method", path, "an operation that lists rest has the HTTP method of its route (OT-CAT-060)");
         }
         else if (!rest && method is not null)
         {
@@ -875,18 +842,11 @@ internal sealed partial class ServiceRules
 
         if (request is not null)
         {
-            CheckNotNullable(
-                _types.CheckExpression(request, path + "/request", _noParameters),
-                path + "/request"
-            );
+            CheckNotNullable(_types.CheckExpression(request, path + "/request", _noParameters), path + "/request");
         }
 
         CheckNotNullable(
-            _types.CheckExpression(
-                (string)operation["response"]!,
-                path + "/response",
-                _noParameters
-            ),
+            _types.CheckExpression((string)operation["response"]!, path + "/response", _noParameters),
             path + "/response"
         );
     }
@@ -1034,8 +994,7 @@ internal sealed partial class ServiceRules
 
     /// <summary>True when the root of the record type is known and declares no member id of type uuid.</summary>
     private bool LacksUuidId(ObjectDecl recordType) =>
-        _types.RootOf(recordType) is { } root
-        && !root.Members.Any(m => m.Name == "id" && m.Type == "uuid");
+        _types.RootOf(recordType) is { } root && !root.Members.Any(m => m.Name == "id" && m.Type == "uuid");
 
     /// <summary>OT-CAT-080: Open takes one id parameter of type uuid, receives the patch and answers the record.</summary>
     private void CheckOpen(JsonObject open, string path, string typeName, string patchName)
@@ -1075,6 +1034,5 @@ internal sealed partial class ServiceRules
 
     /// <summary>True when the expression is the type, or a union with a case of the type.</summary>
     private bool Carries(string? expression, string typeName) =>
-        expression == typeName
-        || (expression is not null && _types.CaseTypes(expression).Contains(typeName));
+        expression == typeName || (expression is not null && _types.CaseTypes(expression).Contains(typeName));
 }

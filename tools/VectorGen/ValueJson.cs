@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -29,9 +25,7 @@ internal static class ValueJson
             case VText t when HasLoneSurrogate(t.Text):
                 w.WriteString(
                     "utf16",
-                    Hex.Encode([
-                        .. t.Text.SelectMany(c => new[] { (byte)(c >> 8), (byte)(c & 0xff) }),
-                    ])
+                    Hex.Encode([.. t.Text.SelectMany(c => new[] { (byte)(c >> 8), (byte)(c & 0xff) })])
                 );
                 break;
             case VText t:
@@ -107,11 +101,7 @@ internal static class ValueJson
 
         if (o.ContainsKey("sign"))
         {
-            return new VDec(
-                (int)o["sign"]!,
-                Big.Parse((string)o["coefficient"]!),
-                (int)o["exponent"]!
-            );
+            return new VDec((int)o["sign"]!, Big.Parse((string)o["coefficient"]!), (int)o["exponent"]!);
         }
 
         if (o.ContainsKey("text"))
@@ -126,7 +116,7 @@ internal static class ValueJson
                 new string([
                     .. Enumerable
                         .Range(0, units.Length / 2)
-                        .Select(i => (char)((units[2 * i] << 8) | units[2 * i + 1])),
+                        .Select(i => (char)((units[2 * i] << 8) | units[(2 * i) + 1])),
                 ])
             );
         }
@@ -170,10 +160,7 @@ internal static class ValueJson
             return new VMembers([
                 .. o["members"]!
                     .AsArray()
-                    .Select(m => new KeyValuePair<string, V>(
-                        (string)m!["name"]!,
-                        Parse(m["value"]!)
-                    )),
+                    .Select(m => new KeyValuePair<string, V>((string)m!["name"]!, Parse(m["value"]!))),
             ]);
         }
 
@@ -183,7 +170,7 @@ internal static class ValueJson
     /// <summary>A canonical string of a value, for equality.</summary>
     public static string Canonical(V value)
     {
-        using var stream = new System.IO.MemoryStream();
+        using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream))
         {
             Write(w, value);
@@ -248,7 +235,7 @@ internal static class ValueJson
     private static bool IsLevel(V value) =>
         value is VItems { Items.Count: <= 1 }
         || value is VMembers { Members.Count: 0 }
-        || value is VMembers { Members.Count: 1 } one && one.Members[0].Key == "a";
+        || (value is VMembers { Members.Count: 1 } one && one.Members[0].Key == "a");
 
     /// <summary>True when level <paramref name="level"/> (1 is the outermost) of the shape is a list.</summary>
     internal static bool IsList(string shape, int level) =>
@@ -284,11 +271,7 @@ internal static class ValueJson
     {
         for (var i = 0; i < text.Length; i++)
         {
-            if (
-                char.IsHighSurrogate(text[i])
-                && i + 1 < text.Length
-                && char.IsLowSurrogate(text[i + 1])
-            )
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
             {
                 i++;
             }

@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 
 namespace VectorGen;
@@ -71,13 +68,7 @@ internal static class Varint
 
         if (value <= 1073741823)
         {
-            return
-            [
-                (byte)(0x80 | (value >> 24)),
-                (byte)(value >> 16),
-                (byte)(value >> 8),
-                (byte)value,
-            ];
+            return [(byte)(0x80 | (value >> 24)), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MAX);
@@ -106,7 +97,7 @@ internal static class Varint
             throw new Refusal("under-read");
         }
 
-        ulong value = (ulong)(data[position] & 0x3f);
+        var value = (ulong)(data[position] & 0x3f);
         for (var i = 1; i < width; i++)
         {
             value = (value << 8) | data[position + i];
@@ -130,11 +121,9 @@ internal static class SessionFrames
 {
     public const long CEILING = 16L * 1024 * 1024;
 
-    public static byte[] Write(byte type, byte[] payload) =>
-        [type, .. Varint.Write((ulong)payload.Length), .. payload];
+    public static byte[] Write(byte type, byte[] payload) => [type, .. Varint.Write((ulong)payload.Length), .. payload];
 
-    public static byte[] WebSocketMessage(ulong stream, byte[] frame) =>
-        [.. Varint.Write(stream), .. frame];
+    public static byte[] WebSocketMessage(ulong stream, byte[] frame) => [.. Varint.Write(stream), .. frame];
 
     /// <summary>
     /// Reads one frame at <paramref name="position"/> in the order of OT-SES-106: the type (unknown-frame; RESET on
@@ -201,10 +190,7 @@ internal static class SessionFrames
     }
 
     /// <summary>Reads one WebSocket message: a stream id and exactly one frame (OT-SES-900).</summary>
-    public static (ulong Stream, SessionFrame Frame) ReadWebSocketMessage(
-        byte[] message,
-        long? limit
-    )
+    public static (ulong Stream, SessionFrame Frame) ReadWebSocketMessage(byte[] message, long? limit)
     {
         var position = 0;
         var stream = Varint.Read(message, ref position);
@@ -246,8 +232,7 @@ internal sealed record SList(IReadOnlyList<SV> Items) : SV;
 internal sealed record SObj(IReadOnlyList<KeyValuePair<string, SV>> Members) : SV;
 
 /// <summary>A case of a union: the tag, the case id and the case's members in position order.</summary>
-internal sealed record SUnion(int Tag, string Id, IReadOnlyList<KeyValuePair<string, SV>> Members)
-    : SV;
+internal sealed record SUnion(int Tag, string Id, IReadOnlyList<KeyValuePair<string, SV>> Members) : SV;
 
 /// <summary>Writes an <see cref="SV"/> in the forms of protocol.md section 4.</summary>
 internal static class SessionValues
@@ -283,10 +268,7 @@ internal static class SessionValues
                 w.Str(d.Text);
                 break;
             case SUuid u:
-                w.Fixext(
-                    0x11,
-                    Convert.FromHexString(u.Text.Replace("-", "", StringComparison.Ordinal))
-                );
+                w.Fixext(0x11, Convert.FromHexString(u.Text.Replace("-", "", StringComparison.Ordinal)));
                 break;
             case SInt i:
                 w.Int(i.Value);
@@ -370,11 +352,7 @@ internal static class SessionValues
         }
     }
 
-    private static void Members(
-        StringBuilder b,
-        IReadOnlyList<KeyValuePair<string, SV>> members,
-        string? caseId
-    )
+    private static void Members(StringBuilder b, IReadOnlyList<KeyValuePair<string, SV>> members, string? caseId)
     {
         b.Append('{');
         var first = true;

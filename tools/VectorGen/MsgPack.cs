@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 
 namespace VectorGen;
@@ -219,14 +217,9 @@ internal enum MpFamily
 }
 
 /// <summary>A cursor over a MessagePack body.</summary>
-internal sealed class MpReader
+internal sealed class MpReader(byte[] data)
 {
-    private readonly byte[] _data;
-
-    public MpReader(byte[] data)
-    {
-        _data = data;
-    }
+    private readonly byte[] _data = data;
 
     public int Position { get; private set; }
 
@@ -295,27 +288,18 @@ internal sealed class MpReader
             return (sbyte)marker;
         }
 
-        switch (marker)
+        return marker switch
         {
-            case 0xcc:
-                return Unsigned(Read(1), 127, "non-shortest");
-            case 0xcd:
-                return Unsigned(Read(2), byte.MaxValue, "non-shortest");
-            case 0xce:
-                return Unsigned(Read(4), ushort.MaxValue, "non-shortest");
-            case 0xcf:
-                return Unsigned(Read(8), uint.MaxValue, "non-shortest");
-            case 0xd0:
-                return Signed(Read(1), -32);
-            case 0xd1:
-                return Signed(Read(2), sbyte.MinValue);
-            case 0xd2:
-                return Signed(Read(4), short.MinValue);
-            case 0xd3:
-                return Signed(Read(8), int.MinValue);
-            default:
-                throw new Refusal("wrong-type");
-        }
+            0xcc => Unsigned(Read(1), 127, "non-shortest"),
+            0xcd => Unsigned(Read(2), byte.MaxValue, "non-shortest"),
+            0xce => Unsigned(Read(4), ushort.MaxValue, "non-shortest"),
+            0xcf => Unsigned(Read(8), uint.MaxValue, "non-shortest"),
+            0xd0 => Signed(Read(1), -32),
+            0xd1 => Signed(Read(2), sbyte.MinValue),
+            0xd2 => Signed(Read(4), short.MinValue),
+            0xd3 => Signed(Read(8), int.MinValue),
+            _ => throw new Refusal("wrong-type"),
+        };
     }
 
     /// <summary>Reads a str, bin, array or map header, checking it is the shortest and the body can hold the contents.</summary>

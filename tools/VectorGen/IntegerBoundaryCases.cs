@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using static VectorGen.Builder;
 
@@ -35,34 +33,12 @@ internal static class IntegerBoundaryCases
         long.MaxValue,
     ];
 
-    private static readonly BigInteger[] Negative =
-    [
-        -1,
-        -32,
-        -33,
-        -128,
-        -129,
-        -32768,
-        -32769,
-        int.MinValue,
-    ];
+    private static readonly BigInteger[] Negative = [-1, -32, -33, -128, -129, -32768, -32769, int.MinValue];
 
     /// <summary>The eight int-family kinds.</summary>
     public static void Integers(Builder b, List<Case> cases)
     {
-        foreach (
-            var kind in new[]
-            {
-                "int8",
-                "int16",
-                "int32",
-                "int64",
-                "uint8",
-                "uint16",
-                "uint32",
-                "uint64",
-            }
-        )
+        foreach (var kind in new[] { "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64" })
         {
             Add(b, cases, kind, R("OT-WIRE-101"));
         }
@@ -73,15 +49,8 @@ internal static class IntegerBoundaryCases
 
     private static void Add(Builder b, List<Case> cases, string kind, string[] rules)
     {
-        var seen = cases
-            .Where(c => c.Kind == kind && c.Input is not null)
-            .Select(c => c.Input!)
-            .ToHashSet();
-        foreach (
-            var value in NonNegative
-                .Concat(Negative)
-                .Where(v => v >= Kinds.Min(kind) && v <= Kinds.Max(kind))
-        )
+        var seen = cases.Where(c => c.Kind == kind && c.Input is not null).Select(c => c.Input).ToHashSet();
+        foreach (var value in NonNegative.Concat(Negative).Where(v => v >= Kinds.Min(kind) && v <= Kinds.Max(kind)))
         {
             foreach (var (format, hex) in NonShortestForms(value))
             {
@@ -91,13 +60,7 @@ internal static class IntegerBoundaryCases
                 }
 
                 cases.Add(
-                    b.RefuseMp(
-                        kind,
-                        $"non-shortest-{Name(value)}-in-{format}-format",
-                        hex,
-                        "non-shortest",
-                        rules
-                    )
+                    b.RefuseMp(kind, $"non-shortest-{Name(value)}-in-{format}-format", hex, "non-shortest", rules)
                 );
             }
         }
@@ -125,15 +88,7 @@ internal static class IntegerBoundaryCases
         {
             foreach (var (name, hex, _) in intFamily.Where(f => kind == "int128" || !f.Signed))
             {
-                cases.Add(
-                    b.RefuseMp(
-                        kind,
-                        "int-family-" + name,
-                        hex,
-                        "wrong-type",
-                        R("OT-WIRE-002", "OT-WIRE-104")
-                    )
-                );
+                cases.Add(b.RefuseMp(kind, "int-family-" + name, hex, "wrong-type", R("OT-WIRE-002", "OT-WIRE-104")));
             }
 
             var code = kind == "int128" ? "15" : "16";
@@ -157,28 +112,19 @@ internal static class IntegerBoundaryCases
     {
         if (value.Sign >= 0)
         {
-            var shortest =
-                value <= 127
-                    ? -1
-                    : Enumerable.Range(0, 4).First(i => value < Big.Pow2(8 * Widths[i]));
+            var shortest = value <= 127 ? -1 : Enumerable.Range(0, 4).First(i => value < Big.Pow2(8 * Widths[i]));
             if (shortest + 1 < UnsignedMarkers.Length)
             {
                 var i = shortest + 1;
                 yield return ($"uint{8 * Widths[i]}", Encode(UnsignedMarkers[i], Widths[i], value));
             }
 
-            var narrowest = Enumerable.Range(0, 4).First(i => value < Big.Pow2(8 * Widths[i] - 1));
-            yield return (
-                $"int{8 * Widths[narrowest]}",
-                Encode(SignedMarkers[narrowest], Widths[narrowest], value)
-            );
+            var narrowest = Enumerable.Range(0, 4).First(i => value < Big.Pow2((8 * Widths[i]) - 1));
+            yield return ($"int{8 * Widths[narrowest]}", Encode(SignedMarkers[narrowest], Widths[narrowest], value));
             yield break;
         }
 
-        var current =
-            value >= -32
-                ? -1
-                : Enumerable.Range(0, 4).First(i => value >= -Big.Pow2(8 * Widths[i] - 1));
+        var current = value >= -32 ? -1 : Enumerable.Range(0, 4).First(i => value >= -Big.Pow2((8 * Widths[i]) - 1));
         if (current + 1 < SignedMarkers.Length)
         {
             var i = current + 1;
@@ -197,7 +143,5 @@ internal static class IntegerBoundaryCases
     }
 
     private static string Name(BigInteger value) =>
-        value.IsZero
-            ? "zero"
-            : (value.Sign < 0 ? "minus-" : "plus-") + Big.Str(BigInteger.Abs(value));
+        value.IsZero ? "zero" : (value.Sign < 0 ? "minus-" : "plus-") + Big.Str(BigInteger.Abs(value));
 }

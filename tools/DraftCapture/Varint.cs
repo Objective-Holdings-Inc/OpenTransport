@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace DraftCapture;
 
 /// <summary>QUIC variable-length integers (RFC 9000 section 16), also used for HTTP/3 frames and settings.</summary>

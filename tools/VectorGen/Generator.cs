@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text.Json.Nodes;
 
 namespace VectorGen;
@@ -97,12 +93,7 @@ internal static class Generator
         texts["vectors/session.json"] = SessionCases.Render(session);
         if (root is not null)
         {
-            var readme = ReadmeWithCounts(
-                root,
-                files,
-                texts["vectors/generator-diagnostics.json"],
-                session.Count
-            );
+            var readme = ReadmeWithCounts(root, files, texts["vectors/generator-diagnostics.json"], session.Count);
             if (readme is null)
             {
                 findings.Add("vectors/README.md: the vector-counts markers are missing");
@@ -125,9 +116,7 @@ internal static class Generator
             var name = (string)file["file"]!;
             if (!files.TryGetValue(name, out var cases))
             {
-                findings.Add(
-                    $"vectors/manifest.json lists {name}, which the generator does not build"
-                );
+                findings.Add($"vectors/manifest.json lists {name}, which the generator does not build");
                 continue;
             }
 
@@ -161,10 +150,7 @@ internal static class Generator
     /// <summary>The planned count of the session vectors in manifest.json must equal the cases built.</summary>
     private static List<string> SessionPlanFindings(string root, int built)
     {
-        var plan = ReadManifest(root)["session"]
-            ?.AsArray()
-            .Select(s => s!.AsObject())
-            .SingleOrDefault();
+        var plan = ReadManifest(root)["session"]?.AsArray().Select(s => s!.AsObject()).SingleOrDefault();
         if (plan is null)
         {
             return ["vectors/manifest.json has no session entry"];
@@ -201,24 +187,14 @@ internal static class Generator
         lines.Add($"| `fixture.opentransport.json` | {FIXTURE_HOLDS} | n/a |");
         var diagnostics = manifest["diagnostics"]!.AsArray().Select(d => d!.AsObject()).Single();
         var count = JsonNode.Parse(diagnosticsText)!["cases"]!.AsArray().Count;
-        lines.Add(
-            $"| `{(string)diagnostics["file"]!}` | {(string)diagnostics["holds"]!} | {count} |"
-        );
+        lines.Add($"| `{(string)diagnostics["file"]!}` | {(string)diagnostics["holds"]!} | {count} |");
         var session = manifest["session"]!.AsArray().Select(s => s!.AsObject()).Single();
-        lines.Add(
-            $"| `{(string)session["file"]!}` | {(string)session["holds"]!} | {sessionCount} |"
-        );
-        return text[..(start + COUNTS_START.Length)]
-            + "\n"
-            + string.Join('\n', lines)
-            + "\n"
-            + text[end..];
+        lines.Add($"| `{(string)session["file"]!}` | {(string)session["holds"]!} | {sessionCount} |");
+        return text[..(start + COUNTS_START.Length)] + "\n" + string.Join('\n', lines) + "\n" + text[end..];
     }
 
     private static JsonObject ReadManifest(string root) =>
-        JsonNode
-            .Parse(File.ReadAllText(Path.Combine(root, "vectors", "manifest.json")))!
-            .AsObject();
+        JsonNode.Parse(File.ReadAllText(Path.Combine(root, "vectors", "manifest.json")))!.AsObject();
 
     public static string? FindRoot(string start)
     {

@@ -1,24 +1,14 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Threading;
-using System.Threading.Tasks;
-using CatalogCheck;
 using OpenTransport.Validation;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace CatalogCheck.Tests;
 
-internal sealed class CatalogCheckTests
+internal sealed partial class CatalogCheckTests
 {
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(60);
 
@@ -30,9 +20,7 @@ internal sealed class CatalogCheckTests
 
     private static readonly CatalogChecker Checker = new(Repository.SchemaText);
 
-    private static readonly JsonObject Refusals = JsonNode
-        .Parse(Repository.RefusalsText)!
-        .AsObject();
+    private static readonly JsonObject Refusals = JsonNode.Parse(Repository.RefusalsText)!.AsObject();
 
     private static readonly JsonArray SlotKinds = JsonNode.Parse(
         File.ReadAllText(Path.Combine(Root, "spec", "slots.json"))
@@ -40,47 +28,35 @@ internal sealed class CatalogCheckTests
 
     private static readonly string[] Languages = ["csharp", "dart"];
 
-    private static readonly string[] DartEnumMembers =
-    [
-        "values",
-        "index",
-        "name",
-        "hashCode",
-        "toString",
-    ];
+    private static readonly string[] DartEnumMembers = ["values", "index", "name", "hashCode", "toString"];
 
     private static string Joined(IEnumerable<object> lines) => string.Join("\n", lines);
 
-    public static IEnumerable<string> RefusalIds() =>
-        Refusals["cases"]!.AsArray().Select(c => (string)c!["id"]!);
+    public static IEnumerable<string> RefusalIds() => Refusals["cases"]!.AsArray().Select(c => (string)c!["id"]!);
 
     public static IEnumerable<string> FixtureNames() => Repository.Catalogs.Keys;
 
     public static IEnumerable<string> DiagnosticIds() =>
-        JsonNode.Parse(Repository.DiagnosticsText)!["cases"]!
-            .AsArray()
-            .Select(c => (string)c!["id"]!);
+        JsonNode.Parse(Repository.DiagnosticsText)!["cases"]!.AsArray().Select(c => (string)c!["id"]!);
 
     private static JsonObject Refusal(string id) =>
         Refusals["cases"]!.AsArray().Select(c => c!.AsObject()).Single(c => (string)c["id"]! == id);
 
     private static IReadOnlyList<Finding> Run(JsonObject refusal) =>
-        Checker.Check(
-            refusal["catalog"] is { } catalog
-                ? catalog.ToJsonString()
-                : (string)refusal["catalogText"]!
-        );
+        Checker.Check(refusal["catalog"] is { } catalog ? catalog.ToJsonString() : (string)refusal["catalogText"]!);
 
     private static CatalogFiles With(Func<CatalogFiles, CatalogFiles> change) => change(Repository);
 
-    private static JsonObject Rich() =>
-        JsonNode.Parse(Repository.Catalogs["rich.catalog.json"])!.AsObject();
+    private static JsonObject Rich() => JsonNode.Parse(Repository.Catalogs["rich.catalog.json"])!.AsObject();
 
     private static JsonObject Type(JsonObject catalog, string name) =>
-        catalog["types"]!
-            .AsArray()
-            .Select(t => t!.AsObject())
-            .Single(t => (string)t["name"]! == name);
+        catalog["types"]!.AsArray().Select(t => t!.AsObject()).Single(t => (string)t["name"]! == name);
+
+    [GeneratedRegex("[A-Z][A-Za-z0-9]+")]
+    private static partial Regex SlotTypeName();
+
+    [GeneratedRegex("`([A-Za-z0-9]+)`")]
+    private static partial Regex ListedName();
 
     [Test]
     public async Task TheRichCatalogHoldsAUuidInEveryPositionOfTheStrongTypeRule()
@@ -115,15 +91,9 @@ internal sealed class CatalogCheckTests
         Require("a list item", memberTypes.Contains("list<uuid>"));
         Require("a nullable", memberTypes.Contains("nullable<uuid>"));
         Require("a nullable list item", memberTypes.Contains("list<nullable<uuid>>"));
-        Require(
-            "a map key",
-            memberTypes.Any(t => t.StartsWith("map<uuid,", StringComparison.Ordinal))
-        );
+        Require("a map key", memberTypes.Any(t => t.StartsWith("map<uuid,", StringComparison.Ordinal)));
         Require("a map value", memberTypes.Contains("map<uuid,uuid>"));
-        Require(
-            "a closed generic argument",
-            closedUses.Any(u => u.Contains("uuid", StringComparison.Ordinal))
-        );
+        Require("a closed generic argument", closedUses.Any(u => u.Contains("uuid", StringComparison.Ordinal)));
         Require("a union case", unionCaseHoldsAUuid);
 
         await Assert.That(Joined(missing)).IsEqualTo(string.Empty);
@@ -155,14 +125,12 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsTheAnonymousOperationsTheDuplexHubAndTheSessionOnlyHubCatalog()
-    {
+    public async Task TheFixturesAreTheMinimalTheRichTheObjectVectorsTheClientDefaultsTheAnonymousOperationsTheDuplexHubAndTheSessionOnlyHubCatalog() =>
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
                 "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,duplex-hub.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json"
             );
-    }
 
     private static JsonObject SessionOnlyHub() =>
         JsonNode.Parse(Repository.Catalogs["session-only-hub.catalog.json"])!.AsObject();
@@ -181,24 +149,17 @@ internal sealed class CatalogCheckTests
             .Select(o => (string)o!["shape"]!)
             .Order(StringComparer.Ordinal);
 
-        await Assert
-            .That(string.Join(",", sessionOnly))
-            .IsEqualTo("client-stream,duplex,server-stream,unary,unary");
+        await Assert.That(string.Join(",", sessionOnly)).IsEqualTo("client-stream,duplex,server-stream,unary,unary");
         await Assert
             .That(
                 hub["operations"]!
                     .AsArray()
-                    .Any(o =>
-                        (string)o!["shape"]! == "unary"
-                        && Transports(o) == "rest,websocket,webtransport"
-                    )
+                    .Any(o => (string)o!["shape"]! == "unary" && Transports(o) == "rest,websocket,webtransport")
             )
             .IsTrue();
         await Assert
             .That(
-                service["operations"]!
-                    .AsArray()
-                    .All(o => Transports(o!).StartsWith("rest", StringComparison.Ordinal))
+                service["operations"]!.AsArray().All(o => Transports(o!).StartsWith("rest", StringComparison.Ordinal))
             )
             .IsTrue();
     }
@@ -219,9 +180,7 @@ internal sealed class CatalogCheckTests
         var findings = Checker.Check(catalog.ToJsonString());
 
         await Assert.That((string)operation["name"]!).IsEqualTo(name);
-        await Assert
-            .That(Pairs(findings))
-            .IsEqualTo($"invalid-transports@/services/0/operations/{index}/transports");
+        await Assert.That(Pairs(findings)).IsEqualTo($"invalid-transports@/services/0/operations/{index}/transports");
     }
 
     [Test]
@@ -260,14 +219,10 @@ internal sealed class CatalogCheckTests
         await Assert.That(findings.Single().Code).IsEqualTo("invalid-transports");
     }
 
-    private static JsonObject Anonymous() =>
-        JsonNode.Parse(Repository.Catalogs["anonymous.catalog.json"])!.AsObject();
+    private static JsonObject Anonymous() => JsonNode.Parse(Repository.Catalogs["anonymous.catalog.json"])!.AsObject();
 
     private static JsonObject ServiceOf(JsonObject catalog, string id) =>
-        catalog["services"]!
-            .AsArray()
-            .Select(s => s!.AsObject())
-            .Single(s => (string)s["id"]! == id);
+        catalog["services"]!.AsArray().Select(s => s!.AsObject()).Single(s => (string)s["id"]! == id);
 
     private static JsonObject HubOf(JsonObject service, string id) =>
         service["hubs"]!.AsArray().Select(h => h!.AsObject()).Single(h => (string)h["id"]! == id);
@@ -282,18 +237,14 @@ internal sealed class CatalogCheckTests
         var marked = catalog["services"]!
             .AsArray()
             .SelectMany(s =>
-                s!["operations"]!
-                    .AsArray()
-                    .Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
+                s!["operations"]!.AsArray().Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
             )
             .Where(o => o!["security"] is not null)
             .Select(o => (string)o!["shape"]!)
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        await Assert
-            .That(string.Join(",", marked))
-            .IsEqualTo("client-stream,duplex,server-stream,unary,unary,unary");
+        await Assert.That(string.Join(",", marked)).IsEqualTo("client-stream,duplex,server-stream,unary,unary,unary");
     }
 
     [Test]
@@ -329,10 +280,7 @@ internal sealed class CatalogCheckTests
     public async Task AnAnonymousOperationOfAServiceWithRolesIsRefusedAndOneOfAServiceWithoutIsNot()
     {
         var catalog = Anonymous();
-        ServiceOf(catalog, "public")["security"] = new JsonObject
-        {
-            ["roles"] = new JsonArray("User"),
-        };
+        ServiceOf(catalog, "public")["security"] = new JsonObject { ["roles"] = new JsonArray("User") };
 
         var findings = Checker.Check(catalog.ToJsonString());
 
@@ -365,12 +313,7 @@ internal sealed class CatalogCheckTests
         await Assert
             .That(
                 Pairs(
-                    findings.Where(f =>
-                        f.Path.EndsWith(
-                            "/operations/1/security/anonymous",
-                            StringComparison.Ordinal
-                        )
-                    )
+                    findings.Where(f => f.Path.EndsWith("/operations/1/security/anonymous", StringComparison.Ordinal))
                 )
             )
             .IsEqualTo(
@@ -385,14 +328,9 @@ internal sealed class CatalogCheckTests
         HubOf(ServiceOf(catalog, "members"), "welcome").Remove("security");
         var text = catalog.ToJsonString();
 
-        var viaValidator = new SpecValidator(
-            new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(text);
+        var viaValidator = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(text);
 
-        await Assert
-            .That(Pairs(viaValidator.Findings))
-            .IsEqualTo(Pairs(Checker.Check(text)))
-            .And.IsNotEmpty();
+        await Assert.That(Pairs(viaValidator.Findings)).IsEqualTo(Pairs(Checker.Check(text))).And.IsNotEmpty();
     }
 
     [Test]
@@ -432,12 +370,8 @@ internal sealed class CatalogCheckTests
     public async Task TheDuplexHubFixtureModelsTheAuthorizeUrlMemberAsAUri()
     {
         var catalog = JsonNode.Parse(Repository.Catalogs["duplex-hub.catalog.json"])!.AsObject();
-        var authorize = catalog["types"]!
-            .AsArray()
-            .Single(t => (string)t!["name"]! == "AccountAuthorize")!;
-        var member = authorize["members"]!
-            .AsArray()
-            .Single(m => (string)m!["name"]! == "authorizeUrl")!;
+        var authorize = catalog["types"]!.AsArray().Single(t => (string)t!["name"]! == "AccountAuthorize")!;
+        var member = authorize["members"]!.AsArray().Single(m => (string)m!["name"]! == "authorizeUrl")!;
 
         await Assert.That((string)member["type"]!).IsEqualTo("uri");
     }
@@ -500,9 +434,7 @@ internal sealed class CatalogCheckTests
         var rules = RepositoryCheck.SpecRules(Repository.SpecText);
 
         await Assert.That(codes.Count).IsEqualTo(93);
-        await Assert
-            .That(Joined(codes.Except(covered).Order(StringComparer.Ordinal)))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(codes.Except(covered).Order(StringComparer.Ordinal))).IsEqualTo(string.Empty);
         await Assert.That(rules.Count).IsEqualTo(41);
     }
 
@@ -541,9 +473,7 @@ internal sealed class CatalogCheckTests
         await Assert.That(findings.Any(f => f.Path == "/defaultSerializer")).IsTrue();
         await Assert.That(findings.Any(f => f.Path == "/version")).IsTrue();
         await Assert.That(findings.Any(f => f.Path == "/serializers")).IsTrue();
-        await Assert
-            .That(findings.Any(f => f.Path.StartsWith("/types/0", StringComparison.Ordinal)))
-            .IsTrue();
+        await Assert.That(findings.Any(f => f.Path.StartsWith("/types/0", StringComparison.Ordinal))).IsTrue();
     }
 
     [Test]
@@ -560,9 +490,7 @@ internal sealed class CatalogCheckTests
         await Assert.That(open).IsNotEqualTo(Repository.SchemaText);
         await Assert
             .That(Joined(problems))
-            .Contains(
-                "#/$defs/member: an object schema with properties must set additionalProperties to false"
-            );
+            .Contains("#/$defs/member: an object schema with properties must set additionalProperties to false");
     }
 
     [Test]
@@ -577,9 +505,7 @@ internal sealed class CatalogCheckTests
         var problems = CatalogSchema.Lint(edited);
 
         await Assert.That(Joined(problems)).Contains("#/$defs/orphan: has no description");
-        await Assert
-            .That(Joined(problems))
-            .Contains("#/$defs/orphan is defined and never referenced");
+        await Assert.That(Joined(problems)).Contains("#/$defs/orphan is defined and never referenced");
     }
 
     [Test]
@@ -590,18 +516,13 @@ internal sealed class CatalogCheckTests
         var files = With(f =>
             f with
             {
-                Catalogs = new Dictionary<string, string>(f.Catalogs)
-                {
-                    ["rich.catalog.json"] = rich.ToJsonString(),
-                },
+                Catalogs = new Dictionary<string, string>(f.Catalogs) { ["rich.catalog.json"] = rich.ToJsonString() },
             }
         );
 
         var problems = RepositoryCheck.Run(files);
 
-        await Assert
-            .That(Joined(problems))
-            .Contains("conformance/catalog/rich.catalog.json: /types/");
+        await Assert.That(Joined(problems)).Contains("conformance/catalog/rich.catalog.json: /types/");
         await Assert.That(Joined(problems)).Contains("invalid-position");
     }
 
@@ -624,16 +545,12 @@ internal sealed class CatalogCheckTests
     public async Task TheRepositoryCheckCatchesARefusedByDesignIndexPastTheCatalogs()
     {
         var pairs = JsonNode.Parse(Repository.PairsText)!.AsObject();
-        var pair = pairs["cases"]!
-            .AsArray()
-            .Single(c => (string)c!["id"]! == "merge.services-that-are-no-objects")!;
+        var pair = pairs["cases"]!.AsArray().Single(c => (string)c!["id"]! == "merge.services-that-are-no-objects")!;
         pair["refusedByDesign"] = new JsonArray(1, 2);
 
         var problems = RepositoryCheck.Run(With(f => f with { PairsText = pairs.ToJsonString() }));
 
-        await Assert
-            .That(Joined(problems))
-            .Contains("lists catalog 2 as refused and the case has 2 catalogs");
+        await Assert.That(Joined(problems)).Contains("lists catalog 2 as refused and the case has 2 catalogs");
     }
 
     [Test]
@@ -650,8 +567,7 @@ internal sealed class CatalogCheckTests
     [Test]
     public async Task TheRepositoryCheckRefusesARefusalsDocumentNestedPastTheDepthAsAProblemNotAnException()
     {
-        var deep =
-            string.Concat(Enumerable.Repeat("[", 300)) + string.Concat(Enumerable.Repeat("]", 300));
+        var deep = string.Concat(Enumerable.Repeat("[", 300)) + string.Concat(Enumerable.Repeat("]", 300));
 
         var problems = RepositoryCheck.Run(With(f => f with { RefusalsText = deep }));
 
@@ -661,9 +577,7 @@ internal sealed class CatalogCheckTests
     [Test]
     public async Task TheRepositoryCheckRefusesARefusalsDocumentThatRepeatsAMemberNameAsAProblem()
     {
-        var problems = RepositoryCheck.Run(
-            With(f => f with { RefusalsText = """{"cases":[],"cases":[]}""" })
-        );
+        var problems = RepositoryCheck.Run(With(f => f with { RefusalsText = """{"cases":[],"cases":[]}""" }));
 
         await Assert.That(Joined(problems)).Contains("conformance/catalog/refusals.json: not JSON");
     }
@@ -677,22 +591,19 @@ internal sealed class CatalogCheckTests
     )
     {
         // a pattern with an unpaired surrogate escape: the engine throws a reader exception for it, and the check reports it
-        const string Refused =
-            """{"$schema":"https://json-schema.org/draft/2020-12/schema","pattern":"\udc00"}""";
+        const string REFUSED = """{"$schema":"https://json-schema.org/draft/2020-12/schema","pattern":"\udc00"}""";
         var problems = RepositoryCheck.Run(
             With(f =>
                 which switch
                 {
-                    "joiners" => f with { JoinersSchemaText = Refused },
-                    "derived" => f with { DerivedNamesSchemaText = Refused },
-                    _ => f with { PairsSchemaText = Refused },
+                    "joiners" => f with { JoinersSchemaText = REFUSED },
+                    "derived" => f with { DerivedNamesSchemaText = REFUSED },
+                    _ => f with { PairsSchemaText = REFUSED },
                 }
             )
         );
 
-        await Assert
-            .That(Joined(problems))
-            .Contains("schema.json: the schema text does not compile");
+        await Assert.That(Joined(problems)).Contains("schema.json: the schema text does not compile");
     }
 
     [Test]
@@ -702,9 +613,7 @@ internal sealed class CatalogCheckTests
 
         var problems = RepositoryCheck.Run(With(f => f with { SchemaText = deep }));
 
-        await Assert
-            .That(Joined(problems))
-            .Contains("spec/catalog.schema.json: the schema is not read");
+        await Assert.That(Joined(problems)).Contains("spec/catalog.schema.json: the schema is not read");
     }
 
     [Test]
@@ -722,13 +631,9 @@ internal sealed class CatalogCheckTests
             array.Add(c);
         }
 
-        var problems = RepositoryCheck.Run(
-            With(f => f with { RefusalsText = cases.ToJsonString() })
-        );
+        var problems = RepositoryCheck.Run(With(f => f with { RefusalsText = cases.ToJsonString() }));
 
-        await Assert
-            .That(Joined(problems))
-            .Contains("no case expects the code 'record-operation-missing'");
+        await Assert.That(Joined(problems)).Contains("no case expects the code 'record-operation-missing'");
     }
 
     [Test]
@@ -748,9 +653,7 @@ internal sealed class CatalogCheckTests
 
         var problems = RepositoryCheck.Run(files);
 
-        await Assert
-            .That(Joined(problems))
-            .Contains("objects.catalog.json: the type 'Color' differs from the fixture");
+        await Assert.That(Joined(problems)).Contains("objects.catalog.json: the type 'Color' differs from the fixture");
     }
 
     [Test]
@@ -763,11 +666,7 @@ internal sealed class CatalogCheckTests
 
         await Assert.That(Joined(differences)).IsEqualTo(string.Empty);
         await Assert
-            .That(
-                JsonNode.Parse(Repository.Catalogs["objects.catalog.json"])!["types"]!
-                    .AsArray()
-                    .Count
-            )
+            .That(JsonNode.Parse(Repository.Catalogs["objects.catalog.json"])!["types"]!.AsArray().Count)
             .IsEqualTo(21);
     }
 
@@ -778,9 +677,7 @@ internal sealed class CatalogCheckTests
         var rich = Rich();
         var expressions = rich["types"]!
             .AsArray()
-            .SelectMany(t =>
-                t!["members"]?.AsArray().Select(m => (string?)m!["type"]).OfType<string>() ?? []
-            )
+            .SelectMany(t => t!["members"]?.AsArray().Select(m => (string?)m!["type"]).OfType<string>() ?? [])
             .Concat(rich["services"]!.AsArray().SelectMany(Frames))
             .ToList();
         var leaves = slots
@@ -794,12 +691,8 @@ internal sealed class CatalogCheckTests
             )
             .Select(c => (string)c["typeExpr"]!)
             .ToList();
-        var flagsEntry = rich["types"]!
-            .AsArray()
-            .Any(t => (string)t!["entry"]! == "enum" && t["flags"] is not null);
-        var plainEnum = rich["types"]!
-            .AsArray()
-            .Any(t => (string)t!["entry"]! == "enum" && t["flags"] is null);
+        var flagsEntry = rich["types"]!.AsArray().Any(t => (string)t!["entry"]! == "enum" && t["flags"] is not null);
+        var plainEnum = rich["types"]!.AsArray().Any(t => (string)t!["entry"]! == "enum" && t["flags"] is null);
 
         await Assert.That(slots.Count).IsEqualTo(35);
         await Assert.That(leaves.Count).IsEqualTo(27);
@@ -808,12 +701,8 @@ internal sealed class CatalogCheckTests
             await Assert.That(Uses(expressions, leaf)).IsTrue();
         }
 
-        await Assert
-            .That(expressions.Any(e => e.Contains("list<", StringComparison.Ordinal)))
-            .IsTrue();
-        await Assert
-            .That(expressions.Any(e => e.Contains("map<uuid,", StringComparison.Ordinal)))
-            .IsTrue();
+        await Assert.That(expressions.Any(e => e.Contains("list<", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(expressions.Any(e => e.Contains("map<uuid,", StringComparison.Ordinal))).IsTrue();
         await Assert
             .That(
                 expressions.Any(e =>
@@ -822,21 +711,11 @@ internal sealed class CatalogCheckTests
                 )
             )
             .IsTrue();
+        await Assert.That(expressions.Any(e => e.Contains("nullable<", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(expressions.Any(e => e.Contains("Page<", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(rich["types"]!.AsArray().Any(t => (string)t!["entry"]! == "union")).IsTrue();
         await Assert
-            .That(expressions.Any(e => e.Contains("nullable<", StringComparison.Ordinal)))
-            .IsTrue();
-        await Assert
-            .That(expressions.Any(e => e.Contains("Page<", StringComparison.Ordinal)))
-            .IsTrue();
-        await Assert
-            .That(rich["types"]!.AsArray().Any(t => (string)t!["entry"]! == "union"))
-            .IsTrue();
-        await Assert
-            .That(
-                rich["types"]!
-                    .AsArray()
-                    .Any(t => (string)t!["entry"]! == "object" && t["abstract"] is not null)
-            )
+            .That(rich["types"]!.AsArray().Any(t => (string)t!["entry"]! == "object" && t["abstract"] is not null))
             .IsTrue();
         await Assert.That(flagsEntry && plainEnum).IsTrue();
     }
@@ -848,16 +727,11 @@ internal sealed class CatalogCheckTests
         var operations = rich["services"]!
             .AsArray()
             .SelectMany(s =>
-                s!["operations"]!
-                    .AsArray()
-                    .Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
+                s!["operations"]!.AsArray().Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
             )
             .Select(o => o!.AsObject())
             .ToList();
-        var shapes = operations
-            .Select(o => (string)o["shape"]!)
-            .Distinct()
-            .Order(StringComparer.Ordinal);
+        var shapes = operations.Select(o => (string)o["shape"]!).Distinct().Order(StringComparer.Ordinal);
         var methods = operations
             .Select(o => (string?)o["method"])
             .OfType<string>()
@@ -868,9 +742,7 @@ internal sealed class CatalogCheckTests
             .SelectMany(s => s!["hubs"]!.AsArray())
             .Count(h => h!["record"] is not null);
 
-        await Assert
-            .That(string.Join(",", shapes))
-            .IsEqualTo("client-stream,duplex,push,server-stream,unary");
+        await Assert.That(string.Join(",", shapes)).IsEqualTo("client-stream,duplex,push,server-stream,unary");
         await Assert.That(string.Join(",", methods)).IsEqualTo("DELETE,GET,PATCH,POST");
         await Assert.That(records).IsEqualTo(1);
         await Assert.That(operations.Any(o => o["parameters"]!.AsArray().Count > 0)).IsTrue();
@@ -899,11 +771,7 @@ internal sealed class CatalogCheckTests
     {
         var members = Type(Rich(), "Everything")["members"]!
             .AsArray()
-            .ToDictionary(
-                m => (string)m!["name"]!,
-                m => (string)m!["type"]!,
-                StringComparer.Ordinal
-            );
+            .ToDictionary(m => (string)m!["name"]!, m => (string)m!["type"]!, StringComparer.Ordinal);
 
         await Assert.That(members["uriValue"]).IsEqualTo("uri");
         await Assert.That(members["uriList"]).IsEqualTo("list<uri>");
@@ -926,13 +794,7 @@ internal sealed class CatalogCheckTests
     [Test]
     public async Task NamesAreOrderedByTheirBytesNotByCase()
     {
-        var level = new (string, int?)[]
-        {
-            ("alpha", null),
-            ("aB", null),
-            ("ab", null),
-            ("b", null),
-        };
+        var level = new (string, int?)[] { ("alpha", null), ("aB", null), ("ab", null), ("b", null) };
 
         var ranked = MemberOrder.Rank([level]);
 
@@ -985,17 +847,7 @@ internal sealed class CatalogCheckTests
     public async Task TheTwentySevenLeafKindsAreExactlyTheKindsOfTheSlotTableThatNeedNoDeclaration()
     {
         var slots = SlotKinds;
-        var structural = new[]
-        {
-            "enum",
-            "flags",
-            "list",
-            "map",
-            "ref",
-            "generic",
-            "union",
-            "nullable",
-        };
+        var structural = new[] { "enum", "flags", "list", "map", "ref", "generic", "union", "nullable" };
         var leaves = slots
             .Select(k => (string)k!["id"]!)
             .Where(id => !structural.Contains(id))
@@ -1081,9 +933,7 @@ internal sealed class CatalogCheckTests
     {
         var findings = Run(Refusal("generic-instantiation-limit"));
 
-        await Assert
-            .That(findings.Count)
-            .IsEqualTo(Refusal("generic-instantiation-limit")["expect"]!.AsArray().Count);
+        await Assert.That(findings.Count).IsEqualTo(Refusal("generic-instantiation-limit")["expect"]!.AsArray().Count);
         await Assert.That(findings.All(f => f.Code == "generic-instantiation-limit")).IsTrue();
         await Assert.That(findings.Any(f => f.Path == "/types/3/members/2/type")).IsTrue();
     }
@@ -1106,10 +956,7 @@ internal sealed class CatalogCheckTests
     {
         foreach (var (name, text) in Repository.Catalogs)
         {
-            var types = JsonNode.Parse(text)!["types"]!
-                .AsArray()
-                .Select(t => t!.AsObject())
-                .ToList();
+            var types = JsonNode.Parse(text)!["types"]!.AsArray().Select(t => t!.AsObject()).ToList();
             var parents = types
                 .Select(t => (string?)t["parent"])
                 .OfType<string>()
@@ -1119,9 +966,7 @@ internal sealed class CatalogCheckTests
             foreach (var parent in parents)
             {
                 var entry = types.Single(t => (string)t["name"]! == parent);
-                await Assert
-                    .That((string)entry["entry"]! == "union" || entry["abstract"] is not null)
-                    .IsTrue();
+                await Assert.That((string)entry["entry"]! == "union" || entry["abstract"] is not null).IsTrue();
             }
 
             await Assert.That(name).IsNotNull();
@@ -1139,17 +984,13 @@ internal sealed class CatalogCheckTests
             .That(
                 string.Join(
                     ",",
-                    union["members"]!
-                        .AsArray()
-                        .Select(m => $"{(string)m!["name"]!}={(int)m["position"]!}")
+                    union["members"]!.AsArray().Select(m => $"{(string)m!["name"]!}={(int)m["position"]!}")
                 )
             )
             .IsEqualTo("source=0,at=1");
         await Assert.That((string)started["parent"]!).IsEqualTo("Event");
         await Assert.That((int)started["members"]![0]!["position"]!).IsEqualTo(2);
-        await Assert
-            .That(rich["types"]!.AsArray().Count(t => (string)t!["name"]! == "Event"))
-            .IsEqualTo(1);
+        await Assert.That(rich["types"]!.AsArray().Count(t => (string)t!["name"]! == "Event")).IsEqualTo(1);
     }
 
     [Test]
@@ -1163,11 +1004,7 @@ internal sealed class CatalogCheckTests
             )
         );
         var same = Checker.Check(
-            WithEnum(
-                "uint64",
-                "",
-                """{"name":"a","value":9007199254740993},{"name":"b","value":9007199254740993}"""
-            )
+            WithEnum("uint64", "", """{"name":"a","value":9007199254740993},{"name":"b","value":9007199254740993}""")
         );
         var over = Checker.Check(
             WithEnum(
@@ -1186,8 +1023,7 @@ internal sealed class CatalogCheckTests
     [Test]
     public async Task AGenerationNameIsCheckedAcrossTypesAndClients()
     {
-        var codes = Run(Refusal("generated-name-collision.hub-client-across-services"))
-            .Select(f => f.Code);
+        var codes = Run(Refusal("generated-name-collision.hub-client-across-services")).Select(f => f.Code);
 
         await Assert.That(string.Join(",", codes)).IsEqualTo("generated-name-collision");
         await Assert.That(TypeRules.CoreTypeNames.Contains("List")).IsTrue();
@@ -1200,11 +1036,7 @@ internal sealed class CatalogCheckTests
     private static string Obj(string name, params (string Name, string Type)[] members) =>
         $$"""{"name":"{{name}}","entry":"object","members":[{{string.Join(",", members.Select((m, i) => $$"""{"name":"{{m.Name}}","type":"{{m.Type}}","position":{{i}}}"""))}}]}""";
 
-    private static string Template(
-        string name,
-        string parameters,
-        params (string Name, string Type)[] members
-    ) =>
+    private static string Template(string name, string parameters, params (string Name, string Type)[] members) =>
         Obj(name, members)
             .Replace(
                 "\"entry\":\"object\"",
@@ -1261,19 +1093,13 @@ internal sealed class CatalogCheckTests
     {
         var names = SlotKinds
             .SelectMany(k => Languages.Select(l => (string)k!["languages"]![l]!["type"]!))
-            .SelectMany(type =>
-                System
-                    .Text.RegularExpressions.Regex.Matches(type, "[A-Z][A-Za-z0-9]+")
-                    .Select(m => m.Value)
-            )
+            .SelectMany(type => SlotTypeName().Matches(type).Select(m => m.Value))
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToList();
 
         await Assert.That(names.Count).IsGreaterThan(20);
-        await Assert
-            .That(Joined(names.Where(n => !TypeRules.CoreTypeNames.Contains(n))))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(names.Where(n => !TypeRules.CoreTypeNames.Contains(n)))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -1301,18 +1127,11 @@ internal sealed class CatalogCheckTests
             .That(Joined(required.Where(n => !TypeRules.ReservedMemberNames.Contains(n))))
             .IsEqualTo(string.Empty);
         await Assert
-            .That(
-                Joined(DartEnumMembers.Where(n => !TypeRules.ReservedEnumMemberNames.Contains(n)))
-            )
+            .That(Joined(DartEnumMembers.Where(n => !TypeRules.ReservedEnumMemberNames.Contains(n))))
             .IsEqualTo(string.Empty);
     }
 
-    private static readonly HashSet<string> RouteCodes =
-    [
-        "reserved-pattern",
-        "duplicate-path",
-        "path-case-collision",
-    ];
+    private static readonly HashSet<string> RouteCodes = ["reserved-pattern", "duplicate-path", "path-case-collision"];
 
     /// <summary>Prefixes every route of a catalog with one path parameter: every comparison between two routes must hold as before.</summary>
     private static JsonObject WithTenantPrefix(JsonObject catalog)
@@ -1339,16 +1158,13 @@ internal sealed class CatalogCheckTests
         Refusals["cases"]!
             .AsArray()
             .Where(c =>
-                c!["catalog"] is not null
-                && c["expect"]!.AsArray().Any(e => RouteCodes.Contains((string)e!["code"]!))
+                c!["catalog"] is not null && c["expect"]!.AsArray().Any(e => RouteCodes.Contains((string)e!["code"]!))
             )
             .Select(c => (string)c!["id"]!);
 
     [Test]
     [MethodDataSource(nameof(RouteRefusalIds))]
-    public async Task EveryRouteComparisonRunsThroughOneNormaliserSoAParameterSegmentChangesNothing(
-        string id
-    )
+    public async Task EveryRouteComparisonRunsThroughOneNormaliserSoAParameterSegmentChangesNothing(string id)
     {
         var refusal = Refusal(id);
         var original = Run(refusal)
@@ -1371,11 +1187,7 @@ internal sealed class CatalogCheckTests
     [Test]
     [Arguments("a/{id}", "a/{}", "a/{}")]
     [Arguments("{x}/{y}/Z", "{}/{}/Z", "{}/{}/z")]
-    public async Task ARouteIsNormalisedByReplacingEveryParameterName(
-        string route,
-        string expected,
-        string folded
-    )
+    public async Task ARouteIsNormalisedByReplacingEveryParameterName(string route, string expected, string folded)
     {
         await Assert.That(RouteKey.Normalize(route)).IsEqualTo(expected);
         await Assert.That(RouteKey.Fold(route)).IsEqualTo(folded);
@@ -1404,10 +1216,7 @@ internal sealed class CatalogCheckTests
     public async Task ABranchingTemplateChainIsRefusedWithBoundedWorkAndMemory(int depth)
     {
         var findings = new List<Finding>();
-        var rules = new TypeRules(
-            CatalogModel.Read(JsonNode.Parse(BranchingChain(depth))!.AsObject()),
-            findings
-        );
+        var rules = new TypeRules(CatalogModel.Read(JsonNode.Parse(BranchingChain(depth))!.AsObject()), findings);
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         rules.Run();
@@ -1417,10 +1226,7 @@ internal sealed class CatalogCheckTests
         await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsLessThan(500_000_000);
     }
 
-    private static string CatalogWithClosedUses(
-        IEnumerable<string> types,
-        IEnumerable<string> closedUses
-    ) =>
+    private static string CatalogWithClosedUses(IEnumerable<string> types, IEnumerable<string> closedUses) =>
         Catalog(types)
             .Replace(
                 "\"services\":[]",
@@ -1441,22 +1247,16 @@ internal sealed class CatalogCheckTests
         // every closed use is Box<Ty{i}>: the same use named by two members counts once, so 16,384 distinct are in
         // the catalog whatever the number of members that name them (OT-CAT-022)
         var types = new List<string> { Template("Box", "\"T\"", ("value", "T")) };
-        types.AddRange(
-            Enumerable.Range(0, distinct).Select(i => Obj($"Ty{i:0000}", ("a", "int32")))
-        );
+        types.AddRange(Enumerable.Range(0, distinct).Select(i => Obj($"Ty{i:0000}", ("a", "int32"))));
         types.AddRange(
             Enumerable
                 .Range(0, distinct)
-                .Select(i =>
-                    Obj($"Us{i:0000}", ("m0", $"Box<Ty{i:0000}>"), ("m1", $"list<Box<Ty{i:0000}>>"))
-                )
+                .Select(i => Obj($"Us{i:0000}", ("m0", $"Box<Ty{i:0000}>"), ("m1", $"list<Box<Ty{i:0000}>>")))
         );
         var findings = Checker.Check(Catalog(types));
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert
-            .That(findings.Count(f => f.Code == "generic-instantiation-limit"))
-            .IsEqualTo(limitFindings);
+        await Assert.That(findings.Count(f => f.Code == "generic-instantiation-limit")).IsEqualTo(limitFindings);
     }
 
     [Test]
@@ -1473,9 +1273,7 @@ internal sealed class CatalogCheckTests
         var findings = Checker.Check(CatalogWithClosedUses(types, closed));
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert
-            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(findings.Select(f => $"{f.Code} {f.Path}"))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -1487,16 +1285,12 @@ internal sealed class CatalogCheckTests
         // issue 9: the finite-value check has no work budget of its own; each type is visited once
         var types = Enumerable
             .Range(0, 30_000)
-            .Select(i =>
-                Obj($"T{i:00000}", i == 29_999 ? ("x", "int32") : ("next", $"T{i + 1:00000}"))
-            );
+            .Select(i => Obj($"T{i:00000}", i == 29_999 ? ("x", "int32") : ("next", $"T{i + 1:00000}")));
 
         var findings = Checker.Check(Catalog(types));
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert
-            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(findings.Select(f => $"{f.Code} {f.Path}"))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -1507,31 +1301,18 @@ internal sealed class CatalogCheckTests
     {
         // a use inside a template that still names its parameter is closed when a closed use of the template is: this
         // catalog has none, so the 2^59 uses that the chain could make are never made
-        var types = new List<string>
-        {
-            Template("W1", "\"T\"", ("v", "T")),
-            Template("W2", "\"T\"", ("v", "T")),
-        };
+        var types = new List<string> { Template("W1", "\"T\"", ("v", "T")), Template("W2", "\"T\"", ("v", "T")) };
         types.AddRange(
             Enumerable
                 .Range(1, 59)
-                .Select(i =>
-                    Template(
-                        $"A{i:00}",
-                        "\"T\"",
-                        ("a", $"A{i + 1:00}<W1<T>>"),
-                        ("b", $"A{i + 1:00}<W2<T>>")
-                    )
-                )
+                .Select(i => Template($"A{i:00}", "\"T\"", ("a", $"A{i + 1:00}<W1<T>>"), ("b", $"A{i + 1:00}<W2<T>>")))
         );
         types.Add(Template("A60", "\"T\"", ("v", "T")));
 
         var findings = Checker.Check(Catalog(types));
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert
-            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(findings.Select(f => $"{f.Code} {f.Path}"))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -1559,13 +1340,10 @@ internal sealed class CatalogCheckTests
         var findings = Checker.Check(catalog);
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert
-            .That(Joined(findings.Select(f => $"{f.Code} {f.Path} {f.Message}")))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(findings.Select(f => $"{f.Code} {f.Path} {f.Message}"))).IsEqualTo(string.Empty);
     }
 
-    private static string Repeated(string value, int count) =>
-        string.Join(",", Enumerable.Repeat(value, count));
+    private static string Repeated(string value, int count) => string.Join(",", Enumerable.Repeat(value, count));
 
     [Test]
     [Timeout(120_000)]
@@ -1575,10 +1353,7 @@ internal sealed class CatalogCheckTests
     {
         // 150 type names of 3,000 characters, each the argument of a template that names its parameter 300 times: each
         // of the 150 closed uses of Wide has a text of about 900,000 characters, which no check builds (OT-CAT-022)
-        var names = Enumerable
-            .Range(0, 150)
-            .Select(i => $"L{i:000}{new string('a', 3000)}")
-            .ToList();
+        var names = Enumerable.Range(0, 150).Select(i => $"L{i:000}{new string('a', 3000)}").ToList();
         var parameters = string.Join(",", Enumerable.Range(0, 300).Select(i => $"\"P{i:000}\""));
         var types = new List<string>
         {
@@ -1588,10 +1363,7 @@ internal sealed class CatalogCheckTests
         types.AddRange(names.Select(n => Obj(n, ("a", "int32"))));
         types.AddRange(names.Select((n, i) => Obj($"U{i:000}", ("h", $"Hold<{n}>"))));
         var findings = new List<Finding>();
-        var rules = new TypeRules(
-            CatalogModel.Read(JsonNode.Parse(Catalog(types))!.AsObject()),
-            findings
-        );
+        var rules = new TypeRules(CatalogModel.Read(JsonNode.Parse(Catalog(types))!.AsObject()), findings);
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         rules.Run();
@@ -1610,26 +1382,20 @@ internal sealed class CatalogCheckTests
     {
         // Pair, Wide511 (512 parts) and Wide510 (511 parts) make 1 + 512 + 511 = 1,024 parts; one more is refused by the
         // case generic-instantiation-limit.closed-use-past-1024-parts
-        string Params(int count) =>
-            string.Join(",", Enumerable.Range(0, count).Select(i => $"\"P{i:000}\""));
+        static string Params(int count) => string.Join(",", Enumerable.Range(0, count).Select(i => $"\"P{i:000}\""));
         var types = new List<string>
         {
             Template("Wide511", Params(511), ("v", "P000")),
             Template("Wide510", Params(510), ("v", "P000")),
             Template("Pair", "\"A\",\"B\"", ("first", "A"), ("second", "B")),
             Obj("Q", ("x", "int32")),
-            Obj(
-                "Holder",
-                ("p", $"Pair<Wide511<{Repeated("Q", 511)}>,Wide510<{Repeated("Q", 510)}>>")
-            ),
+            Obj("Holder", ("p", $"Pair<Wide511<{Repeated("Q", 511)}>,Wide510<{Repeated("Q", 510)}>>")),
         };
 
         var findings = Checker.Check(Catalog(types));
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert
-            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(findings.Select(f => $"{f.Code} {f.Path}"))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -1640,15 +1406,15 @@ internal sealed class CatalogCheckTests
     {
         // every level adds one member, so the position of the member of level i is i: the check of the positions, of the
         // wire names a level hides and of the chain itself costs the length of the chain once, not once per level
-        const int Levels = 100_000;
-        string Level(int i)
+        const int LEVELS = 100_000;
+        static string Level(int i)
         {
             var parent = i == 0 ? string.Empty : $",\"parent\":\"C{i - 1:000000}\"";
-            var isAbstract = i < Levels - 1 ? ",\"abstract\":true" : string.Empty;
+            var isAbstract = i < LEVELS - 1 ? ",\"abstract\":true" : string.Empty;
             return $$"""{"name":"C{{i:000000}}","entry":"object"{{isAbstract}}{{parent}},"members":[{"name":"m{{i}}","type":"int32","position":{{i}}}]}""";
         }
 
-        var types = Enumerable.Range(0, Levels).Select(Level);
+        var types = Enumerable.Range(0, LEVELS).Select(Level);
 
         var findings = Checker.Check(Catalog(types));
         cancellationToken.ThrowIfCancellationRequested();
@@ -1666,11 +1432,11 @@ internal sealed class CatalogCheckTests
     {
         // each template requires the next with its own parameter, and the last requires the parameter: finding the
         // components of the templates and the parameters each requires costs the size of the catalog (OT-CAT-022, 023)
-        const int Count = 60_000;
+        const int COUNT = 60_000;
         var types = Enumerable
-            .Range(0, Count)
+            .Range(0, COUNT)
             .Select(i =>
-                i == Count - 1
+                i == COUNT - 1
                     ? Template($"S{i:00000}", "\"X\"", ("v", "X"))
                     : Template($"S{i:00000}", "\"X\"", ("n", $"S{i + 1:00000}<X>"))
             )
@@ -1682,7 +1448,7 @@ internal sealed class CatalogCheckTests
         // Tail needs the first template, which needs its argument all the way down: Tail needs itself, and no use is closed
         await Assert
             .That(Joined(findings.Select(f => $"{f.Code} {f.Path}")))
-            .IsEqualTo($"uninhabitable-type /types/{Count}");
+            .IsEqualTo($"uninhabitable-type /types/{COUNT}");
     }
 
     [Test]
@@ -1724,15 +1490,11 @@ internal sealed class CatalogCheckTests
     {
         foreach (var (_, text) in Repository.Catalogs)
         {
-            var unions = JsonNode.Parse(text)!["types"]!
-                .AsArray()
-                .Where(t => (string)t!["entry"]! == "union");
+            var unions = JsonNode.Parse(text)!["types"]!.AsArray().Where(t => (string)t!["entry"]! == "union");
             foreach (var c in unions.SelectMany(u => u!["cases"]!.AsArray()))
             {
                 var type = (string)c!["type"]!;
-                await Assert
-                    .That((string)c["id"]!)
-                    .IsEqualTo(char.ToLowerInvariant(type[0]) + type[1..]);
+                await Assert.That((string)c["id"]!).IsEqualTo(char.ToLowerInvariant(type[0]) + type[1..]);
             }
         }
 
@@ -1817,17 +1579,11 @@ internal sealed class CatalogCheckTests
     [Arguments(0xE007F, "a format character")]
     public async Task AFreeTextRefusesTheseCodePoints(int codePoint, string reason)
     {
-        var fault = TextRules.Fault(
-            "a" + char.ConvertFromUtf32(codePoint) + "b",
-            4096,
-            singleLine: false
-        );
+        var fault = TextRules.Fault("a" + char.ConvertFromUtf32(codePoint) + "b", 4096, singleLine: false);
 
         await Assert.That(fault).IsNotNull();
-        await Assert.That(fault!).Contains(reason);
-        await Assert
-            .That(fault)
-            .Contains($"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} at index 1");
+        await Assert.That(fault).Contains(reason);
+        await Assert.That(fault).Contains($"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} at index 1");
     }
 
     [Test]
@@ -1849,9 +1605,7 @@ internal sealed class CatalogCheckTests
     {
         var emoji = char.ConvertFromUtf32(0x1F600);
 
-        await Assert
-            .That(TextRules.Fault(string.Concat(Enumerable.Repeat(emoji, 2048)), 4096, false))
-            .IsNull();
+        await Assert.That(TextRules.Fault(string.Concat(Enumerable.Repeat(emoji, 2048)), 4096, false)).IsNull();
         await Assert
             .That(TextRules.Fault(string.Concat(Enumerable.Repeat(emoji, 2049)), 4096, false))
             .Contains("4098 UTF-16 code units");
@@ -1909,9 +1663,7 @@ internal sealed class CatalogCheckTests
             """{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","type":"array"}"""
         );
 
-        await Assert
-            .That(problems.Single())
-            .StartsWith("the schema is not read", StringComparison.Ordinal);
+        await Assert.That(problems.Single()).StartsWith("the schema is not read", StringComparison.Ordinal);
     }
 
     [Test]
@@ -1919,9 +1671,7 @@ internal sealed class CatalogCheckTests
     [Arguments("true")]
     [Arguments("[]")]
     [Arguments("""{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}""")]
-    public async Task ASchemaTextThatIsNotASchemaOfTheRepositoryIsOneProblemAndNeverAnException(
-        string text
-    )
+    public async Task ASchemaTextThatIsNotASchemaOfTheRepositoryIsOneProblemAndNeverAnException(string text)
     {
         var problems = CatalogSchema.Lint(text);
 
@@ -1935,9 +1685,7 @@ internal sealed class CatalogCheckTests
 
         var problems = CatalogSchema.Lint(text);
 
-        await Assert
-            .That(problems.Single())
-            .StartsWith("the schema is not read", StringComparison.Ordinal);
+        await Assert.That(problems.Single()).StartsWith("the schema is not read", StringComparison.Ordinal);
     }
 
     [Test]
@@ -1952,14 +1700,10 @@ internal sealed class CatalogCheckTests
         // 8,000 characters is under the 8,192 of OT-CAT-071, so the pattern reaches the rule that refuses it
         // and the message that quotes it is cut
         await Assert.That(findings.Count).IsGreaterThan(0);
-        await Assert
-            .That(findings.Max(f => f.Message.Length))
-            .IsLessThanOrEqualTo(Finding.MAX_MESSAGE_LENGTH);
+        await Assert.That(findings.Max(f => f.Message.Length)).IsLessThanOrEqualTo(Finding.MAX_MESSAGE_LENGTH);
         await Assert.That(findings.Any(f => f.RuleId == "OT-CAT-070")).IsTrue();
         await Assert
-            .That(
-                findings.Any(f => f.Message.Contains("UTF-16 code units", StringComparison.Ordinal))
-            )
+            .That(findings.Any(f => f.Message.Contains("UTF-16 code units", StringComparison.Ordinal)))
             .IsTrue();
     }
 
@@ -1967,11 +1711,7 @@ internal sealed class CatalogCheckTests
     public async Task AMessageOfTheCapIsKeptWholeAndOneUnitMoreIsCutKeepingItsTail()
     {
         var whole = new Finding("schema", string.Empty, new string('a', 1024));
-        var over = new Finding(
-            "schema",
-            string.Empty,
-            new string('a', 1000) + " (OT-CAT-001)" + new string('b', 12)
-        );
+        var over = new Finding("schema", string.Empty, new string('a', 1000) + " (OT-CAT-001)" + new string('b', 12));
 
         await Assert.That(whole.Message).IsEqualTo(new string('a', 1024));
         await Assert.That(over.Message.Length).IsLessThanOrEqualTo(Finding.MAX_MESSAGE_LENGTH);
@@ -1984,8 +1724,7 @@ internal sealed class CatalogCheckTests
     public async Task AMessageIsNeverCutInsideASurrogatePairAtItsHeadOrItsTail()
     {
         var headCut = new string('a', 831) + "\ud83d\ude00" + new string('c', 400);
-        var tailCut =
-            new string('a', 400) + new string('c', 496) + "\ud83d\ude00" + new string('t', 127);
+        var tailCut = new string('a', 400) + new string('c', 496) + "\ud83d\ude00" + new string('t', 127);
 
         foreach (var text in new[] { headCut, tailCut })
         {
@@ -1997,11 +1736,7 @@ internal sealed class CatalogCheckTests
                     (
                         char.IsHighSurrogate(message[i])
                         && (i + 1 == message.Length || !char.IsLowSurrogate(message[i + 1]))
-                    )
-                    || (
-                        char.IsLowSurrogate(message[i])
-                        && (i == 0 || !char.IsHighSurrogate(message[i - 1]))
-                    );
+                    ) || (char.IsLowSurrogate(message[i]) && (i == 0 || !char.IsHighSurrogate(message[i - 1])));
                 await Assert.That(lone).IsFalse();
             }
         }
@@ -2012,9 +1747,7 @@ internal sealed class CatalogCheckTests
     {
         var value = new string('a', 63) + "\ud83d\ude00" + "tail";
 
-        await Assert
-            .That(CatalogSchema.Quoted(value))
-            .IsEqualTo(new string('a', 63) + "... (69 UTF-16 code units)");
+        await Assert.That(CatalogSchema.Quoted(value)).IsEqualTo(new string('a', 63) + "... (69 UTF-16 code units)");
         await Assert
             .That(CatalogSchema.Quoted(new string('a', 65)))
             .IsEqualTo(new string('a', 64) + "... (65 UTF-16 code units)");
@@ -2036,9 +1769,7 @@ internal sealed class CatalogCheckTests
     public async Task AJoinerIsAllowedWhereAScriptNeedsIt(string text)
     {
         await Assert.That(TextRules.Fault(text, 4096, singleLine: false)).IsNull();
-        await Assert
-            .That(TextRules.Fault(text, 256, singleLine: true, refuseEveryControl: true))
-            .IsNull();
+        await Assert.That(TextRules.Fault(text, 256, singleLine: true, refuseEveryControl: true)).IsNull();
     }
 
     [Test]
@@ -2057,9 +1788,7 @@ internal sealed class CatalogCheckTests
         var fault = TextRules.Fault(text, 4096, singleLine: false);
 
         await Assert.That(fault).IsNotNull();
-        await Assert
-            .That(fault!)
-            .Contains($"at index {index.ToString(CultureInfo.InvariantCulture)}");
+        await Assert.That(fault).Contains($"at index {index.ToString(CultureInfo.InvariantCulture)}");
     }
 
     [Test]
@@ -2070,10 +1799,8 @@ internal sealed class CatalogCheckTests
     [Arguments("\ud83d\udc68\u200c\ud83d\udc69")] // a non-joiner is no emoji joiner
     [Arguments("\u0915\u200d\u0937")] // a consonant is no virama
     [Arguments("\u200d\u0915")] // a joiner at the start
-    public async Task AJoinerIsRefusedInTheseSequences(string text)
-    {
+    public async Task AJoinerIsRefusedInTheseSequences(string text) =>
         await Assert.That(TextRules.Fault(text, 4096, singleLine: false)).IsNotNull();
-    }
 
     [Test]
     public async Task AnIntegerTokenOfAMillionDigitsIsOneFindingAndIsNeverParsedAsABigInteger()
@@ -2100,12 +1827,12 @@ internal sealed class CatalogCheckTests
         CancellationToken cancellationToken
     )
     {
-        const int Operations = 2_000;
+        const int OPERATIONS = 2_000;
         var segments = string.Concat(Enumerable.Repeat("seg/", 2_047)) + "seg";
         var operations = string.Join(
             ',',
             Enumerable
-                .Range(0, Operations)
+                .Range(0, OPERATIONS)
                 .Select(i =>
                     $$"""{"name":"Op{{i}}","pattern":"o{{i}}","shape":"duplex","method":"GET","transports":["websocket","webtransport"],"parameters":[],"request":"Req","response":"Req","problems":[]}"""
                 )
@@ -2139,7 +1866,7 @@ internal sealed class CatalogCheckTests
         CancellationToken cancellationToken
     )
     {
-        TimeSpan Fastest(int segments)
+        static TimeSpan Fastest(int segments)
         {
             var pattern = string.Concat(Enumerable.Repeat("client/", segments)) + "client";
             var operations = string.Join(
@@ -2162,9 +1889,7 @@ internal sealed class CatalogCheckTests
                 var rules = new ServiceRules(catalog, types, findings);
                 var started = Stopwatch.GetTimestamp();
                 rules.Run();
-                fastest = TimeSpan.FromTicks(
-                    Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks)
-                );
+                fastest = TimeSpan.FromTicks(Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
             }
 
             return fastest;
@@ -2188,21 +1913,17 @@ internal sealed class CatalogCheckTests
         CancellationToken cancellationToken
     )
     {
-        TimeSpan Fastest(int types)
+        static TimeSpan Fastest(int types)
         {
             var text = Catalog(
-                Enumerable
-                    .Range(0, types)
-                    .Select(i => $$"""{"name":"a{{i}}","entry":"object","members":[]}""")
+                Enumerable.Range(0, types).Select(i => $$"""{"name":"a{{i}}","entry":"object","members":[]}""")
             );
             var fastest = TimeSpan.MaxValue;
             for (var run = 0; run < 3; run++)
             {
                 var started = Stopwatch.GetTimestamp();
                 _ = Checker.Check(text);
-                fastest = TimeSpan.FromTicks(
-                    Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks)
-                );
+                fastest = TimeSpan.FromTicks(Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
             }
 
             return fastest;
@@ -2242,9 +1963,7 @@ internal sealed class CatalogCheckTests
                 || (codePoint & 0xFFFE) == 0xFFFE;
             if (byCategory != (TextRules.Refusal(codePoint, singleLine: false) is not null))
             {
-                differences.Add(
-                    $"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is {category}"
-                );
+                differences.Add($"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is {category}");
             }
         }
 
@@ -2359,9 +2078,7 @@ internal sealed class CatalogCheckTests
     {
         var findings = Checker.Check(Catalog([Obj("Deep", ("rows", Lists(levels, "int32")))]));
 
-        await Assert
-            .That(Joined(findings.Where(f => f.Code != "type-nesting-too-deep")))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Joined(findings.Where(f => f.Code != "type-nesting-too-deep"))).IsEqualTo(string.Empty);
         await Assert.That(findings.Count(f => f.Code == "type-nesting-too-deep")).IsEqualTo(faults);
     }
 
@@ -2403,8 +2120,7 @@ internal sealed class CatalogCheckTests
         await Assert
             .That(
                 findings.Count(f =>
-                    f.Code == "type-nesting-too-deep"
-                    && f.Path.StartsWith("/types/2", StringComparison.Ordinal)
+                    f.Code == "type-nesting-too-deep" && f.Path.StartsWith("/types/2", StringComparison.Ordinal)
                 )
             )
             .IsEqualTo(faults);
@@ -2432,12 +2148,8 @@ internal sealed class CatalogCheckTests
     [Arguments("Pair<string,uuid>")]
     [Arguments("list<Page<int32>>")]
     [Arguments("nullable<Page<int32>>")]
-    public async Task AnArgumentThatIsNoCollectionIsAccepted(string type)
-    {
-        await Assert
-            .That(Joined(Checker.Check(Catalog(GenericTypes(type)))))
-            .IsEqualTo(string.Empty);
-    }
+    public async Task AnArgumentThatIsNoCollectionIsAccepted(string type) =>
+        await Assert.That(Joined(Checker.Check(Catalog(GenericTypes(type))))).IsEqualTo(string.Empty);
 
     [Test]
     [Arguments("Page<list<int32>>")]
@@ -2489,9 +2201,7 @@ internal sealed class CatalogCheckTests
 
         var findings = Checker.Check(Catalog(types));
 
-        await Assert
-            .That(findings.Count(f => f.Code == "nullable-type-parameter"))
-            .IsEqualTo(faults);
+        await Assert.That(findings.Count(f => f.Code == "nullable-type-parameter")).IsEqualTo(faults);
         await Assert.That(findings.Count).IsEqualTo(faults);
     }
 
@@ -2533,11 +2243,7 @@ internal sealed class CatalogCheckTests
     {
         var lowerCase = SlotKinds
             .Select(k => (string)k!["languages"]!["dart"]!["type"]!)
-            .Where(t =>
-                t.Length > 0
-                && char.IsAsciiLetterLower(t[0])
-                && !t.Contains(' ', StringComparison.Ordinal)
-            )
+            .Where(t => t.Length > 0 && char.IsAsciiLetterLower(t[0]) && !t.Contains(' ', StringComparison.Ordinal))
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -2547,8 +2253,7 @@ internal sealed class CatalogCheckTests
             .That(
                 Joined(
                     lowerCase.Where(t =>
-                        !TypeRules.DartCoreTypeIdentifiers.Contains(t)
-                        && !TypeRules.DartReservedWords.Contains(t)
+                        !TypeRules.DartCoreTypeIdentifiers.Contains(t) && !TypeRules.DartReservedWords.Contains(t)
                     )
                 )
             )
@@ -2570,9 +2275,7 @@ internal sealed class CatalogCheckTests
         var wrong = new List<string>();
         foreach (var name in names)
         {
-            var findings = Checker.Check(
-                Catalog([Template("Holder", $"\"{name}\"", ("value", "int32"))])
-            );
+            var findings = Checker.Check(Catalog([Template("Holder", $"\"{name}\"", ("value", "int32"))]));
             if (
                 string.Join(",", findings.Select(f => $"{f.Path} {f.Code}"))
                 != "/types/0/parameters/0 reserved-type-parameter-name"
@@ -2604,10 +2307,7 @@ internal sealed class CatalogCheckTests
         var spec = Repository.SpecText;
         var start = spec.IndexOf("The list: ", StringComparison.Ordinal);
         var end = spec.IndexOf(". The format", start, StringComparison.Ordinal);
-        var listed = Regex
-            .Matches(spec[start..end], "`([A-Za-z0-9]+)`")
-            .Select(m => m.Groups[1].Value)
-            .ToList();
+        var listed = ListedName().Matches(spec[start..end]).Select(m => m.Groups[1].Value).ToList();
 
         await Assert.That(start).IsGreaterThan(0);
         await Assert.That(end).IsGreaterThan(start);
@@ -2661,9 +2361,7 @@ internal sealed class CatalogCheckTests
             .ToList();
         var listed = objects["closedUses"]!.AsArray().Select(u => (string)u!).ToList();
 
-        await Assert
-            .That(string.Join(",", listed))
-            .IsEqualTo("Page<Flat5>,Page<int32>,Page<string>");
+        await Assert.That(string.Join(",", listed)).IsEqualTo("Page<Flat5>,Page<int32>,Page<string>");
         await Assert.That(string.Join(",", listed)).IsEqualTo(string.Join(",", vectors));
     }
 
@@ -2673,12 +2371,9 @@ internal sealed class CatalogCheckTests
         return expression is null ? [] : ClosedGenerics(expression, templates);
     }
 
-    private static IEnumerable<string> ClosedGenerics(
-        TypeExpr expression,
-        IReadOnlySet<string> templates
-    )
+    private static IEnumerable<string> ClosedGenerics(TypeExpr expression, IReadOnlySet<string> templates)
     {
-        IReadOnlyList<TypeExpr> children = expression switch
+        var children = expression switch
         {
             ListExpr l => [l.Item],
             MapExpr m => [m.Value],
@@ -2687,9 +2382,7 @@ internal sealed class CatalogCheckTests
             _ => [],
         };
         IEnumerable<string> own =
-            expression is NamedExpr { Args.Count: > 0 } use && templates.Contains(use.Name)
-                ? [use.Text]
-                : [];
+            expression is NamedExpr { Args.Count: > 0 } use && templates.Contains(use.Name) ? [use.Text] : [];
         return own.Concat(children.SelectMany(c => ClosedGenerics(c, templates)));
     }
 
@@ -2756,9 +2449,7 @@ internal sealed class CatalogCheckTests
     [MethodDataSource(nameof(BadDocuments))]
     public async Task TheFileModeRefusesABadDocumentWithAFindingNotACrash(string kind)
     {
-        var rich = await File.ReadAllBytesAsync(
-                Path.Combine(Root, "conformance", "catalog", "rich.catalog.json")
-            )
+        var rich = await File.ReadAllBytesAsync(Path.Combine(Root, "conformance", "catalog", "rich.catalog.json"))
             .ConfigureAwait(false);
         var text = Encoding.UTF8.GetString(rich);
         var bytes = kind switch
@@ -2767,22 +2458,12 @@ internal sealed class CatalogCheckTests
             "position-past-int32" => Encoding.UTF8.GetBytes(PositionDocument("2147483648")),
             "union-tag-past-int32" => Encoding.UTF8.GetBytes(UnionTagDocument("2147483648")),
             "two-templates-with-one-name" => Encoding.UTF8.GetBytes(
-                Catalog([
-                    Template("Page", "\"T\"", ("items", "list<T>")),
-                    Template("Page", "\"T\"", ("n", "int32")),
-                ])
+                Catalog([Template("Page", "\"T\"", ("items", "list<T>")), Template("Page", "\"T\"", ("n", "int32"))])
             ),
             "lone-surrogate-member-name" => Encoding.UTF8.GetBytes(
                 text.Replace("\"name\": \"maybeValue\"", "\"\\ud800\": 1", StringComparison.Ordinal)
             ),
-            "invalid-utf8" =>
-            [
-                .. Encoding.UTF8.GetBytes("{\"a\":\""),
-                0xED,
-                0xA0,
-                0x80,
-                .. "\"}"u8,
-            ],
+            "invalid-utf8" => [.. Encoding.UTF8.GetBytes("{\"a\":\""), 0xED, 0xA0, 0x80, .. "\"}"u8],
             _ => Encoding.UTF8.GetBytes(new string('[', 300) + new string(']', 300)),
         };
         var directory = Directory.CreateTempSubdirectory("ot-catalogcheck-file-");
@@ -2838,24 +2519,15 @@ internal sealed class CatalogCheckTests
     }
 
     [Test]
-    [Arguments(
-        "{\"$ref\":\"https://example.invalid/never.json\"}",
-        "the schema text does not compile"
-    )]
+    [Arguments("{\"$ref\":\"https://example.invalid/never.json\"}", "the schema text does not compile")]
     [Arguments("{\"pattern\":\"\\udc00\"}", "the schema text does not compile")]
     [Arguments("{\"properties\":{\"\\ud800\":{}}}", "the schema text does not compile")]
     [Arguments("{\"enum\":[\"\\ud800\"]}", "the schema text does not compile")]
     // a schema whose references loop: it is evaluated once for each level of the document, so it is refused when read
     [Arguments("{\"$ref\":\"#\"}", "its references loop")]
     [Arguments("{\"allOf\":[{\"$ref\":\"#\"}]}", "its references loop")]
-    [Arguments(
-        "{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}",
-        "its references loop"
-    )]
-    public async Task FileModeWithASchemaThatCannotBeUsedExitsOneWithAMessage(
-        string schemaText,
-        string expectedMessage
-    )
+    [Arguments("{\"$defs\":{\"a\":{\"$ref\":\"#/$defs/a\"}},\"$ref\":\"#/$defs/a\"}", "its references loop")]
+    public async Task FileModeWithASchemaThatCannotBeUsedExitsOneWithAMessage(string schemaText, string expectedMessage)
     {
         var result = await RunFileModeAsync(
                 Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json"),
@@ -2880,16 +2552,13 @@ internal sealed class CatalogCheckTests
                     + string.Concat(
                         Enumerable
                             .Range(0, 20_000)
-                            .Select(i =>
-                                $"\"d{i}\":{{\"allOf\":[{{\"$ref\":\"#/$defs/d{i + 1}\"}}]}},"
-                            )
+                            .Select(i => $"\"d{i}\":{{\"allOf\":[{{\"$ref\":\"#/$defs/d{i + 1}\"}}]}},")
                     )
                     + "\"d20000\":{}}}"
             ),
         ];
 
-    public static IEnumerable<string> SchemaNamesOverTheSizeLimit() =>
-        SchemasOverTheSizeLimit().Select(s => s.Name);
+    public static IEnumerable<string> SchemaNamesOverTheSizeLimit() => SchemasOverTheSizeLimit().Select(s => s.Name);
 
     [Test]
     [MethodDataSource(nameof(SchemaNamesOverTheSizeLimit))]
@@ -2897,10 +2566,7 @@ internal sealed class CatalogCheckTests
     {
         var text = SchemasOverTheSizeLimit().Single(s => s.Name == name).Text;
 
-        var result = await RunFileModeAsync(
-                Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json"),
-                text
-            )
+        var result = await RunFileModeAsync(Path.Combine(Root, "conformance", "catalog", "minimal.catalog.json"), text)
             .ConfigureAwait(false);
 
         await Assert.That(result.ExitCode).IsEqualTo(1).Because(name);
@@ -2953,8 +2619,7 @@ internal sealed class CatalogCheckTests
         try
         {
             var catalog = Path.Combine(directory.FullName, "doc.catalog.json");
-            await File.WriteAllTextAsync(catalog, "{\"x\":\"" + new string('a', 5000) + "!\"}")
-                .ConfigureAwait(false);
+            await File.WriteAllTextAsync(catalog, "{\"x\":\"" + new string('a', 5000) + "!\"}").ConfigureAwait(false);
 
             var result = await RunFileModeAsync(
                     catalog,
@@ -2984,7 +2649,7 @@ internal sealed class CatalogCheckTests
         try
         {
             var tool = Path.Combine(AppContext.BaseDirectory, "CatalogCheck.dll");
-            var startInfo = new System.Diagnostics.ProcessStartInfo("dotnet")
+            var startInfo = new ProcessStartInfo("dotnet")
             {
                 ArgumentList = { tool, "file", catalogPath },
                 RedirectStandardOutput = true,
@@ -2998,7 +2663,7 @@ internal sealed class CatalogCheckTests
                 startInfo.ArgumentList.Add(schema);
             }
 
-            using var process = System.Diagnostics.Process.Start(startInfo)!;
+            using var process = Process.Start(startInfo)!;
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
             try
@@ -3020,11 +2685,7 @@ internal sealed class CatalogCheckTests
                     "CatalogCheck did not end within "
                         + ToolTimeout
                         + " for the schema "
-                        + (
-                            schemaText is null
-                                ? "(packed)"
-                                : schemaText[..Math.Min(80, schemaText.Length)]
-                        )
+                        + (schemaText is null ? "(packed)" : schemaText[..Math.Min(80, schemaText.Length)])
                 );
             }
         }
@@ -3060,18 +2721,14 @@ internal sealed class CatalogCheckTests
     {
         var text = WideDefault(kind, value);
         var findings = Checker.Check(text);
-        var viaValidator = new SpecValidator(
-            new ValidationOptions { IncludeLineColumn = false }
-        ).Validate(text);
+        var viaValidator = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(text);
 
         await Assert
             .That(string.Join("\n", viaValidator.Findings.Select(f => f.Code + "@" + f.Path)))
             .IsEqualTo(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)));
         await Assert
             .That(string.Join("\n", findings.Select(f => f.Code + "@" + f.Path)))
-            .IsEqualTo(
-                expected.Length == 0 ? string.Empty : expected + "@/types/3/members/8/clientDefault"
-            )
+            .IsEqualTo(expected.Length == 0 ? string.Empty : expected + "@/types/3/members/8/clientDefault")
             .Because(kind + " " + value);
     }
 
@@ -3082,11 +2739,7 @@ internal sealed class CatalogCheckTests
     // a member with an explicit order: its position is its rank, so the document is valid whatever the order is
     private static string OrderDocument(string value) =>
         Catalog([Obj("T", ("a", "int32"))])
-            .Replace(
-                "\"position\":0",
-                "\"position\":0,\"order\":" + value,
-                StringComparison.Ordinal
-            );
+            .Replace("\"position\":0", "\"position\":0,\"order\":" + value, StringComparison.Ordinal);
 
     private static string UnionTagDocument(string value) =>
         Catalog([
@@ -3129,9 +2782,7 @@ internal sealed class CatalogCheckTests
             ["CatalogChecker(stream)"] = Checker.Check(new MemoryStream(bytes)),
             ["SpecValidator(string)"] = new SpecValidator().Validate(text).Findings,
             ["SpecValidator(bytes)"] = new SpecValidator().Validate(bytes.AsSpan()).Findings,
-            ["SpecValidator(stream)"] = new SpecValidator()
-                .Validate(new MemoryStream(bytes))
-                .Findings,
+            ["SpecValidator(stream)"] = new SpecValidator().Validate(new MemoryStream(bytes)).Findings,
             ["SpecValidator(Catalog)"] = catalogOnly.Validate(text).Findings,
             ["SpecValidator(Merged)"] = merged.Validate(text).Findings,
         };
@@ -3151,8 +2802,7 @@ internal sealed class CatalogCheckTests
 
     private const string BIG = "79228162514264337593543950336";
 
-    private static string TwoWide(string key) =>
-        "[{\"" + key + "\":" + BIG + "},{\"" + key + "\":" + BIG + "}]";
+    private static string TwoWide(string key) => "[{\"" + key + "\":" + BIG + "},{\"" + key + "\":" + BIG + "}]";
 
     [Test]
     [Arguments("closedUses", "\"closedUses\":{0}", "clientDefault")]
@@ -3213,11 +2863,7 @@ internal sealed class CatalogCheckTests
     {
         var max = "170141183460469231731687303715884105727";
         var text = WideDefault("int128", max)
-            .Replace(
-                "\"clientDefault\": " + max,
-                "\"cl\\u0069entDefault\": " + max,
-                StringComparison.Ordinal
-            );
+            .Replace("\"clientDefault\": " + max, "\"cl\\u0069entDefault\": " + max, StringComparison.Ordinal);
 
         await Assert.That(Checker.Check(text)).IsEmpty();
     }
@@ -3225,10 +2871,7 @@ internal sealed class CatalogCheckTests
     [Test]
     [Arguments("int128", "170141183460469231731687303715884105727")]
     [Arguments("uint128", "340282366920938463463374607431768211455")]
-    public async Task MergingAndComparingACatalogWithAWideClientDefaultIsAccepted(
-        string kind,
-        string value
-    )
+    public async Task MergingAndComparingACatalogWithAWideClientDefaultIsAccepted(string kind, string value)
     {
         var text = WideDefault(kind, value);
 
@@ -3289,11 +2932,7 @@ internal sealed class CatalogCheckTests
         }
 
         List<JsonObject> Property(List<JsonObject> at, string name) =>
-            [
-                .. at.SelectMany(s =>
-                    s["properties"]?[name] is JsonObject child ? Applying(child) : []
-                ),
-            ];
+            [.. at.SelectMany(s => s["properties"]?[name] is JsonObject child ? Applying(child) : [])];
         List<JsonObject> Items(List<JsonObject> at) =>
             [.. at.SelectMany(s => s["items"] is JsonObject child ? Applying(child) : [])];
         bool HasKeyword(JsonNode? node) =>
@@ -3312,17 +2951,9 @@ internal sealed class CatalogCheckTests
         var clientDefault = Property(memberObjects, "clientDefault");
 
         // the containers of the value must not compare their items or themselves as numbers
-        var containers = rootLevel
-            .Concat(types)
-            .Concat(typeEntries)
-            .Concat(members)
-            .Concat(memberObjects);
+        var containers = rootLevel.Concat(types).Concat(typeEntries).Concat(members).Concat(memberObjects);
         var violations = containers
-            .Where(s =>
-                s["uniqueItems"]?.GetValue<bool>() == true
-                || s["const"] is not null
-                || s["enum"] is not null
-            )
+            .Where(s => s["uniqueItems"]?.GetValue<bool>() == true || s["const"] is not null || s["enum"] is not null)
             .Select(s => s.ToJsonString())
             .Concat(clientDefault.Where(HasKeyword).Select(s => s.ToJsonString()))
             .ToList();
@@ -3379,10 +3010,7 @@ internal sealed class CatalogCheckTests
     [Test]
     public async Task ATemplateThatRepeatsAParameterNameIsAFindingNotACrashWhenItIsUsed()
     {
-        var text = Catalog([
-            Template("Pair", "\"A\",\"A\"", ("first", "A")),
-            Obj("Use", ("p", "Pair<int32,string>")),
-        ]);
+        var text = Catalog([Template("Pair", "\"A\",\"A\"", ("first", "A")), Obj("Use", ("p", "Pair<int32,string>"))]);
 
         var findings = Checker.Check(text);
 
@@ -3407,10 +3035,7 @@ internal sealed class CatalogCheckTests
     [Test]
     public async Task EachSiteOfANestedNullableChainReportsOnce()
     {
-        var members = Enumerable
-            .Range(0, 200)
-            .Select(i => ($"m{i}", $"list<{NestedNullable(30)}>"))
-            .ToArray();
+        var members = Enumerable.Range(0, 200).Select(i => ($"m{i}", $"list<{NestedNullable(30)}>")).ToArray();
 
         var findings = Checker.Check(Catalog([Obj("Box", members)]));
 
@@ -3472,11 +3097,7 @@ internal sealed class CatalogCheckTests
     [Arguments("Outer<int32>", "Page<Outer<int32>>", 1)]
     [Arguments("Chain<int32>", "Chain<int32>", 1)]
     [Arguments("Chain<int32>", "Chain<string>", 0)]
-    public async Task AClosedUseThatAMemberNamesOrClosingReachesIsRedundant(
-        string listed,
-        string member,
-        int faults
-    )
+    public async Task AClosedUseThatAMemberNamesOrClosingReachesIsRedundant(string listed, string member, int faults)
     {
         var text = WithClosedUses(Catalog(RedundancyTypes(("value", member))), listed);
 
@@ -3493,11 +3114,7 @@ internal sealed class CatalogCheckTests
     [Arguments("Ping<int32>", "Pong<int32>", 1)]
     [Arguments("Page<int32>", "Page<string>", 0)]
     [Arguments("Outer<int32>", "Outer<string>", 0)]
-    public async Task AClosedUseThatAnotherEntryNamesOrReachesIsRedundant(
-        string first,
-        string second,
-        int faults
-    )
+    public async Task AClosedUseThatAnotherEntryNamesOrReachesIsRedundant(string first, string second, int faults)
     {
         var uses = new[] { first, second }.Order(StringComparer.Ordinal).ToArray();
         var text = WithClosedUses(Catalog(RedundancyTypes(("value", "int32"))), uses);
@@ -3527,15 +3144,11 @@ internal sealed class CatalogCheckTests
             .AsArray()
             .Concat(service["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
             .SelectMany(o =>
-                new[] { (string?)o!["request"], (string?)o["response"] }
-                    .Where(e => e is not null)
-                    .Select(e => e!)
+                new[] { (string?)o!["request"], (string?)o["response"] }.Where(e => e is not null).Select(e => e!)
             );
 
     private static bool Uses(IEnumerable<string> expressions, string kind) =>
-        expressions.Any(e =>
-            TypeExpressions.TryParse(e, out _) is { } parsed && Contains(parsed, kind)
-        );
+        expressions.Any(e => TypeExpressions.TryParse(e, out _) is { } parsed && Contains(parsed, kind));
 
     private static bool Contains(TypeExpr expression, string kind) =>
         expression switch
@@ -3553,24 +3166,19 @@ internal sealed class CatalogCheckTests
     {
         var folder = Path.Combine(Root, "conformance", "scenarios");
         var schema = CompiledSchema.FromText(
-            await File.ReadAllTextAsync(Path.Combine(folder, "scenarios.schema.json"))
-                .ConfigureAwait(false)
+            await File.ReadAllTextAsync(Path.Combine(folder, "scenarios.schema.json")).ConfigureAwait(false)
         );
         var problems = new List<string>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var files = Directory
             .GetFiles(folder, "*.json")
             .Select(Path.GetFileName)
-            .Where(n =>
-                n is not "scenarios.schema.json"
-                && !n!.EndsWith(".catalog.json", StringComparison.Ordinal)
-            )
+            .Where(n => n is not "scenarios.schema.json" && !n!.EndsWith(".catalog.json", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .ToList();
         foreach (var name in files)
         {
-            var text = await File.ReadAllTextAsync(Path.Combine(folder, name!))
-                .ConfigureAwait(false);
+            var text = await File.ReadAllTextAsync(Path.Combine(folder, name!)).ConfigureAwait(false);
             using var document = JsonDocument.Parse(text);
             if (!schema.IsValid(text, DocumentGate.DEFAULT_MAX_DEPTH))
             {
@@ -3594,9 +3202,7 @@ internal sealed class CatalogCheckTests
 
         var catalogText = await File.ReadAllTextAsync(Path.Combine(folder, "session.catalog.json"))
             .ConfigureAwait(false);
-        problems.AddRange(
-            Checker.Check(catalogText).Select(f => $"session.catalog.json: {f.Code} at {f.Path}")
-        );
+        problems.AddRange(Checker.Check(catalogText).Select(f => $"session.catalog.json: {f.Code} at {f.Path}"));
 
         await Assert.That(files.Count).IsGreaterThanOrEqualTo(10);
         await Assert.That(Joined(problems)).IsEqualTo(string.Empty);

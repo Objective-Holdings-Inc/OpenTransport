@@ -1,13 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace SlotsCheck.Tests;
 
@@ -31,11 +23,7 @@ internal sealed class DesignLockGuardTests
     /// <summary>The files of the lock, the group each carries in the manifest and the kinds each must refuse: D4, D11, D12, D18.</summary>
     public static IEnumerable<(string File, string Group, string Kinds)> GuardGroups() =>
         [
-            (
-                "wire.json",
-                "refusal-vectors",
-                "boolean,bytes,date,datetime,list,map,nullable,string,time,uri,uuid"
-            ),
+            ("wire.json", "refusal-vectors", "boolean,bytes,date,datetime,list,map,nullable,string,time,uri,uuid"),
             ("decimal.json", "golden-and-refusal", "decimal128,decimal32,decimal64"),
             (
                 "ieee.json",
@@ -57,16 +45,9 @@ internal sealed class DesignLockGuardTests
         string kinds
     )
     {
-        var entry = Manifest["files"]!
-            .AsArray()
-            .Select(f => f!.AsObject())
-            .Single(f => (string)f["file"]! == file);
+        var entry = Manifest["files"]!.AsArray().Select(f => f!.AsObject()).Single(f => (string)f["file"]! == file);
         var groups = entry["guards"]!.AsArray().Select(g => (string)g!).ToList();
-        var held = Cases(file)
-            .Select(c => (string)c["kind"]!)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        var held = Cases(file).Select(c => (string)c["kind"]!).Distinct().Order(StringComparer.Ordinal).ToList();
         var refused = Cases(file)
             .Where(c => (string)c["expect"]! == "refuse")
             .Select(c => (string)c["kind"]!)
@@ -320,7 +301,7 @@ jobs:
         var bytes = await File.ReadAllBytesAsync(Path.Combine(Root, ".github", "workflows", file))
             .ConfigureAwait(false);
 
-        await Assert.That(bytes.All(b => b == 0x0A || b is >= 0x20 and <= 0x7E)).IsTrue();
+        await Assert.That(bytes.All(b => b is 0x0A or (>= 0x20 and <= 0x7E))).IsTrue();
         await Assert.That(bytes.SequenceEqual(Encoding.ASCII.GetBytes(expected + "\n"))).IsTrue();
     }
 
@@ -337,9 +318,7 @@ jobs:
             .Select(f => Path.GetRelativePath(github, f).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
             .ToList();
-        var expected = GithubRoot
-            .Concat(Workflows.Select(w => "workflows/" + w.File))
-            .Order(StringComparer.Ordinal);
+        var expected = GithubRoot.Concat(Workflows.Select(w => "workflows/" + w.File)).Order(StringComparer.Ordinal);
 
         await Assert.That(string.Join(',', files)).IsEqualTo(string.Join(',', expected));
     }
@@ -356,12 +335,7 @@ jobs:
         await Assert.That(gate).IsGreaterThan(0);
         await Assert
             .That(gate)
-            .IsLessThan(
-                RELEASE_PRODUCTION_WORKFLOW.IndexOf(
-                    "- name: Tag and release",
-                    StringComparison.Ordinal
-                )
-            );
+            .IsLessThan(RELEASE_PRODUCTION_WORKFLOW.IndexOf("- name: Tag and release", StringComparison.Ordinal));
         await Assert.That(RELEASE_PRODUCTION_WORKFLOW).Contains("          exit 1\n");
         await Assert.That(RELEASE_PRODUCTION_WORKFLOW).DoesNotContain("continue-on-error");
         await Assert.That(RELEASE_PRODUCTION_WORKFLOW).DoesNotContain("workflow_dispatch");

@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -47,9 +43,7 @@ public sealed class SpecValidator
         }
 
         // an unpaired surrogate in a string value is the catalog's own rule, so this gate lets it through
-        return
-            DocumentGate.Check(text, DocumentGate.DepthOf(_options), DocumentGateMode.Catalog)
-                is { } fault
+        return DocumentGate.Check(text, DocumentGate.DepthOf(_options), DocumentGateMode.Catalog) is { } fault
             ? Refused(fault)
             : ValidateWellFormed(text);
     }
@@ -62,9 +56,7 @@ public sealed class SpecValidator
             return TooLarge(utf8.Length);
         }
 
-        return
-            DocumentGate.Check(utf8, DocumentGate.DepthOf(_options), DocumentGateMode.Catalog)
-                is { } fault
+        return DocumentGate.Check(utf8, DocumentGate.DepthOf(_options), DocumentGateMode.Catalog) is { } fault
             ? Refused(fault)
             : ValidateWellFormed(Encoding.UTF8.GetString(utf8));
     }
@@ -90,9 +82,7 @@ public sealed class SpecValidator
     public static DocumentKind Detect(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return
-            DocumentGate.Check(text, DocumentGate.DEFAULT_MAX_DEPTH, DocumentGateMode.Catalog)
-                is null
+        return DocumentGate.Check(text, DocumentGate.DEFAULT_MAX_DEPTH, DocumentGateMode.Catalog) is null
             ? DetectWellFormed(text, DocumentGate.DEFAULT_MAX_DEPTH)
             : DocumentKind.Unknown;
     }
@@ -108,9 +98,8 @@ public sealed class SpecValidator
     private ValidationResult ValidateWellFormed(string text)
     {
         var depth = DocumentGate.DepthOf(_options);
-        var kind =
-            _options.Kind == DocumentKind.Unknown ? DetectWellFormed(text, depth) : _options.Kind;
-        IReadOnlyList<Finding> findings = kind switch
+        var kind = _options.Kind == DocumentKind.Unknown ? DetectWellFormed(text, depth) : _options.Kind;
+        var findings = kind switch
         {
             DocumentKind.Catalog => _catalog.CheckWellFormed(text),
             DocumentKind.OpenApi32 => _openApi.Check(text),

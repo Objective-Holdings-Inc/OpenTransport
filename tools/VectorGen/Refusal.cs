@@ -1,5 +1,3 @@
-using System;
-
 namespace VectorGen;
 
 /// <summary>A reader or writer refusal; <see cref="Reason"/> is a code from the slot table.</summary>

@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -30,35 +27,36 @@ internal static partial class SlotChecks
         ["d8"] = 16,
     };
 
-    private static readonly HashSet<string> NumericCategories = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> NumericCategories =
+    [
+        with(StringComparer.Ordinal),
         "signed-integer",
         "unsigned-integer",
         "binary-float",
         "decimal",
-    };
+    ];
 
-    private static readonly HashSet<string> NumericExtraKinds = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> NumericExtraKinds =
+    [
+        with(StringComparer.Ordinal),
         "duration",
         "enum",
         "flags",
-    };
+    ];
 
     /// <summary>The spellings of a string type in the language columns; none may be a uuid type (OT-WIRE-407).</summary>
-    private static readonly HashSet<string> StringTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> StringTypes =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "string",
         "str",
         "&str",
         "java.lang.String",
         "System.String",
-    };
+    ];
 
     /// <summary>The exact strong type of the languages whose type the owner fixed (design lock D20, change record C11).</summary>
-    private static readonly Dictionary<string, string> RequiredUuidTypes = new(
-        StringComparer.Ordinal
-    )
+    private static readonly Dictionary<string, string> RequiredUuidTypes = new(StringComparer.Ordinal)
     {
         ["csharp"] = "System.Guid",
         ["dart"] = "UuidValue",
@@ -110,11 +108,7 @@ internal static partial class SlotChecks
             // read at the depth the schema evaluates it at, with one value for each name
             document = JsonDocument.Parse(
                 documentText,
-                new JsonDocumentOptions
-                {
-                    AllowDuplicateProperties = false,
-                    MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH,
-                }
+                new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = DocumentGate.DEFAULT_MAX_DEPTH }
             );
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
@@ -150,9 +144,7 @@ internal static partial class SlotChecks
             findings.Add($"{name}: does not match its schema");
             findings.AddRange(
                 failures
-                    .Select(f =>
-                        $"{name}:   {f.SchemaLocation} at '{f.InstanceLocation}': {f.Message}"
-                    )
+                    .Select(f => $"{name}:   {f.SchemaLocation} at '{f.InstanceLocation}': {f.Message}")
                     .Distinct(StringComparer.Ordinal)
                     .Take(MAX_SCHEMA_MESSAGES)
             );
@@ -232,9 +224,7 @@ internal static partial class SlotChecks
                 {
                     if (!reasons.Contains(reason))
                     {
-                        findings.Add(
-                            $"{SLOTS}: kind '{id}' {field} names unknown reason '{reason}'"
-                        );
+                        findings.Add($"{SLOTS}: kind '{id}' {field} names unknown reason '{reason}'");
                     }
                 }
             }
@@ -244,9 +234,7 @@ internal static partial class SlotChecks
             {
                 if (!protocol.TryGetValue(rule, out var proposedRule))
                 {
-                    findings.Add(
-                        $"{SLOTS}: kind '{id}' cites {rule}, which {PROTOCOL} does not define"
-                    );
+                    findings.Add($"{SLOTS}: kind '{id}' cites {rule}, which {PROTOCOL} does not define");
                 }
                 else if (proposedRule && !proposedKind)
                 {
@@ -267,10 +255,7 @@ internal static partial class SlotChecks
     /// OT-WIRE-407 and design lock D20: no language holds a uuid as a string, and the two languages with a strong
     /// type that the owner named hold exactly that type: <c>System.Guid</c> in C# and <c>UuidValue</c> (package:uuid) in Dart.
     /// </summary>
-    private static void CheckUuidIsStronglyTyped(
-        Dictionary<string, JsonObject> kinds,
-        List<string> findings
-    )
+    private static void CheckUuidIsStronglyTyped(Dictionary<string, JsonObject> kinds, List<string> findings)
     {
         if (!kinds.TryGetValue("uuid", out var uuid))
         {
@@ -305,8 +290,7 @@ internal static partial class SlotChecks
             return;
         }
 
-        var keyKinds = Strings(map["catalog"]!["keyKinds"]?.AsArray() ?? [])
-            .Order(StringComparer.Ordinal);
+        var keyKinds = Strings(map["catalog"]!["keyKinds"]?.AsArray() ?? []).Order(StringComparer.Ordinal);
         if (!keyKinds.SequenceEqual(["string", "uuid"], StringComparer.Ordinal))
         {
             findings.Add(
@@ -463,18 +447,14 @@ internal static partial class SlotChecks
 
         if (extCode == null || !assigned.TryGetValue(extCode, out var owner) || owner != id)
         {
-            findings.Add(
-                $"{SLOTS}: kind '{id}' uses ext code {extCode}, which extCodes does not assign to it"
-            );
+            findings.Add($"{SLOTS}: kind '{id}' uses ext code {extCode}, which extCodes does not assign to it");
         }
 
         var marker = (string)msgpack["marker"]!;
         var bytes = (int)msgpack["payloadBytes"]!;
         if (!FixextPayloadBytes.TryGetValue(marker, out var expected) || expected != bytes)
         {
-            findings.Add(
-                $"{SLOTS}: kind '{id}' marker {marker} does not carry {bytes} payload bytes"
-            );
+            findings.Add($"{SLOTS}: kind '{id}' marker {marker} does not carry {bytes} payload bytes");
         }
     }
 
@@ -491,9 +471,7 @@ internal static partial class SlotChecks
         var type = (string?)schema["type"];
         var expected = token switch
         {
-            "number" => (string)kind["category"]! is "binary-float" or "decimal"
-                ? "number"
-                : "integer",
+            "number" => (string)kind["category"]! is "binary-float" or "decimal" ? "number" : "integer",
             "string" => "string",
             "boolean" => "boolean",
             "array" => "array",
@@ -501,9 +479,7 @@ internal static partial class SlotChecks
         };
         if (expected != null && type != expected)
         {
-            findings.Add(
-                $"{SLOTS}: kind '{id}' JSON token '{token}' needs OpenAPI type '{expected}', not '{type}'"
-            );
+            findings.Add($"{SLOTS}: kind '{id}' JSON token '{token}' needs OpenAPI type '{expected}', not '{type}'");
         }
     }
 
@@ -530,9 +506,7 @@ internal static partial class SlotChecks
             {
                 if (!protocol.ContainsKey(rule))
                 {
-                    findings.Add(
-                        $"{MANIFEST}: '{name}' covers {rule}, which {PROTOCOL} does not define"
-                    );
+                    findings.Add($"{MANIFEST}: '{name}' covers {rule}, which {PROTOCOL} does not define");
                 }
 
                 covered.Add(rule);
@@ -565,18 +539,14 @@ internal static partial class SlotChecks
             {
                 if (!protocol.ContainsKey(rule))
                 {
-                    findings.Add(
-                        $"{MANIFEST}: diagnostics cover {rule}, which {PROTOCOL} does not define"
-                    );
+                    findings.Add($"{MANIFEST}: diagnostics cover {rule}, which {PROTOCOL} does not define");
                 }
 
                 covered.Add(rule);
             }
         }
 
-        foreach (
-            var rule in protocol.Keys.Where(r => !covered.Contains(r)).Order(StringComparer.Ordinal)
-        )
+        foreach (var rule in protocol.Keys.Where(r => !covered.Contains(r)).Order(StringComparer.Ordinal))
         {
             findings.Add($"{MANIFEST}: no vector file covers {rule}");
         }
@@ -631,18 +601,7 @@ internal static partial class SlotChecks
 
             foreach (var item in file["cases"]!.AsArray().Select(c => c!.AsObject()))
             {
-                CheckCase(
-                    where,
-                    item,
-                    ids,
-                    covers,
-                    guards,
-                    protocol,
-                    kinds,
-                    reasons,
-                    universal,
-                    findings
-                );
+                CheckCase(where, item, ids, covers, guards, protocol, kinds, reasons, universal, findings);
             }
         }
     }
@@ -683,15 +642,11 @@ internal static partial class SlotChecks
         {
             if (!protocol.ContainsKey(rule))
             {
-                findings.Add(
-                    $"{where}: case '{id}' cites {rule}, which {PROTOCOL} does not define"
-                );
+                findings.Add($"{where}: case '{id}' cites {rule}, which {PROTOCOL} does not define");
             }
             else if (!covers.Contains(rule))
             {
-                findings.Add(
-                    $"{where}: case '{id}' cites {rule}, which {MANIFEST} does not list for this file"
-                );
+                findings.Add($"{where}: case '{id}' cites {rule}, which {MANIFEST} does not list for this file");
             }
         }
 
@@ -721,9 +676,7 @@ internal static partial class SlotChecks
             && !(expect == "refuse" && universal.Contains(reason, StringComparer.Ordinal))
         )
         {
-            findings.Add(
-                $"{where}: case '{id}' reason '{reason}' is not in {kind} {field} in {SLOTS}"
-            );
+            findings.Add($"{where}: case '{id}' reason '{reason}' is not in {kind} {field} in {SLOTS}");
         }
     }
 
@@ -754,9 +707,7 @@ internal static partial class SlotChecks
             {
                 if (!protocol.ContainsKey(rule))
                 {
-                    findings.Add(
-                        $"{DIAGNOSTICS}: case '{id}' cites {rule}, which {PROTOCOL} does not define"
-                    );
+                    findings.Add($"{DIAGNOSTICS}: case '{id}' cites {rule}, which {PROTOCOL} does not define");
                 }
                 else if (!covers.Contains(rule))
                 {
@@ -778,8 +729,7 @@ internal static partial class SlotChecks
     private static bool IsNumeric(string kind, JsonObject slot) =>
         NumericCategories.Contains((string)slot["category"]!) || NumericExtraKinds.Contains(kind);
 
-    private static IEnumerable<string> Strings(IEnumerable<JsonNode?> nodes) =>
-        nodes.Select(n => (string)n!);
+    private static IEnumerable<string> Strings(IEnumerable<JsonNode?> nodes) => nodes.Select(n => (string)n!);
 
     [GeneratedRegex(@"\*\*(?<id>OT-WIRE-[0-9]{3})(?<proposed> \(proposed\))?\.\*\*")]
     private static partial Regex DefinitionRegex();

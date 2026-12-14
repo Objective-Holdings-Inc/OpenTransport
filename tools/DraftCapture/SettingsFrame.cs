@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-
 namespace DraftCapture;
 
 /// <summary>One id/value pair of an HTTP/3 SETTINGS frame.</summary>
@@ -24,9 +20,7 @@ internal static class SettingsFrame
             payload = payload[idLength..];
             if (!Varint.TryRead(payload, out var value, out var valueLength))
             {
-                throw new InvalidDataException(
-                    $"Truncated SETTINGS value for identifier 0x{id:x}."
-                );
+                throw new InvalidDataException($"Truncated SETTINGS value for identifier 0x{id:x}.");
             }
 
             payload = payload[valueLength..];

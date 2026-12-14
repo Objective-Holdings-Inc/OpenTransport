@@ -1,13 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using OpenTransport.Validation.Testing;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -45,8 +37,7 @@ internal sealed class JsonDepthTests
         string.Concat(Enumerable.Repeat("{\"x\":", levels)) + "1" + new string('}', levels);
 
     /// <summary>A catalog the checks refuse for its unknown key, whose document is exactly <paramref name="depth"/> levels deep.</summary>
-    private static string CatalogAt(int depth) =>
-        "{\"format\":\"1.0\",\"extra\":" + Nest(depth - 1) + "}";
+    private static string CatalogAt(int depth) => "{\"format\":\"1.0\",\"extra\":" + Nest(depth - 1) + "}";
 
     /// <summary>An OpenAPI 3.2 document that conforms, whose document is exactly <paramref name="depth"/> levels deep.</summary>
     private static string OpenApiAt(int depth) => OPENAPI_HEAD + Nest(depth - 1) + "}";
@@ -54,23 +45,15 @@ internal sealed class JsonDepthTests
     /// <summary>A document of no kind, exactly <paramref name="depth"/> levels deep.</summary>
     private static string UnknownAt(int depth) => "{\"extra\":" + Nest(depth - 1) + "}";
 
-    private static List<(string Name, Func<string, IReadOnlyList<Finding>> Run)> Entries(
-        ValidationOptions options
-    )
+    private static List<(string Name, Func<string, IReadOnlyList<Finding>> Run)> Entries(ValidationOptions options)
     {
         List<(string Name, Func<string, IReadOnlyList<Finding>> Run)> entries =
         [
             ("Validate(string)", t => new SpecValidator(options).Validate(t).Findings),
-            (
-                "Validate(bytes)",
-                t => new SpecValidator(options).Validate(Encoding.UTF8.GetBytes(t)).Findings
-            ),
+            ("Validate(bytes)", t => new SpecValidator(options).Validate(Encoding.UTF8.GetBytes(t)).Findings),
             (
                 "Validate(stream)",
-                t =>
-                    new SpecValidator(options)
-                        .Validate(new MemoryStream(Encoding.UTF8.GetBytes(t)))
-                        .Findings
+                t => new SpecValidator(options).Validate(new MemoryStream(Encoding.UTF8.GetBytes(t))).Findings
             ),
             ("Validate(string, no line and column)", t => new SpecValidator(
                         new ValidationOptions
@@ -83,10 +66,7 @@ internal sealed class JsonDepthTests
             ("SpecAssert.IsValid(string)", t => Asserted(() => SpecAssert.IsValid(t, options))),
             (
                 "SpecAssert.IsValid(stream)",
-                t =>
-                    Asserted(() =>
-                        SpecAssert.IsValid(new MemoryStream(Encoding.UTF8.GetBytes(t)), options)
-                    )
+                t => Asserted(() => SpecAssert.IsValid(new MemoryStream(Encoding.UTF8.GetBytes(t)), options))
             ),
         ];
 
@@ -151,9 +131,7 @@ internal sealed class JsonDepthTests
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                failures.Add(
-                    $"{name}: depth {depth}: {e.GetType().Name}: {e.Message.Split('\n')[0]}"
-                );
+                failures.Add($"{name}: depth {depth}: {e.GetType().Name}: {e.Message.Split('\n')[0]}");
             }
         }
 
@@ -162,33 +140,20 @@ internal sealed class JsonDepthTests
 
     [Test]
     [MethodDataSource(nameof(DepthsWithinTheLimit))]
-    public async Task ACatalogNestedWithinTheLimitGetsTheFindingsOfAShallowOneOnEveryEntryPoint(
-        int depth
-    )
+    public async Task ACatalogNestedWithinTheLimitGetsTheFindingsOfAShallowOneOnEveryEntryPoint(int depth)
     {
         foreach (var kind in new[] { DocumentKind.Unknown, DocumentKind.Catalog })
         {
-            var failures = VerdictsDifferFromTheShallowOne(
-                CatalogAt,
-                depth,
-                new ValidationOptions { Kind = kind }
-            );
+            var failures = VerdictsDifferFromTheShallowOne(CatalogAt, depth, new ValidationOptions { Kind = kind });
 
-            await Assert
-                .That(string.Join("\n", failures))
-                .IsEqualTo(string.Empty)
-                .Because(kind.ToString());
+            await Assert.That(string.Join("\n", failures)).IsEqualTo(string.Empty).Because(kind.ToString());
         }
 
         await Assert
             .That(Describe(new CatalogChecker().Check(CatalogAt(depth))))
             .IsEqualTo(Describe(new CatalogChecker().Check(CatalogAt(2))));
         await Assert
-            .That(
-                Describe(
-                    new CatalogChecker().Check(Encoding.UTF8.GetBytes(CatalogAt(depth)).AsSpan())
-                )
-            )
+            .That(Describe(new CatalogChecker().Check(Encoding.UTF8.GetBytes(CatalogAt(depth)).AsSpan())))
             .IsEqualTo(Describe(new CatalogChecker().Check(CatalogAt(2))));
     }
 
@@ -198,24 +163,13 @@ internal sealed class JsonDepthTests
     {
         foreach (var kind in new[] { DocumentKind.Unknown, DocumentKind.OpenApi32 })
         {
-            var failures = VerdictsDifferFromTheShallowOne(
-                OpenApiAt,
-                depth,
-                new ValidationOptions { Kind = kind }
-            );
+            var failures = VerdictsDifferFromTheShallowOne(OpenApiAt, depth, new ValidationOptions { Kind = kind });
 
-            await Assert
-                .That(string.Join("\n", failures))
-                .IsEqualTo(string.Empty)
-                .Because(kind.ToString());
+            await Assert.That(string.Join("\n", failures)).IsEqualTo(string.Empty).Because(kind.ToString());
         }
 
-        await Assert
-            .That(Describe(new OpenApiValidator().Check(OpenApiAt(2))))
-            .IsEqualTo(string.Empty);
-        await Assert
-            .That(Describe(new OpenApiValidator().Check(OpenApiAt(depth))))
-            .IsEqualTo(string.Empty);
+        await Assert.That(Describe(new OpenApiValidator().Check(OpenApiAt(2)))).IsEqualTo(string.Empty);
+        await Assert.That(Describe(new OpenApiValidator().Check(OpenApiAt(depth)))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -225,17 +179,13 @@ internal sealed class JsonDepthTests
         var failures = VerdictsDifferFromTheShallowOne(UnknownAt, depth, new ValidationOptions());
 
         await Assert.That(string.Join("\n", failures)).IsEqualTo(string.Empty);
-        await Assert
-            .That(new SpecValidator().Validate(UnknownAt(depth)).Findings.Count)
-            .IsEqualTo(1);
+        await Assert.That(new SpecValidator().Validate(UnknownAt(depth)).Findings.Count).IsEqualTo(1);
     }
 
     [Test]
     [Arguments(LIMIT + 1)]
     [Arguments(LIMIT + 100)]
-    public async Task ADocumentNestedPastTheLimitIsOneSchemaFindingAtTheDocumentOnEveryEntryPoint(
-        int depth
-    )
+    public async Task ADocumentNestedPastTheLimitIsOneSchemaFindingAtTheDocumentOnEveryEntryPoint(int depth)
     {
         foreach (
             var (kind, text) in new[]
@@ -254,10 +204,7 @@ internal sealed class JsonDepthTests
 
                 await Assert.That(findings.Count).IsEqualTo(1).Because($"{name} {kind}");
                 await Assert.That(findings[0].Code).IsEqualTo("schema").Because($"{name} {kind}");
-                await Assert
-                    .That(findings[0].Path)
-                    .IsEqualTo(string.Empty)
-                    .Because($"{name} {kind}");
+                await Assert.That(findings[0].Path).IsEqualTo(string.Empty).Because($"{name} {kind}");
                 await Assert
                     .That(findings[0].Message)
                     .Contains("maximum configured depth of 256")
@@ -285,10 +232,7 @@ internal sealed class JsonDepthTests
             var openApi = run(OpenApiAt(depth));
             var catalog = run(CatalogAt(depth));
 
-            await Assert
-                .That(openApi.Count == 0)
-                .IsEqualTo(within)
-                .Because($"{name} openapi {depth}/{maxJsonDepth}");
+            await Assert.That(openApi.Count == 0).IsEqualTo(within).Because($"{name} openapi {depth}/{maxJsonDepth}");
             if (within)
             {
                 await Assert
@@ -298,10 +242,7 @@ internal sealed class JsonDepthTests
             }
             else
             {
-                await Assert
-                    .That(catalog.Count)
-                    .IsEqualTo(1)
-                    .Because($"{name} catalog {depth}/{maxJsonDepth}");
+                await Assert.That(catalog.Count).IsEqualTo(1).Because($"{name} catalog {depth}/{maxJsonDepth}");
                 await Assert.That(catalog[0].Code).IsEqualTo("schema");
                 await Assert.That(openApi.Single().Code).IsEqualTo("schema");
             }

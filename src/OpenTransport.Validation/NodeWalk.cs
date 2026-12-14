@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -33,9 +31,7 @@ internal sealed class NodeWalk
         {
             text.Append('/');
             text.Append(
-                _names[i] is { } name
-                    ? CatalogChecker.Escape(name)
-                    : _indexes[i].ToString(CultureInfo.InvariantCulture)
+                _names[i] is { } name ? CatalogChecker.Escape(name) : _indexes[i].ToString(CultureInfo.InvariantCulture)
             );
         }
 
@@ -76,8 +72,7 @@ internal sealed class NodeWalk
                 _names.Add(name);
                 _indexes.Add(index);
                 _ends.Add(
-                    (depth > 1 ? _ends[depth - 2] : 0)
-                        + (name is null ? 1 + DigitsOf(index) : SegmentLength(name))
+                    (depth > 1 ? _ends[depth - 2] : 0) + (name is null ? 1 + DigitsOf(index) : SegmentLength(name))
                 );
             }
 

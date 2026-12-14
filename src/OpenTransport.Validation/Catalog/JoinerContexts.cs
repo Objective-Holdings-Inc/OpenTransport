@@ -1,6 +1,4 @@
-using System;
 using System.Buffers;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -58,29 +56,21 @@ internal sealed class JoinerContexts
             Rune.DecodeLastFromUtf16(before, out var previousRune, out _) == OperationStatus.Done
                 ? previousRune.Value
                 : -1;
-        var next =
-            Rune.DecodeFromUtf16(after, out var nextRune, out _) == OperationStatus.Done
-                ? nextRune.Value
-                : -1;
+        var next = Rune.DecodeFromUtf16(after, out var nextRune, out _) == OperationStatus.Done ? nextRune.Value : -1;
         if (previous >= 0 && Contains(_virama, previous))
         {
             return true;
         }
 
         return joiner == NON_JOINER
-            ? previous >= 0
-                && next >= 0
-                && Contains(_joinsToNext, previous)
-                && Contains(_joinsToPrevious, next)
+            ? previous >= 0 && next >= 0 && Contains(_joinsToNext, previous) && Contains(_joinsToPrevious, next)
             : next >= 0 && Contains(_pictographic, next) && EmojiBefore(before);
     }
 
     /// <summary>An emoji, then any number of emoji modifiers and variation selectors 16 (UAX 29 rule GB11).</summary>
     private bool EmojiBefore(ReadOnlySpan<char> before)
     {
-        while (
-            Rune.DecodeLastFromUtf16(before, out var rune, out var consumed) == OperationStatus.Done
-        )
+        while (Rune.DecodeLastFromUtf16(before, out var rune, out var consumed) == OperationStatus.Done)
         {
             if (Contains(_pictographic, rune.Value))
             {
@@ -137,11 +127,7 @@ internal sealed class JoinerContexts
             var last =
                 dots < 0
                     ? first
-                    : int.Parse(
-                        text[(dots + 2)..],
-                        NumberStyles.AllowHexSpecifier,
-                        CultureInfo.InvariantCulture
-                    );
+                    : int.Parse(text[(dots + 2)..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
             list.Add((first, last));
         }
 

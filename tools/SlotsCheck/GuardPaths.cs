@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace SlotsCheck;
@@ -48,13 +44,7 @@ internal static partial class GuardPaths
         return findings;
     }
 
-    private static void CheckReference(
-        string root,
-        string reference,
-        bool planned,
-        string where,
-        List<string> findings
-    )
+    private static void CheckReference(string root, string reference, bool planned, string where, List<string> findings)
     {
         var separator = reference.IndexOf("::", StringComparison.Ordinal);
         var path = separator < 0 ? reference : reference[..separator];
@@ -62,8 +52,7 @@ internal static partial class GuardPaths
         var full = Path.GetFullPath(Path.Combine(root, path));
         if (
             !full.StartsWith(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))
-                    + Path.DirectorySeparatorChar,
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
                 StringComparison.Ordinal
             )
         )
@@ -98,14 +87,8 @@ internal static partial class GuardPaths
                 .Select(File.ReadAllText);
 
     private static bool IsBuildOutput(string path) =>
-        path.Contains(
-            Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar,
-            StringComparison.Ordinal
-        )
-        || path.Contains(
-            Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar,
-            StringComparison.Ordinal
-        );
+        path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+        || path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     private static bool HoldsToken(string source, string name) =>
         Regex.IsMatch(
@@ -118,10 +101,7 @@ internal static partial class GuardPaths
     private static bool IsReference(string span) =>
         !span.Contains('*', StringComparison.Ordinal)
         && !span.Any(char.IsWhiteSpace)
-        && (
-            span.Contains('/', StringComparison.Ordinal)
-            || span.Contains("::", StringComparison.Ordinal)
-        );
+        && (span.Contains('/', StringComparison.Ordinal) || span.Contains("::", StringComparison.Ordinal));
 
     /// <summary>True when the front matter says <c>built: false</c>: no guard exists yet, so a missing path is planned.</summary>
     private static bool IsPlanned(string text)

@@ -1,12 +1,5 @@
-using System;
-using System.IO;
-using System.Linq;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
 using OpenTransport.Validation.Testing;
-using TUnit.Assertions;
-using TUnit.Assertions.Extensions;
-using TUnit.Core;
 
 namespace OpenTransport.Validation.Tests;
 
@@ -17,11 +10,18 @@ namespace OpenTransport.Validation.Tests;
 /// refusal vector <c>invalid-pattern.mount-with-a-scheme</c> states one). The OpenAPI side is that
 /// <c>servers</c> is optional and a host in it is data, not a finding.
 /// </summary>
-internal sealed class NoHostOrPortTests
+internal sealed partial class NoHostOrPortTests
 {
-    private static readonly SpecValidator Validator = new(
-        new ValidationOptions { IncludeLineColumn = false }
-    );
+    private static readonly SpecValidator Validator = new(new ValidationOptions { IncludeLineColumn = false });
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"://(localhost|127\.0\.0\.1)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase
+    )]
+    private static partial System.Text.RegularExpressions.Regex LocalHost();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"://[^\s`/]+:\d{2,5}")]
+    private static partial System.Text.RegularExpressions.Regex HostWithPort();
 
     private static string OpenApi(string serversMember) =>
         $$"""
@@ -67,9 +67,7 @@ internal sealed class NoHostOrPortTests
     [Arguments("""{ "url": "/" }""")]
     [Arguments("""{ "url": "{base}", "variables": { "base": { "default": "/" } } }""")]
     [Arguments("""{ "url": "https://example.test:8443/api" }""")]
-    public async Task AnOpenApiServersEntryIsValidWhetherItIsRelativeAnInjectedBaseOrAHost(
-        string server
-    )
+    public async Task AnOpenApiServersEntryIsValidWhetherItIsRelativeAnInjectedBaseOrAHost(string server)
     {
         var text = OpenApi($"\"servers\": [{server}],");
 
@@ -107,9 +105,7 @@ internal sealed class NoHostOrPortTests
         var result = Validator.Validate(Catalog(string.Empty, mount));
 
         await Assert.That(result.IsValid).IsFalse();
-        await Assert
-            .That(result.Findings.Single(f => f.Path == "/services/0/mount").Code)
-            .IsEqualTo("invalid-pattern");
+        await Assert.That(result.Findings.Single(f => f.Path == "/services/0/mount").Code).IsEqualTo("invalid-pattern");
     }
 
     [Test]
@@ -142,13 +138,7 @@ internal sealed class NoHostOrPortTests
         var root = FindRoot();
         var files = Directory
             .EnumerateFiles(Path.Combine(root, "spec"), "*.md")
-            .Concat(
-                Directory.EnumerateFiles(
-                    Path.Combine(root, "docs"),
-                    "*.md",
-                    SearchOption.AllDirectories
-                )
-            )
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories))
             .Append(Path.Combine(root, "README.md"))
             .Append(Path.Combine(root, "DESIGN-LOCK.md"));
         foreach (var path in files)
@@ -157,30 +147,14 @@ internal sealed class NoHostOrPortTests
             var name = Path.GetRelativePath(root, path);
 
             // prose may name or forbid localhost; a URL that gives a loopback host is what a reader could copy
-            await Assert
-                .That(
-                    System.Text.RegularExpressions.Regex.IsMatch(
-                        text,
-                        @"://(localhost|127\.0\.0\.1)",
-                        System.Text.RegularExpressions.RegexOptions.IgnoreCase
-                    )
-                )
-                .IsFalse()
-                .Because(name);
-            await Assert
-                .That(System.Text.RegularExpressions.Regex.IsMatch(text, @"://[^\s`/]+:\d{2,5}"))
-                .IsFalse()
-                .Because(name);
+            await Assert.That(LocalHost().IsMatch(text)).IsFalse().Because(name);
+            await Assert.That(HostWithPort().IsMatch(text)).IsFalse().Because(name);
         }
     }
 
     private static string FindRoot()
     {
-        for (
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            dir is not null;
-            dir = dir.Parent
-        )
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "spec", "catalog.md")))
             {

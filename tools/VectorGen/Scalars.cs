@@ -1,6 +1,3 @@
-using System;
-using System.Globalization;
-using System.Linq;
 using System.Text;
 
 namespace VectorGen;
@@ -8,8 +5,7 @@ namespace VectorGen;
 /// <summary>Strict text forms of bytes, uuid, datetime, date and time (OT-WIRE-403, 405, 410 to 413).</summary>
 internal static class Scalars
 {
-    private const string BASE64_ALPHABET =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    private const string BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     public static string Base64Write(byte[] data)
     {
@@ -25,7 +21,7 @@ internal static class Scalars
 
             for (var j = 0; j < 4; j++)
             {
-                builder.Append(j <= chunk ? BASE64_ALPHABET[(value >> (18 - 6 * j)) & 63] : '=');
+                builder.Append(j <= chunk ? BASE64_ALPHABET[(value >> (18 - (6 * j))) & 63] : '=');
             }
         }
 
@@ -39,7 +35,7 @@ internal static class Scalars
             throw new Refusal("non-canonical-text");
         }
 
-        var bytes = new System.Collections.Generic.List<byte>();
+        var bytes = new List<byte>();
         for (var i = 0; i < text.Length; i += 4)
         {
             var padding = 0;
@@ -59,10 +55,7 @@ internal static class Scalars
                     padding++;
                     digit = 0;
                 }
-                else if (
-                    padding > 0
-                    || (digit = BASE64_ALPHABET.IndexOf(c, StringComparison.Ordinal)) < 0
-                )
+                else if (padding > 0 || (digit = BASE64_ALPHABET.IndexOf(c, StringComparison.Ordinal)) < 0)
                 {
                     throw new Refusal("non-canonical-text");
                 }
@@ -78,7 +71,7 @@ internal static class Scalars
 
             for (var j = 0; j < count; j++)
             {
-                bytes.Add((byte)((value >> (16 - 8 * j)) & 0xff));
+                bytes.Add((byte)((value >> (16 - (8 * j))) & 0xff));
             }
         }
 
@@ -109,7 +102,7 @@ internal static class Scalars
                     throw new Refusal("non-canonical-text");
                 }
             }
-            else if (!(c is >= '0' and <= '9' or >= 'a' and <= 'f'))
+            else if (c is not ((>= '0' and <= '9') or (>= 'a' and <= 'f')))
             {
                 throw new Refusal("non-canonical-text");
             }
@@ -201,7 +194,7 @@ internal static class Scalars
                     throw new Refusal("non-canonical-text");
                 }
 
-                offset = sign * (offsetHour * 60 + offsetMinute);
+                offset = sign * ((offsetHour * 60) + offsetMinute);
                 if (offset == 0)
                 {
                     throw new Refusal("non-canonical-text"); // +00:00 and -00:00 are written Z
@@ -226,13 +219,13 @@ internal static class Scalars
     private static bool InstantInRange(Parts p)
     {
         var seconds =
-            DaysFromCivil(p.Year, p.Month, p.Day) * 86400L
-            + p.Hour * 3600L
-            + p.Minute * 60L
+            (DaysFromCivil(p.Year, p.Month, p.Day) * 86400L)
+            + (p.Hour * 3600L)
+            + (p.Minute * 60L)
             + p.Second
-            - p.OffsetMinutes * 60L;
+            - (p.OffsetMinutes * 60L);
         var first = DaysFromCivil(1, 1, 1) * 86400L;
-        var last = DaysFromCivil(9999, 12, 31) * 86400L + 86399;
+        var last = (DaysFromCivil(9999, 12, 31) * 86400L) + 86399;
         return seconds >= first && seconds <= last;
     }
 
@@ -241,10 +234,10 @@ internal static class Scalars
     {
         var y = month <= 2 ? year - 1 : year;
         var era = (y >= 0 ? y : y - 399) / 400;
-        var yoe = y - era * 400;
-        var doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
-        var doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        return era * 146097L + doe - 719468;
+        var yoe = y - (era * 400);
+        var doy = (((153 * (month + (month > 2 ? -3 : 9))) + 2) / 5) + day - 1;
+        var doe = (yoe * 365) + (yoe / 4) - (yoe / 100) + doy;
+        return (era * 146097L) + doe - 719468;
     }
 
     public static int DaysInMonth(int year, int month) =>
@@ -299,7 +292,7 @@ internal static class Scalars
                 throw new Refusal("non-canonical-text");
             }
 
-            value = value * 10 + (c - '0');
+            value = (value * 10) + (c - '0');
         }
 
         position += digits;

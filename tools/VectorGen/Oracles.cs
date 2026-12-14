@@ -1,10 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace VectorGen;
@@ -15,13 +10,7 @@ internal static partial class Oracles
     /// <summary>The oldest JDK with <c>Float.floatToFloat16</c>, which the binary16 cross-check calls.</summary>
     private const int MIN_JDK_MAJOR = 20;
 
-    private static readonly string[] JsonReasons =
-    [
-        "range",
-        "non-canonical-text",
-        "negative-zero",
-        "too-long",
-    ];
+    private static readonly string[] JsonReasons = ["range", "non-canonical-text", "negative-zero", "too-long"];
 
     /// <summary>Mismatches between an oracle and a case: these are findings.</summary>
     public static List<string> Run(string repoRoot, IReadOnlyDictionary<string, List<Case>> files)
@@ -61,8 +50,7 @@ internal static partial class Oracles
         {
             VInt i => "int:" + Big.Str(i.Value),
             VBits b when oracle == "java" && c.Kind == "binary16" => "value:" + Hex.Encode(b.Bytes),
-            VBits b when oracle == "node" && c.Kind == "binary32" => "bits32:"
-                + Hex.Encode(b.Bytes),
+            VBits b when oracle == "node" && c.Kind == "binary32" => "bits32:" + Hex.Encode(b.Bytes),
             VBits b => "bits:" + Hex.Encode(b.Bytes),
             VDec d => $"dec:{d.Sign},{Big.Str(d.Coefficient)},{d.Exponent}",
             _ => string.Empty,
@@ -81,17 +69,11 @@ internal static partial class Oracles
             {
                 var expected =
                     c.Expect == "golden"
-                        ? (
-                            a.Result is VInt i
-                                ? "int:" + Big.Str(i.Value)
-                                : DecString((VDec)a.Result!)
-                        )
+                        ? (a.Result is VInt i ? "int:" + Big.Str(i.Value) : DecString((VDec)a.Result!))
                         : "reason:" + c.Reason;
                 var operands = string.Join(
                     ';',
-                    a.Operands.Select(o =>
-                        o is VInt n ? "int:" + Big.Str(n.Value) : DecString((VDec)o)
-                    )
+                    a.Operands.Select(o => o is VInt n ? "int:" + Big.Str(n.Value) : DecString((VDec)o))
                 );
                 java.Add(
                     (
@@ -163,18 +145,10 @@ internal static partial class Oracles
             if (c.Expect == "golden" && c.Json is not null)
             {
                 node.Add(
-                    (
-                        c,
-                        Line(c.Id, kind, "string", Hex.OfText(c.Json)),
-                        "text:" + Hex.OfText(((VText)c.Value!).Text)
-                    )
+                    (c, Line(c.Id, kind, "string", Hex.OfText(c.Json)), "text:" + Hex.OfText(((VText)c.Value!).Text))
                 );
             }
-            else if (
-                c.Expect == "refuse"
-                && c.Wire == "json"
-                && c.Reason is "non-canonical-text" or "invalid-utf8"
-            )
+            else if (c.Expect == "refuse" && c.Wire == "json" && c.Reason is "non-canonical-text" or "invalid-utf8")
             {
                 var bytes = c.InputHex ?? Hex.OfText(c.Input!);
                 node.Add((c, Line(c.Id, kind, "string", bytes), "reason:" + c.Reason));
@@ -183,13 +157,7 @@ internal static partial class Oracles
 
         if (UriOracleText(c) is { } uriText)
         {
-            node.Add(
-                (
-                    c,
-                    Line(c.Id, kind, "uri", uriText),
-                    c.Expect == "golden" ? "uri:ok" : "reason:" + c.Reason
-                )
-            );
+            node.Add((c, Line(c.Id, kind, "uri", uriText), c.Expect == "golden" ? "uri:ok" : "reason:" + c.Reason));
         }
 
         if (kind == "bytes" && c.Slot is null)
@@ -209,9 +177,7 @@ internal static partial class Oracles
                 string content;
                 try
                 {
-                    content = JsonStrings.Read(
-                        (JString)JsonParser.Parse(Utf8.Strict.GetBytes(c.Input!)).Root
-                    );
+                    content = JsonStrings.Read((JString)JsonParser.Parse(Utf8.Strict.GetBytes(c.Input!)).Root);
                 }
                 catch (Refusal)
                 {
@@ -219,13 +185,7 @@ internal static partial class Oracles
                     return;
                 }
 
-                node.Add(
-                    (
-                        c,
-                        Line(c.Id, kind, "base64", Hex.OfText(content)),
-                        "reason:non-canonical-text"
-                    )
-                );
+                node.Add((c, Line(c.Id, kind, "base64", Hex.OfText(content)), "reason:non-canonical-text"));
             }
         }
     }
@@ -254,9 +214,7 @@ internal static partial class Oracles
 
         if (c.Wire == "json")
         {
-            return c.Input.Contains('\\', StringComparison.Ordinal)
-                ? null
-                : Hex.OfText(c.Input[1..^1]);
+            return c.Input.Contains('\\', StringComparison.Ordinal) ? null : Hex.OfText(c.Input[1..^1]);
         }
 
         var bytes = Hex.Decode(c.Input);
@@ -270,8 +228,7 @@ internal static partial class Oracles
         return Hex.Encode(bytes.AsSpan(header));
     }
 
-    private static string DecString(VDec d) =>
-        $"dec:{d.Sign},{Big.Str(d.Coefficient)},{d.Exponent}";
+    private static string DecString(VDec d) => $"dec:{d.Sign},{Big.Str(d.Coefficient)},{d.Exponent}";
 
     private static void Confirm(
         string oracle,
@@ -299,28 +256,18 @@ internal static partial class Oracles
             }
             else
             {
-                findings.Add(
-                    $"{oracle} disagrees on {c.Id}: expected {expected}, computed {verdict}"
-                );
+                findings.Add($"{oracle} disagrees on {c.Id}: expected {expected}, computed {verdict}");
             }
         }
     }
 
     /// <summary>Builds and runs the binary16 cross-check with <c>javac</c> and <c>java</c> of JDK 20 or newer (<c>Float.floatToFloat16</c>).</summary>
-    private static Dictionary<string, string> Java(
-        string root,
-        string work,
-        List<(Case, string, string)> sent
-    )
+    private static Dictionary<string, string> Java(string root, string work, List<(Case, string, string)> sent)
     {
         RequireJdk(RunTool("javac", ["-version"], root));
         var classes = Path.Combine(root, "artifacts", "java");
         Directory.CreateDirectory(classes);
-        RunTool(
-            "javac",
-            ["-d", classes, Path.Combine(root, "tools", "VectorGen", "crosscheck", "Check.java")],
-            root
-        );
+        RunTool("javac", ["-d", classes, Path.Combine(root, "tools", "VectorGen", "crosscheck", "Check.java")], root);
         return Exchange(
             work,
             "java",
@@ -357,17 +304,10 @@ internal static partial class Oracles
         }
     }
 
-    [GeneratedRegex(
-        @"^javac (?<major>[0-9]{1,3})(?:\.(?<minor>[0-9]{1,3}))?",
-        RegexOptions.CultureInvariant
-    )]
+    [GeneratedRegex(@"^javac (?<major>[0-9]{1,3})(?:\.(?<minor>[0-9]{1,3}))?", RegexOptions.CultureInvariant)]
     private static partial Regex JavacVersion();
 
-    private static Dictionary<string, string> Node(
-        string root,
-        string work,
-        List<(Case, string, string)> sent
-    ) =>
+    private static Dictionary<string, string> Node(string root, string work, List<(Case, string, string)> sent) =>
         Exchange(
             work,
             "node",
@@ -375,11 +315,7 @@ internal static partial class Oracles
             (input, output) =>
                 RunTool(
                     "node",
-                    [
-                        Path.Combine(root, "tools", "VectorGen", "crosscheck", "check.mjs"),
-                        input,
-                        output,
-                    ],
+                    [Path.Combine(root, "tools", "VectorGen", "crosscheck", "check.mjs"), input, output],
                     root
                 )
         );
@@ -389,24 +325,12 @@ internal static partial class Oracles
     /// the program named by the <c>VECTORGEN_GCC</c> environment variable where the plain name is another compiler
     /// (on macOS <c>gcc</c> is Apple clang, which has no libquadmath; Homebrew installs GCC as <c>gcc-&lt;major&gt;</c>).
     /// </summary>
-    private static Dictionary<string, string> Quad(
-        string root,
-        string work,
-        List<(Case, string, string)> sent
-    )
+    private static Dictionary<string, string> Quad(string root, string work, List<(Case, string, string)> sent)
     {
         var exe = Path.Combine(root, "artifacts", "quad");
         RunTool(
-            Environment.GetEnvironmentVariable("VECTORGEN_GCC") is { Length: > 0 } gcc
-                ? gcc
-                : "gcc",
-            [
-                "-O1",
-                "-o",
-                exe,
-                Path.Combine(root, "tools", "VectorGen", "crosscheck", "quad.c"),
-                "-lquadmath",
-            ],
+            Environment.GetEnvironmentVariable("VECTORGEN_GCC") is { Length: > 0 } gcc ? gcc : "gcc",
+            ["-O1", "-o", exe, Path.Combine(root, "tools", "VectorGen", "crosscheck", "quad.c"), "-lquadmath"],
             root
         );
         return Exchange(work, "quad", sent, (input, output) => RunTool(exe, [input, output], root));
@@ -431,11 +355,7 @@ internal static partial class Oracles
     }
 
     /// <summary>Runs a tool to completion and returns what it wrote to standard output (a non-zero exit is a failure).</summary>
-    private static string RunTool(
-        string file,
-        IReadOnlyList<string> arguments,
-        string workingDirectory
-    )
+    private static string RunTool(string file, IReadOnlyList<string> arguments, string workingDirectory)
     {
         var info = new ProcessStartInfo(file)
         {
@@ -448,16 +368,13 @@ internal static partial class Oracles
             info.ArgumentList.Add(argument);
         }
 
-        using var process =
-            Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException(
-                $"{file} failed with exit code {process.ExitCode}: {error.Result}"
-            );
+            throw new InvalidOperationException($"{file} failed with exit code {process.ExitCode}: {error.Result}");
         }
 
         return output;

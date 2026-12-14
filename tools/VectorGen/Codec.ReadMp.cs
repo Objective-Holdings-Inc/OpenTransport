@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 
 namespace VectorGen;
@@ -58,9 +55,7 @@ internal sealed partial class Codec
 
                 return new VItems(items);
             case MapRef map:
-                return new VMembers(
-                    ReadMpMap(r, depth, map.HasUuidKeys, k => ReadMp(r, map.Value, depth + 1))
-                );
+                return new VMembers(ReadMpMap(r, depth, map.HasUuidKeys, k => ReadMp(r, map.Value, depth + 1)));
             case NamedRef named:
                 return ReadMpNamed(r, named, depth);
             default:
@@ -117,11 +112,7 @@ internal sealed partial class Codec
         }
     }
 
-    private List<KeyValuePair<string, V>> ReadMpMembers(
-        MpReader r,
-        IReadOnlyList<OrderedMember> order,
-        int depth
-    )
+    private List<KeyValuePair<string, V>> ReadMpMembers(MpReader r, IReadOnlyList<OrderedMember> order, int depth)
     {
         var result = new List<KeyValuePair<string, V>>();
         foreach (var member in order)
@@ -375,9 +366,7 @@ internal sealed partial class Codec
         }
 
         var value = r.ReadInt();
-        return value < Kinds.Min(kind) || value > Kinds.Max(kind)
-            ? throw new Refusal("range")
-            : new VInt(value);
+        return value < Kinds.Min(kind) || value > Kinds.Max(kind) ? throw new Refusal("range") : new VInt(value);
     }
 
     private static VBits ReadMpFloat(MpReader r, string kind)
@@ -437,9 +426,12 @@ internal sealed partial class Codec
                 return new VBool(marker == 0xc3);
             case MpFamily.Int:
                 var value = r.ReadInt();
-                return value < long.MinValue || value > long.MaxValue
-                    ? throw new Refusal("range")
-                    : new VInt(value);
+                if (value < long.MinValue)
+                {
+                    throw new Refusal("range");
+                }
+
+                return value > long.MaxValue ? throw new Refusal("range") : new VInt(value);
             case MpFamily.Float64:
                 r.ReadByte();
                 var bits = r.Read(8);

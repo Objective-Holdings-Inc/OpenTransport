@@ -1,9 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Net;
 using System.Text;
 
@@ -76,15 +72,7 @@ internal sealed record Expected(
             : significant.Length == 0 ? 0
             : significant.Length > 6 ? int.MaxValue
             : int.Parse(significant, CultureInfo.InvariantCulture);
-        return new Expected(
-            scheme,
-            authority,
-            host,
-            hostAndPort.StartsWith('['),
-            value,
-            query,
-            fragment
-        );
+        return new Expected(scheme, authority, host, hostAndPort.StartsWith('['), value, query, fragment);
     }
 }
 
@@ -103,18 +91,7 @@ internal static class Holders
         {
             if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
             {
-                result.Add(
-                    new Held(
-                        false,
-                        false,
-                        string.Empty,
-                        NONE,
-                        "-1",
-                        string.Empty,
-                        string.Empty,
-                        string.Empty
-                    )
-                );
+                result.Add(new Held(false, false, string.Empty, NONE, "-1", string.Empty, string.Empty, string.Empty));
                 continue;
             }
 
@@ -153,31 +130,20 @@ internal static class Holders
     /// <summary>The version a tool prints (the given line of its output, or of its error output), for the result file.</summary>
     public static string VersionOf(string file, string[] arguments, int line)
     {
-        var info = new ProcessStartInfo(file)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments)
         {
             info.ArgumentList.Add(argument);
         }
 
-        using var process =
-            Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
         var text = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
         process.WaitForExit();
         return text.Split('\n', StringSplitOptions.RemoveEmptyEntries)[line].Trim();
     }
 
     public static IReadOnlyList<Held> Java(string root, string work, IReadOnlyList<string> texts) =>
-        Script(
-            "java",
-            [Path.Combine(root, "tools", "UriHoldCheck", "platforms", "Hold.java")],
-            work,
-            "java",
-            texts
-        );
+        Script("java", [Path.Combine(root, "tools", "UriHoldCheck", "platforms", "Hold.java")], work, "java", texts);
 
     public static IReadOnlyList<Held> Dart(string root, string work, IReadOnlyList<string> texts) =>
         Script(
@@ -199,30 +165,20 @@ internal static class Holders
         Directory.CreateDirectory(work);
         var input = Path.Combine(work, name + "-in.tsv");
         var output = Path.Combine(work, name + "-out.tsv");
-        File.WriteAllLines(
-            input,
-            texts.Select((t, i) => i.ToString(CultureInfo.InvariantCulture) + "\t" + t)
-        );
-        var info = new ProcessStartInfo(file)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        File.WriteAllLines(input, texts.Select((t, i) => i.ToString(CultureInfo.InvariantCulture) + "\t" + t));
+        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in leading.Append(input).Append(output))
         {
             info.ArgumentList.Add(argument);
         }
 
-        using var process =
-            Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("cannot start " + file);
         var error = process.StandardError.ReadToEndAsync();
         _ = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException(
-                $"{file} failed with exit code {process.ExitCode}: {error.Result}"
-            );
+            throw new InvalidOperationException($"{file} failed with exit code {process.ExitCode}: {error.Result}");
         }
 
         var held = new List<Held>(texts.Count);
@@ -234,9 +190,7 @@ internal static class Holders
 
         return held.Count == texts.Count
             ? held
-            : throw new InvalidOperationException(
-                $"{file} answered {held.Count} of {texts.Count} lines"
-            );
+            : throw new InvalidOperationException($"{file} answered {held.Count} of {texts.Count} lines");
     }
 
     /// <summary>
@@ -276,11 +230,7 @@ internal static class Holders
             reasons.Add($"host is '{h.Host}'");
         }
 
-        if (
-            !javaNoHost
-            && e.Port is { } port
-            && h.Port != port.ToString(CultureInfo.InvariantCulture)
-        )
+        if (!javaNoHost && e.Port is { } port && h.Port != port.ToString(CultureInfo.InvariantCulture))
         {
             reasons.Add($"port is {h.Port}");
         }

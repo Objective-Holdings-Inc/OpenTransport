@@ -1,4 +1,3 @@
-using System;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
@@ -29,39 +28,39 @@ internal static unsafe partial class MsQuicDatagrams
     [StructLayout(LayoutKind.Sequential)]
     private struct QuicSettings
     {
-        public ulong IsSetFlags;
-        public ulong MaxBytesPerKey;
-        public ulong HandshakeIdleTimeoutMs;
-        public ulong IdleTimeoutMs;
-        public ulong MtuDiscoverySearchCompleteTimeoutUs;
-        public uint TlsClientMaxSendBuffer;
-        public uint TlsServerMaxSendBuffer;
-        public uint StreamRecvWindowDefault;
-        public uint StreamRecvBufferDefault;
-        public uint ConnFlowControlWindow;
-        public uint MaxWorkerQueueDelayUs;
-        public uint MaxStatelessOperations;
-        public uint InitialWindowPackets;
-        public uint SendIdleTimeoutMs;
-        public uint InitialRttMs;
-        public uint MaxAckDelayMs;
-        public uint DisconnectTimeoutMs;
-        public uint KeepAliveIntervalMs;
-        public ushort CongestionControlAlgorithm;
-        public ushort PeerBidiStreamCount;
-        public ushort PeerUnidiStreamCount;
-        public ushort MaxBindingStatelessOperations;
-        public ushort StatelessOperationExpirationMs;
-        public ushort MinimumMtu;
-        public ushort MaximumMtu;
-        public byte FieldBits;
-        public byte MaxOperationsPerDrain;
-        public byte MtuDiscoveryMissingProbeCount;
-        public uint DestCidUpdateIdleTimeoutMs;
-        public ulong Flags;
-        public uint StreamRecvWindowBidiLocalDefault;
-        public uint StreamRecvWindowBidiRemoteDefault;
-        public uint StreamRecvWindowUnidiDefault;
+        internal ulong IsSetFlags;
+        internal ulong MaxBytesPerKey;
+        internal ulong HandshakeIdleTimeoutMs;
+        internal ulong IdleTimeoutMs;
+        internal ulong MtuDiscoverySearchCompleteTimeoutUs;
+        internal uint TlsClientMaxSendBuffer;
+        internal uint TlsServerMaxSendBuffer;
+        internal uint StreamRecvWindowDefault;
+        internal uint StreamRecvBufferDefault;
+        internal uint ConnFlowControlWindow;
+        internal uint MaxWorkerQueueDelayUs;
+        internal uint MaxStatelessOperations;
+        internal uint InitialWindowPackets;
+        internal uint SendIdleTimeoutMs;
+        internal uint InitialRttMs;
+        internal uint MaxAckDelayMs;
+        internal uint DisconnectTimeoutMs;
+        internal uint KeepAliveIntervalMs;
+        internal ushort CongestionControlAlgorithm;
+        internal ushort PeerBidiStreamCount;
+        internal ushort PeerUnidiStreamCount;
+        internal ushort MaxBindingStatelessOperations;
+        internal ushort StatelessOperationExpirationMs;
+        internal ushort MinimumMtu;
+        internal ushort MaximumMtu;
+        internal byte FieldBits;
+        internal byte MaxOperationsPerDrain;
+        internal byte MtuDiscoveryMissingProbeCount;
+        internal uint DestCidUpdateIdleTimeoutMs;
+        internal ulong Flags;
+        internal uint StreamRecvWindowBidiLocalDefault;
+        internal uint StreamRecvWindowBidiRemoteDefault;
+        internal uint StreamRecvWindowUnidiDefault;
     }
 
     [LibraryImport(LIBRARY)]
@@ -74,16 +73,12 @@ internal static unsafe partial class MsQuicDatagrams
         var status = MsQuicOpenVersion(QUIC_API_VERSION_2, out var api);
         if (status != 0)
         {
-            throw new InvalidOperationException(
-                $"MsQuicOpenVersion failed with status 0x{status:x}."
-            );
+            throw new InvalidOperationException($"MsQuicOpenVersion failed with status 0x{status:x}.");
         }
 
         // The function table is deliberately never closed: closing the last reference would uninitialize
         // msquic and drop the setting before System.Net.Quic opens its own reference.
-        var setParam = ((delegate* unmanaged[Cdecl]<nint, uint, uint, void*, uint>*)api)[
-            SET_PARAM_SLOT
-        ];
+        var setParam = ((delegate* unmanaged[Cdecl]<nint, uint, uint, void*, uint>*)api)[SET_PARAM_SLOT];
         var settings = new QuicSettings
         {
             IsSetFlags = 1UL << DATAGRAM_RECEIVE_ENABLED_IS_SET_BIT,

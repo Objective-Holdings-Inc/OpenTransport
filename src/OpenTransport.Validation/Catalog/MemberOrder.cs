@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 
 namespace OpenTransport.Validation;
@@ -23,10 +20,7 @@ internal static class MemberOrder
         where TOrder : struct =>
         [
             .. levels
-                .SelectMany(
-                    (members, level) =>
-                        members.Select((m, index) => (Level: level, Index: index, Member: m))
-                )
+                .SelectMany((members, level) => members.Select((m, index) => (Level: level, Index: index, Member: m)))
                 .OrderBy(x => x.Level)
                 .ThenBy(x => x.Member.Order.HasValue ? 0 : 1)
                 .ThenBy(x => x.Member.Order.GetValueOrDefault())
