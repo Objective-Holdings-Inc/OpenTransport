@@ -51,7 +51,9 @@ This is a process rule for how work in this repository is done, not specificatio
    normative text; examples are JSON or hex.
 7. **Naming.** Spec identifiers are lowerCamelCase on the wire; C# tools use Microsoft C# naming
    (skill `ot-csharp-coding-standards`, read it before any `.cs` change).
-8. **Markdown** passes `markdownlint` with the repo config.
+8. **Markdown** passes `markdownlint` with the repo config. The skills of `skills-lock.json` are vendored from
+   upstream and kept as they are, so `.markdownlint-cli2.jsonc` leaves them out; the skills written here (`ot-*`)
+   are linted.
 9. **No secrets** in the repository, ever.
 10. **Implementations are Native AOT compatible** (see the design lock): the conformance matrix has an AOT column.
 11. **Reviews are internal** (`ot-review-quality`, `ot-review-security`, `ot-review-protocol`):

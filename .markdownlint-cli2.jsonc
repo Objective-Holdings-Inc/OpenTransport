@@ -1,0 +1,36 @@
+{
+  // The skills of skills-lock.json are vendored from upstream and kept as they are: they are not linted here.
+  // The skills written in this repository (ot-*) are linted. Keep this list in step with skills-lock.json on every
+  // add and remove, so that a skill written here under the name of a removed vendored one is not skipped.
+  // .claude/skills is a link to .agents/skills: the whole link is left out, its files are linted through .agents/skills.
+  // Build output (bin, obj) is not repository content; a package there may carry Markdown of its own.
+  "ignores": [
+    "**/bin/**",
+    "**/obj/**",
+    ".claude/skills/**",
+    ".agents/skills/ask-matt/**",
+    ".agents/skills/code-review/**",
+    ".agents/skills/codebase-design/**",
+    ".agents/skills/diagnosing-bugs/**",
+    ".agents/skills/domain-modeling/**",
+    ".agents/skills/grill-me/**",
+    ".agents/skills/grill-with-docs/**",
+    ".agents/skills/grilling/**",
+    ".agents/skills/handoff/**",
+    ".agents/skills/implement/**",
+    ".agents/skills/improve-codebase-architecture/**",
+    ".agents/skills/prototype/**",
+    ".agents/skills/research/**",
+    ".agents/skills/setup-matt-pocock-skills/**",
+    ".agents/skills/tdd/**",
+    ".agents/skills/teach/**",
+    ".agents/skills/to-questionnaire/**",
+    ".agents/skills/to-spec/**",
+    ".agents/skills/to-tickets/**",
+    ".agents/skills/triage/**",
+    ".agents/skills/wait-what/**",
+    ".agents/skills/wayfinder/**",
+    ".agents/skills/wizard/**",
+    ".agents/skills/writing-for-agents/**"
+  ]
+}
