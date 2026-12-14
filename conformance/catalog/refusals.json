@@ -104550,6 +104550,1095 @@
         ],
         "services": []
       }
+    },
+    {
+      "id": "type-nesting-too-deep.sixty-five-levels-in-130-syntactic-levels",
+      "rules": [
+        "OT-CAT-053",
+        "OT-CAT-022"
+      ],
+      "expect": [
+        {
+          "code": "type-nesting-too-deep",
+          "path": "/types/3/members/2/type",
+          "message": "the type expression nests 65 levels and the most is 64, the depth limit of a value (OT-CAT-053, OT-WIRE-600)"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Circle",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "radius",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Entity",
+            "entry": "object",
+            "abstract": true,
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "order": 0,
+                "position": 0
+              },
+              {
+                "name": "createdAt",
+                "type": "datetime",
+                "position": 1
+              }
+            ]
+          },
+          {
+            "name": "Flat",
+            "entry": "object",
+            "members": [
+              {
+                "name": "alpha",
+                "type": "int32",
+                "position": 0
+              },
+              {
+                "name": "beta",
+                "type": "string",
+                "position": 1
+              },
+              {
+                "name": "deep",
+                "type": "list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<int32>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "Item",
+            "entry": "object",
+            "parent": "Entity",
+            "members": [
+              {
+                "name": "name",
+                "type": "string",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "name",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Page",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "items",
+                "type": "list<T>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Perm",
+            "entry": "enum",
+            "underlying": "uint8",
+            "flags": true,
+            "members": [
+              {
+                "name": "read",
+                "value": 1
+              },
+              {
+                "name": "write",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "circle",
+                "type": "Circle",
+                "tag": 0
+              },
+              {
+                "id": "square",
+                "type": "Square",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "name": "Wrap",
+            "entry": "object",
+            "abstract": true,
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "inner",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Slot",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "value",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Square",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "side",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "record": {
+                  "type": "Item",
+                  "patch": "ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "ItemPatch",
+                    "response": "Item",
+                    "problems": [
+                      401
+                    ]
+                  },
+                  {
+                    "name": "Get",
+                    "pattern": "get/{id}",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "response": "Item",
+                    "problems": [
+                      404
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": [
+              {
+                "name": "Ping",
+                "pattern": "ping",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "type-nesting-too-deep.one-over-130-syntactic-levels",
+      "rules": [
+        "OT-CAT-022",
+        "OT-CAT-053"
+      ],
+      "expect": [
+        {
+          "code": "type-nesting-too-deep",
+          "path": "/types/3/members/2/type",
+          "message": "the type expression nests more than 130 syntactic levels, the most a valid expression has (OT-CAT-022, OT-CAT-053)"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Circle",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "radius",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Entity",
+            "entry": "object",
+            "abstract": true,
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "order": 0,
+                "position": 0
+              },
+              {
+                "name": "createdAt",
+                "type": "datetime",
+                "position": 1
+              }
+            ]
+          },
+          {
+            "name": "Flat",
+            "entry": "object",
+            "members": [
+              {
+                "name": "alpha",
+                "type": "int32",
+                "position": 0
+              },
+              {
+                "name": "beta",
+                "type": "string",
+                "position": 1
+              },
+              {
+                "name": "deep",
+                "type": "list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<int32>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "Item",
+            "entry": "object",
+            "parent": "Entity",
+            "members": [
+              {
+                "name": "name",
+                "type": "string",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "name",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Page",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "items",
+                "type": "list<T>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Perm",
+            "entry": "enum",
+            "underlying": "uint8",
+            "flags": true,
+            "members": [
+              {
+                "name": "read",
+                "value": 1
+              },
+              {
+                "name": "write",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "circle",
+                "type": "Circle",
+                "tag": 0
+              },
+              {
+                "id": "square",
+                "type": "Square",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "name": "Wrap",
+            "entry": "object",
+            "abstract": true,
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "inner",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Slot",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "value",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Square",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "side",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "record": {
+                  "type": "Item",
+                  "patch": "ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "ItemPatch",
+                    "response": "Item",
+                    "problems": [
+                      401
+                    ]
+                  },
+                  {
+                    "name": "Get",
+                    "pattern": "get/{id}",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "response": "Item",
+                    "problems": [
+                      404
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": [
+              {
+                "name": "Ping",
+                "pattern": "ping",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "type-nesting-too-deep.opened-130-levels-and-never-closed",
+      "rules": [
+        "OT-CAT-022"
+      ],
+      "expect": [
+        {
+          "code": "type-nesting-too-deep",
+          "path": "/types/3/members/2/type",
+          "message": "the type expression nests more than 130 syntactic levels, the most a valid expression has (OT-CAT-022, OT-CAT-053)"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Circle",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "radius",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Entity",
+            "entry": "object",
+            "abstract": true,
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "order": 0,
+                "position": 0
+              },
+              {
+                "name": "createdAt",
+                "type": "datetime",
+                "position": 1
+              }
+            ]
+          },
+          {
+            "name": "Flat",
+            "entry": "object",
+            "members": [
+              {
+                "name": "alpha",
+                "type": "int32",
+                "position": 0
+              },
+              {
+                "name": "beta",
+                "type": "string",
+                "position": 1
+              },
+              {
+                "name": "deep",
+                "type": "list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "Item",
+            "entry": "object",
+            "parent": "Entity",
+            "members": [
+              {
+                "name": "name",
+                "type": "string",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "name",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Page",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "items",
+                "type": "list<T>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Perm",
+            "entry": "enum",
+            "underlying": "uint8",
+            "flags": true,
+            "members": [
+              {
+                "name": "read",
+                "value": 1
+              },
+              {
+                "name": "write",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "circle",
+                "type": "Circle",
+                "tag": 0
+              },
+              {
+                "id": "square",
+                "type": "Square",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "name": "Wrap",
+            "entry": "object",
+            "abstract": true,
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "inner",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Slot",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "value",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Square",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "side",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "record": {
+                  "type": "Item",
+                  "patch": "ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "ItemPatch",
+                    "response": "Item",
+                    "problems": [
+                      401
+                    ]
+                  },
+                  {
+                    "name": "Get",
+                    "pattern": "get/{id}",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "response": "Item",
+                    "problems": [
+                      404
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": [
+              {
+                "name": "Ping",
+                "pattern": "ping",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-type-expression.opened-129-levels-and-never-closed",
+      "rules": [
+        "OT-CAT-022"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-expression",
+          "path": "/types/3/members/2/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Circle",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "radius",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Entity",
+            "entry": "object",
+            "abstract": true,
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "order": 0,
+                "position": 0
+              },
+              {
+                "name": "createdAt",
+                "type": "datetime",
+                "position": 1
+              }
+            ]
+          },
+          {
+            "name": "Flat",
+            "entry": "object",
+            "members": [
+              {
+                "name": "alpha",
+                "type": "int32",
+                "position": 0
+              },
+              {
+                "name": "beta",
+                "type": "string",
+                "position": 1
+              },
+              {
+                "name": "deep",
+                "type": "list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<list<",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "Item",
+            "entry": "object",
+            "parent": "Entity",
+            "members": [
+              {
+                "name": "name",
+                "type": "string",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "name",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Page",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "items",
+                "type": "list<T>",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Perm",
+            "entry": "enum",
+            "underlying": "uint8",
+            "flags": true,
+            "members": [
+              {
+                "name": "read",
+                "value": 1
+              },
+              {
+                "name": "write",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "circle",
+                "type": "Circle",
+                "tag": 0
+              },
+              {
+                "id": "square",
+                "type": "Square",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "name": "Wrap",
+            "entry": "object",
+            "abstract": true,
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "inner",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Slot",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "value",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Square",
+            "entry": "object",
+            "parent": "Shape",
+            "members": [
+              {
+                "name": "side",
+                "type": "int32",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "record": {
+                  "type": "Item",
+                  "patch": "ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "ItemPatch",
+                    "response": "Item",
+                    "problems": [
+                      401
+                    ]
+                  },
+                  {
+                    "name": "Get",
+                    "pattern": "get/{id}",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "response": "Item",
+                    "problems": [
+                      404
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": [
+              {
+                "name": "Ping",
+                "pattern": "ping",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

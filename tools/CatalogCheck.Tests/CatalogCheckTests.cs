@@ -129,7 +129,7 @@ internal sealed partial class CatalogCheckTests
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,duplex-hub.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json"
+                "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,duplex-hub.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json,type-nesting-at-the-limit.catalog.json"
             );
 
     private static JsonObject SessionOnlyHub() =>

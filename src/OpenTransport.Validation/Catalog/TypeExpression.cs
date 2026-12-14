@@ -393,8 +393,8 @@ internal static class TypeExpressions
 
         private int _depth;
 
-        /// <summary>The most syntactic levels the parser follows: 64 levels of a value, with a <c>nullable</c> between each (OT-CAT-053).</summary>
-        private const int MAX_PARSE_DEPTH = 129;
+        /// <summary>The most syntactic levels the parser follows: 64 levels that count, a <c>nullable</c> around each of them and around the kind, 64 + 65 + 1 (OT-CAT-022, OT-CAT-053).</summary>
+        private const int MAX_PARSE_DEPTH = 130;
 
         public TypeExpr? ParseExpression()
         {
@@ -402,7 +402,7 @@ internal static class TypeExpressions
             {
                 return Fail(
                     "type-nesting-too-deep",
-                    $"the type expression nests more than {MAX_PARSE_DEPTH.ToString(System.Globalization.CultureInfo.InvariantCulture)} levels, and the most is 64 (OT-CAT-053, OT-WIRE-600)"
+                    $"the type expression nests more than {MAX_PARSE_DEPTH.ToString(System.Globalization.CultureInfo.InvariantCulture)} syntactic levels, the most a valid expression has (OT-CAT-022, OT-CAT-053)"
                 );
             }
 

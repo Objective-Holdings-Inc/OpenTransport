@@ -1,0 +1,26 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Type nesting at the limit",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "Stack",
+      "entry": "object",
+      "members": [
+        {
+          "name": "atTheGuard",
+          "type": "nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<int32>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>",
+          "position": 0
+        },
+        {
+          "name": "underTheGuard",
+          "type": "list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<list<nullable<int32>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>",
+          "position": 1
+        }
+      ]
+    }
+  ],
+  "services": []
+}

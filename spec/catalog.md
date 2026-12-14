@@ -375,8 +375,14 @@ wire members are the members of the whole chain in the order of OT-WIRE-523.
   size of the catalog and these three numbers, and a catalog of any number of types that keeps within them is never
   refused for the work of a check. A reader keys what it keeps of a closed use by its structure and never by its text,
   which can be millions of characters long when each of 1,000 arguments is a name of 4,000 characters. A type expression nests at
-  most 64 levels (OT-CAT-053) and a reader of expressions MUST refuse one that nests more than 129 syntactic levels
-  (`type-nesting-too-deep`) before it builds it. (Point P90.)
+  most 64 levels (OT-CAT-053) and a reader of expressions MUST refuse one that nests more than 130 syntactic levels
+  (`type-nesting-too-deep`) before it builds it. A syntactic level is a constructor (`nullable<`, `list<`, `map<`, a
+  closed generic `Name<`) or the kind or bare name at the end of one path of the text, counted along the deepest path
+  (`G<list<int32>,list<int32>>` has 3 syntactic levels, as OT-CAT-053 counts its levels), so the most that a valid
+  expression has is 130: the 64 levels that count (OT-CAT-053) with a `nullable` around each of them and around the
+  innermost kind (64 + 65 + 1). The 64 of OT-CAT-053 is the unit of the nesting of a value, the 130 is the unit of the
+  text, and an expression that the second lets through and the first refuses (65 `list` levels with 64 `nullable`
+  between them are 130 syntactic levels) is refused by OT-CAT-053 after it is built. (Points P90 and P130.)
 - **OT-CAT-023 (finite values).** A type MUST have at least one finite value: an object whose non-nullable
   members, outside lists, maps and nullable slots, lead back to the object itself has none
   (`uninhabitable-type`). A union has a value when one of its cases has. The check judges a generic once, as written, taking each type
@@ -548,7 +554,8 @@ form: `map<string,V>` is refused, because the key kind `string` is written by le
   the nesting of the text, and for a list or a map of 65 levels no wire value can fill the innermost slot. The check applies to every type expression (member types, `parent`, `request`, `response`, parameter
   types and `closedUses`) and to the expression that closing a template makes of a member type, so `Wrap<A>` whose
   member is a `list<list<T>>` is refused when the closed generic `A` nests 63 levels, at the use. A value that is deeper than 64 levels
-  because its objects nest (a `Tree`) is a wire fault of OT-WIRE-600, never a catalog fault. (Point P46.)
+  because its objects nest (a `Tree`) is a wire fault of OT-WIRE-600, never a catalog fault. The most that a valid
+  expression has is 130 syntactic levels, counted as OT-CAT-022 states. (Points P46 and P130.)
 - **OT-CAT-054 (generic arguments).** A type argument of a closed generic MUST NOT be a collection: a `list`, a `map`,
   `bytes`, or a `nullable` of one of them (`generic-argument-is-collection`). The rule applies to every closed
   use, wherever it is written: a member type, a `parent`, a `request`, a `response` and an entry of `closedUses`,

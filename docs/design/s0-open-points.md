@@ -1727,3 +1727,20 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   terminal frame has started, OT-SES-943): without it a cancel that crosses a queued `END` left the id waiting for ever.
   The number is not a bound on a client's streams in flight: a client refused or cancelling more than 1,024 streams within
   the time its peer takes to answer is closed, as a peer that never answers is.
+- **P130, the unit of the parse-depth guard of a type expression (issue 114, found by the OpenTransport.NET review).** OT-CAT-022
+  makes a reader refuse an expression that nests more than 129 syntactic levels before it builds it, and OT-CAT-053
+  bounds the nesting at 64 levels. The 129 allows 64 levels, a `nullable` on each of them and the kind (64 + 64 + 1), and that
+  forgets that a valid expression can also put a `nullable` around the innermost kind, 65 in all. The most that a valid expression has is
+  64 `list` levels, 65 `nullable` and the kind, 130 syntactic levels, so a guard of 129 refused `nullable<list<nullable<...
+  nullable<int32>...>>>` with 64 `list` levels although OT-CAT-053 accepts it. Options: (a) keep 129 and say that the rule
+  counts constructors (a valid expression then has at most 128 of them: 64 levels and 64 `nullable`, which refuses a
+  `nullable` at the outermost level of a 64-level list, a rule no one wrote); (b) move the guard to 130, the most that
+  OT-CAT-053 lets a text have, and say what a syntactic level is; (c) drop the guard and rely on OT-CAT-053 after the
+  build (a reader would then build an unbounded tree from a hostile text, the reason for the guard). Default: (b).
+  A syntactic level is a constructor or the kind or bare name at the end of a path; a text of 130 levels that has 65
+  levels that count (65 `list` and 64 `nullable` between) passes the guard and is refused by OT-CAT-053 after it is built.
+  Vectors: `type-nesting-at-the-limit.catalog.json` (130 and 129 syntactic levels, accepted) and the refusals
+  `type-nesting-too-deep.sixty-five-levels-in-130-syntactic-levels`, `type-nesting-too-deep.one-over-130-syntactic-levels`,
+  `type-nesting-too-deep.opened-130-levels-and-never-closed` and `invalid-type-expression.opened-129-levels-and-never-closed` (the
+  boundary of the guard, in both directions). If flipped to (a): the guard is 129 again and a catalog with a `nullable`
+  around the outermost 64-level list is refused.
