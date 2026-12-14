@@ -368,7 +368,7 @@
       "required": ["actor", "do"],
       "properties": {
         "actor": { "const": "network" },
-        "do": { "enum": ["block-udp", "expect-ended", "expect-open", "expect-closed-without-code", "lose-control-stream", "fail-writes"] }
+        "do": { "enum": ["block-udp", "expect-ended", "expect-open", "expect-closed-without-code", "lose-control-stream", "fail-writes", "close-without-reason", "close-with-wrong-reason", "close-with-unknown-code"] }
       }
     },
     "frame": {

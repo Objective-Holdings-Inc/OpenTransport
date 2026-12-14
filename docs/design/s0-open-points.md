@@ -1744,3 +1744,53 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   `type-nesting-too-deep.opened-130-levels-and-never-closed` and `invalid-type-expression.opened-129-levels-and-never-closed` (the
   boundary of the guard, in both directions). If flipped to (a): the guard is 129 again and a catalog with a `nullable`
   around the outermost 64-level list is refused.
+- **P131, a floor for the automatic refresh and a backoff for the reconnect (found by the security review of the
+  OpenTransport.Dart client).** OT-SES-258 schedules an automatic `REFRESH` at `max(L / 2, min(0.8 L, L -
+  refreshBeforeExpiration))` from the lifetime `L` that the peer sent. A server that answers every `REFRESH` with a
+  lifetime of one microsecond makes `L / 2` zero: the client refreshes at the rate of a round trip and asks its token
+  source each time. OT-SES-256 limits the `REFRESH` frames a server accepts, not the work of a client. Options: (a)
+  nothing (a client bounds itself); (b) a floor on the interval between two automatic `REFRESH` frames of the client;
+  (c) a lower bound on `expiresIn` that a client accepts (a new frame refusal, and a legitimate short credential would
+  close the session). Default: (b), 10 s from `AUTHENTICATED` for the first and from the previous `REFRESH` answered with
+  `REFRESHED` for the others, the later of that and the schedule, a monotonic clock; after a refusal or a failure the existing backoff
+  (5 s, 10 s, ...) applies instead. Why 10 s and not the 5 s the review proposed (the first step of the backoff): the
+  worst case that a hostile server can drive is a `REFRESHED` and a refusal in turn, 10 s and 5 s apart, nine `REFRESH`
+  frames in a closed 60 s window (under the ten of OT-SES-256); a floor of 5 s would allow thirteen, and the client would be closed
+  `overloaded`. The schedule is never earlier than `L / 2`, so the floor binds only a lifetime below 20 s, and the
+  SHOULD of OT-SES-224 (30 s) keeps a conforming server away from it; a lifetime of 10 s to 20 s is refreshed at 10 s
+  before it ends (the first one within the grace if the frame was slow), a shorter one after it ended and the session lives only through the grace (OT-SES-225). The review also
+  found that the floor stops at the session: a server that closes every session at once (or sends a lifetime of one
+  microsecond and then closes) makes a client that reconnects at once ask for a new token at the rate of a round trip.
+  OT-SES-960 therefore gives a client that reconnects by itself a backoff (at once after a session of 60 s or more, else
+  5 s, 10 s, 20 s, 40 s, 60 s, a failed connect counting as one attempt, a connection the application asks for resetting
+  the count). Not covered by a scenario, and why: a scenario is an exchange of frames between a client or a server
+  under test and a runner that plays its peer, and an automatic reconnect is a behaviour of the host that owns the
+  client (when it opens a new connection after a close), which the scenario language has no step for and no way to
+  observe; the conformance evidence of OT-SES-960 is a unit test that each language provides, with this table: the first
+  attempt after a session that lasted 60 s or more is at once; after any other attempt the waits are 5 s, 10 s, 20 s, 40
+  s, then 60 s for every further one, counted from the end of the session or the failure of the attempt; a refused
+  CONNECT or upgrade, a 503 or 429 and a failure of the transport each count as one attempt; a session lasts from the
+  moment the client read `AUTHENTICATED` until its end, and one that lasted 60 s or more resets the count; a connection
+  that the application asks for resets the count; the alignment issues list the test as required. If flipped to 5 s: a client under a hostile server is closed `overloaded`
+  after eleven refreshes. If flipped to (c): a server that wants short credentials is refused by every client.
+  Scenarios: `client-refresh-floor-after-a-short-lifetime`, `client-refresh-floor-after-a-short-first-lifetime` and
+  `client-refresh-backoff-after-a-refusal-is-not-the-floor` (`refresh.json`).
+- **P132, a close with code 0 and an empty reason, and a reason that is not the name of the code (found by the
+  OpenTransport.Dart and OpenTransport.NET reviews).** The close table has `done` as code 0, and OT-SES-240 makes the
+  reason the name of the code. A transport that closes a session without being given a code writes code 0 and an empty
+  reason on WebTransport (draft-ietf-webtrans-http3-17 section 6: a clean end of the CONNECT stream without a close
+  capsule is that close, from-IETF-text; the `WebTransportCloseInfo` of the W3C API defaults to `closeCode` 0 and an empty
+  `reason`, from-third-party-text; neither captured) and the close code 1000 with an empty reason on the WebSocket (RFC
+  6455 section 5.5.1, from-IETF-text; not captured). The language clients already read a code of the table whose reason
+  is not its name as `protocol-violation` (OpenTransport.NET, OpenTransport.Dart); the specification did not say so.
+  Options: (a) leave it undefined (readers disagree); (b) a code of the table with a reason that is not its name is
+  `protocol-violation`, except the two closes with an empty reason, which are read as a session that ended with no code,
+  `going-away` (OT-SES-242); (c) read the two as `done`. Default: (b): a `done` close carries the reason `done`, so an
+  empty reason is no `done` close, and `going-away` is the report that every client already gives a session that ends with
+  no code (a client may reconnect). A hostile server gains nothing: it can already send `going-away` or an error code.
+  If flipped to (c): a session that a peer or a proxy ends with that close reads as a normal end and a client does not reconnect. The OpenTransport.NET
+  WebSocket reader reads 1000 with an empty reason as `protocol-violation`: it changes. Scenarios (`session.json`):
+  `client-reads-a-close-with-no-reason-as-going-away`, `client-reads-a-done-close`,
+  `client-reads-a-close-whose-reason-is-not-its-name` and `client-reads-a-code-outside-the-table`, with the `network`
+  steps `close-without-reason`, `close-with-wrong-reason` and `close-with-unknown-code` added to the scenario language.
+  Not captured: the claim about what a stack writes when it is given no code (unknown for the WebSocket).

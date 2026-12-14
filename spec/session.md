@@ -293,8 +293,8 @@ positions are the order of D17 (no `Order`, so ascending by name).
   refused (401 `unauthenticated`), so every lifetime a server sends is greater than zero. A lifetime on the wire is
   always relative (`expiresIn`, a `duration` from the moment the server sent the frame), never an instant, so that no
   rule depends on two clocks agreeing. There is no other limit to a session's life: it lasts as long as its credential
-  is renewed (section 4.5). A server SHOULD NOT accept credentials whose lifetime is shorter than 30 s: below that the
-  refresh schedule of OT-SES-258 meets the rate limit of OT-SES-256.
+  is renewed (section 4.5). A server SHOULD NOT accept credentials whose lifetime is shorter than 30 s: below 20 s the
+  floor of OT-SES-265 binds and the refresh goes later than half the lifetime, and below 10 s after its end.
 - **OT-SES-225.** A server MUST close the session (`auth-expired`) when its credential's expiry plus the server's grace
   (five seconds by default, at most 30 s) has passed without an accepted `REFRESH`, and MUST close it at once
   (`auth-expired`) when it learns the credential was revoked. A server MUST NOT keep a session open past that point.
@@ -390,7 +390,7 @@ server keeps for it (hub instances, group membership, client channels, record st
 - **OT-SES-257.** Every server implements `REFRESH`; there is no option that turns it off (point P72). A client that never
   refreshes gets the close of OT-SES-225 at its credential's expiry.
 - **OT-SES-258.** A client that refreshes by itself schedules it from the moment it read a lifetime `L` (`expiresIn` of
-  `AUTHENTICATED` or `REFRESHED`), at `max(L / 2, min(0.8 L, L - refreshBeforeExpiration))`, with
+  `AUTHENTICATED` or `REFRESHED`), at `max(L / 2, min(0.8 L, L - refreshBeforeExpiration))` and not sooner than the floor of OT-SES-265, with
   `refreshBeforeExpiration` five minutes unless the application sets another; it uses a monotonic clock, and after a
   suspend it judges the remaining lifetime first. It asks its token source for a fresh token for every `REFRESH` and
   never sends one token twice; after a 409 `stale-credential` it asks the source to force a new token (not one from its
@@ -479,6 +479,20 @@ server keeps for it (hub instances, group membership, client channels, record st
   `authenticationRefreshFailed` once (it may carry the local problem `connection-lost` of OT-SES-412) and then the
   closed session. The report of the closed session is the one signal that
   the host of the application has, as a lost connection has no other. (Point P115.)
+- **OT-SES-265 (a floor for the automatic refresh).** A client that refreshes by itself sends its first automatic
+  `REFRESH` no sooner than 10 s after it read `AUTHENTICATED`, and each later one no sooner than 10 s after it sent the
+  previous `REFRESH` when that was answered with `REFRESHED`: the moment of OT-SES-258 is the later of its schedule and
+  this floor, counted on the monotonic clock. A lifetime that the peer sends does not move the floor. Without it a
+  server that answers every `REFRESH` with a lifetime of one microsecond would drive the token source of the client at
+  the rate of a round trip, and OT-SES-256 protects the server, not the client. After a refusal or a failure the
+  backoff of OT-SES-258 and OT-SES-263 applies and not this floor. The schedule of OT-SES-258 is never earlier than
+  half the lifetime, so the floor binds only a lifetime shorter than 20 s, which a server that follows the SHOULD of
+  OT-SES-224 (30 s) never issues. A lifetime of 10 s to 20 s is refreshed at 10 s, before it ends (the first one, whose 10 s count from reading
+  `AUTHENTICATED`, within the grace if the frame was slow); a shorter one is
+  refreshed after it ended, and the session lives on only if the server accepts that `REFRESH` within its grace
+  (OT-SES-225), else it closes `auth-expired`. A hostile server can make a client send at most nine `REFRESH` frames in
+  any closed 60 s window (it alternates `REFRESHED` and a refusal, 10 s and 5 s apart), under the ten of OT-SES-256; the five seconds
+  of the backoff alone would allow thirteen. (Point P131.)
 
 The client surface mirrors the authentication refresh of SignalR, so that a developer who knows one knows the other
 (informative): an option `enableAutoRefresh` (default true) and `refreshBeforeExpiration` (default five minutes); a
@@ -517,13 +531,22 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
   session close, on the WebSocket as the close code of the table. The reason MUST be the code's name, in ASCII, and
   nothing else: never peer-supplied text, a token, an exception message or a path. A connection the transport ends with
   no session close code (OT-SES-021, OT-SES-940) is not this close: there is no code and no reason, and OT-SES-242
-  reports it.
+  reports it; the closes that a transport writes when it is given no code (code 0 or 1000 with an empty reason) are
+  not this close either.
 - **OT-SES-241.** The close of a session ends every stream of it at once; no terminal frame is owed. A client reports
-  each call that had not ended as failed with the close's name.
-- **OT-SES-242.** A side that receives a code the table does not hold reports the session closed as `protocol-violation`.
-  A session that ends with no code at all is reported as `going-away`: a QUIC close without a session close (which a
-  browser may send, OT-SES-021) and a WebSocket close frame that carries no status code (OT-SES-940). The client may
-  reconnect at once, with its backoff (point P74).
+  each call that had not ended as failed with the close's name, and a call opened afterwards fails at once with the same
+  report and writes nothing.
+- **OT-SES-242.** A side that receives a code the table does not hold reports the session closed as `protocol-violation`,
+  and so does a side that receives a code of the table with a reason that is not exactly the name of that code
+  (OT-SES-240), except the two closes below. A session that ends with no code at all is reported as `going-away`: a QUIC
+  close without a session close (which a browser may send, OT-SES-021), a WebSocket close frame that carries no status
+  code (OT-SES-940), and the two closes with an empty reason that are no `done` close (whose reason is `done`,
+  OT-SES-240): on WebTransport the application error code 0 (a clean end of the CONNECT stream without a close capsule
+  is the close with code 0 and an empty message, draft-ietf-webtrans-http3-17 section 6, from-IETF-text; the default of
+  `WebTransportCloseInfo` in the W3C WebTransport API is code 0 and an empty reason, from-third-party-text; neither is
+  captured) and on the WebSocket the close code 1000 (RFC 6455 section 5.5.1 allows a close frame with a code and no
+  reason, from-IETF-text; what a given stack writes when it is given no code is unknown). The client may reconnect, with
+  the backoff of OT-SES-960 (points P74 and P132).
 
 ## 5. Operation streams
 
@@ -1148,7 +1171,14 @@ close code.
 - **OT-SES-960.** Nothing resumes. A client whose session ended opens a new session (section 2.2), opens again the client
   channels and the record hubs it follows (each record's first message resynchronises it) and repeats a call only when
   it was `refused` (OT-SES-502). A unary `GET` whose answer was lost MAY be repeated; any other call whose answer was lost
-  MUST NOT be repeated automatically: its effect is unknown, and the protocol has no idempotency key.
+  MUST NOT be repeated automatically: its effect is unknown, and the protocol has no idempotency key. A client that
+  reconnects by itself attempts at once after a session that lasted 60 s or more, and after any other attempt waits 5 s,
+  10 s, 20 s, 40 s and then 60 s, one step more for each such attempt in a row, counted from the end of the session or
+  from the failure of the attempt: an attempt that never opens a session (a refused CONNECT or upgrade, a 503 or 429, a
+  failure of the transport) counts as one. A session lasts from the moment the client read `AUTHENTICATED` until its end.
+  A connection that the application asks for resets the count. So a server that ends every session at once, answers
+  every connect with 503, or sends a lifetime of one microsecond, costs the client one attempt and one token request in
+  5 s at most. (Point P131.)
 - **OT-SES-961.** A protocol change is a new protocol token (section 2.3). A catalog minor may add operations, hubs and
   types (OT-CAT-100); a client and a server of different minors of one major interoperate (OT-SES-210).
 

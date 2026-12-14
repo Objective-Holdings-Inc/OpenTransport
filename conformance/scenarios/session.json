@@ -763,6 +763,58 @@
         {"actor": "server", "stream": 0, "frame": {"type": "authenticated", "expiresIn": 0}},
         {"actor": "client", "close": "protocol-violation"}
       ]
+    },
+    {
+      "id": "client-reads-a-close-with-no-reason-as-going-away",
+      "summary": "The server closes the session with the close that a transport writes when it is given no code: the application error code 0 and an empty reason on WebTransport, the close code 1000 and an empty reason on the WebSocket. Neither is a done close (its reason is done, OT-SES-240): the client reports the session closed going-away, as for a session that ends with no code (OT-SES-242), and a call opened afterwards fails at once with that report (OT-SES-241).",
+      "rules": ["OT-SES-242", "OT-SES-240", "OT-SES-241"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "network", "do": "close-without-reason" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/get/{id}", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "client-reads-a-done-close",
+      "summary": "The server closes the session with done (the code and the reason done): the client reports the session closed done, not going-away (OT-SES-240, OT-SES-242), and a call opened afterwards fails at once with that report (OT-SES-241).",
+      "rules": ["OT-SES-242", "OT-SES-240", "OT-SES-241"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "server", "close": "done" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/get/{id}", "close": "done" }
+      ]
+    },
+    {
+      "id": "client-reads-a-close-whose-reason-is-not-its-name",
+      "summary": "The server closes the session with the code going-away and the reason done, which is not the name of that code (OT-SES-240): the client reports the session closed protocol-violation (OT-SES-242).",
+      "rules": ["OT-SES-242", "OT-SES-240"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "network", "do": "close-with-wrong-reason" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "client-reads-a-code-outside-the-table",
+      "summary": "The server closes the session with a code that the table does not hold (10 on WebTransport, 4010 on the WebSocket) and a reason: the client reports the session closed protocol-violation (OT-SES-242).",
+      "rules": ["OT-SES-242"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "network", "do": "close-with-unknown-code" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation" }
+      ]
     }
   ]
 }

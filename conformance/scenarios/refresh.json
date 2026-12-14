@@ -442,6 +442,70 @@
       ]
     },
     {
+      "id": "client-refresh-floor-after-a-short-lifetime",
+      "summary": "The server answers the automatic REFRESH with a REFRESHED whose lifetime is one second. The schedule of OT-SES-258 would send the next one after half a second; the floor of OT-SES-265 holds it to 10 s after the previous REFRESH: nothing is sent at 9,999 ms and the REFRESH comes at 10,000 ms.",
+      "rules": ["OT-SES-265", "OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 149000 },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 1000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 1000000 },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000 }
+      ]
+    },
+    {
+      "id": "client-refresh-floor-after-a-short-first-lifetime",
+      "summary": "The server answers AUTHENTICATE with a lifetime of one second. The first automatic REFRESH is held to 10 s after the client read AUTHENTICATED (OT-SES-265): nothing is sent at 9,999 ms and the REFRESH comes at 10,000 ms.",
+      "rules": ["OT-SES-265", "OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 1000000 } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000 }
+      ]
+    },
+    {
+      "id": "client-refresh-backoff-after-a-refusal-is-not-the-floor",
+      "summary": "After a REFRESHED with a lifetime of one second the REFRESH waits for the floor of 10 s (OT-SES-265). The server refuses it with 401: after a refusal the backoff of OT-SES-258 applies and not the floor, so nothing is sent at 4,999 ms and the next REFRESH comes at 5,000 ms.",
+      "rules": ["OT-SES-265", "OT-SES-258", "OT-SES-263"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 149000 },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 1000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 1000000 },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "app", "side": "client", "do": "expect-refresh-failed", "problem": { "status": 401, "title": "unauthenticated" } },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-refreshed", "expiresIn": 300000000 }
+      ]
+    },
+    {
       "id": "client-refreshed-on-anonymous-session",
       "summary": "On an anonymous session no REFRESH can exist, so a REFRESHED is unsolicited: the client refuses it and closes the session.",
       "rules": ["OT-SES-262", "OT-SES-226", "OT-SES-105", "OT-SES-202"],
