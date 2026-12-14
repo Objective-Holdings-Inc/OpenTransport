@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -1398,30 +1399,345 @@ internal sealed partial class CatalogCheckTests
         await Assert.That(Joined(findings.Select(f => $"{f.Code} {f.Path}"))).IsEqualTo(string.Empty);
     }
 
-    [Test]
-    [Timeout(120_000)]
-    public async Task AParentChainOfOneHundredThousandLevelsIsJudgedOnceWithNoStackAndOneFindingAtTheLimit(
-        CancellationToken cancellationToken
-    )
+    // every level adds one member, so the position of the member of level i is i: the check of the positions, of the
+    // wire names a level hides and of the chain itself costs the length of the chain once, not once per level
+    private static string ParentChain(int levels)
     {
-        // every level adds one member, so the position of the member of level i is i: the check of the positions, of the
-        // wire names a level hides and of the chain itself costs the length of the chain once, not once per level
-        const int LEVELS = 100_000;
-        static string Level(int i)
+        string Level(int i)
         {
             var parent = i == 0 ? string.Empty : $",\"parent\":\"C{i - 1:000000}\"";
-            var isAbstract = i < LEVELS - 1 ? ",\"abstract\":true" : string.Empty;
+            var isAbstract = i < levels - 1 ? ",\"abstract\":true" : string.Empty;
             return $$"""{"name":"C{{i:000000}}","entry":"object"{{isAbstract}}{{parent}},"members":[{"name":"m{{i}}","type":"int32","position":{{i}}}]}""";
         }
 
-        var types = Enumerable.Range(0, LEVELS).Select(Level);
+        return Catalog(Enumerable.Range(0, levels).Select(Level));
+    }
 
-        var findings = Checker.Check(Catalog(types));
+    // The findings the function returns, made on a thread with a stack of 256 KiB: a recursion with a frame of 64 bytes for each
+    // level would need 640 KB for 10,000 levels and 6.4 MB for 100,000, and a stack overflow ends the process. The thread is a
+    // background thread, so a check that never ends cannot keep the test host alive after the timeout has failed the test. What
+    // the function throws is thrown again on the calling thread, as it was; an out of memory error is not captured (a catch of
+    // every exception is refused by CA1031) and ends the test host, which is what a runaway allocation is.
+    private static IReadOnlyList<Finding> OnSmallStack(Func<IReadOnlyList<Finding>> check)
+    {
+        IReadOnlyList<Finding> findings = [];
+        ExceptionDispatchInfo? error = null;
+        var thread = new Thread(
+            () =>
+            {
+                try
+                {
+                    findings = check();
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    error = ExceptionDispatchInfo.Capture(e);
+                }
+            },
+            256 * 1024
+        )
+        {
+            IsBackground = true,
+        };
+        thread.Start();
+        thread.Join();
+        error?.Throw();
+        return findings;
+    }
+
+    // The findings of the rules of the types of a catalog: the catalog is read into a JsonNode and a CatalogModel and
+    // TypeRules runs, with no pass for the numbers, the texts and the schema, and no rules of the services. TypeRules is what
+    // reads the chain of a type.
+    private static List<Finding> RulesOf(string catalog)
+    {
+        var findings = new List<Finding>();
+        new TypeRules(CatalogModel.Read(JsonNode.Parse(catalog)!.AsObject()), findings).Run();
+        return findings;
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task AParentChainOfTenThousandLevelsIsJudgedWithNoStackAndOneFindingAtTheLimit(
+        CancellationToken cancellationToken
+    )
+    {
+        var text = ParentChain(10_000);
+        // compiled on this thread, not on the small one
+        _ = Checker.Check(ParentChain(1_000));
+
+        var findings = OnSmallStack(() => Checker.Check(text));
         cancellationToken.ThrowIfCancellationRequested();
 
         await Assert
             .That(Joined(findings.Select(f => $"{f.Code} {f.Path}").Take(5)))
             .IsEqualTo("parent-chain-too-deep /types/65/parent");
+    }
+
+    // The whole check (the gate, the numbers, the texts, the schema, the rules) of 10,000 and of 20,000 levels: the bytes it allocates on
+    // this thread are twice for twice the levels when each pass reads the catalog once, and more when one of them is quadratic.
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheAllocationOfTheWholeCheckOfAParentChainGrowsWithItsLengthAndNotWithItsSquare(
+        CancellationToken cancellationToken
+    )
+    {
+        static long Allocated(string text)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            _ = Checker.Check(text);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        var half = ParentChain(10_000);
+        var full = ParentChain(20_000);
+        _ = Allocated(ParentChain(1_000));
+
+        var halfBytes = Allocated(half);
+        var fullBytes = Allocated(full);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(fullBytes).IsGreaterThan(halfBytes);
+        await Assert.That(fullBytes).IsLessThan(halfBytes * 5 / 2);
+    }
+
+    // The rules alone take the chain at the scale of the test that took two minutes on a runner. A cost of the chain that is
+    // quadratic in time and allocates nothing (a scan of the levels above each level) is about 5 x 10^9 steps here, which is
+    // over the 120 s of the timeout when a step costs more than about 24 ns; a walk that allocates for each step is caught by
+    // the allocation test below whatever its speed.
+    [Test]
+    [Timeout(120_000)]
+    public async Task AParentChainOfOneHundredThousandLevelsIsJudgedByTheRulesWithNoStackAndOneFindingAtTheLimit(
+        CancellationToken cancellationToken
+    )
+    {
+        var text = ParentChain(100_000);
+        _ = RulesOf(ParentChain(1_000));
+
+        var findings = OnSmallStack(() => RulesOf(text));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert
+            .That(Joined(findings.Select(f => $"{f.Code} {f.Path}").Take(5)))
+            .IsEqualTo("parent-chain-too-deep /types/65/parent");
+    }
+
+    // The time of a check is not measured: it varies with the machine and with what runs beside it. Bytes do not: twice the
+    // levels allocate twice the bytes when the chain is judged once. The test fails when the extra bytes of a level, averaged
+    // over the 10,000-level chain, pass a third of the linear bytes of a level, so any object allocated for each step up the
+    // chain (24 bytes or more on a 64-bit runtime) fails it. A walk that allocates nothing is quadratic in time only, and the
+    // rules at 100,000 levels, above, are what a timeout catches.
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheAllocationOfAParentChainGrowsWithItsLengthAndNotWithItsSquare(
+        CancellationToken cancellationToken
+    )
+    {
+        static long Allocated(string text)
+        {
+            var rules = new TypeRules(CatalogModel.Read(JsonNode.Parse(text)!.AsObject()), []);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            rules.Run();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        var half = ParentChain(10_000);
+        var full = ParentChain(20_000);
+        _ = Allocated(ParentChain(1_000));
+
+        var halfBytes = Allocated(half);
+        var fullBytes = Allocated(full);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(fullBytes).IsGreaterThan(halfBytes);
+        await Assert.That(fullBytes).IsLessThan(halfBytes * 5 / 2);
+    }
+
+    // The time of the rules on a chain of 40,000 levels against one of 10,000: a cost linear in the chain is 4 times, a scan of the
+    // levels above each level is 16 times. The least of three runs of each is compared, so one run that lost its core to another
+    // test does not decide, and the line is at 8 times, twice the linear cost and half the quadratic one.
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheTimeOfAParentChainGrowsWithItsLengthAndNotWithItsSquare(CancellationToken cancellationToken)
+    {
+        static TimeSpan Fastest(string text)
+        {
+            var fastest = TimeSpan.MaxValue;
+            for (var run = 0; run < 3; run++)
+            {
+                // the text is read into the model outside the clock: the time is the time of the rules
+                var rules = new TypeRules(CatalogModel.Read(JsonNode.Parse(text)!.AsObject()), []);
+                var started = Stopwatch.GetTimestamp();
+                rules.Run();
+                fastest = TimeSpan.FromTicks(Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
+            }
+
+            return fastest;
+        }
+
+        var shorter = ParentChain(10_000);
+        var longer = ParentChain(40_000);
+        _ = RulesOf(ParentChain(1_000));
+
+        var shortTime = Fastest(shorter);
+        var longTime = Fastest(longer);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(longTime.TotalMilliseconds).IsLessThan(shortTime.TotalMilliseconds * 8);
+    }
+
+    // every level declares the member `m`: each level but the root hides the member of the root, and a level reports that once;
+    // the chain is judged once, so the findings of 99,999 levels are made in the time of the chain
+    [Test]
+    [Timeout(120_000)]
+    public async Task AParentChainWhoseEveryLevelHidesAMemberIsReportedOncePerLevel(CancellationToken cancellationToken)
+    {
+        const int LEVELS = 100_000;
+        static string Level(int i)
+        {
+            var parent = i == 0 ? string.Empty : $",\"parent\":\"C{i - 1:000000}\"";
+            var isAbstract = i < LEVELS - 1 ? ",\"abstract\":true" : string.Empty;
+            return $$"""{"name":"C{{i:000000}}","entry":"object"{{isAbstract}}{{parent}},"members":[{"name":"m","type":"int32","position":{{i}}}]}""";
+        }
+
+        var text = Catalog(Enumerable.Range(0, LEVELS).Select(Level));
+        _ = RulesOf(Catalog(Enumerable.Range(0, 3).Select(Level)));
+
+        var findings = OnSmallStack(() => RulesOf(text));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var hidden = findings.Where(f => f.Code == "duplicate-member-name").ToList();
+        await Assert.That(hidden.Count).IsEqualTo(LEVELS - 1);
+        await Assert.That(hidden.Select(f => f.Path).Distinct().Count()).IsEqualTo(LEVELS - 1);
+    }
+
+    // levels of many members: twice the members at each of 1,000 levels allocate about twice the bytes, where a copy of the members of
+    // the levels above for each member (not for each level, which the levels test above catches) would allocate four times
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheAllocationOfAParentChainGrowsWithItsMembersAndNotWithTheirSquare(
+        CancellationToken cancellationToken
+    )
+    {
+        static string Wide(int levels, int members)
+        {
+            string Level(int i)
+            {
+                var parent = i == 0 ? string.Empty : $",\"parent\":\"C{i - 1:0000}\"";
+                var isAbstract = i < levels - 1 ? ",\"abstract\":true" : string.Empty;
+                var own = string.Join(
+                    ',',
+                    Enumerable
+                        .Range(0, members)
+                        .Select(j =>
+                            $$"""{"name":"l{{i:0000}}m{{j:000}}","type":"int32","position":{{(i * members) + j}}}"""
+                        )
+                );
+                return $$"""{"name":"C{{i:0000}}","entry":"object"{{isAbstract}}{{parent}},"members":[{{own}}]}""";
+            }
+
+            return Catalog(Enumerable.Range(0, levels).Select(Level));
+        }
+
+        static long Allocated(string text)
+        {
+            var rules = new TypeRules(CatalogModel.Read(JsonNode.Parse(text)!.AsObject()), []);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            rules.Run();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        var fewer = Wide(1_000, 100);
+        var more = Wide(1_000, 200);
+        _ = Allocated(Wide(50, 10));
+
+        var fewerBytes = Allocated(fewer);
+        var moreBytes = Allocated(more);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(moreBytes).IsGreaterThan(fewerBytes);
+        await Assert.That(moreBytes).IsLessThan(fewerBytes * 5 / 2);
+    }
+
+    // a catalog of record hubs that all name one type of many members: the rules of the services ask whether the root of the type
+    // declares an id of type uuid for each hub, and the answer is found once for the root
+    private static string RecordHubs(int members, int hubs)
+    {
+        var root =
+            $$"""{"name":"Root","entry":"object","members":[{{string.Join(",", Enumerable.Range(0, members).Select(j => $$"""{"name":"a{{j:000000}}","type":"int32","position":{{j}}}"""))}}]}""";
+        var records = Enumerable
+            .Range(0, hubs)
+            .Select(j =>
+                $$"""{"id":"h{{j}}","pattern":"h{{j}}","record":{"type":"Root","patch":"Patch"},"operations":[{"name":"Open","pattern":"open/{id}","shape":"duplex","method":"GET","transports":["websocket","webtransport"],"parameters":[{"name":"id","type":"uuid"}],"request":"Patch","response":"Root","problems":[404]}]}"""
+            );
+        return $$"""{"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{{root}},{"name":"Patch","entry":"object","members":[]}],"services":[{"id":"s","mount":"s/session","hubs":[{{string.Join(",", records)}}],"operations":[]}]}""";
+    }
+
+    // Four times the hubs and four times the members of their type is 4 times the work when the type is read once and 16 times
+    // when each hub reads its members: the least of three times of each size is compared, and the line is at 8 times.
+    [Test]
+    [Timeout(120_000)]
+    public async Task TheTimeOfTheRulesOfRecordHubsGrowsWithTheirNumberAndNotWithTheirNumberTimesTheMembers(
+        CancellationToken cancellationToken
+    )
+    {
+        static TimeSpan Fastest(string text)
+        {
+            var fastest = TimeSpan.MaxValue;
+            for (var run = 0; run < 3; run++)
+            {
+                var catalog = JsonNode.Parse(text)!.AsObject();
+                var findings = new List<Finding>();
+                var types = new TypeRules(CatalogModel.Read(catalog), findings);
+                types.Run();
+                var rules = new ServiceRules(catalog, types, findings);
+                var started = Stopwatch.GetTimestamp();
+                rules.Run();
+                fastest = TimeSpan.FromTicks(Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
+            }
+
+            return fastest;
+        }
+
+        var smaller = RecordHubs(20_000, 2_000);
+        var larger = RecordHubs(80_000, 8_000);
+        _ = Fastest(RecordHubs(200, 20));
+
+        var smallTime = Fastest(smaller);
+        var largeTime = Fastest(larger);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await Assert.That(largeTime.TotalMilliseconds).IsLessThan(smallTime.TotalMilliseconds * 8);
+    }
+
+    // A loop that no root reaches records no chain, so the rules report it as a loop of parents, once for each type of it, and
+    // each message names the first 16 types of the loop and a mark that there are more, not the loop.
+    private static string ParentLoop(int types) =>
+        Catalog(
+            Enumerable
+                .Range(0, types)
+                .Select(i =>
+                    $$"""{"name":"C{{i:000000}}","entry":"object","abstract":true,"parent":"C{{(i + 1) % types:000000}}","members":[]}"""
+                )
+        );
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task ALoopOfTenThousandParentsIsReportedOncePerTypeWithTheFirstSixteenNames(
+        CancellationToken cancellationToken
+    )
+    {
+        const int LEVELS = 10_000;
+        var text = ParentLoop(LEVELS);
+        _ = RulesOf(ParentLoop(40));
+
+        var findings = OnSmallStack(() => RulesOf(text));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var loops = findings.Where(f => f.Code == "parent-cycle").ToList();
+        await Assert.That(loops.Count).IsEqualTo(LEVELS);
+        await Assert.That(loops.Select(f => f.Path).Distinct().Count()).IsEqualTo(LEVELS);
+        await Assert.That(loops.All(f => f.Message.Split(" > ").Length == 17)).IsTrue();
+        await Assert.That(loops.All(f => f.Message.EndsWith("...", StringComparison.Ordinal))).IsTrue();
     }
 
     [Test]

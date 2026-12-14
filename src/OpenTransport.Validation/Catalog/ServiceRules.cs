@@ -992,9 +992,24 @@ internal sealed partial class ServiceRules
         }
     }
 
+    // whether the root of a chain declares a member id of type uuid, found once for each root: many record hubs name types of one chain
+    private readonly Dictionary<ObjectDecl, bool> _rootsWithUuidId = [with(ReferenceEqualityComparer.Instance)];
+
     /// <summary>True when the root of the record type is known and declares no member id of type uuid.</summary>
-    private bool LacksUuidId(ObjectDecl recordType) =>
-        _types.RootOf(recordType) is { } root && !root.Members.Any(m => m.Name == "id" && m.Type == "uuid");
+    private bool LacksUuidId(ObjectDecl recordType)
+    {
+        if (_types.RootOf(recordType) is not { } root)
+        {
+            return false;
+        }
+
+        if (!_rootsWithUuidId.TryGetValue(root, out var declares))
+        {
+            _rootsWithUuidId[root] = declares = root.Members.Any(m => m.Name == "id" && m.Type == "uuid");
+        }
+
+        return !declares;
+    }
 
     /// <summary>OT-CAT-080: Open takes one id parameter of type uuid, receives the patch and answers the record.</summary>
     private void CheckOpen(JsonObject open, string path, string typeName, string patchName)
@@ -1034,5 +1049,5 @@ internal sealed partial class ServiceRules
 
     /// <summary>True when the expression is the type, or a union with a case of the type.</summary>
     private bool Carries(string? expression, string typeName) =>
-        expression == typeName || (expression is not null && _types.CaseTypes(expression).Contains(typeName));
+        expression == typeName || (expression is not null && _types.CaseTypesOf(expression).Contains(typeName));
 }

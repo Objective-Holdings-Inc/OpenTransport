@@ -388,13 +388,13 @@ internal sealed partial class TypeRules
     public IReadOnlySet<string> DeclaredNames => _declared;
 
     /// <summary>The case types of the union <paramref name="union"/>; empty when it names no union.</summary>
-    public IEnumerable<string> CaseTypes(string union) =>
+    private IEnumerable<string> CaseTypes(string union) =>
         _unions.TryGetValue(union, out var u) ? u.Cases.Select(c => c.Type) : [];
 
     private readonly Dictionary<string, HashSet<string>> _caseTypeSets = [with(StringComparer.Ordinal)];
 
     /// <summary>The case types of the union <paramref name="union"/> as a set, built once.</summary>
-    private HashSet<string> CaseTypesOf(string union)
+    public HashSet<string> CaseTypesOf(string union)
     {
         if (!_caseTypeSets.TryGetValue(union, out var set))
         {
