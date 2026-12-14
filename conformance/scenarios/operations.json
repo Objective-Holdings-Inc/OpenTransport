@@ -410,6 +410,20 @@
       ]
     },
     {
+      "id": "application-problem-of-a-local-code",
+      "summary": "A handler's problem whose type is a local code of OT-SES-412 (503 connection-lost, which only a client builds) becomes 500 internal-error, even when the operation lists status 503.",
+      "rules": ["OT-SES-412", "OT-SES-410"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/get/{id}", "problem": { "status": 503, "title": "connection-lost", "type": "https://opentransport.dev/problems/connection-lost" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } }
+      ]
+    },
+    {
       "id": "handler-throws",
       "summary": "An unexpected failure is 500 internal-error with a null detail: no exception text reaches the client.",
       "rules": ["OT-SES-402", "OT-SES-410"],

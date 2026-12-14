@@ -116,6 +116,22 @@
       ]
     },
     {
+      "id": "client-reads-a-local-problem-on-a-call",
+      "summary": "A client that reads a PROBLEM 503 token-provider-failed on an operation stream (a local code of OT-SES-412, which no server sends) refuses it as it refuses a status outside OT-SES-401: it resets the stream frame-error and reports the call failed; the application never sees a local problem that a peer wrote.",
+      "rules": ["OT-SES-412", "OT-SES-403", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 503, "title": "token-provider-failed", "type": "https://opentransport.dev/problems/token-provider-failed" } } },
+        { "actor": "client", "stream": 1, "reset": "frame-error", "reason": "range" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
       "id": "fin-without-end-from-server",
       "summary": "A client refuses a server direction that finishes without a terminal frame and reports the call failed.",
       "rules": ["OT-SES-331", "OT-SES-342"],

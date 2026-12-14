@@ -460,7 +460,8 @@ server keeps for it (hub instances, group membership, client channels, record st
 - **OT-SES-263 (a token provider that fails).** A client with automatic refresh (OT-SES-258) that asks its token provider
   for the token of a `REFRESH` and gets an exception or no token is in the state of a client whose `REFRESH` was refused
   with a status other than `subject-changed`: it sends no frame, it reports `authenticationRefreshFailed` once for that
-  attempt (the failure of the provider stays in the client: nothing of it is on the wire), and it MUST try again. The
+  attempt (the failure of the provider stays in the client: nothing of it is on the wire; the report may carry the local problem
+  `token-provider-failed` of OT-SES-412), and it MUST try again. The
   delay before the next attempt is 5 s after the first failed attempt, then 10 s, 20 s and 40 s, and every 60 s from the
   fifth on, whether a failed attempt was a refusal of a `REFRESH` or a failure of the provider, the two counted together;
   a refresh that succeeds resets the schedule, so that the next failure waits 5 s. The session goes on until its
@@ -475,7 +476,8 @@ server keeps for it (hub instances, group membership, client channels, record st
   nothing. It does not keep the session open for the server to close it at its credential's expiry plus the grace, and it
   does not rethrow the error of the write as the failure of a refresh: a `refreshAuthentication()` that is waiting for its
   answer fails with the report of the closed session (`going-away`), and an automatic refresh reports
-  `authenticationRefreshFailed` once and then the closed session. The report of the closed session is the one signal that
+  `authenticationRefreshFailed` once (it may carry the local problem `connection-lost` of OT-SES-412) and then the
+  closed session. The report of the closed session is the one signal that
   the host of the application has, as a lost connection has no other. (Point P115.)
 
 The client surface mirrors the authentication refresh of SignalR, so that a developer who knows one knows the other
@@ -669,7 +671,8 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   never dereferences `type`, it writes none of them into a log line or a terminal except escaped (section 14 lists the characters), into any other
   document only with the escaping that the format of that document requires, and it MAY shorten them for display. The text a client composes itself
   about a failed call, an exception message or a log line, holds the status and, when `type` is
-  `https://opentransport.dev/problems/` followed by a code of the table of section 6.2, that code, and holds no `title`,
+  `https://opentransport.dev/problems/` followed by a code of the table of section 6.2 (or, for a problem the client built itself, a local code of
+  OT-SES-412), that code, and holds no `title`,
   `detail`, message, path or other `type`. There is no character or length rule for these fields on the wire: OT-SES-402
   binds servers, and an application problem's text is the application's. (Point P98.)
 
@@ -699,11 +702,29 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request) |
 
 - **OT-SES-410.** A server MAY answer any operation with a protocol problem. An application problem (one the handler
-  raises) MUST have a status the operation lists in `problems` (OT-CAT-063); a handler that raises another status, or
-  fails, is answered with 500 `internal-error`. An application problem has a `type` the application chooses (an absolute
+  raises) MUST have a status the operation lists in `problems` (OT-CAT-063); a handler that raises another status, or a
+  problem whose `type` is reserved by OT-SES-412, or fails, is answered with 500 `internal-error`. An application problem has a `type` the application chooses (an absolute
   URI, or `about:blank`) and the `title` that goes with it.
 - **OT-SES-411.** A problem has the same members, values and status on every transport: a `PROBLEM` frame on a session,
   the response body of a REST call (section 10.5), and a `PROBLEM` in a REST stream body.
+- **OT-SES-412 (local problems).** A client MAY build a `Problem` itself for the two failures below, and for no other
+  failure, so that a failed refresh has one form whether a server refused it or not. A local problem is never written
+  to a transport. It has the `type` `https://opentransport.dev/problems/<code>`, the `title` exactly `<code>`, a null
+  `detail` and an empty `errors`, and its code is `token-provider-failed` (503; the token provider failed on an
+  automatic refresh, OT-SES-263) or `connection-lost` (503; an automatic refresh met a lost connection, OT-SES-264).
+  Nothing of the exception of the provider or of the error of the transport is in it (OT-SES-402 binds the client
+  here). A server never sends either code, so the two `type` values `https://opentransport.dev/problems/token-provider-failed`
+  and `https://opentransport.dev/problems/connection-lost` are reserved, and every comparison with them is byte for byte
+  on `type` (as OT-SES-301 compares keys), whatever the `status`, `title` and other members of the problem, and never as
+  a parsed URI: another case, a fragment or a trailing path is another type. A client MUST refuse a `PROBLEM` whose
+  `type` is reserved as it refuses a status outside OT-SES-401 (OT-SES-403, reason `range`): a `PROBLEM` on the control
+  stream closes the session `protocol-violation`, and a `refreshAuthentication()` that awaits that answer fails with the
+  report of the closed session (`protocol-violation`), while an automatic refresh reports `authenticationRefreshFailed`
+  once with the closed session and no problem, and the schedule of OT-SES-263 ends with the session; a `PROBLEM` on an
+  operation stream resets the stream `frame-error` and the call is reported failed with the reason. A client never gives
+  its application a local problem that a peer wrote. A server MUST answer with 500 `internal-error` (OT-SES-410) a
+  handler's problem whose `type` is reserved. The table above lists the problems that a server sends and so does not
+  hold them. (Point P128.)
 
 ## 7. Cancellation, resets and deadlines
 
@@ -1219,6 +1240,8 @@ A unary `GET` on WebTransport, as the frames of one stream (`>` client, `<` serv
   `unauthenticated`, `forbidden`, `unknown-operation`, `not-allowed`, `client-already-open`, `payload-too-large`,
   `validation`, `too-many-calls`, `internal-error`, `client-too-slow`, `unavailable`, `subject-changed`,
   `stale-credential`, `record-not-found`.
+- **Local problem codes** (OT-SES-412; built by a client, never sent by a server, refused when read from the wire):
+  `token-provider-failed`, `connection-lost`.
 
 ## Appendix A. Parity with SignalR authentication refresh (informative)
 

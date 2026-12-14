@@ -1686,3 +1686,20 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   default, so no route needs a longer part, and the longest pattern of the other catalog fixtures has 49 characters. The product is then
   bounded by 8,192 times the number of operations, and a tool that wants less bounds the document. If flipped to a lower
   number (2,048 would still hold every route of a common server): only the three limit cases change.
+- **P128, the two problems a client raises itself (OpenTransport.NET client alignment, its pull request 204).** A client
+  that reports a failed automatic refresh with a `Problem` (a language that has one form for every failed refresh) builds
+  one for a failure that no server sent: a token provider that fails (OT-SES-263) and a lost connection (OT-SES-264). Both
+  use the protocol's type prefix and status 503 and were in no table. Options: (a) leave it to each client (the two types
+  then differ between languages); (b) list them in the spec as local problems, with the protocol's own prefix so that an
+  application matches on `type` as for every other protocol problem; (c) another type namespace for them (a second URI
+  space that an application must know). The review found that (b) alone lets a server forge either code (503 is a status a
+  server may send, and a handler may choose any absolute URI), so that an application that matches on `type` takes a
+  forged problem for a failure of its own client. Default: (b) with these two codes only, and the two `type` values are reserved (compared byte for byte on `type`,
+  never as a parsed URI, so that another case or a fragment is another type): a
+  client refuses a `PROBLEM` whose `type` is reserved as it refuses a status outside OT-SES-401 (`range`; the control stream is
+  closed `protocol-violation`, an operation stream reset `frame-error`), and a server answers a handler's problem of such a
+  type with 500 `internal-error`. Scenarios: `client-refresh-answered-with-a-local-problem-closes` and `client-automatic-refresh-answered-with-a-local-problem-closes` (`refresh.json`),
+  `client-reads-a-local-problem-on-a-call` (`framing.json`), `application-problem-of-a-local-code` (`operations.json`,
+  with 503 added to the problems of `Get` in `session.catalog.json`). If flipped to (c): the two `type` values change and
+  nothing else. If flipped to pass a forged code on as any problem: an application can no longer trust the type of a
+  refresh failure.

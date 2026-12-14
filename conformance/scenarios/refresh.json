@@ -409,6 +409,39 @@
       ]
     },
     {
+      "id": "client-refresh-answered-with-a-local-problem-closes",
+      "summary": "A client whose REFRESH is answered with a PROBLEM whose type is a local code (503 connection-lost, OT-SES-412) refuses it as it refuses a status outside OT-SES-401 and closes the session protocol-violation; it does not give its application a local problem that a peer wrote.",
+      "rules": ["OT-SES-412", "OT-SES-403", "OT-SES-262", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed" },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 503, "title": "connection-lost", "type": "https://opentransport.dev/problems/connection-lost" } } },
+        { "actor": "client", "close": "protocol-violation", "reason": "range" },
+        { "actor": "app", "side": "client", "do": "expect-refresh-failed", "close": "protocol-violation" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "client-automatic-refresh-answered-with-a-local-problem-closes",
+      "summary": "The automatic refresh of a client is answered with a PROBLEM 503 whose type is the reserved token-provider-failed (OT-SES-412): the client refuses it, closes the session protocol-violation, reports the failed refresh once with the closed session and no problem, and keeps no retry schedule.",
+      "rules": ["OT-SES-412", "OT-SES-263", "OT-SES-403", "OT-SES-258"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "clock", "advanceMs": 149000 },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 503, "title": "token-provider-failed", "type": "https://opentransport.dev/problems/token-provider-failed" } } },
+        { "actor": "client", "close": "protocol-violation", "reason": "range" },
+        { "actor": "app", "side": "client", "do": "expect-refresh-failed", "close": "protocol-violation" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation" }
+      ]
+    },
+    {
       "id": "client-refreshed-on-anonymous-session",
       "summary": "On an anonymous session no REFRESH can exist, so a REFRESHED is unsolicited: the client refuses it and closes the session.",
       "rules": ["OT-SES-262", "OT-SES-226", "OT-SES-105", "OT-SES-202"],

@@ -121,7 +121,7 @@
           "operations": [
             { "name": "At", "pattern": "at/{index}/{day}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "index", "type": "int32" }, { "name": "day", "type": "date" }], "response": "Item", "problems": [404] },
             { "name": "Chat", "pattern": "chat/{id}", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Item", "response": "Item", "problems": [404] },
-            { "name": "Get", "pattern": "get/{id}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Item", "problems": [404] },
+            { "name": "Get", "pattern": "get/{id}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Item", "problems": [404, 503] },
             { "name": "Link", "pattern": "link", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Link", "response": "Link", "problems": [400, 422] },
             { "name": "Links", "pattern": "links", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Link", "response": "Tick", "problems": [400, 413] },
             { "name": "Notify", "pattern": "notify", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },

@@ -72,7 +72,7 @@
     },
     "resetCode": { "enum": ["cancel", "refused", "frame-error", "too-large", "timeout", "overloaded", "internal-error"] },
     "closeCode": { "enum": ["done", "protocol-violation", "version-mismatch", "unauthenticated", "auth-expired", "going-away", "handshake-timeout", "overloaded", "internal-error", "subject-changed"] },
-    "frameReason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order", "missing-end", "unknown-stream", "text-message"] },
+    "frameReason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order", "missing-end", "unknown-stream", "text-message", "range"] },
     "step": {
       "type": "object",
       "required": ["actor"],
@@ -343,7 +343,7 @@
         "count": { "type": "integer", "minimum": 1 },
         "contains": { "description": "expect-failure-text: strings the text the client composes about the failed call holds.", "type": "array", "items": { "type": "string" } },
         "excludes": { "description": "expect-failure-text: strings that text holds none of (OT-SES-404).", "type": "array", "items": { "type": "string" } },
-        "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 (OT-SES-343). expect-refresh-failed: token-provider-failed (OT-SES-263).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 (OT-SES-343). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
         "delayMs": { "description": "delay-validation: the validator answers this many milliseconds of the harness clock after it is called.", "type": "integer", "minimum": 1 },
         "result": { "description": "delay-validation: what the validator answers when it does.", "enum": ["accept", "refuse"] },
         "address": { "description": "open-session: the address the application of the client gives the generated client (OT-SES-030, OT-SES-031).", "type": "string" },
