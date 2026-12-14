@@ -990,8 +990,11 @@ the document is a JSON number and never a quoted text.
 
 - **OT-SES-920.** `RESET` (type `20`, a one-byte payload, the code of section 7.1) ends both directions of its stream.
   A side that receives a `RESET` for a stream whose own direction has not ended MUST answer it with a `RESET` of the same
-  id (with `cancel`) and send nothing more on it. A side that sent a `RESET` MUST discard the frames of that id that
-  arrive until it reads the answer, or the peer's terminal frame of the direction it reset, and then forgets the id.
+  id (with `cancel`) and send nothing more on it. A direction has ended once its terminal frame has started to be
+  written (OT-SES-943): a terminal frame that is still queued when a `RESET` is read is discarded with the other
+  frames of that stream that have not started, and the side answers. A side that sent a `RESET` MUST discard the frames of that id that
+  arrive until it reads the answer, or the peer's terminal frame of the direction it reset, and then forgets the id (OT-SES-923
+  says which `RESET` frames wait for an answer, and bounds them).
 - **OT-SES-921.** A `RESET` with a code the table does not hold is read as `internal-error` (OT-SES-500).
 - **OT-SES-922.** A `RESET` is answered at most once, and an answer is never answered: the `RESET` that a side reads
   after it sent its own is the answer (two `RESET` that cross are the answer of each other), and no side sends a third.
@@ -1002,6 +1005,19 @@ the document is a JSON number and never a quoted text.
   a side tells the two apart with the one number it keeps for OT-SES-901, and no table of ids. A conforming peer can lose one race that sends it, a cancel that crosses the end
   of the call, so a side that closed the session for it would let a caller end a session by cancelling, and a side that
   answered it would have two sides answering each other's answers for ever (point P126).
+- **OT-SES-923 (ids that wait for an answer).** On the WebSocket a side that sends a `RESET` for an operation stream
+  whose peer direction has not ended, and that is not itself the answer to a `RESET` (OT-SES-922), holds the id of that
+  stream until it reads the answer or the peer's terminal frame (OT-SES-920); a `RESET` that answers, and one sent
+  after the side read the peer's terminal frame, waits for nothing and holds no id. The side MUST release the stream
+  and every buffer of the stream when it decides to send the `RESET` and keep the number alone (these ids are a
+  separate, bounded set, not the table of ids that OT-SES-922 rules out for telling an id that is over from one that
+  was never opened). It MUST NOT hold more than 1,024 such ids at once, for a server and for a client alike; the number
+  is fixed and is no option. A side that would send a `RESET` that makes the 1,025th closes the session
+  (`overloaded`) instead and sends none. A conforming peer answers a `RESET` as it reads it, so the ids held are the
+  resets that were sent within the time the peer takes to answer, a round trip plus at most one frame being written
+  (OT-SES-943). A client that is refused, or that cancels, more than 1,024 streams within that time is closed
+  `overloaded` as a peer that never answers is; on a link of 300 ms that is over 3,400 streams a second. 1,024 held
+  numbers are a few kilobytes. (Point P129.)
 
 ### 11.4 Buffers
 
@@ -1017,7 +1033,7 @@ the document is a JSON number and never a quoted text.
   operation cap of OT-SES-951: the protocol layer makes that check when it resolves the `OPEN`. Every frame a side holds,
   received or to send, is charged to the per-session byte budget at its payload length plus 64 bytes, the object that
   holds it, from its first byte read (or its enqueue) until it is decoded and handed to the application, refused, dropped
-  (OT-SES-922), or
+  (OT-SES-920, OT-SES-922), or
   fully written, so that a peer that sends many frames of one byte is bounded in objects as well as in payload bytes. What
   a server keeps for its application is charged for each value it holds, on every transport (OT-SES-353). A side MAY hold back its own producers
   instead of queuing what they write. The term "session cap" is the number of sessions (`maxSessions`, OT-SES-005) and
@@ -1098,6 +1114,7 @@ close code.
 | bytes buffered per session, received and queued to send (the per-session byte budget, `sessionBufferBytes`; a held frame counts its payload plus 64 bytes, a message kept for the application its payload plus 64 bytes for each value in it, OT-SES-353) | 16 MiB | 16 MiB | close `overloaded` (OT-SES-930, OT-SES-353) |
 | payload of the control stream read and not yet judged, WebSocket | 16 KiB | 16 KiB | close `overloaded` (OT-SES-930) |
 | streams accepted and not yet resolved or refused, WebSocket | the operation cap plus 2 (100 by default) | | close `overloaded` (OT-SES-930) |
+| operation streams that a side reset and whose answer it has not read, WebSocket (fixed, no option) | 1,024 | 1,024 | close `overloaded`, instead of the `RESET` that would be the 1,025th (OT-SES-923) |
 | calls queued in a client channel | 1,024 calls or 4 MiB | | `PROBLEM` 503 `client-too-slow` (OT-SES-613) |
 | `HELLO` and `AUTHENTICATE` after the session is established | 10 s | | close `handshake-timeout` |
 | validation of `AUTHENTICATE`, counted from establishment, as the row above | 10 s | | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-227) |

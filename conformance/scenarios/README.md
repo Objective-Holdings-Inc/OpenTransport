@@ -144,8 +144,9 @@ the record `{ "$type": "board", "id": "7c3e2b1a-0d4f-4a5b-9c8d-e7f6a5b4c3d2", "t
 changed) and answers the whole record, and on `boardDelete` deletes it and answers `boardDeleted` and `END`.
 `change-record` and `delete-record` while a stream is open are another writer's change.
 
-A frame step with `count` stands for that many steps: on the streams `stream`, `stream + 1`, and so on for an `open`
-or an `end`, and on the one stream for a `push`.
+A frame step with `count` stands for that many steps: the same frame (an `open`, a `message`, an `end`, a `problem`,
+...) on the streams `stream`, `stream + 1`, and so on, and on the one stream for a `push`. A `reset` step with `count` stands for that many resets on the streams
+`stream`, `stream + 1`, and so on. A `call` step with `count` starts that many calls one after another, without waiting for any to end, each on the next stream.
 
 Response headers a step lists must be present with exactly those values; other headers are not judged. When a server
 answers a refused `OPEN` with a `PROBLEM` before it has read the client's `END`, it then sends `STOP_SENDING` with

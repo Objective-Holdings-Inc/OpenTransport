@@ -108,7 +108,7 @@
         "actor": { "$ref": "#/$defs/peer" },
         "transports": { "$ref": "#/$defs/transportFilter" },
         "stream": { "type": "integer", "minimum": 0 },
-        "count": { "description": "The step stands for this many steps on the streams stream, stream + 1, ... (for a cap of streams), or, with a push, for this many frames on the one stream.", "type": "integer", "minimum": 2 },
+        "count": { "description": "The step stands for this many steps on the streams stream, stream + 1, ... (for a cap of streams: the same frame on each of them, an open, a message, an end, a problem, ...), or, with a push, for this many frames on the one stream.", "type": "integer", "minimum": 2 },
         "frame": { "$ref": "#/$defs/frame" }
       }
     },
@@ -150,6 +150,7 @@
         "actor": { "$ref": "#/$defs/peer" },
         "transports": { "$ref": "#/$defs/transportFilter" },
         "stream": { "type": "integer", "minimum": 0 },
+        "count": { "description": "The step stands for this many resets, on the streams stream, stream + 1, ....", "type": "integer", "minimum": 2 },
         "reset": { "$ref": "#/$defs/resetCode" },
         "reason": { "description": "The refusal behind the reset, for the reader; not on the wire.", "$ref": "#/$defs/frameReason" }
       }
@@ -340,7 +341,7 @@
         "deadlineMs": { "type": "integer", "minimum": 1 },
         "principal": { "$ref": "#/$defs/principal" },
         "expiresIn": { "type": "integer", "minimum": 1 },
-        "count": { "type": "integer", "minimum": 1 },
+        "count": { "description": "throw-token-provider: the number of automatic refreshes. call: the application starts this many calls one after another without waiting for any to end, each on the next stream.", "type": "integer", "minimum": 1 },
         "contains": { "description": "expect-failure-text: strings the text the client composes about the failed call holds.", "type": "array", "items": { "type": "string" } },
         "excludes": { "description": "expect-failure-text: strings that text holds none of (OT-SES-404).", "type": "array", "items": { "type": "string" } },
         "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 (OT-SES-343). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },

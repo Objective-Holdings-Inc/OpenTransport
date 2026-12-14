@@ -1703,3 +1703,27 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   with 503 added to the problems of `Get` in `session.catalog.json`). If flipped to (c): the two `type` values change and
   nothing else. If flipped to pass a forged code on as any problem: an application can no longer trust the type of a
   refresh failure.
+- **P129, ids that wait for an answer to a `RESET` (found by the OpenTransport.NET reviewers; WebSocket).** OT-SES-920 makes a
+  side that sent a `RESET` discard the frames of that id until it reads the answer or the peer's terminal frame, so the id is
+  kept. A peer that opens streams, is refused (the protocol layer resets over the operation cap, a refused `OPEN`, a
+  `PROBLEM` with its stop) and never answers makes the side hold one entry for each, and nothing bounded them: an entry
+  was a stream object and a bounded channel, outside the 16 MiB budget of OT-SES-930. Options: (a) no bound; (b) charge
+  each entry to the byte budget (a close `overloaded` at 16 MiB, after 100,000 entries or more of the size of a stream
+  object, which is a lot of memory for a refused peer); (c) a count, and the entry is the id alone. Default: (c), 1,024 at
+  once for a server and for a client, a close `overloaded` instead of the `RESET` that would be the 1,025th (OT-SES-923,
+  a row of section 12 whose number is fixed and no option, so that a server cannot lower it and close a conforming
+  client). Only a `RESET` that is not an answer and that is sent while the peer's direction is open waits for one
+  (the review found that without this a conforming client would fill the count with the resets that its peer must not
+  answer). 1,024 is over ten times the 98 operation streams plus the two that wait to be resolved; a conforming peer
+  answers a `RESET` as it reads it, so the ids held are the resets sent within the time it takes to answer, a round trip
+  plus at most one frame being written (OT-SES-943). If flipped to a smaller number (256 still holds ten times the cap): a
+  client that is refused more than that many calls within that time on a long link would see its session closed. If
+  flipped to a larger one: more memory for a peer that never answers (a number each). Scenarios (`websocket.json`):
+  `ws-reset-awaiting-answer-cap-closes-overloaded`, `ws-reset-answer-frees-a-place-in-the-count`,
+  `ws-reset-answers-do-not-accumulate`, `ws-reset-that-answers-holds-no-id` and, for a client with a hostile server,
+  `ws-client-reset-awaiting-answer-cap-closes-overloaded` and `ws-client-reset-after-the-terminal-frame-holds-no-id`.
+  A `count` on the `reset` step, on any frame step and on the `call` step of the application is added to the scenario
+  language. The second review round added the definition of the end of a direction to OT-SES-920 (the write of its
+  terminal frame has started, OT-SES-943): without it a cancel that crosses a queued `END` left the id waiting for ever.
+  The number is not a bound on a client's streams in flight: a client refused or cancelling more than 1,024 streams within
+  the time its peer takes to answer is closed, as a peer that never answers is.
