@@ -341,7 +341,7 @@
         "deadlineMs": { "type": "integer", "minimum": 1 },
         "principal": { "$ref": "#/$defs/principal" },
         "expiresIn": { "type": "integer", "minimum": 1 },
-        "count": { "description": "throw-token-provider: the number of automatic refreshes. call: the application starts this many calls one after another without waiting for any to end, each on the next stream.", "type": "integer", "minimum": 1 },
+        "count": { "description": "throw-token-provider: the number of automatic refreshes. call: the application starts this many calls one after another without waiting for any to end, each on the next stream. expect-error: that many failed calls, in the order the calls started.", "type": "integer", "minimum": 1 },
         "contains": { "description": "expect-failure-text: strings the text the client composes about the failed call holds.", "type": "array", "items": { "type": "string" } },
         "excludes": { "description": "expect-failure-text: strings that text holds none of (OT-SES-404).", "type": "array", "items": { "type": "string" } },
         "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 (OT-SES-343). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },

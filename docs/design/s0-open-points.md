@@ -1721,7 +1721,8 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   flipped to a larger one: more memory for a peer that never answers (a number each). Scenarios (`websocket.json`):
   `ws-reset-awaiting-answer-cap-closes-overloaded`, `ws-reset-answer-frees-a-place-in-the-count`,
   `ws-reset-answers-do-not-accumulate`, `ws-reset-that-answers-holds-no-id` and, for a client with a hostile server,
-  `ws-client-reset-awaiting-answer-cap-closes-overloaded` and `ws-client-reset-after-the-terminal-frame-holds-no-id`.
+  `ws-client-reset-awaiting-answer-cap-closes-overloaded` (the scenario `ws-client-reset-after-the-terminal-frame-holds-no-id`
+  was withdrawn, point P134).
   A `count` on the `reset` step, on any frame step and on the `call` step of the application is added to the scenario
   language. The second review round added the definition of the end of a direction to OT-SES-920 (the write of its
   terminal frame has started, OT-SES-943): without it a cancel that crosses a queued `END` left the id waiting for ever.
@@ -1825,3 +1826,27 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   (a message of exactly 4 MiB, 4,194,300 values), `message-deeper-than-64-levels-is-charged-first` (4,290 bytes) and
   `open-parameters-over-the-budget-close-overloaded` (the payload of an `OPEN`, 4,179). Vectors:
   `conformance/session/message-values.json` (the walk, 33 cases) with the reference walk in `tools/VectorGen/MessageValues.cs`.
+- **P134, a client that refuses a frame on a stream that is already over (issue 119, found by the OpenTransport.NET review).**
+  OT-SES-342 makes a client that refuses a frame from the server reset the stream with `frame-error`. When the refused
+  frame is the terminal frame of the server direction and the client's own direction has ended, the stream is over
+  (OT-SES-333, OT-SES-910): there is nothing to reset, and on the WebSocket a `RESET` for it is a frame that the receiver
+  drops (OT-SES-922). The scenario `ws-client-reset-after-the-terminal-frame-holds-no-id` had a client send `OPEN` and
+  `END`, read a `PROBLEM` 418 and then reset, so it required a `RESET` for an over stream, which a library that writes
+  nothing for a finished call (so that finishing a call never costs a frame) does not send. Options: (a) the client MUST
+  reset even then (every refusal costs a frame the receiver drops); (b) the client has nothing to reset and writes
+  nothing, a `RESET` that a library writes is dropped, both conform, and a runner accepts the `RESET` and requires none;
+  (c) the client MUST NOT write it. Default: (b), the maintainer's decision (the stream is over, the receiver's rule
+  already makes the frame harmless, and a library that writes it breaks nothing). The review recommended (c) (BCP 14
+  strictness, a runner could then refuse the frame, and the tolerance of OT-SES-922 exists for the race of a cancel that
+  crosses the end of the call, not for a deliberate reset of a stream the client knows is over); it is recorded as the
+  flip. The scenario is withdrawn, and four more scenarios that required the over-stream `RESET` lose that step
+  (`client-refuses-unknown-status`, `client-refuses-a-problem-with-a-status-outside-the-table`,
+  `client-reads-a-local-problem-on-a-call`, `unary-response-without-message`: each still expects the call to fail). What
+  the withdrawn scenario meant to test (a `RESET` sent after the peer's terminal frame while the client's own direction is
+  still open waits for no answer and holds no id, OT-SES-923) is covered by a new deterministic scenario: a record hub
+  stream keeps the client direction open until the application ends it, so
+  `ws-client-reset-after-the-terminal-frame-of-an-open-record-holds-no-id` sends 1,025 `OPEN` frames, answers each with a
+  `PROBLEM` 418 and never answers the client's resets, and the session stays open. OT-SES-401, OT-SES-403 and OT-SES-412 say that
+  the reset is for a stream that is not over. If flipped to (a): every client writes a dropped frame for each refused
+  terminal frame of a finished call. If flipped to (c): a library that writes it is non-conforming, a runner refuses it
+  and the four scenarios become strict.

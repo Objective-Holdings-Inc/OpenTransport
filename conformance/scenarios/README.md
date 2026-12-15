@@ -147,12 +147,12 @@ changed) and answers the whole record, and on `boardDelete` deletes it and answe
 
 A frame step with `count` stands for that many steps: the same frame (an `open`, a `message`, an `end`, a `problem`,
 ...) on the streams `stream`, `stream + 1`, and so on, and on the one stream for a `push`. A `reset` step with `count` stands for that many resets on the streams
-`stream`, `stream + 1`, and so on. A `call` step with `count` starts that many calls one after another, without waiting for any to end, each on the next stream.
+`stream`, `stream + 1`, and so on. A `call` step with `count` starts that many calls one after another, without waiting for any to end, each on the next stream, and an `expect-error` step with `count` expects that many failed calls, in the order the calls started.
 
 Response headers a step lists must be present with exactly those values; other headers are not judged. When a server
 answers a refused `OPEN` with a `PROBLEM` before it has read the client's `END`, it then sends `STOP_SENDING` with
 `cancel` (OT-SES-332; on the WebSocket a `RESET` with `cancel`): a runner accepts that after a terminal `PROBLEM` even
-where the scenario does not list it.
+where the scenario does not list it. It accepts a client `RESET` for a stream that is over (both directions ended) where the scenario lists none, and requires none (OT-SES-342).
 
 A problem in a step lists `status` and `title`; `type` defaults to `https://opentransport.dev/problems/<title>`,
 `detail` to null and `errors` to empty. `expiresIn` of `authenticated` and `refreshed` is in microseconds; absent

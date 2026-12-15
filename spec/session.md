@@ -639,7 +639,13 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   whose value is refused is answered at once, before the client's `END`, and a `MESSAGE` with an empty payload is
   refused so (`under-read`: no value is empty).
 - **OT-SES-342.** A client that refuses a frame or a value from the server MUST reset the stream with `frame-error`
-  (`too-large` for `frame-too-large`) and report the call failed with the reason.
+  (`too-large` for `frame-too-large`) and report the call failed with the reason. A stream that is already over when
+  the client refuses the frame (OT-SES-333: the refused frame is the terminal frame of the server direction and the
+  client direction has ended: on the WebSocket once its terminal frame has started to be written, OT-SES-920; on
+  WebTransport once that frame and both FINs are through) has nothing to reset: the client
+  reports the call failed and need write nothing. On the WebSocket a `RESET` that a library writes for it is dropped by
+  the receiver (OT-SES-922); on WebTransport a reset of a stream that is over has no effect. A runner of the
+  conformance scenarios accepts that `RESET` and requires none. (Point P134.)
 - **OT-SES-343 (a client that cannot encode).** A client encodes the parameters of a call and, for a `unary` or a
   `server-stream`, its request before it opens a stream; when either cannot be encoded (a value that `protocol.md`
   section 4 refuses to write, such as a `uri` with a space) it opens no stream, writes no `OPEN`, and reports the call
@@ -698,7 +704,8 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   form of the request value (`/items/0/title`; the empty string is the whole value) and whose `message` is a text for
   the user.
 - **OT-SES-401.** `status` MUST be one of 400, 401, 403, 404, 405, 409, 413, 422, 429, 500 and 503. A client MUST refuse a
-  `PROBLEM` with another status as it refuses any value (OT-SES-342, reason `range`).
+  `PROBLEM` with another status as it refuses any value (OT-SES-342, reason `range`; a stream that is already over has
+  nothing to reset there).
 - **OT-SES-402.** A server MUST NOT put a stack trace, an exception message, a file path, a store key, a token or a
   peer-supplied text other than the request's own member path into any field of a problem.
 - **OT-SES-403 (what a client reports).** A `PROBLEM` ends the call it answers (OT-SES-330). For every shape of call (a
@@ -706,9 +713,9 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   stream of an open record), a client that reads a `PROBLEM` reports that call failed with the problem it read, and its
   application can observe `status`, `type`, `title`, `detail` and `errors` exactly as received, in the form its language
   gives (a type, a record, an exception: that form is the language's). A client decides on `status` and `type` (to obtain
-  a new token on 401, to report a missing role on 403), never on a text. A `PROBLEM` that the client cannot read is refused like any
-  frame (OT-SES-342): the stream is reset `frame-error` and the call is reported failed with the reason, and so is one
-  whose `status` is not one of OT-SES-401 (`range`). A `PROBLEM` 503 `client-too-slow` ends the client channel and the
+  a new token on 401, to report a missing role on 403), never on a text. A `PROBLEM` that the client cannot read is
+  refused like any frame (OT-SES-342): the stream is reset `frame-error` (unless it is already over) and the call is
+  reported failed with the reason, and so is one whose `status` is not one of OT-SES-401 (`range`). A `PROBLEM` 503 `client-too-slow` ends the client channel and the
   client opens it again (OT-SES-613), as it does when the server resets the channel `internal-error` (the client cannot tell the
   cause; one is OT-SES-944).
 - **OT-SES-404 (the text of a problem is untrusted).** `title`, `detail`, `errors[].message`, `errors[].path` and `type` are
@@ -766,7 +773,8 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
   stream closes the session `protocol-violation`, and a `refreshAuthentication()` that awaits that answer fails with the
   report of the closed session (`protocol-violation`), while an automatic refresh reports `authenticationRefreshFailed`
   once with the closed session and no problem, and the schedule of OT-SES-263 ends with the session; a `PROBLEM` on an
-  operation stream resets the stream `frame-error` and the call is reported failed with the reason. A client never gives
+  operation stream resets the stream `frame-error` (unless it is already over, OT-SES-342) and the call is reported failed
+  with the reason. A client never gives
   its application a local problem that a peer wrote. A server MUST answer with 500 `internal-error` (OT-SES-410) a
   handler's problem whose `type` is reserved. The table above lists the problems that a server sends and so does not
   hold them. (Point P128.)

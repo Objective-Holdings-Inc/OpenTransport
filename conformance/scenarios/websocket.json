@@ -409,27 +409,6 @@
       ]
     },
     {
-      "id": "ws-client-reset-after-the-terminal-frame-holds-no-id",
-      "summary": "The client reads a PROBLEM 418 (outside OT-SES-401) on each of 1,025 streams: it is the terminal frame of the server direction, so the reset frame-error that the client sends afterwards waits for nothing and holds no id, although the server answers none of them (OT-SES-920, OT-SES-923). More than 1,024 of them leave the session open and the next call is served.",
-      "rules": ["OT-SES-923", "OT-SES-920", "OT-SES-403", "OT-SES-910"],
-      "transports": ["websocket"],
-      "subject": "client",
-      "start": "ready",
-      "steps": [
-        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "count": 1025 },
-        { "actor": "client", "stream": 1, "count": 1025, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
-        { "actor": "client", "stream": 1, "count": 1025, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "count": 1025, "frame": { "type": "problem", "problem": { "status": 418, "title": "teapot" } } },
-        { "actor": "client", "stream": 1, "count": 1025, "reset": "frame-error", "reason": "range" },
-        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
-        { "actor": "client", "stream": 1026, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
-        { "actor": "client", "stream": 1026, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1026, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
-        { "actor": "server", "stream": 1026, "frame": { "type": "end" } },
-        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
-      ]
-    },
-    {
       "id": "ws-client-reset-awaiting-answer-cap-closes-overloaded",
       "summary": "A server that never answers: the client reads a HELLO on each of 1,024 operation streams, whose server direction is still open (OT-SES-105), and resets each one frame-error; the server answers none of the resets. The reset that would make the 1,025th is not sent, the client closes the session overloaded instead (OT-SES-923, the client half of the rule).",
       "rules": ["OT-SES-923", "OT-SES-920", "OT-SES-105", "OT-SES-342"],
@@ -443,12 +422,34 @@
         { "actor": "client", "stream": 1, "count": 1024, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1, "count": 1024, "frame": { "type": "hello", "version": "2.1" } },
         { "actor": "client", "stream": 1, "count": 1024, "reset": "frame-error", "reason": "frame-order" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error", "count": 1024 },
         { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
         { "actor": "client", "stream": 1025, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
         { "actor": "client", "stream": 1025, "frame": { "type": "message", "value": {} } },
         { "actor": "client", "stream": 1025, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1025, "frame": { "type": "hello", "version": "2.1" } },
         { "actor": "client", "close": "overloaded" }
+      ]
+    },
+    {
+      "id": "ws-client-reset-after-the-terminal-frame-of-an-open-record-holds-no-id",
+      "summary": "The client opens 1,025 records; the server answers each OPEN with a PROBLEM 418 (outside OT-SES-401), the terminal frame of the server direction. A record stream keeps the client direction open until the application ends it (nothing is written for it, OT-SES-705), so the stream is not over: the client refuses the PROBLEM and resets it frame-error (OT-SES-342), a RESET sent after the peer's terminal frame, which waits for no answer and holds no id (OT-SES-923), although the server answers none of the 1,025 resets. The session stays open and the next call is served.",
+      "rules": ["OT-SES-923", "OT-SES-920", "OT-SES-403", "OT-SES-342", "OT-SES-705"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" }, "count": 1025 },
+        { "actor": "client", "stream": 1, "count": 1025, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "count": 1025, "frame": { "type": "problem", "problem": { "status": 418, "title": "teapot" } } },
+        { "actor": "client", "stream": 1, "count": 1025, "reset": "frame-error", "reason": "range" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error", "count": 1025 },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1026, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1026, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1026, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1026, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
       ]
     },
     {
