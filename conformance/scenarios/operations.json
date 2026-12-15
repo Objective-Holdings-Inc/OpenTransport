@@ -704,6 +704,151 @@
         {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
         {"actor": "server", "close": "overloaded"}
       ]
+    },
+    {
+      "id": "client-stream-refused-message-over-the-budget-closes-overloaded",
+      "summary": "The server is built with a per-session byte budget of 4,096 bytes. A client-stream MESSAGE holds a record whose member is an array of 61 ones where an integer is expected: its value would be refused (wrong-type), but its charge (OT-SES-353) is counted from the bytes before the value is judged: the payload is 1 + 3 + 61 = 65 bytes and the walk of OT-SES-354 counts 63 values (the record, the array and its 61 items), so 65 + 63 x 64 = 4,097 bytes, one over the budget. The server closes the session overloaded and writes no PROBLEM 400, whether or not the value would be refused, and the handler is never called.",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-341", "OT-SES-106", "OT-SES-930"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {"count": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]} } },
+        { "actor": "server", "close": "overloaded" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/upload" }
+      ]
+    },
+    {
+      "id": "client-stream-refused-message-within-the-budget-is-answered",
+      "summary": "As the scenario above with 60 ones: 64 + 62 x 64 = 4,032 bytes, within the budget of 4,096. The value is then judged and refused: the server answers PROBLEM 400 invalid-data wrong-type at once, before the client's END, and the session stays open (OT-SES-341). The refused message is released before the PROBLEM is queued: on a second stream 30 messages of 130 bytes (3,900 bytes) are collected and answered, which fits (with the frames of the answer) only if the 4,032 bytes were released.",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-341", "OT-SES-106"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {"count": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]} } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "wrong-type" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/upload" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {"count": 1} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 30 } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "unary-request-over-the-budget-closes-overloaded",
+      "summary": "The same order for a unary request, which a server holds decoded until END: the Item request is a record of an id and a text; the id is an array of 60 ones where a uuid is expected and the text is x. The payload is 1 + 3 + 60 + 2 = 66 bytes and the walk counts 63 values (the record, the array, its 60 items and the text), so 66 + 63 x 64 = 4,098 bytes, over a budget of 4,096: the server closes the session overloaded, no PROBLEM, the handler is never called (OT-SES-353).",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-341", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {"id": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "text": "x"} } },
+        { "actor": "server", "close": "overloaded" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
+      ]
+    },
+    {
+      "id": "unary-request-within-the-budget-is-answered",
+      "summary": "As the scenario above with 59 ones: 65 + 62 x 64 = 4,033 bytes, within the budget. The value is refused: PROBLEM 400 invalid-data wrong-type, the handler is never called and the session stays open (OT-SES-341).",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-341"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {"id": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "text": "x"} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "wrong-type" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" },
+        { "actor": "network", "do": "expect-open" }
+      ]
+    },
+    {
+      "id": "duplex-message-over-the-budget-closes-overloaded",
+      "summary": "The same order for a duplex message, which a server hands to the handler at once: the Item message of a chat has an id that is an array of 60 ones where a uuid is expected. Its charge is 4,098 bytes (66 + 63 x 64), over a budget of 4,096, so the server closes the session overloaded and writes no PROBLEM, although the value would be refused (OT-SES-353).",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-341"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {"id": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "text": "x"} } },
+        { "actor": "server", "close": "overloaded" }
+      ]
+    },
+    {
+      "id": "message-deeper-than-64-levels-is-charged-first",
+      "summary": "A client-stream MESSAGE of 66 bytes: 65 nested one-item arrays and a nil, 66 values, so 66 + 66 x 64 = 4,290 bytes, over a budget of 4,096. Its value is deeper than 64 levels (OT-WIRE-600) and would be refused, but the charge is taken first: the server closes the session overloaded and writes no PROBLEM (OT-SES-353).",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-WIRE-600", "OT-SES-341"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "11429191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191c0" },
+        { "actor": "server", "close": "overloaded" }
+      ]
+    },
+    {
+      "id": "open-parameters-over-the-budget-close-overloaded",
+      "summary": "The payload of an OPEN of get/{id} whose id is an array of 60 ones where a uuid is expected: 1 + 18 + 1 + 3 + 60 = 83 bytes and 64 values (the Open record, its operation, the parameters, the array and its 60 items), so 83 + 64 x 64 = 4,179 bytes, over a budget of 4,096. The server closes the session overloaded before it decodes the parameters and writes no PROBLEM (OT-SES-353).",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-341"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"sessionBufferBytes": 4096},
+      "steps": [
+        { "actor": "client", "stream": 1, "frameHex": "10405392b176312f6974656d732f6765742f7b69647d91dc003c010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101" },
+        { "actor": "server", "close": "overloaded" }
+      ]
     }
   ]
 }

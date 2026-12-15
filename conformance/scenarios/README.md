@@ -27,7 +27,8 @@ JSON wire form (`protocol.md` 4.4) under the catalog's type for that place; the 
 session codec, so one scenario runs with MessagePack and with JSON (`codecs` restricts it where bytes matter). Where a
 refusal scenario puts a value of another kind in a place (a number where a uuid belongs, an object without a member),
 the runner writes it token by token: an object of the catalog type as its members in position order, a JSON number as
-the shortest integer, a string as a `str`. Frames
+the shortest integer, a string as a `str`, an array in a slot that is not a list (a value the codec will refuse) as an
+`array` with the shortest header and its items token by token. Frames
 written as `frameHex` are bytes; on the WebSocket the runner prefixes the stream id.
 
 `start` saves the common opening: `connected` is an accepted CONNECT (or upgrade) with the token of the codec;

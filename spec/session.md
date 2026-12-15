@@ -176,7 +176,8 @@ payload = length bytes
   `frame-order` for a type this transport does not carry), the `length` (`under-read`, `non-shortest`), the fixed length of
   `END`, `DRAIN` and `RESET` (`frame-length`), the limit (`frame-too-large`), the payload bytes (`under-read`), and last
   the payload's value (`protocol.md` section 4). So `12 40 00` is `non-shortest` and `12 3f` is `frame-length`, although
-  neither has its payload. `vectors/session.json` holds a golden and a refusal for each.
+  neither has its payload. `vectors/session.json` holds a golden and a refusal for each. The charge of a `MESSAGE`
+  (OT-SES-353) is taken between the payload bytes and the value, so it comes before the refusal of the value.
 
 ### 3.2 Frame types
 
@@ -633,9 +634,10 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   `frame-too-large` (an `OPEN`, a control frame) is the reset or close of this rule.
 - **OT-SES-341.** A server that refuses the value inside a well-formed `OPEN` or `MESSAGE` under `protocol.md` section 4
   MUST answer a `PROBLEM` 400 `invalid-data` whose `detail` is the reason code of section 4 (`wrong-type`,
-  `missing-member`, ...) and nothing else. It judges the value when it has read the frame, not when the call ends: a
-  `MESSAGE` of a client stream or a duplex whose value is refused is answered at once, before the client's `END`, and a
-  `MESSAGE` with an empty payload is refused so (`under-read`: no value is empty).
+  `missing-member`, ...) and nothing else. It judges the value when it has read the frame, not when the call ends,
+  and after the charge of the message (OT-SES-353) has fitted the budget: a `MESSAGE` of a client stream or a duplex
+  whose value is refused is answered at once, before the client's `END`, and a `MESSAGE` with an empty payload is
+  refused so (`under-read`: no value is empty).
 - **OT-SES-342.** A client that refuses a frame or a value from the server MUST reset the stream with `frame-error`
   (`too-large` for `frame-too-large`) and report the call failed with the reason.
 - **OT-SES-343 (a client that cannot encode).** A client encodes the parameters of a call and, for a `unary` or a
@@ -657,14 +659,34 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   section 11.4 applies.
 - **OT-SES-352.** A client MUST NOT poll: a value that changes is delivered by a stream that stays open (a server stream,
   a duplex, a record hub or the client channel), never by repeating a call on a timer.
-- **OT-SES-353 (what a server keeps for its application).** A server that keeps the messages of a call for its
-  application, as the collection of a client stream before the handler runs, charges each of them to the per-session byte
-  budget (section 12) at its payload plus 64 bytes for each value in it (the value of the message and each member, item and
-  entry inside it, counted when the frame is judged), from the moment it keeps it until the call ends, on every transport,
-  whether it keeps the value decoded or keeps the payload bytes and decodes them again when it hands them to the handler,
-  so that the charge pays for what the server holds; a message that passes the budget closes the session (`overloaded`),
-  so the total of a call is bounded by the budget and never only by the client's `END`. The charge of a kept message
-  replaces the charge of the frame in the receive queue and is not added to it. (Point P99.)
+- **OT-SES-353 (what a server holds for a message).** A server charges every `MESSAGE` that a client sends, and the
+  payload of every `OPEN`, to the per-session byte budget (section 12) at its payload plus 64 bytes for each value in
+  it, counted by the walk of OT-SES-354, on every session transport. The charge is taken when the frame has been read,
+  from its bytes, before the value is decoded and before it is judged (OT-SES-106, OT-SES-341), and it replaces the
+  charge of the frame in the receive queue (OT-SES-930) and is not added to it. It lasts until the message is refused,
+  or handed to the handler, or, when the server keeps the messages of a call for its application (the collection of a
+  client stream before the handler runs, whether it keeps the value decoded or the payload bytes to decode again),
+  until the call ends. So what the server holds for a message until it hands it over, decoded or not, is paid for at
+  every moment and never only at the client's `END`, and a message that is one value of a hostile size cannot be decoded
+  for free; what a handler keeps afterwards is the application's. A message whose charge passes the budget closes the
+  session (`overloaded`) whether or not its value would be refused, a value deeper than 64 levels (OT-WIRE-600)
+  included: no `PROBLEM` is written for it. A message that fits and whose value is refused (OT-SES-341) is released
+  before the `PROBLEM` is queued, and the `PROBLEM` is charged as any frame a side holds to send (OT-SES-930). A REST
+  request has no session and no per-session budget: its body is bounded by the limits of section 12. (Points P99 and
+  P133.)
+- **OT-SES-354 (the walk).** The walk reads the payload token by token and counts the values that its token stream
+  opens, without building any of them. On MessagePack every token counts one: a `nil`, a boolean, a number, a string, a
+  binary, an extension, an array (its items are read next) and a map (each key and each value is read next, so a map
+  entry counts two); the walk keeps one count of the tokens still to read and no state per level. On JSON every value of
+  RFC 8259 counts one and so does every member name; whitespace, `,` and `:` count nothing; a string is read to its
+  closing quote, a backslash skipping the byte after it; a number or a literal is read to the next whitespace, `,`, `:`,
+  `]` or `}`; the walk keeps one integer, the depth of the open `[` and `{`. A token counts from its first byte, so a
+  token that the payload ends inside counts. The walk stops at the end of the top-level value (the bytes after it count
+  nothing), at a byte that no token starts (`c1` on MessagePack; on JSON a byte that is not whitespace, a separator, a
+  bracket, a quote, `-`, a digit, `t`, `f` or `n`, and a closer at depth zero), and when the
+  payload ends; the values counted until then are charged. An empty payload counts nothing. A walk MAY stop as soon as
+  the charge passes what is left of the budget. `conformance/session/message-values.json` holds the counts of
+  payloads for each codec, the cut and the refused ones included. (Point P133.)
 
 ## 6. Problems
 
@@ -1058,7 +1080,8 @@ the document is a JSON number and never a quoted text.
   holds it, from its first byte read (or its enqueue) until it is decoded and handed to the application, refused, dropped
   (OT-SES-920, OT-SES-922), or
   fully written, so that a peer that sends many frames of one byte is bounded in objects as well as in payload bytes. What
-  a server keeps for its application is charged for each value it holds, on every transport (OT-SES-353). A side MAY hold back its own producers
+  a server holds for a `MESSAGE` or an `OPEN` is charged at the payload plus 64 bytes for each value in it, from the
+  moment the frame has been read and in place of the frame's own charge (OT-SES-353). A side MAY hold back its own producers
   instead of queuing what they write. The term "session cap" is the number of sessions (`maxSessions`, OT-SES-005) and
   never this budget. (Points P99 and P104.)
 
@@ -1134,7 +1157,7 @@ close code.
 | token | 8 KiB | 8 KiB | session close `protocol-violation` (OT-SES-111); on REST 401 `unauthenticated` (OT-SES-830) |
 | operation streams open at once per session | 98 | | reset `refused` (OT-SES-951) |
 | sessions held at once (`maxSessions`) | none: a required option of at least 1 | | `503`, no body, at the CONNECT or the upgrade (OT-SES-005) |
-| bytes buffered per session, received and queued to send (the per-session byte budget, `sessionBufferBytes`; a held frame counts its payload plus 64 bytes, a message kept for the application its payload plus 64 bytes for each value in it, OT-SES-353) | 16 MiB | 16 MiB | close `overloaded` (OT-SES-930, OT-SES-353) |
+| bytes buffered per session, received and queued to send (the per-session byte budget, `sessionBufferBytes`; a held frame counts its payload plus 64 bytes, a `MESSAGE` or an `OPEN` that has been read its payload plus 64 bytes for each value in it, OT-SES-353) | 16 MiB | 16 MiB | close `overloaded` (OT-SES-930, OT-SES-353) |
 | payload of the control stream read and not yet judged, WebSocket | 16 KiB | 16 KiB | close `overloaded` (OT-SES-930) |
 | streams accepted and not yet resolved or refused, WebSocket | the operation cap plus 2 (100 by default) | | close `overloaded` (OT-SES-930) |
 | operation streams that a side reset and whose answer it has not read, WebSocket (fixed, no option) | 1,024 | 1,024 | close `overloaded`, instead of the `RESET` that would be the 1,025th (OT-SES-923) |

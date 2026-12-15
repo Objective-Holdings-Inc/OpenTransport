@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentransport.dev/conformance/session/message-values.schema.json",
+  "title": "Message value counts",
+  "description": "The format of conformance/session/message-values.json: the payload of a MESSAGE and the number of values that the walk of OT-SES-354 counts in it (the charge of OT-SES-353 is the payload length plus 64 bytes for each of them).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "file", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "const": "opentransport-message-values/1" },
+    "file": { "const": "message-values.json" },
+    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "codec", "rules", "values"],
+      "oneOf": [{ "required": ["hex"] }, { "required": ["text"] }],
+      "properties": {
+        "id": { "description": "Unique: <codec>.<what>.", "type": "string", "pattern": "^(msgpack|json)\\.[a-z][a-z0-9-]*$" },
+        "codec": { "enum": ["msgpack", "json"] },
+        "rules": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^OT-SES-[0-9]{3}$" } },
+        "hex": { "description": "The payload bytes of a MessagePack case.", "type": "string", "pattern": "^([0-9a-f]{2})*$" },
+        "text": { "description": "The payload of a JSON case, as written (UTF-8).", "type": "string" },
+        "values": { "description": "The values the walk counts.", "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

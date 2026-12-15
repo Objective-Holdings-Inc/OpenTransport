@@ -124,6 +124,21 @@
         { "actor": "server", "stream": 99, "reset": "refused" },
         { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
       ]
+    },
+    {
+      "id": "message-of-millions-of-values-closes-overloaded",
+      "summary": "A unary request MESSAGE of exactly 4 MiB (the operation's message limit, so it is not refused from its header) whose payload is an array of 4,194,299 one-byte items: the walk of OT-SES-354 counts 4,194,300 values, about 273 MB of charge against the 16 MiB per-session budget (OT-SES-353). The server closes the session overloaded before it decodes the array, writes no PROBLEM and never calls the handler.",
+      "rules": ["OT-SES-353", "OT-SES-354", "OT-SES-930", "OT-WIRE-602"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frameHex": "1180400000dd003ffffb", "repeatPayload": 4194299 },
+        { "actor": "server", "close": "overloaded" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
+      ]
     }
   ]
 }

@@ -1,0 +1,337 @@
+{
+  "$schema": "./message-values.schema.json",
+  "spec": "opentransport-message-values/1",
+  "file": "message-values.json",
+  "cases": [
+    {
+      "id": "msgpack.nil",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "c0",
+      "values": 1
+    },
+    {
+      "id": "msgpack.record-with-one-member",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "9101",
+      "values": 2
+    },
+    {
+      "id": "msgpack.array-of-three",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "93010203",
+      "values": 4
+    },
+    {
+      "id": "msgpack.map-of-one-entry-counts-the-key",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "81a36b657901",
+      "values": 3
+    },
+    {
+      "id": "msgpack.empty-array",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "90",
+      "values": 1
+    },
+    {
+      "id": "msgpack.empty-payload",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "",
+      "values": 0
+    },
+    {
+      "id": "msgpack.array-cut-after-one-item",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "9301",
+      "values": 2
+    },
+    {
+      "id": "msgpack.string-cut-in-its-data",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "a361",
+      "values": 1
+    },
+    {
+      "id": "msgpack.header-cut",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "d9",
+      "values": 1
+    },
+    {
+      "id": "msgpack.c1-stops-the-walk",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "c1",
+      "values": 0
+    },
+    {
+      "id": "msgpack.c1-after-a-token",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "91c1",
+      "values": 1
+    },
+    {
+      "id": "msgpack.bytes-after-the-top-level-value-count-nothing",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "010101",
+      "values": 1
+    },
+    {
+      "id": "msgpack.nested-record",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "9192a161c0",
+      "values": 4
+    },
+    {
+      "id": "msgpack.str8-and-bin8",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "92d90161c40100",
+      "values": 3
+    },
+    {
+      "id": "msgpack.ext-fixext1",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "d40100",
+      "values": 1
+    },
+    {
+      "id": "msgpack.float64",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "cb3ff0000000000000",
+      "values": 1
+    },
+    {
+      "id": "msgpack.map32-cut",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "df00000002",
+      "values": 1
+    },
+    {
+      "id": "msgpack.array32-header-promises-more-than-it-holds",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "dd0000ffff01",
+      "values": 2
+    },
+    {
+      "id": "msgpack.deeper-than-64-levels",
+      "codec": "msgpack",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "hex": "91919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191c0",
+      "values": 71
+    },
+    {
+      "id": "json.object-with-one-member",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "{\"count\":1}",
+      "values": 3
+    },
+    {
+      "id": "json.array-of-three",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "[1,2,3]",
+      "values": 4
+    },
+    {
+      "id": "json.escaped-quote-in-a-string",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "\"a\\\"b\"",
+      "values": 1
+    },
+    {
+      "id": "json.whitespace-around-an-empty-array",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": " [ ] ",
+      "values": 1
+    },
+    {
+      "id": "json.bytes-after-the-top-level-value-count-nothing",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "[1,2]3",
+      "values": 3
+    },
+    {
+      "id": "json.nested",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "{\"a\":[true,null]}",
+      "values": 5
+    },
+    {
+      "id": "json.array-cut-after-a-comma",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "[1,",
+      "values": 2
+    },
+    {
+      "id": "json.a-byte-that-starts-no-token",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "x",
+      "values": 0
+    },
+    {
+      "id": "json.empty-payload",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "",
+      "values": 0
+    },
+    {
+      "id": "json.unterminated-string",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "\"abc",
+      "values": 1
+    },
+    {
+      "id": "json.closer-at-depth-zero",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "]",
+      "values": 0
+    },
+    {
+      "id": "json.number-run",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "-12.5e3",
+      "values": 1
+    },
+    {
+      "id": "json.member-names-count",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "{\"a\":1,\"b\":2}",
+      "values": 5
+    },
+    {
+      "id": "json.a-literal-start-byte-is-a-token",
+      "codec": "json",
+      "rules": [
+        "OT-SES-353",
+        "OT-SES-354"
+      ],
+      "text": "[tx]",
+      "values": 2
+    }
+  ]
+}

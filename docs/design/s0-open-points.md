@@ -1794,3 +1794,34 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   `client-reads-a-close-whose-reason-is-not-its-name` and `client-reads-a-code-outside-the-table`, with the `network`
   steps `close-without-reason`, `close-with-wrong-reason` and `close-with-unknown-code` added to the scenario language.
   Not captured: the claim about what a stack writes when it is given no code (unknown for the WebSocket).
+- **P133, the charge of a message comes before the decoding and the judging of its value (issue 118, found by the OpenTransport.NET
+  reviews).** OT-SES-353 charged a message that a server keeps for its application at its payload plus 64 bytes for each
+  value in it, and OT-SES-341 makes the server answer a refused value `PROBLEM` 400 `invalid-data` when it has read the
+  frame. For a message that would be refused and whose charge passes the budget the two left the order open. An
+  implementation that decodes first builds the whole value (tens to hundreds of MB for a message of 4 MiB of one-byte
+  members) before it charges it, so the memory is held with no charge; one that charges from the bytes first closes the
+  session `overloaded` and never writes the 400. The security review of the first draft (which covered only the messages
+  that a server keeps) found that every other request message (a unary or server-stream request held decoded until `END`,
+  a duplex message, a client stream that the server does not collect) was decoded charged only payload plus 64, the same
+  unbounded memory. Options: (a) leave it open; (b) charge from the bytes first, for the messages a server keeps only;
+  (c) charge from the bytes first, for every message a server decodes; (d) judge first and charge after. Default and
+  decision of the maintainer's rule that a finding is fixed and not parked: (c). The walk is defined exactly
+  (OT-SES-354, with the counts of `conformance/session/message-values.json`): every token counts, a map key and a JSON
+  member name included, because a walk that must know which token is a key keeps a state per level and a hostile payload
+  of 4 MiB of `91` is four million levels; it keeps one count (MessagePack) or one depth (JSON), stops at the end of the
+  top-level value, at a byte that no token starts and where the payload ends, and a message deeper than 64 levels is
+  charged like any other (`overloaded` wins over `depth`). A message that fits and is refused is released before the
+  `PROBLEM` is queued. This changes the charge of a map (an entry counts two, as the token stream has it) and makes every
+  server charge every request message: OpenTransport.NET (the order is already its own; the count of the walk and the
+  release before the `PROBLEM` are to be aligned) and OpenTransport.Dart (no charge today) change. A REST request has
+  no session and no budget: its body is bounded by section 12. If flipped to (b): the unary, duplex and uncollected
+  client-stream decode stays unbounded by the budget (a 4 MiB `dc ffff` payload per stream, 98 streams per session). If
+  flipped to (d): a 4 MiB message of one-byte members is decoded whole before any charge. Scenarios (`operations.json`,
+  MessagePack, `sessionBufferBytes` 4,096): `client-stream-refused-message-over-the-budget-closes-overloaded` (4,097
+  bytes against 4,096: `overloaded`, no `PROBLEM`), `client-stream-refused-message-within-the-budget-is-answered` (4,032
+  bytes: `PROBLEM` 400 `wrong-type`, the charge is released: a second stream collects 3,900 bytes),
+  `unary-request-over-the-budget-closes-overloaded` (4,098), `unary-request-within-the-budget-is-answered` (4,033),
+  `duplex-message-over-the-budget-closes-overloaded`; and `limits.json` `message-of-millions-of-values-closes-overloaded`
+  (a message of exactly 4 MiB, 4,194,300 values), `message-deeper-than-64-levels-is-charged-first` (4,290 bytes) and
+  `open-parameters-over-the-budget-close-overloaded` (the payload of an `OPEN`, 4,179). Vectors:
+  `conformance/session/message-values.json` (the walk, 33 cases) with the reference walk in `tools/VectorGen/MessageValues.cs`.
