@@ -1827,7 +1827,8 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   `open-parameters-over-the-budget-close-overloaded` (the payload of an `OPEN`, 4,179). Vectors:
   `conformance/session/message-values.json` (the walk, 33 cases) with the reference walk in `tools/VectorGen/MessageValues.cs`.
 - **P134, a client that refuses a frame on a stream that is already over (issue 119, found by the OpenTransport.NET review).**
-  OT-SES-342 makes a client that refuses a frame from the server reset the stream with `frame-error`. When the refused
+  OT-SES-342 makes a client that refuses a frame from the server reset the stream with `frame-error` (when the stream is
+  not already over). When the refused
   frame is the terminal frame of the server direction and the client's own direction has ended, the stream is over
   (OT-SES-333, OT-SES-910): there is nothing to reset, and on the WebSocket a `RESET` for it is a frame that the receiver
   drops (OT-SES-922). The scenario `ws-client-reset-after-the-terminal-frame-holds-no-id` had a client send `OPEN` and
@@ -1835,18 +1836,56 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   nothing for a finished call (so that finishing a call never costs a frame) does not send. Options: (a) the client MUST
   reset even then (every refusal costs a frame the receiver drops); (b) the client has nothing to reset and writes
   nothing, a `RESET` that a library writes is dropped, both conform, and a runner accepts the `RESET` and requires none;
-  (c) the client MUST NOT write it. Default: (b), the maintainer's decision (the stream is over, the receiver's rule
-  already makes the frame harmless, and a library that writes it breaks nothing). The review recommended (c) (BCP 14
-  strictness, a runner could then refuse the frame, and the tolerance of OT-SES-922 exists for the race of a cancel that
-  crosses the end of the call, not for a deliberate reset of a stream the client knows is over); it is recorded as the
-  flip. The scenario is withdrawn, and four more scenarios that required the over-stream `RESET` lose that step
+  (c) the client MUST NOT write it. Initial default (2026-12-15, C30): (b), with the review's recommendation of (c)
+  recorded as the flip. **Resolved (2026-12-18, owner decision Q7, option A, design lock C31): (c).** Under OT-SES-333,
+  the client direction ends on the WebSocket once its terminal frame has started to be written (OT-SES-920), and on
+  WebTransport once its terminal frame and FIN have been handed to the transport for sending (without waiting for peer
+  acknowledgement, matching OT-SES-223 and OT-SES-920). A refused frame counts as the server direction's terminal frame
+  only when it passed the framing checks of OT-SES-106 through its full payload bytes (`END` or `PROBLEM`, shortest
+  `length`, fixed length 0 for `END`, within the size limit, and full payload bytes received; refusals include, for
+  example, OT-SES-320, `protocol.md` section 4 decoding, OT-SES-401, OT-SES-412, and record-hub completion rules
+  OT-SES-700 and OT-SES-704). Frames rejected earlier at the framing layer (`unknown-frame`, `frame-order` for a
+  transport-disallowed frame type, `non-shortest`, `frame-length`, `frame-too-large`, `under-read`), non-terminal
+  frames, and FIN without a terminal frame (`missing-end`, OT-SES-331) do not end the server direction: on the
+  WebSocket, message-level faults of OT-SES-900 still close the session `protocol-violation` and other refusals reset
+  the stream. When refusing a well-framed terminal frame, the server direction ends on the WebSocket when that frame is
+  read, and on WebTransport only if the server's FIN has already been received alongside or with that frame
+  (OT-SES-330). On WebTransport the client checks any already-received or buffered FIN without blocking and MUST NOT
+  block waiting for a FIN that has not arrived; when the stream is not over, `RESET_STREAM` MUST be sent when the
+  client's send direction is open and MUST NOT be sent when it already ended, and when the server direction has not
+  ended, `STOP_SENDING` MUST be sent in `Recv` or `Size Known`, whereas once the QUIC receive stream is in `Data Recvd`
+  or `Data Read` (FIN and all preceding bytes already received) for any unended server direction refused in that state
+  (such as `under-read`, `missing-end` of OT-SES-331, a framing-layer fault accompanied by FIN, or a refused
+  non-terminal frame accompanied by FIN), RFC 9000 section 3.5 treats `STOP_SENDING` as unnecessary, so a conforming
+  implementation MAY omit wire `STOP_SENDING` (and request a local read-abort if applicable; if emitted, it MUST carry
+  the refusal's reset code). When both directions have ended, the client MUST NOT write a `RESET` (or, on WebTransport,
+  send `RESET_STREAM` or `STOP_SENDING`, OT-SES-500); it reports the call failed with the reason and writes nothing. A
+  library that writes it is non-conforming, and a runner refuses (fails on) an unlisted client reset for an
+  already-over stream (and any reset for an already-ended direction of a WebTransport `reset` or `stopSending` step,
+  while neither requiring nor forbidding wire `STOP_SENDING` in `Data Recvd` or `Data Read` without a protocol terminal
+  frame, as in `fin-without-end-from-server`, requiring any emitted `STOP_SENDING` to carry the step's code and
+  verifying stream 1's clean closure for each already-ended direction on WebTransport across both already-over and
+  half-open scenarios), making the four scenarios below strict (each paired with a follow-up stream-2 call, alongside
+  two WebTransport half-open counter-scenarios in `operations.json`:
+  `wt-client-resets-half-open-record-on-refused-problem` and `wt-client-stops-sending-on-refused-problem-without-fin`,
+  two framing-layer counter-scenarios in `framing.json`: `client-resets-malformed-end-after-client-end` and
+  `client-resets-oversized-problem-after-client-end`, and the transport-filtered WebSocket fix for
+  `limits.json::response-over-client-limit` so it does not trip OT-SES-900 truncation). The receiver
+  rule of OT-SES-922 is unchanged: a receiver still drops a late `RESET` for an already-over stream because, for
+  example, a client `cancel` or an earlier reset can race the end of a call on the wire
+  (`ws-reset-after-the-end-of-the-call-is-dropped`), not because a client refusing a frame on an already-over stream
+  may send one. The scenario `ws-client-reset-after-the-terminal-frame-holds-no-id`
+  is withdrawn, and four scenarios that required the over-stream `RESET` dropped that step
   (`client-refuses-unknown-status`, `client-refuses-a-problem-with-a-status-outside-the-table`,
-  `client-reads-a-local-problem-on-a-call`, `unary-response-without-message`: each still expects the call to fail). What
-  the withdrawn scenario meant to test (a `RESET` sent after the peer's terminal frame while the client's own direction is
-  still open waits for no answer and holds no id, OT-SES-923) is covered by a new deterministic scenario: a record hub
-  stream keeps the client direction open until the application ends it, so
-  `ws-client-reset-after-the-terminal-frame-of-an-open-record-holds-no-id` sends 1,025 `OPEN` frames, answers each with a
-  `PROBLEM` 418 and never answers the client's resets, and the session stays open. OT-SES-401, OT-SES-403 and OT-SES-412 say that
-  the reset is for a stream that is not over. If flipped to (a): every client writes a dropped frame for each refused
-  terminal frame of a finished call. If flipped to (c): a library that writes it is non-conforming, a runner refuses it
-  and the four scenarios become strict.
+  `client-reads-a-local-problem-on-a-call`, `unary-response-without-message`: each still expects the call to fail, and a
+  runner now fails if the client writes a reset). What the withdrawn scenario meant to test (a `RESET` sent after the
+  peer's terminal frame while the client's own direction is still open waits for no answer and holds no id, OT-SES-923)
+  is covered by the deterministic scenario `ws-client-reset-after-the-terminal-frame-of-an-open-record-holds-no-id`: a
+  record hub stream keeps the client direction open until the application ends it, so it sends 1,025 `OPEN` frames,
+  answers each with a `PROBLEM` 418 and never answers the client's resets, and the session stays open. OT-SES-401,
+  OT-SES-403 and OT-SES-412 say that the client writes no reset when the stream is already over (OT-SES-403 mirrors
+  OT-SES-342 for `too-large`, WebSocket OT-SES-900, and WebTransport `Data Recvd` / `Data Read`); OT-SES-500 carries the
+  symmetric RFC 9000 section 3.5 `Data Recvd` / `Data Read` rule for either side on WebTransport, and OT-SES-332 and
+  OT-SES-340 reference `per OT-SES-500`. If flipped back to (b):
+  both behaviours conform again and a runner accepts the unlisted reset. If flipped to (a): every client writes a dropped
+  frame for each refused terminal frame of a finished call.

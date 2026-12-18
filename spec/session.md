@@ -606,8 +606,9 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 - **OT-SES-331.** A direction that finishes (FIN) without a terminal frame MUST be refused (`missing-end`): it is a
   truncated stream, never a complete one.
 - **OT-SES-332.** A side that has ended its own direction and will not read the other one any more sends `STOP_SENDING`
-  with `cancel` on WebTransport (a `RESET` with `cancel` on the WebSocket); the other side then stops sending without a
-  terminal frame. A server MUST do so after a `PROBLEM` sent before the client's `END`, and a server that answers the `OPEN` of a stream as soon as it reads it (a refused client channel, OT-SES-312 and OT-SES-612) is in that case, whatever the client sends next; a server that read the client's `END` before it sent the `PROBLEM` has nothing left to stop.
+  with `cancel` on WebTransport per OT-SES-500 (a `RESET` with `cancel` on the WebSocket); the other side then stops
+  sending without a terminal frame. A server MUST do so after a `PROBLEM` sent before the client's `END` (per
+  OT-SES-500 on WebTransport), and a server that answers the `OPEN` of a stream as soon as it reads it (a refused client channel, OT-SES-312 and OT-SES-612) is in that case, whatever the client sends next; a server that read the client's `END` before it sent the `PROBLEM` has nothing left to stop.
 - **OT-SES-333.** A stream is over when both directions have ended (terminal frame and FIN) or when it was reset.
 - **OT-SES-334 (a handler that returns).** A handler of an operation never has to end its call. When it returns normally
   and the server direction of its call has no terminal frame and was not reset, the server ends that direction itself:
@@ -627,25 +628,55 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 
 - **OT-SES-340.** A server that refuses a frame of an operation stream under section 3 (`non-shortest`, `under-read`,
   `frame-length`, `unknown-frame`, `frame-order`, `missing-end`) MUST reset the stream with `frame-error`, and one with
-  `frame-too-large` with `too-large`. A frame-level refusal never becomes a `PROBLEM`: the frame boundaries are lost. The
-  one exception is a client `MESSAGE` refused from its length header for the operation's message limit (OT-SES-314):
-  the server direction is intact, so the server answers on it with a `PROBLEM` 413 `payload-too-large` and sends
-  `STOP_SENDING` with `too-large` (on the WebSocket, a `RESET` with `too-large` after the `PROBLEM`). Every other
-  `frame-too-large` (an `OPEN`, a control frame) is the reset or close of this rule.
+  `frame-too-large` with `too-large`, per OT-SES-500. A frame-level refusal never becomes a `PROBLEM`: the frame
+  boundaries are lost. The one exception is a client `MESSAGE` refused from its length header for the operation's
+  message limit (OT-SES-314): the server direction is intact, so the server answers on it with a `PROBLEM` 413
+  `payload-too-large` and sends `STOP_SENDING` with `too-large` per OT-SES-500 (on the WebSocket, a `RESET` with
+  `too-large` after the `PROBLEM`). Every other `frame-too-large` (an `OPEN`, a control frame) is the reset or close of
+  this rule.
 - **OT-SES-341.** A server that refuses the value inside a well-formed `OPEN` or `MESSAGE` under `protocol.md` section 4
   MUST answer a `PROBLEM` 400 `invalid-data` whose `detail` is the reason code of section 4 (`wrong-type`,
   `missing-member`, ...) and nothing else. It judges the value when it has read the frame, not when the call ends,
   and after the charge of the message (OT-SES-353) has fitted the budget: a `MESSAGE` of a client stream or a duplex
   whose value is refused is answered at once, before the client's `END`, and a `MESSAGE` with an empty payload is
   refused so (`under-read`: no value is empty).
-- **OT-SES-342.** A client that refuses a frame or a value from the server MUST reset the stream with `frame-error`
-  (`too-large` for `frame-too-large`) and report the call failed with the reason. A stream that is already over when
-  the client refuses the frame (OT-SES-333: the refused frame is the terminal frame of the server direction and the
-  client direction has ended: on the WebSocket once its terminal frame has started to be written, OT-SES-920; on
-  WebTransport once that frame and both FINs are through) has nothing to reset: the client
-  reports the call failed and need write nothing. On the WebSocket a `RESET` that a library writes for it is dropped by
-  the receiver (OT-SES-922); on WebTransport a reset of a stream that is over has no effect. A runner of the
-  conformance scenarios accepts that `RESET` and requires none. (Point P134.)
+- **OT-SES-342.** A client that refuses a frame or a value from the server MUST reset the still-open direction(s) with
+  `frame-error` (`too-large` for `frame-too-large`) per OT-SES-500 when the stream is not already over (except as
+  stated below for WebSocket message-level faults of OT-SES-900 and WebTransport receive streams in `Data Recvd` or
+  `Data Read`), and MUST report the call failed with the reason. Under OT-SES-333, the client direction has ended on
+  the WebSocket once its terminal frame has started to be written (OT-SES-920), and on WebTransport once its terminal
+  frame and FIN have been handed to the transport for sending (without waiting for peer acknowledgement, matching
+  OT-SES-223 and OT-SES-920). A refused frame counts as the terminal frame of the server direction only when it has
+  passed the framing checks of OT-SES-106 through its full payload bytes (`type` is `END` or `PROBLEM`, shortest
+  `length`, fixed length 0 for `END`, within the size limit, and full payload bytes received; so the refusal is, for
+  example, of OT-SES-320 frame order, payload decoding under `protocol.md` section 4, OT-SES-401, OT-SES-412, or
+  record-hub completion rules OT-SES-700 and OT-SES-704). A frame rejected earlier at the framing layer
+  (`unknown-frame`, `frame-order` for a type this transport does not carry, `non-shortest`, `frame-length`,
+  `frame-too-large`, `under-read`), a non-terminal frame, or a FIN without a terminal frame (`missing-end`, OT-SES-331)
+  does not end the server direction, so the stream is not over; on the WebSocket, message-level faults of OT-SES-900
+  still close the session (`protocol-violation`) instead of resetting only the stream, and other refusals on a stream
+  that is not over reset the stream with `frame-error` (`too-large` for `frame-too-large`). When refusing a well-framed
+  terminal frame, the server direction has ended on the WebSocket when that frame is read, and on WebTransport only if
+  the server's FIN has already been received alongside or with that frame (OT-SES-330). On WebTransport, the client
+  checks any already-received or buffered FIN without blocking and MUST NOT block waiting for a FIN that has not
+  arrived. When the stream is not over on WebTransport, the client MUST send `RESET_STREAM` when the client's send
+  direction is open and MUST NOT send `RESET_STREAM` when its send direction has already ended; when the server
+  direction has not ended, the client MUST send `STOP_SENDING` (`frame-error`, or `too-large` for `frame-too-large`,
+  OT-SES-500) while the QUIC receive stream is in `Recv` or `Size Known` (FIN and all preceding bytes have not already
+  been received), whereas once the QUIC receive stream is in `Data Recvd` or `Data Read` (FIN and all preceding bytes
+  have already been received) for any unended server direction refused in that state (for example, `under-read`,
+  `missing-end` of OT-SES-331, a framing-layer fault accompanied by FIN, or a refused non-terminal frame accompanied by
+  FIN), RFC 9000 section 3.5 treats `STOP_SENDING` as unnecessary, so a conforming implementation MAY omit wire
+  `STOP_SENDING` (and request a local read-abort if applicable; if emitted, it MUST carry the refusal's reset code).
+  When the server direction has ended (a well-framed terminal frame with FIN already received) while the client
+  direction is still open, the client MUST NOT send `STOP_SENDING` (OT-SES-500) and MUST send `RESET_STREAM`. When both
+  directions have ended, the stream is already over and there is nothing to reset: the client MUST NOT write a `RESET`
+  (or, on WebTransport, send `RESET_STREAM` or `STOP_SENDING`, OT-SES-500); it reports the call failed with the reason
+  and writes nothing. On the WebSocket a receiver still drops a `RESET` for an id that is over (OT-SES-922), because,
+  for example, a client `cancel` or an earlier reset can race the end of a call on the wire, not because a client
+  refusing a frame on an already-over stream may send one. A runner of the conformance scenarios fails on a client
+  `RESET` (or, on WebTransport, `RESET_STREAM` or `STOP_SENDING`) for a stream that is already over where the scenario
+  lists none. (Point P134, option (c).)
 - **OT-SES-343 (a client that cannot encode).** A client encodes the parameters of a call and, for a `unary` or a
   `server-stream`, its request before it opens a stream; when either cannot be encoded (a value that `protocol.md`
   section 4 refuses to write, such as a `uri` with a space) it opens no stream, writes no `OPEN`, and reports the call
@@ -704,8 +735,8 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   form of the request value (`/items/0/title`; the empty string is the whole value) and whose `message` is a text for
   the user.
 - **OT-SES-401.** `status` MUST be one of 400, 401, 403, 404, 405, 409, 413, 422, 429, 500 and 503. A client MUST refuse a
-  `PROBLEM` with another status as it refuses any value (OT-SES-342, reason `range`; a stream that is already over has
-  nothing to reset there).
+  `PROBLEM` with another status as it refuses any value (OT-SES-342, reason `range`; when the stream is already over,
+  the client writes no reset).
 - **OT-SES-402.** A server MUST NOT put a stack trace, an exception message, a file path, a store key, a token or a
   peer-supplied text other than the request's own member path into any field of a problem.
 - **OT-SES-403 (what a client reports).** A `PROBLEM` ends the call it answers (OT-SES-330). For every shape of call (a
@@ -714,8 +745,10 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   application can observe `status`, `type`, `title`, `detail` and `errors` exactly as received, in the form its language
   gives (a type, a record, an exception: that form is the language's). A client decides on `status` and `type` (to obtain
   a new token on 401, to report a missing role on 403), never on a text. A `PROBLEM` that the client cannot read is
-  refused like any frame (OT-SES-342): the stream is reset `frame-error` (unless it is already over) and the call is
-  reported failed with the reason, and so is one whose `status` is not one of OT-SES-401 (`range`). A `PROBLEM` 503 `client-too-slow` ends the client channel and the
+  refused like any frame (OT-SES-342): when the stream is not already over, it resets the still-open direction(s) with
+  `frame-error` (`too-large` for `frame-too-large`, subject to the WebSocket OT-SES-900 and WebTransport `Data Recvd` /
+  `Data Read` rules of OT-SES-342), and otherwise the client writes no reset; the call is reported failed with the
+  reason, and so is one whose `status` is not one of OT-SES-401 (`range`). A `PROBLEM` 503 `client-too-slow` ends the client channel and the
   client opens it again (OT-SES-613), as it does when the server resets the channel `internal-error` (the client cannot tell the
   cause; one is OT-SES-944).
 - **OT-SES-404 (the text of a problem is untrusted).** `title`, `detail`, `errors[].message`, `errors[].path` and `type` are
@@ -773,7 +806,8 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
   stream closes the session `protocol-violation`, and a `refreshAuthentication()` that awaits that answer fails with the
   report of the closed session (`protocol-violation`), while an automatic refresh reports `authenticationRefreshFailed`
   once with the closed session and no problem, and the schedule of OT-SES-263 ends with the session; a `PROBLEM` on an
-  operation stream resets the stream `frame-error` (unless it is already over, OT-SES-342) and the call is reported failed
+  operation stream resets the stream `frame-error` when it is not already over (otherwise the client writes no reset,
+  OT-SES-342) and the call is reported failed
   with the reason. A client never gives
   its application a local problem that a peer wrote. A server MUST answer with 500 `internal-error` (OT-SES-410) a
   handler's problem whose `type` is reserved. The table above lists the problems that a server sends and so does not
@@ -794,8 +828,12 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | 6 | `internal-error` | the sender cannot go on and cannot send a `PROBLEM`, including a re-judge whose deadline passed (OT-SES-259) or a terminal frame that the transport did not take by its deadline (OT-SES-944) |
 
 - **OT-SES-500.** On WebTransport a reset is `RESET_STREAM` and `STOP_SENDING` with the WebTransport application error
-  code of the table (both, unless a direction already ended); on the WebSocket it is a `RESET` frame (section 11.3). The
-  codes are 0 to 255 on every draft. A receiver MUST treat a code the table does not hold as `internal-error`.
+  code of the table (both, unless a direction already ended); on the WebSocket it is a `RESET` frame (section 11.3). On
+  WebTransport, when a side's QUIC receive stream is in `Data Recvd` or `Data Read` (FIN and all preceding bytes already
+  received) while the peer direction has not ended (no well-framed protocol terminal frame read with FIN, OT-SES-330,
+  OT-SES-333), it MAY omit wire `STOP_SENDING` (requesting a local read-abort if applicable) per RFC 9000 section 3.5,
+  and if emitted it MUST carry the reset code (while `RESET_STREAM` remains required if the send direction is open).
+  The codes are 0 to 255 on every draft. A receiver MUST treat a code the table does not hold as `internal-error`.
 - **OT-SES-501.** A reset ends the stream; no terminal frame follows it, and the receiver MUST NOT expect one. A server
   that receives a client's `cancel` MUST stop the handler of that call.
 - **OT-SES-502.** A client MAY repeat a call without risk only when its stream was reset with `refused`: the server

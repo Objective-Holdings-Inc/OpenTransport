@@ -508,7 +508,7 @@
     },
     {
       "id": "client-refuses-unknown-status",
-      "summary": "A client refuses a PROBLEM whose status is outside the vocabulary (418) and reports the call failed.",
+      "summary": "A client refuses a PROBLEM whose status is outside the vocabulary (418), reports the call failed, writes no reset because the stream is already over, and the next call is served (OT-SES-342).",
       "rules": ["OT-SES-401", "OT-SES-342"],
       "transports": ["webtransport", "websocket"],
       "codecs": ["json"],
@@ -518,8 +518,14 @@
         { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frameHex": "13404e7b2264657461696c223a6e756c6c2c226572726f7273223a5b5d2c22737461747573223a3431382c227469746c65223a22746561706f74222c2274797065223a2261626f75743a626c616e6b227d" },
-        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 418, "title": "teapot", "type": "about:blank", "detail": null, "errors": [] } } },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
       ]
     },
     {
@@ -558,16 +564,67 @@
     },
     {
       "id": "client-refuses-a-problem-with-a-status-outside-the-table",
-      "summary": "The server answers a call with a PROBLEM whose status is 418, which OT-SES-401 does not list: the client refuses the frame and does not report that problem to its application (OT-SES-403); the stream is over (both directions ended), so it has nothing to reset (OT-SES-342).",
+      "summary": "The server answers a call with a PROBLEM whose status is 418, which OT-SES-401 does not list: the client refuses the frame and does not report that problem to its application (OT-SES-403); the stream is over (both directions ended), so it has nothing to reset and writes no reset, and the next call is served (OT-SES-342).",
       "rules": ["OT-SES-403", "OT-SES-401", "OT-SES-342"],
       "transports": ["webtransport", "websocket"],
       "subject": "client",
       "start": "ready",
       "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
         {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
         {"actor": "client", "stream": 1, "frame": {"type": "end"}},
         {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 418, "title": "teapot"}}},
-        {"actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error"}
+        {"actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error"},
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 2, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "server", "stream": 2, "frame": {"type": "end"}},
+        {"actor": "app", "side": "client", "do": "expect-result", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}
+      ]
+    },
+    {
+      "id": "wt-client-resets-half-open-record-on-refused-problem",
+      "summary": "On WebTransport, the client opens a record (keeping the client direction open, OT-SES-705) and the server answers with a PROBLEM 418 and FIN (without sending STOP_SENDING cancel, so it does not race the client's RESET_STREAM frame-error): because the client direction has not ended, the stream is not over, so the client refuses the PROBLEM, resets the open client direction with RESET_STREAM frame-error (no STOP_SENDING, because the server direction already ended with FIN, OT-SES-500), reports the call failed, and the next call is served (OT-SES-342).",
+      "rules": ["OT-SES-342", "OT-SES-401", "OT-SES-403", "OT-SES-500", "OT-SES-705"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 418, "title": "teapot" } } },
+        { "actor": "client", "stream": 1, "reset": "frame-error", "reason": "range" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "wt-client-stops-sending-on-refused-problem-without-fin",
+      "summary": "On WebTransport, the client sends OPEN and END (with FIN) and the server sends a well-framed PROBLEM 418 without FIN (OT-SES-330): because the server's FIN has not been received, the server direction has not ended and the stream is not over. The client does not block waiting for a missing FIN; it sends STOP_SENDING frame-error (no RESET_STREAM, because the client direction already ended, OT-SES-500), reports the call failed, and the next call is served (OT-SES-342).",
+      "rules": ["OT-SES-342", "OT-SES-330", "OT-SES-401", "OT-SES-403", "OT-SES-500"],
+      "transports": ["webtransport"],
+      "codecs": ["json"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frameHex": "13404e7b2264657461696c223a6e756c6c2c226572726f7273223a5b5d2c22737461747573223a3431382c227469746c65223a22746561706f74222c2274797065223a2261626f75743a626c616e6b227d" },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
       ]
     },
     {

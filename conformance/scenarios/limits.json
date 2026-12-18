@@ -105,7 +105,8 @@
         { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frameHex": "1180400001" },
+        { "actor": "server", "stream": 1, "transports": ["webtransport"], "frameHex": "1180400001" },
+        { "actor": "server", "stream": 1, "transports": ["websocket"], "frameHex": "1180400001", "repeatPayload": 4194305 },
         { "actor": "client", "stream": 1, "reset": "too-large", "reason": "frame-too-large" },
         { "actor": "app", "side": "client", "do": "expect-error", "reset": "too-large" }
       ]

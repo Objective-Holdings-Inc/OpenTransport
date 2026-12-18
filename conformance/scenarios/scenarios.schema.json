@@ -100,7 +100,7 @@
     },
     "peer": { "enum": ["client", "server"] },
     "frameStep": {
-      "description": "A frame sent by the actor on a stream; on WebTransport a terminal frame is followed by FIN.",
+      "description": "A frame sent by the actor on a stream. On WebTransport, a terminal frame step is end, or problem from the server on an operation stream (not problem on stream 0, the control stream, which is non-terminal per OT-SES-251, and not a client-sent problem per OT-SES-330): when written by the runner, it writes the complete frame in a single write with the stream FIN bit set on that write (so FIN accompanies the final byte in the same QUIC STREAM frame rather than a separate trailing empty STREAM frame); when sent by the side under test, the runner expects FIN on that direction and waits for it before advancing to a subsequent step.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "stream", "frame"],
@@ -113,7 +113,7 @@
       }
     },
     "rawStep": {
-      "description": "Bytes the actor writes: frameHex on a stream (the WebSocket binding prefixes the stream id), messageHex as one whole WebSocket message, text as one WebSocket text message.",
+      "description": "Bytes the actor writes: frameHex on a stream (without FIN on WebTransport; the WebSocket binding prefixes the stream id), messageHex as one whole WebSocket message, text as one WebSocket text message.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor"],
@@ -142,7 +142,7 @@
       }
     },
     "resetStep": {
-      "description": "The actor resets a stream: RESET_STREAM and STOP_SENDING on WebTransport, a RESET frame on the WebSocket.",
+      "description": "The actor resets a stream: RESET_STREAM and STOP_SENDING on WebTransport (both, unless a direction already ended, OT-SES-500; when the QUIC receive stream is in Data Recvd or Data Read without a protocol terminal frame, wire STOP_SENDING is neither required nor forbidden per RFC 9000 section 3.5 and must carry the step's code if emitted; RESET_STREAM remains required if open and forbidden if ended), a RESET frame on the WebSocket.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "stream", "reset"],
@@ -156,7 +156,7 @@
       }
     },
     "stopSendingStep": {
-      "description": "The actor will not read a direction any more: STOP_SENDING on WebTransport, a RESET after its terminal frame on the WebSocket.",
+      "description": "The actor will not read a direction any more: STOP_SENDING on WebTransport (required in Recv or Size Known; neither required nor forbidden in Data Recvd or Data Read without a protocol terminal frame per RFC 9000 section 3.5, carrying the step's code if emitted; RESET_STREAM forbidden if send already ended), a RESET after its terminal frame on the WebSocket.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "stream", "stopSending"],

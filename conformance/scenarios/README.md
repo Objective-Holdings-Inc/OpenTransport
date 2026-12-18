@@ -35,9 +35,27 @@ written as `frameHex` are bytes; on the WebSocket the runner prefixes the stream
 `ready` adds stream 0 with the client's `HELLO` `2.1` and `AUTHENTICATE` of the scenario's `principal` (`member` when
 absent) and the server's `HELLO` `2.1` and `AUTHENTICATED` (`expiresIn` 3600000000 for the `anonymous` principal, OT-SES-226, and 300000000, 300 s, for every other principal).
 
-A terminal frame (`end`, `problem`) on WebTransport is followed by FIN; a `fin` step is a FIN without one. A `reset`
-step is `RESET_STREAM` and `STOP_SENDING` on WebTransport and a `RESET` frame on the WebSocket; a `stopSending` step is
-`STOP_SENDING` on WebTransport and a `RESET` after the actor's terminal frame on the WebSocket. A step with `transports`
+On WebTransport, a terminal frame step is `end`, or `problem` from the server on an operation stream (not `problem` on
+stream 0, the control stream, which is non-terminal and ends nothing by itself per OT-SES-251, and not a client-sent
+`problem` such as `framing.json::problem-from-client`, OT-SES-330). When the runner writes a terminal frame step on
+WebTransport, it writes the complete terminal frame in a single write with the stream FIN bit set on that write (so FIN
+accompanies the final byte in the same QUIC `STREAM` frame rather than a separate trailing empty `STREAM` frame). When
+the side under test sends a terminal frame step on WebTransport, the runner expects FIN on that direction and waits for
+it before advancing to a subsequent step. A `frameHex` step writes bytes without FIN on WebTransport, and a `fin` step
+is a FIN without a terminal frame. A `reset` step is `RESET_STREAM` and `STOP_SENDING` on WebTransport (both, unless a
+direction already ended, OT-SES-500) and a `RESET` frame on the WebSocket; a `stopSending` step is `STOP_SENDING` on
+WebTransport and a `RESET` after the actor's terminal frame on the WebSocket. On a WebTransport `reset` or
+`stopSending` step, the runner fails if the actor emits `RESET_STREAM` or `STOP_SENDING` for a direction that already
+ended with a protocol terminal frame and FIN, and strictly requires `RESET_STREAM` when the actor's send direction is
+open and `STOP_SENDING` when the actor's QUIC receive stream is in `Recv` or `Size Known` (FIN and all preceding bytes
+not yet received). When the actor's QUIC receive stream has already received FIN and all preceding bytes (`Data Recvd`
+or `Data Read`, for example `fin-without-end-from-server`, `fin-without-end`, or `truncated-frame`) without a protocol
+terminal frame, a wire `STOP_SENDING` is neither required nor forbidden: omitting it per RFC 9000 section 3.5 passes,
+and if emitted it MUST carry the step's code (a mismatched code fails). In the combined case where the actor's send
+direction already ended and its receive stream is in `Data Recvd` or `Data Read` without a terminal frame (such as
+`fin-without-end-from-server`), the runner MUST NOT hang waiting for `STOP_SENDING`: it accepts zero wire reset frames
+or a `STOP_SENDING` carrying the step's code, and fails if `RESET_STREAM` or a mismatched `STOP_SENDING` code is
+emitted. A step with `transports`
 runs only there. `reason` names the refusal behind a reset or a close; it is for the reader and is not on the wire.
 
 ## How a runner executes them
@@ -132,7 +150,7 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `call` | client | the application calls `operation` with `parameters` and `request` (or `requests`, a client stream) |
 | `cancel` | client | the application cancels its call, or its deadline of `deadlineMs` passes |
 | `expect-result` | client | the call returned `value` (or the stream yielded `values`) |
-| `expect-error` | client | the call failed with `problem`, a `reset` code or a session `close`, or with `reason`: a failure the client reports itself (OT-SES-343) |
+| `expect-error` | client | the call failed with `problem`, a `reset` code (the error/reset code observed by the client application, whether or not a wire reset was sent, OT-SES-342) or a session `close`, or with `reason`: a failure the client reports itself (OT-SES-343) |
 | `expect-messages`, `expect-pushes` | client | the application received `values` (a stream, a record) or the pushes |
 
 `expect-messages` of a record stream accepts the first message, the last message and any of the states between (OT-SES-701 lets a record skip a state).
@@ -152,7 +170,30 @@ A frame step with `count` stands for that many steps: the same frame (an `open`,
 Response headers a step lists must be present with exactly those values; other headers are not judged. When a server
 answers a refused `OPEN` with a `PROBLEM` before it has read the client's `END`, it then sends `STOP_SENDING` with
 `cancel` (OT-SES-332; on the WebSocket a `RESET` with `cancel`): a runner accepts that after a terminal `PROBLEM` even
-where the scenario does not list it. It accepts a client `RESET` for a stream that is over (both directions ended) where the scenario lists none, and requires none (OT-SES-342).
+where the scenario does not list it. By contrast, a runner refuses (fails on) a client `RESET` (or, on WebTransport,
+`RESET_STREAM` or `STOP_SENDING`) for a stream that is already over where the scenario lists none: under OT-SES-333, a
+stream is already over only when both directions have ended with a well-framed terminal frame passing OT-SES-106 through
+its full payload bytes (and, on WebTransport, both FINs: the client's handed to the transport and the server's already
+received alongside or with the frame; not a FIN without a terminal frame, OT-SES-331), and when refusing a frame or
+value on such a stream the client MUST NOT write a reset (OT-SES-342). Similarly, on a half-open WebTransport `reset` or `stopSending` step, the runner fails if the client emits
+`RESET_STREAM` or `STOP_SENDING` for a direction that already ended (whereas when the QUIC receive stream is in
+`Data Recvd` or `Data Read` without a protocol terminal frame, wire `STOP_SENDING` is neither required nor forbidden
+per RFC 9000 section 3.5 as stated above and MUST carry the step's code if emitted; in the combined case where the send
+direction already ended and the receive stream is in `Data Recvd` or `Data Read` without a terminal frame, such as
+`fin-without-end-from-server`, the runner MUST NOT hang waiting for `STOP_SENDING`, accepting zero wire reset frames or
+a `STOP_SENDING` carrying the step's code and failing on `RESET_STREAM` or a mismatched `STOP_SENDING` code). Before
+ending a client scenario that expects no reset on an already-over stream, or a half-open WebTransport `reset` or
+`stopSending` client scenario (such as `wt-client-resets-half-open-record-on-refused-problem` or the client-ended
+`stopSending` scenarios), the runner MUST drain pending inbound transport frames and confirm stream closure without
+`RESET`, `RESET_STREAM`, or `STOP_SENDING` on the already-over stream or the already-ended direction. On the WebSocket,
+a follow-up call on stream 2 fences ordered delivery without sleeping; on WebTransport, streams are unordered
+(OT-SES-350), so stream 2 confirms the session stays usable while the runner separately waits for and verifies stream
+1's own clean closure for each already-ended direction (receive side ended cleanly with no `RESET_STREAM`; send side
+acknowledged with no `STOP_SENDING`) and drains pending stream-1 events so an unordered stream-2 completion cannot miss
+a late forbidden `RESET_STREAM` or `STOP_SENDING` on stream 1. On the receiving side on the WebSocket (server or client), a
+peer under test still drops a late `RESET` for an already-over stream (for example
+`ws-reset-after-the-end-of-the-call-is-dropped`, OT-SES-922), because, for example, a client `cancel` or an earlier
+reset can race the end of a call on the wire.
 
 A problem in a step lists `status` and `title`; `type` defaults to `https://opentransport.dev/problems/<title>`,
 `detail` to null and `errors` to empty. `expiresIn` of `authenticated` and `refreshed` is in microseconds; absent
@@ -164,7 +205,7 @@ A scenario with a `harness` builds the server under test with the limits it name
 
 Every `OT-SES` rule is cited by a scenario except these, each for a stated reason: OT-SES-004 (the WebTransport draft is
 negotiated below this protocol; `spec/draft-matrix.md` and the scenarios of the WebTransport layer cover it);
-OT-SES-106 and OT-SES-112 (the judging order of a frame and the depth accounting of protocol objects are pinned by
+OT-SES-112 (the depth accounting of protocol objects is pinned by
 `vectors/session.json` and by `protocol.md` section 4 vectors, not by an exchange); OT-SES-231, OT-SES-351, OT-SES-352 and OT-SES-601 (what an application or a server does with no frame to show it);
 OT-SES-242, the closes that a transport writes with no code of its own: a QUIC close without a session close and a WebSocket close frame with no status code (the observations of `refresh.json` and `websocket.json`; no `network` step writes them).
 

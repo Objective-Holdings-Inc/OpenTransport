@@ -117,7 +117,7 @@
     },
     {
       "id": "client-reads-a-local-problem-on-a-call",
-      "summary": "A client that reads a PROBLEM 503 token-provider-failed on an operation stream (a local code of OT-SES-412, which no server sends) refuses it as it refuses a status outside OT-SES-401: it reports the call failed and the application never sees a local problem that a peer wrote; the stream is over, so there is nothing to reset (OT-SES-342).",
+      "summary": "A client that reads a PROBLEM 503 token-provider-failed on an operation stream (a local code of OT-SES-412, which no server sends) refuses it as it refuses a status outside OT-SES-401: it reports the call failed and the application never sees a local problem that a peer wrote; the stream is over, so there is nothing to reset and the client writes no reset, and the next call is served (OT-SES-342).",
       "rules": ["OT-SES-412", "OT-SES-403", "OT-SES-342"],
       "transports": ["webtransport", "websocket"],
       "subject": "client",
@@ -127,12 +127,18 @@
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 503, "title": "token-provider-failed", "type": "https://opentransport.dev/problems/token-provider-failed" } } },
-        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
       ]
     },
     {
       "id": "fin-without-end-from-server",
-      "summary": "A client refuses a server direction that finishes without a terminal frame and reports the call failed.",
+      "summary": "A client refuses a server direction that finishes without a terminal frame (missing-end, OT-SES-331) and reports the call failed. Because the client's send direction already ended and the QUIC receive stream is in Data Recvd or Data Read without a protocol terminal frame, RESET_STREAM is forbidden while wire STOP_SENDING frame-error is optional per RFC 9000 section 3.5 (if emitted, it carries frame-error; OT-SES-342).",
       "rules": ["OT-SES-331", "OT-SES-342"],
       "transports": ["webtransport"],
       "subject": "client",
@@ -178,7 +184,7 @@
     },
     {
       "id": "unary-response-without-message",
-      "summary": "A client refuses a unary answer that is an END without a MESSAGE.",
+      "summary": "A client refuses a unary answer that is an END without a MESSAGE, reports the call failed, writes no reset because the stream is already over, and the next call is served (OT-SES-342).",
       "rules": ["OT-SES-320", "OT-SES-342"],
       "transports": ["webtransport", "websocket"],
       "subject": "client",
@@ -188,7 +194,58 @@
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
         { "actor": "server", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "client-resets-malformed-end-after-client-end",
+      "summary": "After the client sends OPEN and END, the server sends a malformed END with a one-byte payload (length 1, frame-length, OT-SES-103; a complete WebSocket message with no OT-SES-900 truncation, and no FIN on WebTransport so the receive side stays in Recv). Because it fails OT-SES-106 framing before the payload checks pass, it does not end the server direction: the stream is not over, so the client sends STOP_SENDING frame-error on WebTransport (no RESET_STREAM, since the client direction already ended) or RESET frame-error on the WebSocket, reports the call failed, and the next call is served (OT-SES-342, OT-SES-500).",
+      "rules": ["OT-SES-103", "OT-SES-106", "OT-SES-342", "OT-SES-500"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frameHex": "120100" },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "client-resets-oversized-problem-after-client-end",
+      "summary": "After the client sends OPEN and END, the server sends a PROBLEM whose declared length is 65,537 bytes (64 KiB + 1, over the PROBLEM limit, frame-too-large, OT-SES-101; header only without FIN on WebTransport so the receive side stays in Recv, complete 65,537-byte payload on the WebSocket to avoid OT-SES-900 truncation). Because it fails OT-SES-106 framing before the payload checks pass, it does not end the server direction: the stream is not over, so the client sends STOP_SENDING too-large on WebTransport (no RESET_STREAM, since the client direction already ended) or RESET too-large on the WebSocket, reports the call failed, and the next call is served (OT-SES-342, OT-SES-500).",
+      "rules": ["OT-SES-101", "OT-SES-106", "OT-SES-342", "OT-SES-500"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "transports": ["webtransport"], "stream": 1, "frameHex": "1380010001" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frameHex": "1380010001", "repeatPayload": 65537 },
+        { "actor": "client", "stream": 1, "stopSending": "too-large" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "too-large" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
       ]
     },
     {

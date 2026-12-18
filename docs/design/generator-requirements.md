@@ -106,7 +106,7 @@ asserts what the scenarios cannot.
   observable as sent. The test then reads the text of the failure (its message and its string form) and every log line the client wrote, and
   asserts that `marker-text` is in no text the client composes itself (the message and the string form of the failure), and that
   no control character, U+2028, U+2029 or Cf character of the problem is in any log line unescaped and that each backslash of the problem is written `\\` in a log line.
-  A `PROBLEM` with `status` 418 (outside OT-SES-401) is answered with a reset `frame-error` and the call fails with `range`.
+  A `PROBLEM` with `status` 418 (outside OT-SES-401) resets the still-open direction(s) `frame-error` (OT-SES-500) whenever the client's `END` has not started to be written (WebSocket) or `END` and `FIN` have not been handed to the transport (WebTransport), such as record open, an open record before `END`, client stream or duplex before `END`, or an early refusal of a unary or server-stream call before `END`, or when the server's `FIN` has not already been received on WebTransport; it writes no reset when both directions have ended (any shape after the client's `END`, plus `FIN` on WebTransport, with the server's `FIN` already received alongside or with the `PROBLEM`; OT-SES-342), failing the call with `range` in both cases.
 - The address (OT-SES-030, OT-SES-031): the client refuses every `ws` and `http` address that is not loopback, before a
   connection and before a lookup, and its refusal names the class of the host. A client that allows loopback cleartext
   allows the IPv4 addresses of `127.0.0.0/8` written as four decimal octets (`127.0.0.1`, `127.255.255.254`), `::1` and its
