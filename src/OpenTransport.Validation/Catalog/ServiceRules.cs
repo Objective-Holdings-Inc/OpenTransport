@@ -219,7 +219,6 @@ internal sealed partial class ServiceRules
         var sessionOperations = 0;
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var operations = service["operations"]!.AsArray();
-        var serviceGated = HasRoles(service);
         for (var j = 0; j < operations.Count; j++)
         {
             sessionOperations += CheckOperation(
@@ -230,7 +229,6 @@ internal sealed partial class ServiceRules
                 inHub: false,
                 names,
                 Pascal(id) + "Client",
-                serviceGated,
                 inRecordHub: false
             );
         }
@@ -291,7 +289,6 @@ internal sealed partial class ServiceRules
             CheckRolesOrder(hub, hubPath);
             var hubNames = new Dictionary<string, string>(StringComparer.Ordinal);
             var hubOperations = hub["operations"]!.AsArray();
-            var hubGated = hub["security"] is null ? serviceGated : HasRoles(hub);
             for (var j = 0; j < hubOperations.Count; j++)
             {
                 sessionOperations += CheckOperation(
@@ -302,7 +299,6 @@ internal sealed partial class ServiceRules
                     inHub: true,
                     hubNames,
                     Pascal(hubId) + "HubClient",
-                    hubGated,
                     inRecordHub: hub["record"] is not null
                 );
             }
@@ -333,7 +329,6 @@ internal sealed partial class ServiceRules
         bool inHub,
         Dictionary<string, string> names,
         string clientName,
-        bool gated,
         bool inRecordHub
     )
     {
@@ -378,7 +373,8 @@ internal sealed partial class ServiceRules
             );
         }
 
-        CheckAnonymous(operation, path, name, gated, inRecordHub);
+        CheckRolesOrder(operation, path);
+        CheckAnonymous(operation, path, name, inRecordHub);
         CheckParameters(operation, path, composed);
         CheckFrames(operation, path);
         CheckProblemsOrder(operation["problems"]!.AsArray(), path + "/problems");
@@ -402,7 +398,7 @@ internal sealed partial class ServiceRules
         }
     }
 
-    /// <summary>OT-CAT-120 and 121 name the roles; the roles of a service or a hub are unique and ascending.</summary>
+    /// <summary>OT-CAT-121 and 122: when <c>roles</c> is an array on a service, a hub or an operation, the names are unique and ascending.</summary>
     private void CheckRolesOrder(JsonObject element, string path)
     {
         if (element["security"]?["roles"] is not JsonArray roles)
@@ -424,18 +420,19 @@ internal sealed partial class ServiceRules
         }
     }
 
-    /// <summary>A service or a hub that names at least one role: its operations need a principal that holds one.</summary>
-    private static bool HasRoles(JsonObject element) => element["security"]?["roles"]?.AsArray().Count > 0;
-
-    /// <summary>OT-CAT-120 and 121: an anonymous operation is one a caller without a principal can reach.</summary>
-    private void CheckAnonymous(JsonObject operation, string path, string name, bool gated, bool inRecordHub)
+    /// <summary>OT-CAT-120: an operation with <c>security.roles</c> set to <c>null</c> is anonymous.</summary>
+    private void CheckAnonymous(JsonObject operation, string path, string name, bool inRecordHub)
     {
-        if (operation["security"] is null)
+        if (
+            operation["security"] is not JsonObject sec
+            || !sec.TryGetPropertyValue("roles", out var rolesNode)
+            || rolesNode is not null
+        )
         {
             return;
         }
 
-        var marker = path + "/security/anonymous";
+        var marker = path + "/security/roles";
         if ((string)operation["shape"]! == "push")
         {
             Add(
@@ -451,15 +448,6 @@ internal sealed partial class ServiceRules
                 "anonymous-on-record",
                 marker,
                 $"'{name}' is an operation of a record hub: every read and write of a record is judged against the principal of the session, which an anonymous caller has none of (OT-CAT-120)"
-            );
-        }
-
-        if (gated)
-        {
-            Add(
-                "anonymous-with-roles",
-                marker,
-                $"'{name}' is anonymous and its effective security.roles is not empty: a caller without a principal holds no role (OT-CAT-121)"
             );
         }
     }

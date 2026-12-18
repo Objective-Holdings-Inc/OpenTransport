@@ -206,7 +206,7 @@
     },
     {
       "id": "rest-anonymous-operation",
-      "summary": "An operation the catalog marks anonymous is served without Authorization: 200 and the value. The same request to an operation it does not mark is the 401 of rest-no-token.",
+      "summary": "An operation with security.roles: null is served without Authorization: 200 and the value. The same request to an operation without security.roles: null is the 401 of rest-no-token.",
       "rules": ["OT-SES-830", "OT-CAT-120"],
       "transports": ["rest"],
       "subject": "server",
@@ -265,6 +265,21 @@
       "steps": [
         { "actor": "client", "http": { "method": "POST", "target": "/v1/echo", "principal": "outsider", "headers": { "content-type": "application/json" }, "body": { "value": { "a": 1 } } } },
         { "actor": "server", "httpResponse": { "status": 403, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 403, "title": "forbidden" } } } }
+      ]
+    },
+    {
+      "id": "rest-empty-roles-denies-all",
+      "summary": "An operation inheriting empty security.roles: [] denies all callers on REST: an authenticated member receives 403 forbidden (OT-SES-312), while a request without Authorization receives 401 unauthenticated at step 4 (OT-SES-803, OT-SES-830) before OT-SES-312 runs.",
+      "rules": ["OT-SES-803", "OT-SES-830", "OT-SES-831", "OT-SES-312"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/locked", "principal": "member", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 403, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 403, "title": "forbidden" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/locked", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/public/locked" }
       ]
     },
     {

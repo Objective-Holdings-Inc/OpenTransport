@@ -190,15 +190,29 @@ that is given a frame without the member still refuses it: the `missing-member` 
   an eligible slot (OT-CAT-110). A marker with no such initializer is refused and emits no key. A marker on
   a flags member, or on a member of a union or of a union case, is refused and emits no key.
 
-## Anonymous operations (OT-CAT-120, OT-CAT-121)
+## Security and anonymous operations (OT-CAT-120 to OT-CAT-122)
 
-A generator that writes a catalog writes `security: { "anonymous": true }` on an operation only where the contract
-marks that operation, and never infers it from a missing role, a public route or a name. A generator that reads a
-catalog reports `anonymous-on-push`, `anonymous-on-record` and `anonymous-with-roles` at the JSON pointers of the
-`anonymous-*` cases of `conformance/catalog/refusals.json`, and accepts `conformance/catalog/anonymous.catalog.json`.
-An OpenAPI emitter writes `security: []` on an anonymous operation and the bearer requirement on every other one
-(`spec/session.md` 10.7). A generated client calls an anonymous operation as it calls any other, so no generated
-signature changes.
+Catalog `security.roles` has three states (`spec/catalog.md` section 8.2, `DESIGN-LOCK.md` C32): `null` (anonymous,
+operations only, overriding any parent `security`), `[]` (fail-closed deny-all; also the default when `service.security`
+is omitted), and a non-empty array of unique roles ascending by UTF-8 bytes (authenticated caller holding at least one
+listed role). Effective roles are resolved nearest-wins (operation, else hub, else service, else `[]`).
+
+A generator that writes a catalog writes `security: { "roles": null }` on an operation only where the contract marks
+that operation anonymous, and never infers it from a missing role, a public route or a name; it writes `roles` arrays in
+ascending UTF-8 byte order on services, hubs and operations. A generator that reads a catalog reports
+`anonymous-on-push` and `anonymous-on-record` at `<operation>/security/roles` (the former `anonymous-with-roles` code is
+removed), reports `roles-order` for unsorted `roles` arrays on services, hubs and operations, refuses `roles: null` on a
+service or hub and any legacy `anonymous` key as `schema` (`conformance/catalog/refusals.json`), and accepts
+`conformance/catalog/anonymous.catalog.json`.
+
+An OpenAPI emitter projects effective `security.roles` in three states (`spec/session.md` section 10.7):
+
+- `roles: null` -> `security: []`, with no `x-roles`;
+- `roles: ["..."]` (non-empty) -> `security: [{"bearer": []}]`, `x-roles: ["..."]`;
+- `roles: []` (deny-all) -> `security: [{"bearer": []}]`, `x-roles: []` (never OpenAPI `security: []`, which means
+  anonymous).
+
+A generated client calls an anonymous operation as it calls any other, so no generated signature changes.
 
 ## Reading a catalog (spec/catalog.md)
 

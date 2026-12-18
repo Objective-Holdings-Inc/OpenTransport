@@ -231,7 +231,7 @@ internal sealed class ValidationTests
     private static string WithoutTheMarker(string version) =>
         Anonymous
             .Replace(
-                ", \"security\": { \"anonymous\": true } },\n        { \"name\": \"Register\"",
+                ", \"security\": { \"roles\": null } },\n        { \"name\": \"Register\"",
                 " },\n        { \"name\": \"Register\"",
                 StringComparison.Ordinal
             )
@@ -240,7 +240,7 @@ internal sealed class ValidationTests
     [Test]
     public async Task TheFixtureWithoutTheMarkerOfPingIsOneOperationShortOfTheMarker()
     {
-        const string MARKER = "\"anonymous\": true";
+        const string MARKER = "\"roles\": null";
 
         await Assert
             .That(WithoutTheMarker("1.0").Split(MARKER, StringSplitOptions.None).Length)

@@ -5,7 +5,7 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 
 | File | Holds |
 | --- | --- |
-| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with five hubs: `items` without a role gate and every shape, `alerts` with a role gate and a `push`, `boards` a record hub, `local` without a role gate and a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` without a role gate and two anonymous operations, `Submit` and `Welcome`); checked with `tools/CatalogCheck file` |
+| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with role `member` and five hubs: `items` inheriting `member` with every shape plus `Audit` overriding to `roles: ["admin"]`, `alerts` with role `admin` and a `push`, `boards` a record hub inheriting `member`, `local` inheriting `member` with a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` with explicit deny-all `roles: []` holding `Announce` (a `push`) and `Locked` which inherit deny-all, plus `Feed` (a `server-stream`), `Submit` and `Welcome` overriding with `roles: null`); checked with `tools/CatalogCheck file` |
 | `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
 | `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
 | `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |

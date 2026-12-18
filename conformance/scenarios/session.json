@@ -423,7 +423,7 @@
     },
     {
       "id": "anonymous-operation",
-      "summary": "On an anonymous session the operation the catalog marks anonymous (security.anonymous, hub public, under a hub that lifts the role gate) is served with no principal; an operation it does not mark is 401 unauthenticated, and so is the client channel of a hub, which is no operation of the catalog. The refusals leave the session open.",
+      "summary": "On an anonymous session an operation with security.roles: null (Welcome in deny-all hub public) is served with no principal; an operation without security.roles: null is 401 unauthenticated, and so is the client channel of a hub, which is no operation of the catalog. The refusals leave the session open.",
       "rules": ["OT-SES-226", "OT-SES-316", "OT-CAT-120", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
@@ -448,7 +448,7 @@
     },
     {
       "id": "anonymous-operation-on-authenticated-session",
-      "summary": "An authenticated session calls an operation the catalog marks anonymous like any other: the mark lifts the need for a principal and adds no refusal.",
+      "summary": "An authenticated session calls an operation with security.roles: null like any other: null overrides parent roles, lifts the need for a principal, and adds no refusal.",
       "rules": ["OT-SES-316", "OT-CAT-120"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
@@ -463,7 +463,7 @@
     },
     {
       "id": "anonymous-session",
-      "summary": "AUTHENTICATE with a null token opens an anonymous session: it lasts the credential cap, can open only operations the catalog marks anonymous (any other: 401), and cannot be refreshed.",
+      "summary": "AUTHENTICATE with a null token opens an anonymous session: it lasts the credential cap, can open only operations with security.roles: null (any other: 401), and cannot be refreshed.",
       "rules": ["OT-SES-226", "OT-SES-316", "OT-SES-250", "OT-SES-332"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",

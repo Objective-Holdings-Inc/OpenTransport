@@ -244,24 +244,47 @@
     },
     {
       "id": "refresh-demotes-ends-stream",
-      "summary": "A renewed principal that lost the role of an open stream loses that stream (403); a stream it still may hold goes on.",
-      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-332"],
+      "summary": "A renewed principal that lost the role of an open stream loses that stream (403); a stream whose role it still holds goes on.",
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "member-promoted",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/alerts/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 3 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 3 } } }
+      ]
+    },
+    {
+      "id": "refresh-demotes-keeps-null-roles-stream",
+      "summary": "An open server stream with security.roles: null bypasses OT-SES-312 on refresh and stays open after demotion to zero roles, while a role-gated client channel ends with 403 forbidden (and no stopSending after the client's END).",
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-612", "OT-CAT-121"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
-        { "actor": "app", "side": "server", "do": "change-record", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } },
-        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
-        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
-        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/public/feed" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/public/feed", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {} } },
         { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/feed", "values": [{ "count": 1 }] },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 1 } } },
         { "actor": "clock", "advanceMs": 150000 },
         { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
-        { "actor": "server", "stream": 1, "stopSending": "cancel" },
-        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 3 } },
-        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 3 } } }
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/feed", "values": [{ "count": 2 }] },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 2 } } }
       ]
     },
     {

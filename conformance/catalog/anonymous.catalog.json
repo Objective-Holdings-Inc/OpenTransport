@@ -20,13 +20,14 @@
       "pattern": "members",
       "mount": "members/.well-known/members",
       "security": { "roles": ["User"] },
-      "description": "A service with a role gate. Its hub 'welcome' lifts the gate with an empty roles array and marks one operation anonymous; its hub 'account' keeps the gate and marks nothing.",
+      "description": "A service with a role gate. Its hub 'welcome' overrides the gate with an empty roles array (deny-all, so 'Whoami' denies all) and marks 'Hello' anonymous (roles: null); its hub 'account' inherits the service's role gate and includes 'Settings' with sorted roles ['Admin', 'User']; its own operation 'Health' sets roles: null directly inside the role-gated service.",
       "hubs": [
         {
           "id": "account",
           "pattern": "account",
           "operations": [
-            { "name": "Profile", "pattern": "profile", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [401, 403] }
+            { "name": "Profile", "pattern": "profile", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [401, 403] },
+            { "name": "Settings", "pattern": "settings", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [401, 403], "security": { "roles": ["Admin", "User"] } }
           ]
         },
         {
@@ -34,33 +35,35 @@
           "pattern": "welcome",
           "security": { "roles": [] },
           "operations": [
-            { "name": "Hello", "pattern": "hello", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [], "security": { "anonymous": true } },
+            { "name": "Hello", "pattern": "hello", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [], "security": { "roles": null } },
             { "name": "Whoami", "pattern": "whoami", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [401] }
           ]
         }
       ],
-      "operations": []
+      "operations": [
+        { "name": "Health", "pattern": "health", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Ack", "problems": [], "security": { "roles": null } }
+      ]
     },
     {
       "id": "public",
       "pattern": "public",
       "mount": "public/.well-known/public",
-      "description": "A service with no role gate: anonymous operations of every shape that can be called, a REST-only one and one that needs a sign-in.",
+      "description": "A service omitting security (defaults to empty roles, deny-all): anonymous operations (roles: null) of every callable shape, a REST-only one, and unmarked operations that inherit deny-all.",
       "hubs": [
         {
           "id": "lobby",
           "pattern": "lobby",
           "operations": [
-            { "name": "Chat", "pattern": "chat", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [], "security": { "anonymous": true } },
+            { "name": "Chat", "pattern": "chat", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [], "security": { "roles": null } },
             { "name": "Notify", "pattern": "notify", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
-            { "name": "Upload", "pattern": "upload", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Ack", "problems": [], "security": { "anonymous": true } },
-            { "name": "Watch", "pattern": "watch", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Ack", "response": "Tick", "problems": [], "security": { "anonymous": true } }
+            { "name": "Upload", "pattern": "upload", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Ack", "problems": [], "security": { "roles": null } },
+            { "name": "Watch", "pattern": "watch", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Ack", "response": "Tick", "problems": [], "security": { "roles": null } }
           ]
         }
       ],
       "operations": [
-        { "name": "Ping", "pattern": "ping", "shape": "unary", "method": "GET", "transports": ["rest"], "parameters": [], "response": "string", "problems": [], "security": { "anonymous": true } },
-        { "name": "Register", "pattern": "register", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "SignUp", "response": "Ack", "problems": [400, 409], "security": { "anonymous": true } },
+        { "name": "Ping", "pattern": "ping", "shape": "unary", "method": "GET", "transports": ["rest"], "parameters": [], "response": "string", "problems": [], "security": { "roles": null } },
+        { "name": "Register", "pattern": "register", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "SignUp", "response": "Ack", "problems": [400, 409], "security": { "roles": null } },
         { "name": "Status", "pattern": "status", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [401] }
       ]
     }

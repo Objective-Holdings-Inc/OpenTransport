@@ -846,9 +846,8 @@ Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversib
 
 ## P58. Anonymous operations (work package P1; catalog change)
 
-Status: **resolved** (owner decision relayed 2026-12-02 for the anonymous session; owner decision 2026-12-06, issue OpenTransport-archive#80,
-option (a), for the catalog marker); the catalog change is in this specification, and lockVersion 13 covers it
-(`DESIGN-LOCK.md`, C16).
+Status: **superseded** by **P135** / `DESIGN-LOCK.md` C32 (`lockVersion` 16, 2026-12-18). Originally resolved by owner decision relayed 2026-12-02 for the anonymous session and owner decision 2026-12-06, issue OpenTransport-archive#80,
+option (a), for the catalog marker (`DESIGN-LOCK.md`, C14 and C16).
 
 - **State.** `catalog.md` 8.2 read absent roles as "authenticated, no role gate", so format 1.0 could not mark an
   operation anonymous. The adopter has anonymous endpoints today (sign-up, verification, an unauthenticated mount), and
@@ -1397,7 +1396,7 @@ the rules and vectors, and a different answer is a known edit.
   `underlying`. Each default is reversible as the section of its number says.
 - **P45 to P51, rules the Dart generator review asked for (work package C1).** Free text without line breaks, controls, invisible or bidirectional characters and with length limits; a type expression nests at most 64 levels; `int`, `double`, `num`, `bool` and `dynamic` and the type-parameter names that shadow a core type are reserved, and the reserved type-name list grows to 96; no closed generic takes a collection as an argument; no `nullable` of a type parameter; an optional `closedUses` key; `obsolete` is a remark, not an attribute. Each default is reversible as the section of its number says.
 - **P52 to P55, flags and integer text rules (work package V1).** A negative flags value is `flags-mask` on a signed kind and `range` on an unsigned kind (the integer is judged as a value of its kind first, then the mask); a flags writer refuses a value outside the kind as `flags-mask`; a combination of declared bits is valid even when no member has that value, and `undeclared-enum` is an enum refusal only; a leading `+` or leading zero in a JSON integer is `syntax`. Each default is reversible as the section of its number says.
-- **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77, P79 and P80).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
+- **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77, P79 and P80).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58, superseded by P135 / C32); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
 - **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
 - **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner-acknowledged 2026-12-08).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
 
@@ -1889,3 +1888,35 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   OT-SES-340 reference `per OT-SES-500`. If flipped back to (b):
   both behaviours conform again and a runner accepts the unlisted reset. If flipped to (a): every client writes a dropped
   frame for each refused terminal frame of a finished call.
+- **P135, unified three-state `security.roles` model (supersedes P58; owner decisions Q-A1 to Q-A3, 2026-12-18, design lock C32, `lockVersion` 16).**
+  Under P58 (`C14`), `security.roles: []` and omitted `security` meant "authenticated, no role gate", while anonymous
+  operations used a separate marker `security: { "anonymous": true }` and failed `anonymous-with-roles` whenever an
+  enclosing hub or service carried roles. Owner decisions Q-A1 to Q-A3 (2026-12-18) unify authorization into one
+  three-state `security.roles` field ("It's either anonymous (roles = null) or has to have at least one role or no one
+  can access."), while keeping OpenID Connect and pre-sign-in HTTP endpoints outside OpenTransport (Q-A1: the final
+  sentence of OT-CAT-120 stands) and keeping catalog `format` at `"1.0"`. Effective `security.roles` resolves
+  nearest-wins (operation, else hub, else service, else `[]`): (1) `null` (operation only) is anonymous, overrides any
+  parent `security` (removing `anonymous-with-roles`, dropping catalog codes from 93 to 92 while keeping 41 rules), is
+  callable without a principal when the host enables `allowAnonymous` (which gates only `AUTHENTICATE` with a null
+  token) or on REST without `Authorization`, is callable by any authenticated principal (even with empty roles and even
+  when anonymous sessions are refused), skips OT-SES-312 (so open anonymous `server-stream` and `duplex` calls survive
+  refresh re-judge under OT-SES-253), and still judges any present REST `Authorization` header (OT-SES-830);
+  `anonymous-on-push` and `anonymous-on-record` move their pointer to `<operation>/security/roles`; (2) `[r1, ...]`
+  (one or more roles, sorted ascending by UTF-8 bytes under OT-CAT-122 on services, hubs and operations alike) requires
+  an authenticated caller holding at least one listed role by exact ordinal UTF-8 match (401 without credentials, 403
+  without a role); (3) `[]` (or omitted `service.security`) is fail-closed deny-all (401 `unauthenticated` on
+  unauthenticated calls via OT-SES-316 and OT-SES-803 step 4 before OT-SES-312 runs; 403 `forbidden` on authenticated
+  calls via OT-SES-312 because an empty role set matches nobody). Two design choices are locked within Q-A2/Q-A3:
+  (a) *operation-only `roles: null` (Variant 2)* keeps `$defs/security.properties.roles.type` as `"array"` on services
+  and hubs and allows `["array", "null"]` only in `$defs/operationSecurity`, preserving the accidental-exposure guard of
+  C14/P58 and ensuring a hub's client channel (OT-SES-612) can never be anonymous; the rejected alternative (allowing
+  `null` on hubs and services) would let a newly added operation become anonymous by inheritance; (b) *omitted
+  `service.security` defaults to `[]`* (deny-all) rather than making `security` required on every service (rejected as
+  boilerplate with identical semantics) or treating absence as "any authenticated caller" (rejected by Q-A2/Q-A3). For
+  drift checks (OT-CAT-100), service, hub and operation `security` are compared as a JSON value as written, not as
+  resolved effective roles, so omitted, `{"roles": []}` and `{"roles": null}` are distinct. For OpenAPI 3.2 (`spec/session.md` 10.7), `roles: null` maps to `security: []` with no `x-roles`, non-empty
+  `roles` maps to `security: [{"bearer": []}]` with `x-roles: ["..."]`, and deny-all `roles: []` maps to
+  `security: [{"bearer": []}]` with `x-roles: []` (never OpenAPI `security: []`, which means anonymous). If flipped: to
+  allow `roles: null` on hubs or services, widen `$defs/security.properties.roles.type` and define client-channel
+  anonymity; to require `service.security`, add `"security"` to `service.required`; to restore an open-authenticated
+  state, introduce a distinct explicit marker rather than overloading `[]`.

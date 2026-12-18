@@ -349,18 +349,82 @@
       ]
     },
     {
-      "id": "no-role-gate",
-      "summary": "A hub with an empty roles list has no role gate: the outsider may call it.",
-      "rules": ["OT-SES-312"],
+      "id": "empty-roles-denies-all",
+      "summary": "A hub with an empty roles list denies all authenticated callers (fail-closed): even admin (holding member and admin) gets 403 forbidden before the request is read.",
+      "rules": ["OT-SES-312", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "admin",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/locked", "parameters": {} } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/public/locked" }
+      ]
+    },
+    {
+      "id": "empty-roles-unauthenticated",
+      "summary": "An operation with empty effective roles (roles: []) is not anonymous (roles: null): an unauthenticated session fails 401 unauthenticated at OT-SES-316 before OT-SES-312 runs.",
+      "rules": ["OT-SES-316", "OT-SES-312", "OT-SES-226", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/locked", "parameters": {} } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/public/locked" }
+      ]
+    },
+    {
+      "id": "operation-role-override-forbidden",
+      "summary": "An operation's security.roles overrides its hub's inherited roles (nearest-wins): member holds the items hub's role but lacks admin on v1/items/audit, so it receives 403 forbidden.",
+      "rules": ["OT-SES-312", "OT-SES-332", "OT-CAT-121"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "member",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/audit", "parameters": {} } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/audit" }
+      ]
+    },
+    {
+      "id": "operation-role-override-allowed",
+      "summary": "An operation's security.roles overrides its hub's inherited roles (nearest-wins): admin holds the role on v1/items/audit and succeeds.",
+      "rules": ["OT-SES-312", "OT-CAT-121"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "admin",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/audit", "value": "ok" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/audit", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "ok" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "zero-role-principal-calls-null-roles-operation",
+      "summary": "An authenticated principal holding zero roles (outsider) may call an operation with security.roles: null because OT-SES-312 does not apply.",
+      "rules": ["OT-SES-316", "OT-SES-312", "OT-CAT-120", "OT-CAT-121"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "principal": "outsider",
       "steps": [
-        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
-        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/welcome", "value": "welcome" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/welcome", "parameters": {} } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
-        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "welcome" } },
         { "actor": "server", "stream": 1, "frame": { "type": "end" } }
       ]
     },

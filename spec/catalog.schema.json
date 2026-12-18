@@ -315,13 +315,13 @@
       }
     },
     "security": {
-      "description": "The roles allowed to call. Empty is an explicit no role gate; absent inherits (a hub inherits its service).",
+      "description": "The roles allowed to call (OT-CAT-121, 122). Empty is deny-all (fail-closed); absent inherits from the service or defaults to empty on a service; null is not allowed here.",
       "type": "object",
       "additionalProperties": false,
       "required": ["roles"],
       "properties": {
         "roles": {
-          "description": "The role names.",
+          "description": "Empty for deny-all, or unique role names ascending by UTF-8 bytes.",
           "type": "array",
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/role" }
@@ -422,14 +422,16 @@
       }
     },
     "operationSecurity": {
-      "description": "Present only on an operation that a session or a REST request without a principal may call (OT-CAT-120, 121). Absent: the operation needs a principal.",
+      "description": "Optional security override on an operation (OT-CAT-120 to 122). Absent inherits from the hub, else the service, else empty (deny-all).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["anonymous"],
+      "required": ["roles"],
       "properties": {
-        "anonymous": {
-          "description": "True only for an anonymous operation.",
-          "const": true
+        "roles": {
+          "description": "Null for anonymous, empty for deny-all, or unique role names ascending by UTF-8 bytes.",
+          "type": ["array", "null"],
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/role" }
         }
       }
     },

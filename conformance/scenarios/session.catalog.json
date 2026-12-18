@@ -116,10 +116,10 @@
         {
           "id": "items",
           "pattern": "items",
-          "security": { "roles": [] },
-          "description": "A hub without a role gate: every shape.",
+          "description": "A hub under the service's role gate: every shape.",
           "operations": [
             { "name": "At", "pattern": "at/{index}/{day}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "index", "type": "int32" }, { "name": "day", "type": "date" }], "response": "Item", "problems": [404] },
+            { "name": "Audit", "pattern": "audit", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [], "security": { "roles": ["admin"] } },
             { "name": "Chat", "pattern": "chat/{id}", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Item", "response": "Item", "problems": [404] },
             { "name": "Get", "pattern": "get/{id}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Item", "problems": [404, 503] },
             { "name": "Link", "pattern": "link", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Link", "response": "Link", "problems": [400, 422] },
@@ -134,8 +134,7 @@
         {
           "id": "local",
           "pattern": "local",
-          "security": { "roles": [] },
-          "description": "A hub without a role gate whose operations, Collect, Follow and Latest, list the session pair only: they are served on the session and have no REST route (OT-CAT-061).",
+          "description": "A hub under the service's role gate whose operations, Collect, Follow and Latest, list the session pair only: they are served on the session and have no REST route (OT-CAT-061).",
           "operations": [
             { "name": "Collect", "pattern": "collect", "shape": "client-stream", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [] },
             { "name": "Follow", "pattern": "follow", "shape": "server-stream", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Empty", "response": "Tick", "problems": [] },
@@ -146,10 +145,13 @@
           "id": "public",
           "pattern": "public",
           "security": { "roles": [] },
-          "description": "A hub without a role gate whose operations, Submit and Welcome, are anonymous: a caller without a principal can call them.",
+          "description": "A deny-all hub (roles: []): Announce (push, giving the hub a client channel) and Locked inherit empty roles and deny all callers, while Feed (server-stream), Submit and Welcome override with roles: null (anonymous).",
           "operations": [
-            { "name": "Submit", "pattern": "submit", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [413], "security": { "anonymous": true } },
-            { "name": "Welcome", "pattern": "welcome", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [], "security": { "anonymous": true } }
+            { "name": "Announce", "pattern": "announce", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
+            { "name": "Feed", "pattern": "feed", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Empty", "response": "Tick", "problems": [], "security": { "roles": null } },
+            { "name": "Locked", "pattern": "locked", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
+            { "name": "Submit", "pattern": "submit", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [413], "security": { "roles": null } },
+            { "name": "Welcome", "pattern": "welcome", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [], "security": { "roles": null } }
           ]
         }
       ],

@@ -134,8 +134,9 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   fetch omits cookies, so EI authenticates browsers in-band (EI authenticate request, lines 13,
   EI session authentication, lines 41-47,161,200-206: a 16 KiB frame, an 8 KiB token, `{expiresAt}` back, within
   its handshake timeout of 10 s, EI transport limits, lines 104-108); a token in a URL is 400 (EI session authentication, lines 52-56).
-  The catalog says that absent roles still mean authentication (`catalog.md` 8.2); the anonymous session of round 2
-  (null token, P58) can call only operations the catalog marks `security.anonymous` (`catalog.md` OT-CAT-120).
+  Under the unified `security.roles` model (`catalog.md` 8.2, C32, P135), empty `roles: []` and omitted
+  `service.security` are fail-closed deny-all (401 without credentials, 403 when authenticated), and an anonymous
+  session (null token) can call only operations with `security: { "roles": null }` (`catalog.md` OT-CAT-120).
 - **Alternatives.** The CONNECT `Authorization` header for native clients beside the in-band path (EI does both: two
   carriers, and the native path differs from the browser path that every browser test covers; P57); cookies (cross-site
   WebSocket hijacking, and WebTransport omits them); a token in the query (it lands in logs and proxies; refused
@@ -216,7 +217,8 @@ later, and proxies must forward `/refresh`.
   every later inbound message of a record hub, is authorized with the new principal; a call already running keeps the
   principal it started with (SignalR). Because a stream can outlive many refreshes, the server re-runs the role gate, and
   for a record hub the record read check, on the streams that live on (server streams and duplexes still sending, client
-  channels, record hubs) and ends a stream that no longer passes with 403; a unary or client-stream call in flight
+  channels, record hubs) and ends a stream that no longer passes with 403 (an open anonymous server stream or duplex
+  with `security.roles: null` bypasses OT-SES-312 and survives); a unary or client-stream call in flight
   finishes with the principal it started with. The re-judge of one stream, including the terminal `PROBLEM`, is one
   deadline (`rejudgeDeadline`, five seconds when unset, greater than zero and at most 30 seconds). The handler owns
   the stream until it returns, so the `PROBLEM` follows that return and is not interleaved with the handler's writes.
@@ -241,9 +243,12 @@ later, and proxies must forward `/refresh`.
   does): an expired credential on an open session is the gap this protocol exists to close (P71).
 - **Mandatory.** Every server implements `REFRESH`; a client that does not refresh gets today's behaviour, a close at
   expiry. There is no switch to turn refresh off (D10 spirit: one behaviour, nothing to disagree on) (P72).
-- **Anonymous sessions** (owner decision, P58): `AUTHENTICATE` with a null token opens a session that may call only the
-  operations the catalog marks anonymous (`security.anonymous` on the operation, `catalog.md` OT-CAT-120); it has the cap as
-  its lifetime and cannot be refreshed.
+- **Anonymous sessions and roles** (owner decisions, P58 superseded by P135 / C32): `AUTHENTICATE` with a null token
+  opens a session that may call only operations with `security: { "roles": null }` on the operation (`catalog.md`
+  OT-CAT-120); it has the cap as its lifetime and cannot be refreshed, and `allowAnonymous` gates only null-token
+  `AUTHENTICATE`. `security.roles: null` is operation-only, overrides any parent `security` (no `anonymous-with-roles`
+  refusal), and bypasses OT-SES-312; `security.roles: []` (or omitted `service.security`) is fail-closed deny-all (401
+  when unauthenticated, 403 when authenticated).
 - **Catalog.** Nothing: refresh is a property of the session, which serves one service; no hub or operation needs a
   policy of its own.
 
@@ -404,7 +409,9 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `<hub path>/client` and no parameters; the server writes one `PUSH` frame per server-to-client call, naming the
   `push` operation by its composed path and carrying a value of its `response` type, in the order the server sent them.
   An open while one is open is 409 `client-already-open`, and a channel that has fully ended may be opened again on the
-  same session (owner decision, round 2: a whole reconnect would end a voice stream); the hub's roles apply (403); a
+  same session (owner decision, round 2: a whole reconnect would end a voice stream); the hub's effective roles apply
+  (never `null`; empty `[]` denies all authenticated callers with 403, while an anonymous session is 401
+  `unauthenticated` at OT-SES-316); a
   client that cannot keep up (1,024 calls or 4 MiB queued, a call counted as queued until the transport has sent it,
   never handed to the transport beyond the stream's credit) is cut off with 503 `client-too-slow` and reopens the
   channel; nothing is dropped from a channel that stays open. Groups and
@@ -477,7 +484,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   (`application/json` or `application/msgpack`, chosen by `Content-Type`, and the response by `Accept`); a stream body is
   the frame sequence of that direction (`MESSAGE`... `END`, or a `PROBLEM`) in the media type
   `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` naming the payload codec. Every success is 200. Errors are
-  the `Problem` object. Duplex, `push` and the client channel are 405. (Amended 2026-12-07, design lock D1, C17: so is an operation that does not list `rest`, a session-only operation of a hub included, OT-SES-800.) Each request gets its own hub instance.
+  the `Problem` object. Duplex, `push` and the client channel are 405. (Amended 2026-12-07, design lock D1, C17: so is an operation that does not list `rest`, a session-only operation of a hub included, OT-SES-800.) Each request gets its own hub instance. In the OpenAPI projection (`spec/session.md` 10.7), effective `security.roles: null` maps to `security: []` (no `x-roles`), non-empty `roles` maps to `security: [{"bearer": []}]` with `x-roles`, and deny-all `roles: []` maps to `security: [{"bearer": []}]` with `x-roles: []`.
 - **Evidence.** D1; OT-CAT-060 to 063; plan 3.7 (200 for every method at the cut, 405, own hub instance); EI REST
   (EI REST pipeline, lines 207-294), whose NDJSON and MessagePack item streams have no way to report an error or a cut after
   the status line.

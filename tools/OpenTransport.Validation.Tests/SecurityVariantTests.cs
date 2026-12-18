@@ -5,13 +5,14 @@ using System.Text.RegularExpressions;
 namespace OpenTransport.Validation.Tests;
 
 /// <summary>
-/// The anonymous marker (OT-CAT-120, 121) put into every place a document has an object, in every shape a
+/// Security object variants (OT-CAT-120 to 122) put into every place a document has an object, in every shape a
 /// writer could get wrong, through every entry point: nothing throws, every code is on the closed list, an
-/// anonymous finding names the marker, and the entry points agree.
+/// anonymous finding names <c>/security/roles</c>, and the entry points agree.
 /// </summary>
 internal sealed partial class SecurityVariantTests
 {
     private const string DUPLICATE_KEY = "\"@@duplicate@@\"";
+    private const string DUPLICATE_ROLES_KEY = "\"@@duplicate-roles@@\"";
 
     private static readonly string Root = FindRoot();
 
@@ -32,11 +33,18 @@ internal sealed partial class SecurityVariantTests
         ("anonymous-number", """{"anonymous":1}"""),
         ("anonymous-array", """{"anonymous":[true]}"""),
         ("empty", "{}"),
+        ("roles-null", """{"roles":null}"""),
         ("roles-empty", """{"roles":[]}"""),
         ("roles-user", """{"roles":["User"]}"""),
+        ("roles-unsorted", """{"roles":["Reader","Editor"]}"""),
+        ("roles-duplicate", """{"roles":["a","a"]}"""),
+        ("roles-false", """{"roles":false}"""),
+        ("roles-null-unknown-key", """{"roles":null,"x":1}"""),
         ("anonymous-and-roles", """{"anonymous":true,"roles":[]}"""),
         ("anonymous-unknown-key", """{"anonymous":true,"x":1}"""),
         ("anonymous-twice", DUPLICATE_KEY),
+        ("roles-twice", DUPLICATE_ROLES_KEY),
+        ("security-null", "null"),
         ("security-array", "[]"),
         ("security-text", "\"anonymous\""),
         ("security-true", "true"),
@@ -77,7 +85,7 @@ internal sealed partial class SecurityVariantTests
         foreach (var file in CatalogFiles)
         {
             var seed = await File.ReadAllTextAsync(Path.Combine(Root, file)).ConfigureAwait(false);
-            var parsed = JsonNode.Parse(seed)!;
+            var parsed = JsonNode.Parse(seed);
             var pointers = ObjectPointers(parsed)
                 .Where(p => !file.Contains("rich", StringComparison.Ordinal) || Interesting(p))
                 .ToList();
@@ -152,7 +160,7 @@ internal sealed partial class SecurityVariantTests
 
                 if (
                     finding.Code.StartsWith("anonymous-", StringComparison.Ordinal)
-                    && !finding.Path.EndsWith("/security/anonymous", StringComparison.Ordinal)
+                    && !finding.Path.EndsWith("/security/roles", StringComparison.Ordinal)
                 )
                 {
                     problems.Add($"{label} {name}: {finding} does not name the marker");
@@ -189,23 +197,32 @@ internal sealed partial class SecurityVariantTests
         string.Join("\n", findings.Select(f => f.Code + "@" + f.Path));
 
     [Test]
-    public async Task TheMarkerOnAnOperationOfANoRoleServiceIsAcceptedAndTheSameMarkerOnAHubOrAServiceIsASchemaFault()
+    public async Task RolesNullOnAnOperationOverridesParentRolesAndIsRefusedOnAHubOrAService()
     {
         var seed = await File.ReadAllTextAsync(Path.Combine(Root, CatalogFiles[0])).ConfigureAwait(false);
+        var rolesNull = Variants.Single(v => v.Name == "roles-null");
+        var legacy = Variants.Single(v => v.Name == "anonymous");
+        var rolesTwice = Variants.Single(v => v.Name == "roles-twice");
         var catalogs = new[]
         {
-            Mutant(seed, "/services/1/operations/2", Variants[0], bare: false),
-            Mutant(seed, "/services/1/hubs/0", Variants[0], bare: false),
-            Mutant(seed, "/services/1", Variants[0], bare: false),
+            Mutant(seed, "/services/1/operations/2", rolesNull, bare: false),
+            Mutant(seed, "/services/0/hubs/0/operations/0", rolesNull, bare: false),
+            Mutant(seed, "/services/1/hubs/0", rolesNull, bare: false),
+            Mutant(seed, "/services/1", rolesNull, bare: false),
+            Mutant(seed, "/services/1/operations/2", legacy, bare: false),
+            Mutant(seed, "/services/1/operations/2", rolesTwice, bare: false),
         };
 
         await Assert.That(Keys(Checker.Check(catalogs[0].Text))).IsEqualTo(string.Empty);
+        await Assert.That(Keys(Checker.Check(catalogs[1].Text))).IsEqualTo(string.Empty);
+        await Assert.That(Keys(Checker.Check(catalogs[2].Text))).IsEqualTo("schema@/services/1/hubs/0/security/roles");
+        await Assert.That(Keys(Checker.Check(catalogs[3].Text))).IsEqualTo("schema@/services/1/security/roles");
         await Assert
-            .That(Keys(Checker.Check(catalogs[1].Text)))
-            .IsEqualTo("schema@/services/1/hubs/0/security\nschema@/services/1/hubs/0/security/anonymous");
-        await Assert
-            .That(Keys(Checker.Check(catalogs[2].Text)))
-            .IsEqualTo("schema@/services/1/security\nschema@/services/1/security/anonymous");
+            .That(Keys(Checker.Check(catalogs[4].Text)))
+            .IsEqualTo("schema@/services/1/operations/2/security\nschema@/services/1/operations/2/security/anonymous");
+        var duplicateRolesFindings = Checker.Check(catalogs[5].Text);
+        await Assert.That(duplicateRolesFindings.Count).IsEqualTo(1);
+        await Assert.That(duplicateRolesFindings[0].Code).IsEqualTo("schema");
     }
 
     private static (string Label, string Text) Mutant(
@@ -218,12 +235,24 @@ internal sealed partial class SecurityVariantTests
         var root = JsonNode.Parse(seed)!;
         var target = pointer.Length == 0 ? root : Resolve(root, pointer);
         var key = bare ? "anonymous" : "security";
-        var value = variant.Json == DUPLICATE_KEY ? JsonValue.Create("@@duplicate@@") : JsonNode.Parse(variant.Json);
+        var value = variant.Json switch
+        {
+            DUPLICATE_KEY => JsonValue.Create("@@duplicate@@"),
+            DUPLICATE_ROLES_KEY => JsonValue.Create("@@duplicate-roles@@"),
+            _ => JsonNode.Parse(variant.Json),
+        };
         target.AsObject()[key] = bare ? JsonValue.Create(true) : value;
         var text = root.ToJsonString();
-        if (variant.Json == DUPLICATE_KEY && !bare)
+        if (!bare)
         {
-            text = text.Replace(DUPLICATE_KEY, """{"anonymous":true,"anonymous":true}""", StringComparison.Ordinal);
+            if (variant.Json == DUPLICATE_KEY)
+            {
+                text = text.Replace(DUPLICATE_KEY, """{"anonymous":true,"anonymous":true}""", StringComparison.Ordinal);
+            }
+            else if (variant.Json == DUPLICATE_ROLES_KEY)
+            {
+                text = text.Replace(DUPLICATE_ROLES_KEY, """{"roles":[],"roles":null}""", StringComparison.Ordinal);
+            }
         }
 
         return ($"{(pointer.Length == 0 ? "/" : pointer)} {(bare ? "bare-anonymous" : variant.Name)}", text);
@@ -242,7 +271,7 @@ internal sealed partial class SecurityVariantTests
         return node;
     }
 
-    private static IEnumerable<string> ObjectPointers(JsonNode node, string path = "")
+    private static IEnumerable<string> ObjectPointers(JsonNode? node, string path = "")
     {
         switch (node)
         {
@@ -252,7 +281,7 @@ internal sealed partial class SecurityVariantTests
                 {
                     foreach (
                         var pointer in ObjectPointers(
-                            child!,
+                            child,
                             path
                                 + "/"
                                 + key.Replace("~", "~0", StringComparison.Ordinal)
@@ -270,7 +299,7 @@ internal sealed partial class SecurityVariantTests
                 {
                     foreach (
                         var pointer in ObjectPointers(
-                            array[i]!,
+                            array[i],
                             path + "/" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         )
                     )

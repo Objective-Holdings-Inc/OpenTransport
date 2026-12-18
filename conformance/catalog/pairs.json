@@ -4990,7 +4990,184 @@
                 "response": "Note",
                 "problems": [],
                 "security": {
-                  "anonymous": true
+                  "roles": null
+                }
+              }
+            ],
+            "hubs": [
+              {
+                "id": "live",
+                "pattern": "live",
+                "operations": [
+                  {
+                    "name": "Watch",
+                    "pattern": "watch",
+                    "shape": "server-stream",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "request": "Note",
+                    "response": "Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-operation",
+          "path": "/services/0/operations/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.operation-roles-empty-to-null",
+      "rules": [
+        "OT-CAT-100"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.0",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": [
+              {
+                "name": "text",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "pattern": "api",
+            "mount": "notes/session",
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Note",
+                "problems": [],
+                "security": {
+                  "roles": []
+                }
+              }
+            ],
+            "hubs": [
+              {
+                "id": "live",
+                "pattern": "live",
+                "operations": [
+                  {
+                    "name": "Watch",
+                    "pattern": "watch",
+                    "shape": "server-stream",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "request": "Note",
+                    "response": "Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "format": "1.0",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": [
+              {
+                "name": "text",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "pattern": "api",
+            "mount": "notes/session",
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Note",
+                "problems": [],
+                "security": {
+                  "roles": null
                 }
               }
             ],
@@ -5703,6 +5880,180 @@
               "roles": [
                 "Reader"
               ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-service",
+          "path": "/services/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.service-omitted-to-empty-roles",
+      "rules": [
+        "OT-CAT-100"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.0",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": [
+              {
+                "name": "text",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "pattern": "api",
+            "mount": "notes/session",
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Note",
+                "problems": []
+              }
+            ],
+            "hubs": [
+              {
+                "id": "live",
+                "pattern": "live",
+                "operations": [
+                  {
+                    "name": "Watch",
+                    "pattern": "watch",
+                    "shape": "server-stream",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "request": "Note",
+                    "response": "Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "format": "1.0",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Color",
+            "entry": "enum",
+            "underlying": "int32",
+            "members": [
+              {
+                "name": "red",
+                "value": 0
+              },
+              {
+                "name": "green",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": [
+              {
+                "name": "text",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "pattern": "api",
+            "mount": "notes/session",
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Note",
+                "problems": []
+              }
+            ],
+            "hubs": [
+              {
+                "id": "live",
+                "pattern": "live",
+                "operations": [
+                  {
+                    "name": "Watch",
+                    "pattern": "watch",
+                    "shape": "server-stream",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "request": "Note",
+                    "response": "Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "security": {
+              "roles": []
             }
           }
         ]

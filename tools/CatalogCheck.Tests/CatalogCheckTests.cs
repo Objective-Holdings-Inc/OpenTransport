@@ -240,93 +240,102 @@ internal sealed partial class CatalogCheckTests
             .SelectMany(s =>
                 s!["operations"]!.AsArray().Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
             )
-            .Where(o => o!["security"] is not null)
+            .Where(o =>
+                o!["security"] is JsonObject sec && sec.TryGetPropertyValue("roles", out var roles) && roles is null
+            )
             .Select(o => (string)o!["shape"]!)
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        await Assert.That(string.Join(",", marked)).IsEqualTo("client-stream,duplex,server-stream,unary,unary,unary");
-    }
-
-    [Test]
-    public async Task AHubWithoutItsOwnSecurityHasTheRolesOfItsServiceSoItsAnonymousOperationIsRefused()
-    {
-        var catalog = Anonymous();
-        HubOf(ServiceOf(catalog, "members"), "welcome").Remove("security");
-
-        var findings = Checker.Check(catalog.ToJsonString());
-
         await Assert
-            .That(Pairs(findings))
-            .IsEqualTo("anonymous-with-roles@/services/0/hubs/1/operations/0/security/anonymous");
+            .That(string.Join(",", marked))
+            .IsEqualTo("client-stream,duplex,server-stream,unary,unary,unary,unary");
+        var members = ServiceOf(catalog, "members");
+        var directAnonymous = members["operations"]!
+            .AsArray()
+            .Where(o =>
+                o!["security"] is JsonObject sec && sec.TryGetPropertyValue("roles", out var roles) && roles is null
+            )
+            .Select(o => (string)o!["name"]!)
+            .ToList();
+        await Assert.That(string.Join(",", directAnonymous)).IsEqualTo("Health");
+        var accountRoles = HubOf(members, "account")["operations"]!
+            .AsArray()
+            .Where(o => o!["security"]?["roles"] is JsonArray)
+            .Select(o =>
+                $"{(string)o!["name"]!}:{string.Join(",", o["security"]!["roles"]!.AsArray().Select(r => (string)r!))}"
+            )
+            .ToList();
+        await Assert.That(string.Join("|", accountRoles)).IsEqualTo("Settings:Admin,User");
     }
 
     [Test]
-    public async Task AnEmptyRolesArrayOnTheHubIsNoRoleGateEvenUnderAGatedServiceButARoleOnTheHubIsOne()
+    public async Task AnAnonymousOperationOverridesInheritedHubAndServiceRoles()
     {
-        var catalog = Anonymous();
-        HubOf(ServiceOf(catalog, "members"), "welcome")["security"] = new JsonObject
+        var inheritService = Anonymous();
+        HubOf(ServiceOf(inheritService, "members"), "welcome").Remove("security");
+        await Assert.That(Pairs(Checker.Check(inheritService.ToJsonString()))).IsEqualTo(string.Empty);
+
+        var hubRoles = Anonymous();
+        HubOf(ServiceOf(hubRoles, "members"), "welcome")["security"] = new JsonObject
         {
             ["roles"] = new JsonArray("Admin"),
         };
+        await Assert.That(Pairs(Checker.Check(hubRoles.ToJsonString()))).IsEqualTo(string.Empty);
 
-        var findings = Checker.Check(catalog.ToJsonString());
-
-        await Assert
-            .That(Pairs(findings))
-            .IsEqualTo("anonymous-with-roles@/services/0/hubs/1/operations/0/security/anonymous");
+        var serviceRoles = Anonymous();
+        ServiceOf(serviceRoles, "public")["security"] = new JsonObject { ["roles"] = new JsonArray("User") };
+        await Assert.That(Pairs(Checker.Check(serviceRoles.ToJsonString()))).IsEqualTo(string.Empty);
     }
 
     [Test]
-    public async Task AnAnonymousOperationOfAServiceWithRolesIsRefusedAndOneOfAServiceWithoutIsNot()
-    {
-        var catalog = Anonymous();
-        ServiceOf(catalog, "public")["security"] = new JsonObject { ["roles"] = new JsonArray("User") };
-
-        var findings = Checker.Check(catalog.ToJsonString());
-
-        await Assert
-            .That(Pairs(findings))
-            .IsEqualTo(
-                string.Join(
-                    "\n",
-                    [
-                        "anonymous-with-roles@/services/1/hubs/0/operations/0/security/anonymous",
-                        "anonymous-with-roles@/services/1/hubs/0/operations/2/security/anonymous",
-                        "anonymous-with-roles@/services/1/hubs/0/operations/3/security/anonymous",
-                        "anonymous-with-roles@/services/1/operations/0/security/anonymous",
-                        "anonymous-with-roles@/services/1/operations/1/security/anonymous",
-                    ]
-                )
-            );
-    }
-
-    [Test]
-    public async Task APushMarkedAnonymousInAGatedHubIsRefusedForEachReasonAtOnce()
+    public async Task APushMarkedAnonymousInAGatedHubIsRefusedOnlyAsAnonymousOnPush()
     {
         var catalog = Anonymous();
         var lobby = HubOf(ServiceOf(catalog, "public"), "lobby");
         lobby["security"] = new JsonObject { ["roles"] = new JsonArray("User") };
-        lobby["operations"]!.AsArray()[1]!["security"] = new JsonObject { ["anonymous"] = true };
+        lobby["operations"]!.AsArray()[1]!["security"] = new JsonObject { ["roles"] = null };
 
         var findings = Checker.Check(catalog.ToJsonString());
 
         await Assert
-            .That(
-                Pairs(
-                    findings.Where(f => f.Path.EndsWith("/operations/1/security/anonymous", StringComparison.Ordinal))
-                )
-            )
-            .IsEqualTo(
-                "anonymous-on-push@/services/1/hubs/0/operations/1/security/anonymous\nanonymous-with-roles@/services/1/hubs/0/operations/1/security/anonymous"
-            );
+            .That(Pairs(findings))
+            .IsEqualTo("anonymous-on-push@/services/1/hubs/0/operations/1/security/roles");
+    }
+
+    [Test]
+    public async Task RolesNullOnAServiceOrAHubIsRefusedAsASchemaFault()
+    {
+        var onService = Anonymous();
+        ServiceOf(onService, "public")["security"] = new JsonObject { ["roles"] = null };
+        await Assert
+            .That(Pairs(Checker.Check(onService.ToJsonString())))
+            .IsEqualTo("schema@/services/1/security/roles");
+
+        var onHub = Anonymous();
+        HubOf(ServiceOf(onHub, "public"), "lobby")["security"] = new JsonObject { ["roles"] = null };
+        await Assert
+            .That(Pairs(Checker.Check(onHub.ToJsonString())))
+            .IsEqualTo("schema@/services/1/hubs/0/security/roles");
+    }
+
+    [Test]
+    [Arguments("security-malformed.operation-roles-with-null", "schema@/services/0/operations/0/security/roles/0")]
+    [Arguments("security-malformed.operation-roles-object", "schema@/services/0/operations/0/security/roles")]
+    [Arguments("invalid-name.operation-role", "invalid-name@/services/0/operations/0/security/roles/0")]
+    public async Task OperationRolesRefusalCasesMatchExpectedFindings(string id, string expected)
+    {
+        var ids = RefusalIds().ToHashSet(StringComparer.Ordinal);
+        await Assert.That(ids.Contains(id)).IsTrue();
+        await Assert.That(Pairs(Run(Refusal(id)))).IsEqualTo(expected);
     }
 
     [Test]
     public async Task TheValidatorReportsTheAnonymousFindingsOfTheCatalogChecker()
     {
         var catalog = Anonymous();
-        HubOf(ServiceOf(catalog, "members"), "welcome").Remove("security");
+        var lobby = HubOf(ServiceOf(catalog, "public"), "lobby");
+        lobby["operations"]!.AsArray()[1]!["security"] = new JsonObject { ["roles"] = null };
         var text = catalog.ToJsonString();
 
         var viaValidator = new SpecValidator(new ValidationOptions { IncludeLineColumn = false }).Validate(text);
@@ -434,7 +443,7 @@ internal sealed partial class CatalogCheckTests
             .ToHashSet(StringComparer.Ordinal);
         var rules = RepositoryCheck.SpecRules(Repository.SpecText);
 
-        await Assert.That(codes.Count).IsEqualTo(93);
+        await Assert.That(codes.Count).IsEqualTo(92);
         await Assert.That(Joined(codes.Except(covered).Order(StringComparer.Ordinal))).IsEqualTo(string.Empty);
         await Assert.That(rules.Count).IsEqualTo(41);
     }
