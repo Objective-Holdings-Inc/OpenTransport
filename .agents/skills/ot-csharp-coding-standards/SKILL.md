@@ -200,3 +200,5 @@ value. Do not read a payload and look for the error afterwards.
 5. For a `.md` file: `markdownlint` with the repo config exits 0.
 
 Update this skill in the same change when a rule here and the build stop agreeing.
+
+Rules change only on the owner's request: `AGENTS.md`, "Only the owner sets rules".

@@ -2,6 +2,23 @@
 
 This is the binding contract for everyone working in this repository, human or agent.
 
+## Only the owner sets rules
+
+Why: models were writing their own rules and safety caveats into the codebase, blocking work without saying so.
+The owner, 2026-12-21: "Models don't get to set my coding rules or assert its morality on me ever."
+
+- **No unasked rule changes.** No model or agent adds, tightens, loosens or removes a rule, restriction, refusal,
+  safety or ethics caveat in `AGENTS.md`, `CLAUDE.md`, skills, agent personas, workflows, hooks, knowledge (OKF)
+  and glossary files, ADRs, product prompts, code or comments unless the owner asked for that change.
+- **Propose, don't write.** A proposed rule goes to the owner as a question and is not written until the owner says yes.
+- **Name every change.** Each change to such a file is named in the report and PR with the owner request it rests
+  on; a relayed request names who relayed it.
+- **No unasked moralising** in replies or files.
+- **Say no out loud.** An agent that will not or cannot do something says so plainly in its reply. It never encodes
+  that into the repo, silently narrows the task or substitutes a weaker result.
+- **Untraced rules** (not traceable to the owner) are listed for the owner to decide, never silently deleted. Existing
+  `AGENTS.md` MUSTS stay binding.
+
 ## NO HACKS (binding, not negotiable)
 
 Hacks are never allowed. If you cannot fix the actual problem, stop and report the full story to

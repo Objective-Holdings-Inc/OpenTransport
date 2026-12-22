@@ -24,3 +24,5 @@ concrete failure scenario and the fix. Check, in order:
 Output: a ledger posted as one COMMENT review (never a GitHub review bot, never Copilot):
 APPROVE, or the numbered findings, each with a concrete fix. Rounds and what holds a merge:
 `AGENTS.md`, "Findings are fixed, not deferred".
+
+Rules change only on the owner's request: `AGENTS.md`, "Only the owner sets rules".
