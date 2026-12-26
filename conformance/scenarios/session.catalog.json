@@ -114,6 +114,21 @@
           ]
         },
         {
+          "id": "entries",
+          "pattern": "entries",
+          "description": "A hub under the service's role gate whose REST routes overlap: literals and a placeholder at one position, a session-only unary and a push (OT-SES-800).",
+          "operations": [
+            { "name": "Changed", "pattern": "changed", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
+            { "name": "Detail", "pattern": "{name}/detail", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "name", "type": "string" }], "response": "string", "problems": [] },
+            { "name": "Latest", "pattern": "latest", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
+            { "name": "Live", "pattern": "live", "shape": "unary", "transports": ["websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
+            { "name": "Part", "pattern": "publish/{part}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "part", "type": "string" }], "response": "string", "problems": [] },
+            { "name": "Publish", "pattern": "publish", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [] },
+            { "name": "Read", "pattern": "{name}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "name", "type": "string" }], "response": "string", "problems": [] },
+            { "name": "Tags", "pattern": "{name}/tags", "shape": "unary", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "name", "type": "string" }], "response": "string", "problems": [] }
+          ]
+        },
+        {
           "id": "items",
           "pattern": "items",
           "description": "A hub under the service's role gate: every shape.",

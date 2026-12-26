@@ -735,7 +735,9 @@ the session and no route on REST.
   templates: every `{name}` is one placeholder, so `x/{id}` and `x/{noteId}` are one route and a second
   operation on it is refused (`duplicate-path`); literal segments compare ordinally and case-sensitively, and a
   path that differs from another only in ASCII case is refused as well, because a server or a proxy that folds
-  case would take them for one route (`path-case-collision`). A `mount` MUST be unique in a catalog, no mount
+  case would take them for one route (`path-case-collision`). A literal segment and a placeholder at one position make
+  two routes, whatever the methods of their operations; `session.md` OT-SES-800
+  ranks them. A `mount` MUST be unique in a catalog, no mount
   may equal another mount plus `-ws`, and neither a mount nor its `-ws` route may be the composed REST path of
   an operation, all compared without regard to case (`m/x` and `M/x` are one endpoint to a server that folds case;
   `duplicate-mount`): two sessions on one endpoint cannot be routed. The root of a hub, the join of its service's

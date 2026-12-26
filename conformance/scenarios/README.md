@@ -5,7 +5,7 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 
 | File | Holds |
 | --- | --- |
-| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with role `member` and five hubs: `items` inheriting `member` with every shape plus `Audit` overriding to `roles: ["admin"]`, `alerts` with role `admin` and a `push`, `boards` a record hub inheriting `member`, `local` inheriting `member` with a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` with explicit deny-all `roles: []` holding `Announce` (a `push`) and `Locked` which inherit deny-all, plus `Feed` (a `server-stream`), `Submit` and `Welcome` overriding with `roles: null`); checked with `tools/CatalogCheck file` |
+| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with role `member` and six hubs: `items` inheriting `member` with every shape plus `Audit` overriding to `roles: ["admin"]`, `alerts` with role `admin` and a `push`, `boards` a record hub inheriting `member`, `entries` inheriting `member` with overlapping REST routes (`publish` and `latest` beside `{name}`, `publish/{part}` beside `{name}/detail`, a session-only `live` and `{name}/tags`, and a `push` `changed`), `local` inheriting `member` with a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` with explicit deny-all `roles: []` holding `Announce` (a `push`) and `Locked` which inherit deny-all, plus `Feed` (a `server-stream`), `Submit` and `Welcome` overriding with `roles: null`); checked with `tools/CatalogCheck file` |
 | `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
 | `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
 | `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |
@@ -167,7 +167,9 @@ A frame step with `count` stands for that many steps: the same frame (an `open`,
 ...) on the streams `stream`, `stream + 1`, and so on, and on the one stream for a `push`. A `reset` step with `count` stands for that many resets on the streams
 `stream`, `stream + 1`, and so on. A `call` step with `count` starts that many calls one after another, without waiting for any to end, each on the next stream, and an `expect-error` step with `count` expects that many failed calls, in the order the calls started.
 
-Response headers a step lists must be present with exactly those values; other headers are not judged. When a server
+Response headers a step lists must be present with exactly those values; other headers are not judged, except that
+a response must carry none of the headers its step names in `absentHeaders` (lowercase names, matched without regard to
+case). When a server
 answers a refused `OPEN` with a `PROBLEM` before it has read the client's `END`, it then sends `STOP_SENDING` with
 `cancel` (OT-SES-332; on the WebSocket a `RESET` with `cancel`): a runner accepts that after a terminal `PROBLEM` even
 where the scenario does not list it. By contrast, a runner refuses (fails on) a client `RESET` (or, on WebTransport,

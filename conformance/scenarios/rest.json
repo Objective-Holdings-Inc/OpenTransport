@@ -319,9 +319,33 @@
       "start": "none",
       "steps": [
         { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/items", "headers": { "origin": "https://app.example", "access-control-request-method": "POST", "access-control-request-headers": "authorization,content-type" } } },
-        { "actor": "server", "httpResponse": { "status": 204, "headers": { "access-control-allow-origin": "https://app.example", "access-control-allow-methods": "POST", "access-control-allow-headers": "Authorization, Content-Type, Accept", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" } } },
+        { "actor": "server", "httpResponse": { "status": 204, "headers": { "access-control-allow-origin": "https://app.example", "access-control-allow-methods": "POST", "access-control-allow-headers": "Authorization, Content-Type, Accept", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" }, "absentHeaders": ["access-control-allow-credentials"] } },
         { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/items", "headers": { "origin": "https://elsewhere.example", "access-control-request-method": "POST" } } },
-        { "actor": "server", "httpResponse": { "status": 403 } }
+        { "actor": "server", "httpResponse": { "status": 403, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers", "allow"] } }
+      ]
+    },
+    {
+      "id": "rest-cors-vary-on-actual-responses",
+      "summary": "An actual response of a server with an allow list depends on Origin, so it carries Vary: Origin: from an allowed origin, from another one (with no CORS header and without calling the handler), without an Origin, and on pre-selection 405 refusals.",
+      "rules": ["OT-SES-832", "OT-SES-800", "OT-SES-803"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/welcome", "value": "hello" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "origin": "https://elsewhere.example" } } },
+        { "actor": "server", "httpResponse": { "status": 403, "headers": { "vary": "Origin", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 403, "title": "forbidden" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/public/welcome" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome", "headers": { "origin": "https://app.example" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "access-control-allow-origin": "https://app.example", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" }, "absentHeaders": ["access-control-allow-credentials"], "body": { "value": "hello" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/public/welcome" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "vary": "Origin" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "value": "hello" } } },
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json", "access-control-allow-origin": "https://app.example", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" }, "absentHeaders": ["access-control-allow-credentials"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/publish", "headers": { "origin": "https://elsewhere.example" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json", "vary": "Origin" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/publish" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json", "vary": "Origin" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } }
       ]
     },
     {
@@ -380,6 +404,193 @@
         {"actor": "server", "httpResponse": {"status": 401, "headers": {"www-authenticate": "Bearer", "content-type": "application/problem+json"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
         {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/public/welcome"},
         {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-overlap-selects-by-method",
+      "summary": "One path, two operations: POST publish selects the literal route, and GET publish passes it (another method) to the placeholder route {name}, with the name publish.",
+      "rules": ["OT-SES-800", "OT-CAT-070"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/publish", "value": {} },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/{name}", "value": "read" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/entries/publish", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": { "count": 1 } } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": {} } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/publish", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "read" } } }
+      ]
+    },
+    {
+      "id": "rest-overlap-literal-before-placeholder",
+      "summary": "The literal at the first differing segment ranks first: latest before {name}, and publish/{part} before {name}/detail; any other text goes to the placeholder.",
+      "rules": ["OT-SES-800", "OT-CAT-070"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/latest", "value": "latest" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/{name}", "value": "read" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/publish/{part}", "value": "part" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/{name}/detail", "value": "detail" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/latest", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "latest" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/other", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "read" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/publish/detail", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "part" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/other/detail", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "detail" } } }
+      ]
+    },
+    {
+      "id": "rest-overlap-literal-is-case-sensitive",
+      "summary": "A literal segment matches byte for byte: Latest and Publish are only names of the placeholder route, so POST Publish is 405 with Allow GET.",
+      "rules": ["OT-SES-800"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/{name}", "value": "read" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/Latest", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "read" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/Publish", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "read" } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/entries/Publish", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": { "count": 1 } } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/latest" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/publish" }
+      ]
+    },
+    {
+      "id": "rest-overlap-raw-path",
+      "summary": "Routes are matched on the raw path, before percent-decoding: an encoded unreserved byte never matches a literal, so it goes to the placeholder route, which refuses it as non-canonical-text; an encoded slash is part of the parameter.",
+      "rules": ["OT-SES-800", "OT-SES-801", "OT-SES-803"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/entries/{name}", "value": "read" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/%6Catest", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/latest" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/entries/%70ublish", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": { "count": 1 } } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/publish" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/%6Cive", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "non-canonical-text" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/{name}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/publish%2Fdetail", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "read" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/publish/{part}" }
+      ]
+    },
+    {
+      "id": "rest-overlap-method-not-allowed",
+      "summary": "No operation of the method: 405 with Allow listing the methods of every operation the search passed, each once, in byte order; HEAD and a plain OPTIONS are never listed.",
+      "rules": ["OT-SES-800", "OT-SES-803", "OT-SES-811"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/publish", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "PUT", "target": "/v1/entries/latest", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "HEAD", "target": "/v1/entries/publish", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST" } } },
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/publish", "principal": "member", "headers": { "accept": "application/msgpack" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "post", "target": "/v1/entries/publish", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": { "count": 1 } } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/publish" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/latest" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/{name}" }
+      ]
+    },
+    {
+      "id": "rest-overlap-no-candidate",
+      "summary": "A path with no candidate is 404 unknown-operation whatever the method: an empty segment is no parameter, and a preflight, plain OPTIONS and HEAD there are 404 too.",
+      "rules": ["OT-SES-800", "OT-SES-801", "OT-SES-832"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 404, "title": "unknown-operation" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish/detail/more", "headers": { "origin": "https://app.example", "access-control-request-method": "GET" } } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 404, "title": "unknown-operation" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish/detail/more", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 404, "title": "unknown-operation" } } } },
+        { "actor": "client", "http": { "method": "HEAD", "target": "/v1/entries/publish/detail/more", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 404 } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/{name}" }
+      ]
+    },
+    {
+      "id": "rest-overlap-preflight",
+      "summary": "A preflight is selected by the method it asks for: 204 naming that one method, 403 from another origin or without one; one that selects no operation (an unknown, wrongly cased, empty or repeated method) is 405 whatever its origin, or without one.",
+      "rules": ["OT-SES-832", "OT-SES-800", "OT-SES-803"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example", "access-control-request-method": "GET" } } },
+        { "actor": "server", "httpResponse": { "status": 204, "headers": { "access-control-allow-origin": "https://app.example", "access-control-allow-methods": "GET", "access-control-allow-headers": "Authorization, Content-Type, Accept", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" }, "absentHeaders": ["access-control-allow-credentials"] } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example", "access-control-request-method": "POST" } } },
+        { "actor": "server", "httpResponse": { "status": 204, "headers": { "access-control-allow-origin": "https://app.example", "access-control-allow-methods": "POST", "access-control-allow-headers": "Authorization, Content-Type, Accept", "access-control-expose-headers": "Allow, WWW-Authenticate", "vary": "Origin" }, "absentHeaders": ["access-control-allow-credentials"] } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://elsewhere.example", "access-control-request-method": "GET" } } },
+        { "actor": "server", "httpResponse": { "status": 403, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers", "allow"] } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example", "access-control-request-method": "DELETE" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://elsewhere.example", "access-control-request-method": "DELETE" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example", "access-control-request-method": "get" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example", "access-control-request-method": "" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "origin": "https://app.example", "access-control-request-method": ["GET", "POST"] } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "access-control-request-method": "GET" } } },
+        { "actor": "server", "httpResponse": { "status": 403, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers", "allow"] } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/publish", "headers": { "access-control-request-method": "DELETE" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET, POST", "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } }
+      ]
+    },
+    {
+      "id": "rest-overlap-not-projected-hides-placeholder",
+      "summary": "A route that is not REST (a session-only unary, a push, the client channel of a hub with or without a push, and every path below it) ends the search: the routes behind it are never selected, and Allow lists only what the search passed before it, so there is none when it passed nothing; a preflight there is 405 as well.",
+      "rules": ["OT-CAT-061", "OT-SES-800", "OT-SES-832"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/live", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/entries/live", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/changed", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/client", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/entries/live", "headers": { "origin": "https://app.example", "access-control-request-method": "GET" } } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-allow-credentials", "access-control-expose-headers", "allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/client/detail", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/entries/client/a/b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/local/client", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/other/tags", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "content-type": "application/problem+json" }, "absentHeaders": ["allow"], "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "client", "http": { "method": "DELETE", "target": "/v1/entries/publish/tags", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 405, "headers": { "allow": "GET", "content-type": "application/problem+json" }, "body": { "problem": { "status": 405, "title": "not-allowed" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/{name}" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/{name}/detail" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/publish/{part}" }
       ]
     }
   ]

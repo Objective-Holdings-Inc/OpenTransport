@@ -275,6 +275,13 @@
           "properties": {
             "status": { "type": "integer", "minimum": 100, "maximum": 599 },
             "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "absentHeaders": {
+              "description": "Header names, in lowercase, that the response must not carry (README).",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+            },
             "body": { "$ref": "#/$defs/body" }
           }
         }

@@ -944,15 +944,31 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 
 - **OT-SES-800.** Every operation that lists `rest` is reachable as `<method> <base>/<path>`: `<method>` the catalog's,
   `<base>` the deployment's base URL, `<path>` the composed path with every `{name}` replaced by the parameter's text
-  (10.2). A request for a known path with another method is 405 `not-allowed` with an `Allow` header naming the method.
-  A request for an operation that does not list `rest` (a `duplex`, a `push`, or a session-only operation of a hub,
-  `catalog.md` OT-CAT-061), or for a client channel route, is 405 `not-allowed`; any other path is
-  404 `unknown-operation`. A CORS preflight (`OPTIONS` with `Access-Control-Request-Method`) is answered by OT-SES-832;
-  any other `OPTIONS`, and `HEAD`, is 405 `not-allowed`.
+  (10.2). The path and the method of a request select an operation in three steps:
+  1. The candidates are all composed paths and client channel routes that match the raw request path, before any
+     percent-decoding: the segment count is the same, a literal segment matches byte for byte with no case folding, and
+     a placeholder matches any non-empty segment whatever the parameter's kind (a refused parameter is the 400 of step 6
+     of OT-SES-803, never another route). The client channel routes are `<hub path>/client` of every hub, whether or
+     not it declares a `push`, and every path below it (`<hub path>/client/...`), as `catalog.md` OT-CAT-061 reserves
+     them. A path below `<hub path>/client` is a candidate whatever its segment count, the one exception to the equal
+     count, so it hides a placeholder route such as `{name}/detail`. A service's session mount (`<mount>`) and its
+     `-ws` route (`<mount>-ws`) are judged by OT-SES-001 and are never REST candidates.
+  2. Of two candidates, the one with the literal at the first segment at which they differ ranks first.
+  3. The candidates are walked in that order. A path of an operation that does not list `rest` (a `duplex`, a `push`,
+     or a session-only operation of a hub, `catalog.md` OT-CAT-061), or a client channel route, ends the search: it has
+     no method and hides every candidate after it. Otherwise the first REST operation whose method equals the request
+     method byte for byte is selected.
+
+  A request without a candidate is 404 `unknown-operation`. A request with candidates and no selection is 405
+  `not-allowed` in `application/problem+json`, with an `Allow` header that lists the methods of the operations the
+  search passed, each once, in ascending byte order, joined by `", "` (the header is omitted if the search passed
+  none). A CORS preflight (`OPTIONS` with `Access-Control-Request-Method`) is selected by the method that header names
+  (OT-SES-832). Any other `OPTIONS`, and `HEAD`, on a path with a candidate is 405 `not-allowed`; without one it is
+  404 `unknown-operation`. Neither is ever listed in `Allow`.
 - **OT-SES-803 (judging order).** A server MUST judge a REST request in this order and answer the first refusal:
-  1. the path names a route (404 `unknown-operation`; the composed path of an operation that does not list `rest` names a
-     route that answers 405 `not-allowed`, OT-SES-800), then the method is the operation's (405 `not-allowed`; a preflight
-     goes to OT-SES-832 here);
+  1. the path and the method select an operation (OT-SES-800): 404 `unknown-operation` when no route matches the path,
+     405 `not-allowed` when one does and no operation is selected; a preflight is selected by the method it asks for and
+     goes to OT-SES-832 here;
   2. the query: one that names `access_token` is 400 `token-in-url`, any other query 400 `query-not-allowed`;
   3. the origin of a cross-origin browser request (OT-SES-832): 403 `forbidden`;
   4. the credentials (OT-SES-830): 401 `unauthenticated` (including for effective `security.roles` equal to `[]` when no
@@ -995,7 +1011,9 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   `unsupported-media-type`); its codec reads the body.
 - **OT-SES-811.** The response media type is chosen by `Accept`: absent or `*/*` means the JSON media type of the
   response's row; exactly one media type of that row means it; anything else is 400 `unsupported-media-type`, answered in
-  `application/problem+json`. A problem is answered in the problem media type of the chosen codec.
+  `application/problem+json`. A problem is answered in the problem media type of the chosen codec. A refusal made
+  before an operation is selected (the 404 or 405 of OT-SES-800) is always answered in `application/problem+json`,
+  whatever `Accept` says.
 - **OT-SES-812.** A frames body is the frames of one direction of section 5.3 without `OPEN`: `MESSAGE` frames, then `END`,
   or a `PROBLEM` in a server's body. Its payloads are in the codec the media type names. A reader refuses it as section 3
   refuses a stream (400 `invalid-data` with the frame reason, for a request); a body that ends without its terminal frame is
@@ -1026,12 +1044,20 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   judged by this rule (401) and never by the layer (431), and a request whose field passes that admitted size is the 431 of
   that layer, never a 401 of this rule (point P103). A server does not ignore a credential it was given. A server MUST NOT read a cookie as a credential. A cross-origin browser request is allowed only for
   the origins of OT-SES-012 (OT-SES-832).
-- **OT-SES-832 (CORS).** A server MUST answer a CORS preflight for a route of section 10.1 from an origin of its allow list
-  (OT-SES-012) with 204, `Access-Control-Allow-Origin` naming that origin (never `*`), `Access-Control-Allow-Methods`
-  naming the operation's method, `Access-Control-Allow-Headers` naming `Authorization`, `Content-Type` and `Accept`,
-  `Access-Control-Expose-Headers` naming `Allow` and `WWW-Authenticate`, and `Vary: Origin`; and MUST answer a preflight
-  from any other origin with 403 and no CORS header. An actual cross-origin request from an allowed origin carries
-  `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers` as above; one from another origin is 403 `forbidden`.
+- **OT-SES-832 (CORS).** A CORS preflight is selected by the value of its single `Access-Control-Request-Method`
+  header, compared byte for byte (OT-SES-800). A server MUST answer a preflight that selects
+  an operation, from an origin of its allow list (OT-SES-012), with 204, `Access-Control-Allow-Origin` naming that origin (never `*`),
+  `Access-Control-Allow-Methods` naming that one method, `Access-Control-Allow-Headers` naming `Authorization`,
+  `Content-Type` and `Accept`, `Access-Control-Expose-Headers` naming `Allow` and `WWW-Authenticate`, and
+  `Vary: Origin`; and MUST answer it with 403 and no CORS header when the origin is not in the allow list or is absent.
+  A preflight that selects no operation (an empty, repeated or unknown method, a method in the wrong letter case, or an
+  operation hidden by a path that is not REST) is the 404 or 405 of OT-SES-800, whatever its origin, with no
+  `Access-Control-*` header. An actual cross-origin request from an allowed origin carries
+  `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers` as above; one from another origin is 403 `forbidden`
+  with no `Access-Control-*` header (and any earlier refusal of OT-SES-803 from another origin carries no
+  `Access-Control-*` header).
+  Every actual response whose content or headers depend on the request's `Origin`, a response to a request without
+  `Origin` included, MUST carry `Vary: Origin`, so that a shared cache never serves the response of one origin to another.
   No credential mode involves cookies (`Access-Control-Allow-Credentials` is never sent). A server without an allow list
   serves no cross-origin REST.
 - **OT-SES-833.** Every response to an authenticated REST request, a problem included, carries `Cache-Control: no-store`.
