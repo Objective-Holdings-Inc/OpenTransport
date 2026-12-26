@@ -153,6 +153,51 @@
       ],
       "expression": "uuid",
       "name": "uuid"
+    },
+    {
+      "id": "qualified.declared-type",
+      "rules": [
+        "OT-CAT-096",
+        "OT-CAT-097"
+      ],
+      "expression": "Contracts.Items.Item",
+      "name": "Contracts.Items.Item"
+    },
+    {
+      "id": "qualified.closed-use",
+      "rules": [
+        "OT-CAT-096",
+        "OT-CAT-097"
+      ],
+      "expression": "Contracts.Queries.Page<Contracts.Items.Item>",
+      "name": "Contracts.Queries.Page_Contracts.Items.Item"
+    },
+    {
+      "id": "qualified.nullable-kind-argument",
+      "rules": [
+        "OT-CAT-096",
+        "OT-CAT-097"
+      ],
+      "expression": "Contracts.Queries.Page<nullable<int32>>",
+      "name": "Contracts.Queries.Page_Nullable_int32"
+    },
+    {
+      "id": "qualified.closed-generic-argument",
+      "rules": [
+        "OT-CAT-096",
+        "OT-CAT-097"
+      ],
+      "expression": "Contracts.Queries.Outer<Contracts.Queries.Page<Contracts.Items.Item>>",
+      "name": "Contracts.Queries.Outer_Contracts.Queries.Page_Contracts.Items.Item"
+    },
+    {
+      "id": "qualified.one-simple-name-in-two-namespaces",
+      "rules": [
+        "OT-CAT-096",
+        "OT-CAT-097"
+      ],
+      "expression": "Contracts.Queries.Pair<Contracts.Items.Item,Contracts.Orders.Item>",
+      "name": "Contracts.Queries.Pair_Contracts.Items.Item_Contracts.Orders.Item"
     }
   ]
 }

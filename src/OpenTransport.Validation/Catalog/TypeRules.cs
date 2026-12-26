@@ -27,11 +27,17 @@ internal sealed partial class TypeRules
     private readonly Dictionary<string, EnumDecl> _enums = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, UnionDecl> _unions = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _declared = [with(StringComparer.Ordinal)];
+
+    /// <summary>The simple names of the declared types, whatever their namespace (OT-CAT-097).</summary>
+    private readonly HashSet<string> _simpleNames = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _unionBases = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _nonRegular = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, string> _caseOwner = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _closureRefused = [with(StringComparer.Ordinal)];
     private bool _limitReported;
+
+    /// <summary>The minor of the format of the catalog; 1 and above escapes Dart identifiers (OT-CAT-098).</summary>
+    private readonly int _minor;
 
     /// <summary>The distinct closed uses of the catalog, each counted once wherever it is written or reached (OT-CAT-022).</summary>
     private readonly HashSet<int> _closedUses = [];
@@ -374,12 +380,51 @@ internal sealed partial class TypeRules
         "noSuchMethod",
     };
 
-    /// <summary>Creates the rules over a model; faults are added to <paramref name="findings"/>.</summary>
-    public TypeRules(CatalogModel model, List<Finding> findings)
+    /// <summary>
+    /// The enum and flags constants that take a <c>$</c> and that format 1.0 does not refuse for it: the members of the
+    /// wire enum interface of a Dart runtime (OT-CAT-098).
+    /// </summary>
+    private static readonly HashSet<string> DartWireEnumMemberNames =
+    [
+        with(StringComparer.Ordinal),
+        "wireValue",
+        "wireName",
+    ];
+
+    /// <summary>
+    /// OT-CAT-098: the Dart identifier of a member, an enum or flags constant, an operation or a path parameter: the name
+    /// with its first letter lowered, and one <c>$</c> after it when that is in the table of the rule. No catalog name
+    /// holds a <c>$</c>, so an escaped identifier never equals the identifier of another name.
+    /// </summary>
+    public static string DartIdentifier(string name, bool enumConstant)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        var lowered = LowerFirst(name);
+        return
+            DartReservedWords.Contains(lowered)
+            || DartCoreTypeIdentifiers.Contains(lowered)
+            || (
+                enumConstant && (ReservedEnumMemberNames.Contains(lowered) || DartWireEnumMemberNames.Contains(lowered))
+            )
+            ? lowered + "$"
+            : lowered;
+    }
+
+    private static string LowerFirst(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+
+    /// <summary>
+    /// Creates the rules over a model; faults are added to <paramref name="findings"/>. <paramref name="minor"/> is the
+    /// minor of the format of the catalog, whose rules apply.
+    /// </summary>
+    public TypeRules(CatalogModel model, List<Finding> findings, int minor = 0)
     {
         _model = model;
         _findings = findings;
+        _minor = minor;
     }
+
+    /// <summary>True from format 1.1: a Dart identifier that collides is escaped, not refused (OT-CAT-098).</summary>
+    public bool EscapesDartIdentifiers => _minor >= 1;
 
     /// <summary>The object entry named <paramref name="name"/>, or null.</summary>
     public ObjectDecl? FindObject(string name) => _objects.GetValueOrDefault(name);
@@ -920,18 +965,22 @@ internal sealed partial class TypeRules
                 return;
             }
 
-            if (!folded.TryAdd(name.ToLowerInvariant(), name))
+            // names that differ only in case are one file or one identifier inside one namespace; namespaces that differ
+            // only in case are judged by CheckNamespaces
+            var simple = QualifiedName.Simple(name);
+            var scoped = QualifiedName.Of(QualifiedName.Namespace(name), simple.ToLowerInvariant());
+            if (!folded.TryAdd(scoped, name))
             {
                 _findings.Add(
                     new Finding(
                         "name-case-collision",
                         path + "/name",
-                        $"the type name '{CatalogSchema.Quoted(name)}' differs from '{CatalogSchema.Quoted(folded[name.ToLowerInvariant()])}' only in case: both would be one file or one identifier in generated code (OT-CAT-010)"
+                        $"the type name '{CatalogSchema.Quoted(name)}' differs from '{CatalogSchema.Quoted(folded[scoped])}' only in case: both would be one file or one identifier in generated code (OT-CAT-010)"
                     )
                 );
             }
 
-            if (DartBuiltInTypeNames.Contains(name))
+            if (DartBuiltInTypeNames.Contains(simple))
             {
                 _findings.Add(
                     new Finding(
@@ -942,7 +991,7 @@ internal sealed partial class TypeRules
                 );
             }
 
-            if (CoreTypeNames.Contains(name))
+            if (CoreTypeNames.Contains(simple))
             {
                 _findings.Add(
                     new Finding(
@@ -954,6 +1003,7 @@ internal sealed partial class TypeRules
             }
 
             _declared.Add(name);
+            _simpleNames.Add(simple);
         }
 
         foreach (var o in _model.Objects)
@@ -974,6 +1024,60 @@ internal sealed partial class TypeRules
             if (_unions.TryAdd(u.Name, u) && _objects.TryAdd(u.Name, UnionBase(u)))
             {
                 _unionBases.Add(u.Name);
+            }
+        }
+
+        CheckNamespaces();
+    }
+
+    /// <summary>
+    /// OT-CAT-097: two namespaces, or two prefixes of namespaces, that differ only in ASCII case are refused at the
+    /// later <c>namespace</c> in document order, and a type whose qualified name is a namespace or a prefix of one,
+    /// ignoring case, is refused at its <c>name</c>. A clashing spelling is reported once, at the first entry that has
+    /// it, and an entry is reported once, at its shortest clashing prefix; every prefix is still recorded. An entry of
+    /// format 1.0 has no namespace and is not judged.
+    /// </summary>
+    private void CheckNamespaces()
+    {
+        var entries = _model
+            .Objects.Select(o => (o.Index, o.Name))
+            .Concat(_model.Enums.Select(e => (e.Index, e.Name)))
+            .Concat(_model.Unions.Select(u => (u.Index, u.Name)))
+            .OrderBy(e => e.Index)
+            .ToList();
+        var namespaces = new NamespaceTrie();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (index, name) in entries)
+        {
+            // a namespace that was walked in this spelling adds nothing; the first entry of a clashing one reports it
+            if (QualifiedName.Namespace(name) is not { } space || !seen.Add(space))
+            {
+                continue;
+            }
+
+            if (namespaces.Add(space, index) is { } clash)
+            {
+                _findings.Add(
+                    new Finding(
+                        "name-case-collision",
+                        "/types/" + Ordinal(index) + "/namespace",
+                        $"the namespace '{CatalogSchema.Quoted(clash.Prefix)}' differs from '{CatalogSchema.Quoted(clash.First)}' only in case: both would be one folder in generated code (OT-CAT-097)"
+                    )
+                );
+            }
+        }
+
+        foreach (var (index, name) in entries)
+        {
+            if (QualifiedName.Namespace(name) is not null && namespaces.Find(name) is { } found)
+            {
+                _findings.Add(
+                    new Finding(
+                        "generated-name-collision",
+                        "/types/" + Ordinal(index) + "/name",
+                        $"the type '{CatalogSchema.Quoted(name)}' has the name (in any case) of the namespace '{CatalogSchema.Quoted(found.First)}' (OT-CAT-097)"
+                    )
+                );
             }
         }
     }
@@ -1380,7 +1484,7 @@ internal sealed partial class TypeRules
     {
         var path = "/types/" + Ordinal(o.Index);
         var parameters = new HashSet<string>(o.Parameters, StringComparer.Ordinal);
-        foreach (var parameter in o.Parameters.Where(_declared.Contains))
+        foreach (var parameter in o.Parameters.Where(_simpleNames.Contains))
         {
             _findings.Add(
                 new Finding(
@@ -1488,7 +1592,7 @@ internal sealed partial class TypeRules
             o.Parameters.Select(p => char.ToLowerInvariant(p[0]) + p[1..]),
             StringComparer.Ordinal
         );
-        var loweredName = char.ToLowerInvariant(o.Name[0]) + o.Name[1..];
+        var loweredName = LowerFirst(QualifiedName.Simple(o.Name));
         foreach (var m in o.Members)
         {
             var memberPath = $"{path}/members/{Ordinal(m.Index)}";
@@ -1503,7 +1607,7 @@ internal sealed partial class TypeRules
                 );
             }
 
-            if (DartReservedWords.Contains(m.Name))
+            if (!EscapesDartIdentifiers && DartReservedWords.Contains(m.Name))
             {
                 _findings.Add(
                     new Finding(
@@ -1513,7 +1617,7 @@ internal sealed partial class TypeRules
                     )
                 );
             }
-            else if (DartCoreTypeIdentifiers.Contains(m.Name))
+            else if (!EscapesDartIdentifiers && DartCoreTypeIdentifiers.Contains(m.Name))
             {
                 _findings.Add(
                     new Finding(
@@ -1587,7 +1691,7 @@ internal sealed partial class TypeRules
                     )
                 );
             }
-            else if (DartReservedWords.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..]))
+            else if (!EscapesDartIdentifiers && DartReservedWords.Contains(LowerFirst(m.Name)))
             {
                 _findings.Add(
                     new Finding(
@@ -1597,7 +1701,7 @@ internal sealed partial class TypeRules
                     )
                 );
             }
-            else if (DartCoreTypeIdentifiers.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..]))
+            else if (!EscapesDartIdentifiers && DartCoreTypeIdentifiers.Contains(LowerFirst(m.Name)))
             {
                 _findings.Add(
                     new Finding(
@@ -1607,7 +1711,7 @@ internal sealed partial class TypeRules
                     )
                 );
             }
-            else if (ReservedEnumMemberNames.Contains(char.ToLowerInvariant(m.Name[0]) + m.Name[1..]))
+            else if (!EscapesDartIdentifiers && ReservedEnumMemberNames.Contains(LowerFirst(m.Name)))
             {
                 _findings.Add(
                     new Finding(
@@ -1714,7 +1818,7 @@ internal sealed partial class TypeRules
                 );
             }
 
-            if (c.Id != char.ToLowerInvariant(c.Type[0]) + c.Type[1..])
+            if (c.Id != LowerFirst(QualifiedName.Simple(c.Type)))
             {
                 _findings.Add(
                     new Finding(

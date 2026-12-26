@@ -4,6 +4,22 @@ using System.Text.Json.Nodes;
 
 namespace OpenTransport.Validation;
 
+/// <summary>
+/// The name of a type entry (OT-CAT-097). The name the rules key on is the qualified name, the namespace, a dot and the
+/// simple name; in format 1.0 an entry has no namespace and the two names are one.
+/// </summary>
+internal static class QualifiedName
+{
+    /// <summary>The qualified name of a type entry: its <c>name</c>, after its <c>namespace</c> when it has one.</summary>
+    public static string Of(string? space, string name) => space is null ? name : space + "." + name;
+
+    /// <summary>The simple name: the text after the last dot.</summary>
+    public static string Simple(string name) => name[(name.LastIndexOf('.') + 1)..];
+
+    /// <summary>The namespace, or null when the name has none.</summary>
+    public static string? Namespace(string name) => name.LastIndexOf('.') is var dot && dot < 0 ? null : name[..dot];
+}
+
 /// <summary>A member of an object entry, as stated.</summary>
 internal sealed record MemberDecl(
     int Index,
@@ -81,7 +97,7 @@ internal sealed class CatalogModel
         for (var i = 0; i < types.Count; i++)
         {
             var entry = types[i]!.AsObject();
-            var name = (string)entry["name"]!;
+            var name = QualifiedName.Of((string?)entry["namespace"], (string)entry["name"]!);
             switch ((string)entry["entry"]!)
             {
                 case "object":

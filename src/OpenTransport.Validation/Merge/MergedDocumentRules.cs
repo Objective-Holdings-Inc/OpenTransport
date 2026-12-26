@@ -1,8 +1,11 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace OpenTransport.Validation;
 
@@ -11,7 +14,7 @@ namespace OpenTransport.Validation;
 /// <c>$ref</c> resolves, and no dangling sub-path section. Also OT-CAT-090 (merge of catalogs) and
 /// OT-CAT-100 (drift within a major).
 /// </summary>
-public static class MergedDocumentRules
+public static partial class MergedDocumentRules
 {
     /// <summary>
     /// Checks a single merged OpenAPI 3.2 document (the output of a merge tool) for duplicate DTO
@@ -47,9 +50,11 @@ public static class MergedDocumentRules
     }
 
     /// <summary>
-    /// OT-CAT-090: the fragments have the same format; a type name that occurs in two fragments has
-    /// identical content; two fragments do not declare the same service id or composed path unless
-    /// the services are identical.
+    /// OT-CAT-090: the fragments have the same format; a type that occurs in two fragments, found by its namespace
+    /// and name, has identical content; two fragments do not declare the same service id or composed path unless
+    /// the services are identical. Between fragments it also refuses the four cross-fragment name collisions listed
+    /// by OT-CAT-090; any other collision two valid fragments can form together (such as OT-CAT-091) is caught by
+    /// the required catalog check of the merged result.
     /// </summary>
     public static IReadOnlyList<Finding> CheckCatalogMerge(IReadOnlyList<string> fragments)
     {
@@ -61,7 +66,7 @@ public static class MergedDocumentRules
 
         var findings = new List<Finding>();
         // one budget for the call: the number faults of every fragment share it, and its summary is one finding at the document
-        var budget = FindingBudget.For(ValidationOptions.Default, fragments.Sum(f => f.Length));
+        var budget = FindingBudget.For(ValidationOptions.Default, fragments.Sum(f => (long)f.Length));
         var parsed = new List<JsonObject>();
         for (var i = 0; i < fragments.Count; i++)
         {
@@ -84,7 +89,7 @@ public static class MergedDocumentRules
             parsed.Add(fragment);
         }
 
-        if (findings.Count > 0)
+        if (findings.Count > 0 || budget.Exhausted)
         {
             return Finished(findings, budget);
         }
@@ -107,7 +112,7 @@ public static class MergedDocumentRules
             }
         }
 
-        var types = new Dictionary<string, (int Index, JsonObject Entry)>(StringComparer.Ordinal);
+        Dictionary<string, MergeEntry> types = [with(StringComparer.Ordinal)];
         for (var i = 0; i < parsed.Count; i++)
         {
             if (parsed[i]["types"] is not JsonArray array)
@@ -117,12 +122,16 @@ public static class MergedDocumentRules
 
             for (var k = 0; k < array.Count; k++)
             {
-                if (array[k] is not JsonObject type || StringOf(type["name"]) is not { } name)
+                if (array[k] is not JsonObject type || IdentityOf(type, "name") is not { } name)
                 {
                     continue;
                 }
 
-                if (types.TryGetValue(name, out var previous) && !JsonNode.DeepEquals(previous.Entry, type))
+                if (!types.TryGetValue(name, out var previous))
+                {
+                    types.Add(name, new MergeEntry(i, type));
+                }
+                else if (!previous.Digest().AsSpan().SequenceEqual(CanonicalDigest(type, [], stripText: false)))
                 {
                     AddWithin(
                         budget,
@@ -134,14 +143,12 @@ public static class MergedDocumentRules
                         )
                     );
                 }
-                else
-                {
-                    types.TryAdd(name, (i, type));
-                }
             }
         }
 
-        var services = new Dictionary<string, (int Index, JsonObject Entry)>(StringComparer.Ordinal);
+        CheckNamesAcrossFragments(parsed, findings, budget);
+
+        Dictionary<string, MergeEntry> services = [with(StringComparer.Ordinal)];
         var paths = new Dictionary<string, (int Index, string Service)>(StringComparer.Ordinal);
         for (var i = 0; i < parsed.Count; i++)
         {
@@ -159,7 +166,11 @@ public static class MergedDocumentRules
 
                 var pointer =
                     $"/{i.ToString(CultureInfo.InvariantCulture)}/services/{k.ToString(CultureInfo.InvariantCulture)}";
-                if (services.TryGetValue(id, out var previous) && !JsonNode.DeepEquals(previous.Entry, service))
+                if (!services.TryGetValue(id, out var previous))
+                {
+                    services.Add(id, new MergeEntry(i, service));
+                }
+                else if (!previous.Digest().AsSpan().SequenceEqual(CanonicalDigest(service, [], stripText: false)))
                 {
                     AddWithin(
                         budget,
@@ -170,10 +181,6 @@ public static class MergedDocumentRules
                             $"service '{CatalogSchema.Quoted(id)}' in fragment {i.ToString(CultureInfo.InvariantCulture)} differs from fragment {previous.Index.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090)"
                         )
                     );
-                }
-                else
-                {
-                    services.TryAdd(id, (i, service));
                 }
 
                 foreach (var composed in ComposedPaths(service))
@@ -204,6 +211,133 @@ public static class MergedDocumentRules
     }
 
     /// <summary>
+    /// OT-CAT-090: the four cross-fragment name collisions. A namespace or a prefix of one that differs only in case
+    /// from the spelling another fragment wrote first, a type whose simple name differs only in case from the first
+    /// spelling in the same namespace (in format 1.0, in the catalog) written by another fragment, a type with the
+    /// qualified name (in any case) of a namespace another fragment wrote first, and a type parameter with the simple
+    /// name of a type that only other fragments declare. A collision inside one fragment is that fragment's own fault,
+    /// which the catalog check reports. A type that several fragments declare is judged at the first of them.
+    /// </summary>
+    private static void CheckNamesAcrossFragments(
+        List<JsonObject> fragments,
+        List<Finding> findings,
+        FindingBudget budget
+    )
+    {
+        var types = new List<(int Fragment, string Pointer, string? Space, string Name, JsonObject Entry)>();
+        for (var i = 0; i < fragments.Count; i++)
+        {
+            if (fragments[i]["types"] is not JsonArray array)
+            {
+                continue;
+            }
+
+            for (var k = 0; k < array.Count; k++)
+            {
+                if (array[k] is JsonObject type && StringOf(type["name"]) is { } name)
+                {
+                    var pointer =
+                        $"/{i.ToString(CultureInfo.InvariantCulture)}/types/{k.ToString(CultureInfo.InvariantCulture)}";
+                    types.Add((i, pointer, StringOf(type["namespace"]), name, type));
+                }
+            }
+        }
+
+        var namespaces = new NamespaceTrie();
+        var walked = new HashSet<string>(StringComparer.Ordinal);
+        var declared = new HashSet<string>(StringComparer.Ordinal);
+        var declaredBy = new HashSet<(int Fragment, string Name)>();
+        foreach (var (fragment, pointer, space, name, _) in types)
+        {
+            declared.Add(name);
+            declaredBy.Add((fragment, name));
+            if (
+                space is not null
+                && walked.Add(space)
+                && namespaces.Add(space, fragment) is { } clash
+                && clash.Owner != fragment
+            )
+            {
+                AddWithin(
+                    budget,
+                    findings,
+                    new Finding(
+                        "name-case-collision",
+                        pointer + "/namespace",
+                        $"the namespace '{CatalogSchema.Quoted(clash.Prefix)}' differs from '{CatalogSchema.Quoted(clash.First)}' of fragment {clash.Owner.ToString(CultureInfo.InvariantCulture)} only in case (OT-CAT-090, OT-CAT-097)"
+                    )
+                );
+            }
+        }
+
+        var judged = new HashSet<string>(StringComparer.Ordinal);
+        Dictionary<(string Space, string Name), (int Owner, string First)> foldedTypes = [with(new FoldedTypeName())];
+        foreach (var (fragment, pointer, space, name, entry) in types)
+        {
+            var qualified = QualifiedName.Of(space, name);
+            if (!judged.Add(qualified))
+            {
+                continue;
+            }
+
+            var typeKey = (space ?? string.Empty, name);
+            if (foldedTypes.TryGetValue(typeKey, out var existing))
+            {
+                var (existingOwner, existingFirst) = existing;
+                if (existingOwner != fragment)
+                {
+                    AddWithin(
+                        budget,
+                        findings,
+                        new Finding(
+                            "name-case-collision",
+                            pointer + "/name",
+                            $"the type name '{CatalogSchema.Quoted(qualified)}' differs from '{CatalogSchema.Quoted(existingFirst)}' of fragment {existingOwner.ToString(CultureInfo.InvariantCulture)} only in case (OT-CAT-010, OT-CAT-090)"
+                        )
+                    );
+                }
+            }
+            else
+            {
+                foldedTypes.Add(typeKey, (fragment, qualified));
+            }
+
+            if (space is not null && namespaces.Find(qualified) is { } found && found.Owner != fragment)
+            {
+                AddWithin(
+                    budget,
+                    findings,
+                    new Finding(
+                        "generated-name-collision",
+                        pointer + "/name",
+                        $"the type '{CatalogSchema.Quoted(qualified)}' has the name (in any case) of the namespace '{CatalogSchema.Quoted(found.First)}' of fragment {found.Owner.ToString(CultureInfo.InvariantCulture)} (OT-CAT-090, OT-CAT-097)"
+                    )
+                );
+            }
+
+            foreach (var node in entry["parameters"] as JsonArray ?? [])
+            {
+                if (
+                    StringOf(node) is { } parameter
+                    && declared.Contains(parameter)
+                    && !declaredBy.Contains((fragment, parameter))
+                )
+                {
+                    AddWithin(
+                        budget,
+                        findings,
+                        new Finding(
+                            "parameter-shadows-type",
+                            pointer + "/parameters",
+                            $"the type parameter '{CatalogSchema.Quoted(parameter)}' has the name of a type that another fragment declares (OT-CAT-090)"
+                        )
+                    );
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// OT-CAT-100: within a major of <c>info.version</c>, existing members, enum values, union cases and
     /// operation signatures MUST NOT change, and nothing is removed.
     /// </summary>
@@ -212,7 +346,7 @@ public static class MergedDocumentRules
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(current);
         var findings = new List<Finding>();
-        var budget = FindingBudget.For(ValidationOptions.Default, previous.Length + current.Length);
+        var budget = FindingBudget.For(ValidationOptions.Default, (long)previous.Length + current.Length);
         var older = ParseObject(previous, CATALOG_FRAGMENT, out var previousFault);
         if (older is null)
         {
@@ -233,7 +367,7 @@ public static class MergedDocumentRules
             findings.AddRange(NumberFaults(current, "/current", budget));
         }
 
-        if (older is null || newer is null || findings.Count > 0)
+        if (older is null || newer is null || findings.Count > 0 || budget.Exhausted)
         {
             return Finished(findings, budget);
         }
@@ -245,8 +379,17 @@ public static class MergedDocumentRules
             return findings;
         }
 
-        CheckTypesNotRemovedOrChanged(older, newer, findings);
-        CheckServicesNotRemovedOrChanged(older, newer, findings);
+        // OT-CAT-097: a release that moves format 1.0 to 1.1 adds the namespaces, so it is compared without them
+        if (StringOf(older["format"]) == "1.0" && StringOf(newer["format"]) == "1.1")
+        {
+            newer = WithoutNamespaces(newer);
+            older = WithoutAmbiguousNames(older, newer, findings);
+        }
+
+        var driftCache = new DriftCache();
+
+        CheckTypesNotRemovedOrChanged(older, newer, findings, driftCache);
+        CheckServicesNotRemovedOrChanged(older, newer, findings, driftCache);
         return Finished(findings, budget);
     }
 
@@ -258,17 +401,17 @@ public static class MergedDocumentRules
         }
 
         // the first schema of each DTO name: its pointer is built only for a finding
-        var byName = new Dictionary<string, (string Name, string Shape)>(StringComparer.Ordinal);
+        var byName = new Dictionary<string, (string Name, byte[] Shape)>(StringComparer.Ordinal);
         foreach (var (name, schema) in schemas)
         {
-            var shape = ShapeOf(schema);
+            var shape = CanonicalDigest(schema, SchemaExcludedKeys, stripText: false);
             var key = name;
             if (schema is JsonObject obj && StringOf(obj["title"]) is { } title)
             {
                 key = title;
             }
 
-            if (!byName.TryGetValue(key, out var previous) || previous.Shape == shape)
+            if (!byName.TryGetValue(key, out var previous) || previous.Shape.AsSpan().SequenceEqual(shape))
             {
                 byName.TryAdd(key, (name, shape));
                 continue;
@@ -387,35 +530,6 @@ public static class MergedDocumentRules
 
         return current;
     }
-
-    private static string ShapeOf(JsonNode? schema)
-    {
-        if (schema is not JsonObject obj)
-        {
-            return schema?.ToJsonString() ?? "null";
-        }
-
-        var copy = obj.DeepClone().AsObject();
-        copy.Remove("description");
-        copy.Remove("title");
-        copy.Remove("example");
-        copy.Remove("examples");
-        copy.Remove("externalDocs");
-        return Canonical(copy)!.ToJsonString();
-    }
-
-    /// <summary>A copy with the properties of every object in ordinal key order, so member order is not shape.</summary>
-    private static JsonNode? Canonical(JsonNode? node) =>
-        node switch
-        {
-            JsonObject obj => new JsonObject(
-                obj.OrderBy(p => p.Key, StringComparer.Ordinal)
-                    .Select(p => KeyValuePair.Create(p.Key, Canonical(p.Value)))
-            ),
-            JsonArray array => new JsonArray([.. array.Select(Canonical)]),
-            JsonValue value => value.DeepClone(),
-            _ => null,
-        };
 
     internal static string? StringOf(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
@@ -612,10 +726,30 @@ public static class MergedDocumentRules
         return dot < 0 ? version : version[..dot];
     }
 
-    private static void CheckTypesNotRemovedOrChanged(JsonObject older, JsonObject newer, List<Finding> findings) =>
-        Compare("type", "name", "/types", older["types"] as JsonArray, newer["types"] as JsonArray, findings, [], null);
+    private static void CheckTypesNotRemovedOrChanged(
+        JsonObject older,
+        JsonObject newer,
+        List<Finding> findings,
+        DriftCache cache
+    ) =>
+        Compare(
+            "type",
+            "name",
+            "/types",
+            older["types"] as JsonArray,
+            newer["types"] as JsonArray,
+            findings,
+            cache,
+            [],
+            null
+        );
 
-    private static void CheckServicesNotRemovedOrChanged(JsonObject older, JsonObject newer, List<Finding> findings) =>
+    private static void CheckServicesNotRemovedOrChanged(
+        JsonObject older,
+        JsonObject newer,
+        List<Finding> findings,
+        DriftCache cache
+    ) =>
         Compare(
             "service",
             "id",
@@ -623,6 +757,7 @@ public static class MergedDocumentRules
             older["services"] as JsonArray,
             newer["services"] as JsonArray,
             findings,
+            cache,
             ["operations", "hubs"],
             (before, after, oldPointer, newPointer) =>
             {
@@ -633,6 +768,7 @@ public static class MergedDocumentRules
                     before["operations"] as JsonArray,
                     after["operations"] as JsonArray,
                     findings,
+                    cache,
                     [],
                     null,
                     newPointer + "/operations"
@@ -644,6 +780,7 @@ public static class MergedDocumentRules
                     before["hubs"] as JsonArray,
                     after["hubs"] as JsonArray,
                     findings,
+                    cache,
                     ["operations"],
                     (oldHub, newHub, oldHubPointer, newHubPointer) =>
                         Compare(
@@ -653,6 +790,7 @@ public static class MergedDocumentRules
                             oldHub["operations"] as JsonArray,
                             newHub["operations"] as JsonArray,
                             findings,
+                            cache,
                             [],
                             null,
                             newHubPointer + "/operations"
@@ -675,30 +813,23 @@ public static class MergedDocumentRules
         JsonArray? before,
         JsonArray? after,
         List<Finding> findings,
+        DriftCache cache,
         string[] collections,
         Action<JsonObject, JsonObject, string, string>? descend,
         string? newPointer = null
     )
     {
         newPointer ??= oldPointer;
-        var index = new Dictionary<string, (int Index, JsonObject Entry)>(StringComparer.Ordinal);
-        for (var k = 0; after is not null && k < after.Count; k++)
-        {
-            if (after[k] is JsonObject entry && StringOf(entry[key]) is { } name)
-            {
-                index.TryAdd(name, (k, entry));
-            }
-        }
-
+        var afterIndex = after is not null ? cache.For(after, key) : null;
         for (var k = 0; before is not null && k < before.Count; k++)
         {
-            if (before[k] is not JsonObject oldEntry || StringOf(oldEntry[key]) is not { } name)
+            if (before[k] is not JsonObject oldEntry || IdentityOf(oldEntry, key) is not { } name)
             {
                 continue;
             }
 
             var oldElement = $"{oldPointer}/{k.ToString(CultureInfo.InvariantCulture)}";
-            if (!index.TryGetValue(name, out var current))
+            if (afterIndex is null || !afterIndex.Index.TryGetValue(name, out var current))
             {
                 findings.Add(
                     new Finding(
@@ -711,7 +842,13 @@ public static class MergedDocumentRules
             }
 
             var newElement = $"{newPointer}/{current.Index.ToString(CultureInfo.InvariantCulture)}";
-            if (!JsonNode.DeepEquals(Frozen(oldEntry, collections), Frozen(current.Entry, collections)))
+            if (!afterIndex.Frozen.TryGetValue(current.Index, out var frozenCurrent))
+            {
+                frozenCurrent = CanonicalDigest(current.Entry, collections, stripText: true);
+                afterIndex.Frozen.Add(current.Index, frozenCurrent);
+            }
+
+            if (!CanonicalDigest(oldEntry, collections, stripText: true).AsSpan().SequenceEqual(frozenCurrent))
             {
                 findings.Add(
                     new Finding(
@@ -726,44 +863,277 @@ public static class MergedDocumentRules
         }
     }
 
-    /// <summary>A copy of the element without the texts for people and without the collections compared one level down.</summary>
-    private static JsonObject Frozen(JsonObject element, string[] collections)
+    /// <summary>
+    /// What an element is found by: its <paramref name="key"/>, and for a type of format 1.1, which alone has a
+    /// <c>namespace</c>, the qualified name (OT-CAT-097).
+    /// </summary>
+    private static string? IdentityOf(JsonObject element, string key) =>
+        StringOf(element[key]) is { } value ? QualifiedName.Of(StringOf(element["namespace"]), value) : null;
+
+    [GeneratedRegex(@"[A-Za-z0-9]*\.", RegexOptions.CultureInvariant)]
+    private static partial Regex NamespaceSegment();
+
+    /// <summary>A copy of a format 1.1 catalog with no <c>namespace</c> and every type expression unqualified.</summary>
+    private static JsonObject WithoutNamespaces(JsonObject catalog)
     {
-        var copy = element.DeepClone().AsObject();
-        foreach (var collection in collections)
+        var copy = catalog.DeepClone().AsObject();
+
+        static void Unqualify(JsonNode? owner, string key)
         {
-            copy.Remove(collection);
+            if (owner is JsonObject element && StringOf(element[key]) is { } text)
+            {
+                element[key] = NamespaceSegment().Replace(text, string.Empty);
+            }
         }
 
-        StripText(copy);
+        static IEnumerable<JsonObject> Objects(JsonNode? array) => (array as JsonArray)?.OfType<JsonObject>() ?? [];
+
+        foreach (var type in Objects(copy["types"]))
+        {
+            type.Remove("namespace");
+            Unqualify(type, "parent");
+            foreach (var element in Objects(type["members"]).Concat(Objects(type["cases"])))
+            {
+                Unqualify(element, "type");
+            }
+        }
+
+        foreach (var service in Objects(copy["services"]))
+        {
+            var hubs = Objects(service["hubs"]).ToList();
+            foreach (var hub in hubs)
+            {
+                Unqualify(hub["record"], "type");
+                Unqualify(hub["record"], "patch");
+            }
+
+            foreach (
+                var operation in Objects(service["operations"]).Concat(hubs.SelectMany(h => Objects(h["operations"])))
+            )
+            {
+                Unqualify(operation, "request");
+                Unqualify(operation, "response");
+                foreach (var parameter in Objects(operation["parameters"]))
+                {
+                    Unqualify(parameter, "type");
+                }
+            }
+        }
+
         return copy;
     }
 
-    private static void StripText(JsonObject obj)
+    /// <summary>
+    /// A type of the format 1.0 catalog whose name several entries of the 1.1 catalog have cannot be matched to one of
+    /// them: each of those entries is reported as changed, once for the name however many old entries have it, and no old
+    /// entry of the name is compared again. Returns the old catalog without the names of those types; the indexes stay.
+    /// </summary>
+    private static JsonObject WithoutAmbiguousNames(JsonObject older, JsonObject newer, List<Finding> findings)
     {
-        obj.Remove("description");
-        obj.Remove("summary");
-        obj.Remove("obsolete");
-        foreach (var key in obj.Select(p => p.Key).ToList())
+        var copy = older.DeepClone().AsObject();
+        var entries = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var k = 0; newer["types"] is JsonArray types && k < types.Count; k++)
         {
-            switch (obj[key])
+            if (types[k] is JsonObject type && StringOf(type["name"]) is { } name)
             {
-                case JsonObject child:
-                    StripText(child);
-                    break;
-                case JsonArray array:
-                    foreach (var item in array)
+                if (!entries.TryGetValue(name, out var indexes))
+                {
+                    entries[name] = indexes = [];
+                }
+
+                indexes.Add(k);
+            }
+        }
+
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in (copy["types"] as JsonArray)?.OfType<JsonObject>() ?? [])
+        {
+            if (StringOf(type["name"]) is { } name && entries.TryGetValue(name, out var indexes) && indexes.Count > 1)
+            {
+                // reported once for the name: repeated old entries must not multiply the findings by the new ones
+                if (reported.Add(name))
+                {
+                    foreach (var index in indexes)
                     {
-                        if (item is JsonObject child)
-                        {
-                            StripText(child);
-                        }
+                        findings.Add(
+                            new Finding(
+                                "changed-type",
+                                "/types/" + index.ToString(CultureInfo.InvariantCulture),
+                                $"type '{CatalogSchema.Quoted(name)}' cannot be matched to one type of format 1.1: several namespaces declare the name (OT-CAT-100)"
+                            )
+                        );
+                    }
+                }
+
+                type.Remove("name");
+            }
+        }
+
+        return copy;
+    }
+
+    private static readonly string[] SchemaExcludedKeys =
+    [
+        "description",
+        "title",
+        "example",
+        "examples",
+        "externalDocs",
+    ];
+
+    /// <summary>SHA-256 digest of the canonical JSON structure for linear-time comparison with no JSON writer token limit.</summary>
+    private static byte[] CanonicalDigest(JsonNode? node, ReadOnlySpan<string> excludedKeys, bool stripText)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        HashCanonical(hash, node, excludedKeys, stripText);
+        return hash.GetHashAndReset();
+    }
+
+    private static void HashCanonical(
+        IncrementalHash hash,
+        JsonNode? node,
+        ReadOnlySpan<string> excludedKeys,
+        bool stripText
+    )
+    {
+        switch (node)
+        {
+            case null:
+                AppendTag(hash, (byte)'N');
+                break;
+            case JsonObject obj:
+                AppendTag(hash, (byte)'{');
+                foreach (var (key, value) in obj.OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    if ((stripText && key is "description" or "summary" or "obsolete") || excludedKeys.Contains(key))
+                    {
+                        continue;
                     }
 
-                    break;
-                default:
-                    break;
+                    AppendTag(hash, (byte)'K');
+                    AppendText(hash, key);
+                    HashCanonical(hash, value, [], stripText);
+                }
+
+                AppendTag(hash, (byte)'}');
+                break;
+            case JsonArray array:
+                AppendTag(hash, (byte)'[');
+                foreach (var item in array)
+                {
+                    HashCanonical(hash, item, [], stripText);
+                }
+
+                AppendTag(hash, (byte)']');
+                break;
+            case JsonValue value:
+                switch (value.GetValueKind())
+                {
+                    case JsonValueKind.Null:
+                        AppendTag(hash, (byte)'N');
+                        break;
+                    case JsonValueKind.False:
+                        AppendTag(hash, (byte)'F');
+                        break;
+                    case JsonValueKind.True:
+                        AppendTag(hash, (byte)'T');
+                        break;
+                    case JsonValueKind.String:
+                        AppendTag(hash, (byte)'S');
+                        AppendText(hash, value.GetValue<string>());
+                        break;
+                    case JsonValueKind.Number:
+                        AppendTag(hash, (byte)'D');
+                        AppendText(
+                            hash,
+                            value.TryGetValue<JsonElement>(out var element)
+                                ? element.GetRawText()
+                                : value.ToJsonString()
+                        );
+                        break;
+                    default:
+                        throw new InvalidOperationException($"unexpected JSON value kind {value.GetValueKind()}");
+                }
+
+                break;
+            default:
+                throw new InvalidOperationException($"unexpected JSON node kind {node.GetType().Name}");
+        }
+    }
+
+    private static void AppendTag(IncrementalHash hash, byte tag)
+    {
+        ReadOnlySpan<byte> bytes = [tag];
+        hash.AppendData(bytes);
+    }
+
+    private static void AppendText(IncrementalHash hash, string text)
+    {
+        Span<byte> length = stackalloc byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(length, text.Length);
+        hash.AppendData(length);
+
+        const int CHUNK_CHARS = 1_048_576;
+        var remaining = text.AsSpan();
+        while (!remaining.IsEmpty)
+        {
+            var take = Math.Min(remaining.Length, CHUNK_CHARS);
+            hash.AppendData(MemoryMarshal.AsBytes(remaining[..take]));
+            remaining = remaining[take..];
+        }
+    }
+
+    private sealed class MergeEntry(int index, JsonObject entry)
+    {
+        private byte[]? _digest;
+
+        public int Index { get; } = index;
+
+        public byte[] Digest() => _digest ??= CanonicalDigest(entry, [], stripText: false);
+    }
+
+    private sealed class FoldedTypeName : IEqualityComparer<(string Space, string Name)>
+    {
+        public bool Equals((string Space, string Name) x, (string Space, string Name) y) =>
+            string.Equals(x.Space, y.Space, StringComparison.Ordinal)
+            && string.Equals(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Space, string Name) obj) =>
+            HashCode.Combine(
+                StringComparer.Ordinal.GetHashCode(obj.Space),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Name)
+            );
+    }
+
+    private sealed class AfterArrayIndex(Dictionary<string, (int Index, JsonObject Entry)> index)
+    {
+        public Dictionary<string, (int Index, JsonObject Entry)> Index { get; } = index;
+        public Dictionary<int, byte[]> Frozen { get; } = [];
+    }
+
+    private sealed class DriftCache
+    {
+        private readonly Dictionary<JsonArray, AfterArrayIndex> _arrays = [with(ReferenceEqualityComparer.Instance)];
+
+        public AfterArrayIndex For(JsonArray after, string key)
+        {
+            if (_arrays.TryGetValue(after, out var cached))
+            {
+                return cached;
             }
+
+            Dictionary<string, (int Index, JsonObject Entry)> index = [with(StringComparer.Ordinal)];
+            for (var k = 0; k < after.Count; k++)
+            {
+                if (after[k] is JsonObject entry && IdentityOf(entry, key) is { } name)
+                {
+                    index.TryAdd(name, (k, entry));
+                }
+            }
+
+            cached = new AfterArrayIndex(index);
+            _arrays.Add(after, cached);
+            return cached;
         }
     }
 }

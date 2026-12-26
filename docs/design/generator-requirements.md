@@ -214,6 +214,40 @@ An OpenAPI emitter projects effective `security.roles` in three states (`spec/se
 
 A generated client calls an anonymous operation as it calls any other, so no generated signature changes.
 
+## Format 1.1: namespaces, client layout and Dart identifiers (OT-CAT-097, OT-CAT-098)
+
+A generator that writes a catalog and implements format `1.1` writes `"format": "1.1"` (OT-CAT-002). A generator that
+reads a catalog applies the rules of the format the catalog states.
+
+Every generated client, in every language (change record C33):
+
+- The DTOs are one library or package whose paths reproduce the catalog namespaces.
+- There is one client per service.
+- A type is found by its namespace and name, and one simple name may occur in several namespaces. An OpenAPI component
+  name is the qualified name (OT-CAT-096); `Problem` and `ProblemError` stay bare.
+
+A C# generator, for a catalog of format `1.1`:
+
+- It MUST write every reference to a catalog type, to a `System.*` type and to an `OpenTransport.*` type with
+  `global::` and the full namespace (`global::Contracts.Items.Item`, `global::System.Int128`), in DTOs, codecs and
+  clients alike. It parallels the sorted import aliases of Dart: no namespace segment can then shadow a framework
+  or a sibling namespace, as `Contracts.System`, `Contracts.OpenTransport`, `Contracts.Items.Contracts`, or `A.B`
+  next to `B.C` otherwise would.
+
+A Dart generator, for a catalog of format `1.1`:
+
+- A DTO file is under the path of its namespace (`Contracts.Items.Item` is `contracts/items/item.dart`), and each
+  namespace has one barrel (`contracts/items.dart`), all inside the one DTO package.
+- There is no barrel of all DTOs: Dart refuses the export of two classes of one name. A client imports with the aliases
+  `lib_1`, `lib_2`, and so on, over the sorted URIs.
+- It writes the identifier of OT-CAT-098 (`new$`, `name$`, `int$`) at every place that declares or reads the member,
+  constant, operation or parameter. The wire key and the documentation text keep the catalog name. In a generated string
+  interpolation the identifier is braced (`${new$}`).
+
+For a catalog of format `1.0` the barrel of all DTOs is unchanged. The cases of `conformance/catalog/derived-names.json`
+and `dart-identifiers.json` are the vectors, and `namespaces.catalog.json` and `dart-escapes.catalog.json` are the
+fixtures of format `1.1`.
+
 ## Reading a catalog (spec/catalog.md)
 
 A generator reads a catalog with a lossless integer parser, never through a double (OT-CAT-001, design lock D12).

@@ -42,6 +42,10 @@
             "rules": { "$ref": "#/$defs/rules" },
             "kind": { "const": "merge" },
             "fragments": { "type": "array", "minItems": 1 },
+            "merged": {
+              "description": "The catalog every merge tool writes for an accepted merge of the fragments; only with an empty expect.",
+              "type": "object"
+            },
             "refusedByDesign": { "$ref": "#/$defs/refusedByDesign" },
             "expect": { "$ref": "#/$defs/expect" }
           }

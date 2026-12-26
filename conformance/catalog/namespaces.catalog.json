@@ -1,0 +1,237 @@
+{
+  "format": "1.1",
+  "info": {
+    "title": "Namespaces",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "namespace": "A",
+      "name": "Z",
+      "entry": "object",
+      "members": []
+    },
+    {
+      "namespace": "A.B",
+      "name": "C",
+      "entry": "object",
+      "members": []
+    },
+    {
+      "namespace": "Contracts.Common",
+      "name": "Entity",
+      "entry": "object",
+      "abstract": true,
+      "members": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "order": 0,
+          "position": 0
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Events",
+      "name": "Change",
+      "entry": "union",
+      "cases": [
+        {
+          "id": "created",
+          "type": "Contracts.Items.Created",
+          "tag": 0
+        },
+        {
+          "id": "removed",
+          "type": "Contracts.Orders.Removed",
+          "tag": 1
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Items",
+      "name": "Created",
+      "entry": "object",
+      "parent": "Contracts.Events.Change",
+      "members": [
+        {
+          "name": "itemId",
+          "type": "uuid",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Items",
+      "name": "Item",
+      "entry": "object",
+      "parent": "Contracts.Common.Entity",
+      "members": [
+        {
+          "name": "title",
+          "type": "string",
+          "position": 1
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Items",
+      "name": "ItemPatch",
+      "entry": "object",
+      "members": [
+        {
+          "name": "title",
+          "type": "nullable<string>",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Orders",
+      "name": "Item",
+      "entry": "object",
+      "members": [
+        {
+          "name": "quantity",
+          "type": "int32",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Orders",
+      "name": "Removed",
+      "entry": "object",
+      "parent": "Contracts.Events.Change",
+      "members": [
+        {
+          "name": "orderId",
+          "type": "uuid",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Queries",
+      "name": "Page",
+      "entry": "object",
+      "parameters": [
+        "T"
+      ],
+      "members": [
+        {
+          "name": "items",
+          "type": "list<T>",
+          "position": 0
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Queries",
+      "name": "Results",
+      "entry": "object",
+      "members": [
+        {
+          "name": "items",
+          "type": "Contracts.Queries.Page<Contracts.Items.Item>",
+          "position": 0
+        },
+        {
+          "name": "orders",
+          "type": "Contracts.Queries.Page<Contracts.Orders.Item>",
+          "position": 1
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "main",
+      "pattern": "api",
+      "mount": "main/session",
+      "hubs": [
+        {
+          "id": "items",
+          "pattern": "items",
+          "record": {
+            "type": "Contracts.Items.Item",
+            "patch": "Contracts.Items.ItemPatch"
+          },
+          "operations": [
+            {
+              "name": "Open",
+              "pattern": "open/{id}",
+              "shape": "duplex",
+              "transports": [
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "Contracts.Items.ItemPatch",
+              "response": "Contracts.Items.Item",
+              "problems": []
+            }
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "name": "Find",
+          "pattern": "find",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Queries.Results",
+          "problems": []
+        },
+        {
+          "name": "Order",
+          "pattern": "order/{id}",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [
+            {
+              "name": "id",
+              "type": "uuid"
+            }
+          ],
+          "response": "Contracts.Orders.Item",
+          "problems": []
+        },
+        {
+          "name": "Change",
+          "pattern": "change",
+          "shape": "unary",
+          "method": "POST",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "request": "Contracts.Events.Change",
+          "response": "Contracts.Events.Change",
+          "problems": []
+        }
+      ]
+    }
+  ],
+  "closedUses": [
+    "Contracts.Queries.Page<A.Z>"
+  ]
+}

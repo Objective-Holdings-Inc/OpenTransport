@@ -127,9 +127,10 @@ internal sealed partial class ServiceRules
     private void CheckGeneratedNames()
     {
         var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+        // a client name shares its namespace with the simple names of the types, which generated code declares (OT-CAT-091)
         foreach (var name in _types.DeclaredNames)
         {
-            seen.TryAdd(name.ToLowerInvariant(), $"the type '{name}'");
+            seen.TryAdd(QualifiedName.Simple(name).ToLowerInvariant(), $"the type '{name}'");
         }
 
         foreach (var (name, path) in _clientNames)
@@ -630,7 +631,7 @@ internal sealed partial class ServiceRules
     private void CheckOperationName(string name, string path, string clientName)
     {
         var lowered = char.ToLowerInvariant(name[0]) + name[1..];
-        if (TypeRules.DartReservedWords.Contains(lowered))
+        if (!_types.EscapesDartIdentifiers && TypeRules.DartReservedWords.Contains(lowered))
         {
             Add(
                 "reserved-word",
@@ -638,7 +639,7 @@ internal sealed partial class ServiceRules
                 $"the operation name '{name}' is, with its first letter lowered, a reserved word of Dart: the generated method would not compile (OT-CAT-093)"
             );
         }
-        else if (TypeRules.DartCoreTypeIdentifiers.Contains(lowered))
+        else if (!_types.EscapesDartIdentifiers && TypeRules.DartCoreTypeIdentifiers.Contains(lowered))
         {
             Add(
                 "reserved-word",
@@ -729,7 +730,7 @@ internal sealed partial class ServiceRules
                     $"the path parameter '{names[k]}' is a parameter that every generated method of an operation adds itself: the method would have two parameters of one name (OT-CAT-095)"
                 );
             }
-            else if (TypeRules.DartReservedWords.Contains(names[k]))
+            else if (!_types.EscapesDartIdentifiers && TypeRules.DartReservedWords.Contains(names[k]))
             {
                 Add(
                     "reserved-word",
@@ -737,7 +738,7 @@ internal sealed partial class ServiceRules
                     $"the path parameter '{names[k]}' is a reserved word of Dart (OT-CAT-093)"
                 );
             }
-            else if (TypeRules.DartCoreTypeIdentifiers.Contains(names[k]))
+            else if (!_types.EscapesDartIdentifiers && TypeRules.DartCoreTypeIdentifiers.Contains(names[k]))
             {
                 Add(
                     "reserved-word",

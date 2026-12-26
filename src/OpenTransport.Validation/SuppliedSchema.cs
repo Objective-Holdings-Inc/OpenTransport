@@ -29,7 +29,7 @@ namespace OpenTransport.Validation;
 internal static class SuppliedSchema
 {
     /// <summary>The most UTF-8 bytes of a schema text a caller may give.</summary>
-    /// <remarks>The packed catalog schema is about 20 KB. A guard against an oversized text, judged before anything is read.</remarks>
+    /// <remarks>The packed catalog schema is under 24 KiB, at most half of this. A guard against an oversized text, judged before anything is read.</remarks>
     internal const int MAX_BYTES = 48 * 1024;
 
     /// <summary>The nesting depth the engine's compiler reads a schema at (its reader's default); a deeper text does not compile.</summary>

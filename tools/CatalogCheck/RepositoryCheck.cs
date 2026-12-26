@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using OpenTransport.Validation;
 
@@ -19,7 +21,9 @@ internal sealed record CatalogFiles(
     string JoinersText,
     string JoinersSchemaText,
     string DerivedNamesText,
-    string DerivedNamesSchemaText
+    string DerivedNamesSchemaText,
+    string DartIdentifiersText,
+    string DartIdentifiersSchemaText
 )
 {
     private const string FIXTURE_FOLDER = "conformance/catalog";
@@ -46,7 +50,9 @@ internal sealed record CatalogFiles(
             File.ReadAllText(Path.Combine(root, "spec", "free-text-joiners.json")),
             File.ReadAllText(Path.Combine(root, "spec", "free-text-joiners.schema.json")),
             File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "derived-names.json")),
-            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "derived-names.schema.json"))
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "derived-names.schema.json")),
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "dart-identifiers.json")),
+            File.ReadAllText(Path.Combine(root, FIXTURE_FOLDER, "dart-identifiers.schema.json"))
         );
     }
 
@@ -77,6 +83,7 @@ internal static partial class RepositoryCheck
     private const string PAIRS = "conformance/catalog/pairs.json";
     private const string JOINERS = "spec/free-text-joiners.json";
     private const string DERIVED_NAMES = "conformance/catalog/derived-names.json";
+    private const string DART_IDENTIFIERS = "conformance/catalog/dart-identifiers.json";
     private const string REFUSALS_SCHEMA = "conformance/catalog/refusals.schema.json";
     private const string OBJECTS_FIXTURE = "objects.catalog.json";
 
@@ -104,6 +111,7 @@ internal static partial class RepositoryCheck
         problems.AddRange(CheckJoiners(files));
         var otherRules = CheckPairs(checker, files, problems);
         otherRules.UnionWith(CheckDerivedNames(files, problems));
+        otherRules.UnionWith(CheckDartIdentifiers(files, problems));
         CheckRefusals(checker, files, problems, otherRules);
         CheckDiagnostics(checker, files.DiagnosticsText, problems);
         if (files.Catalogs.TryGetValue(OBJECTS_FIXTURE, out var objects))
@@ -390,6 +398,61 @@ internal static partial class RepositoryCheck
     }
 
     /// <summary>
+    /// The cases of dart-identifiers.json: each name gets, at its position, the Dart identifier the case states
+    /// (OT-CAT-098). Returns the rules the cases cover.
+    /// </summary>
+    private static HashSet<string> CheckDartIdentifiers(CatalogFiles files, List<string> problems)
+    {
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+        if (
+            !TryCompile(
+                files.DartIdentifiersSchemaText,
+                "conformance/catalog/dart-identifiers.schema.json",
+                out var identifiersSchema,
+                out var identifiersProblem
+            )
+        )
+        {
+            problems.Add(identifiersProblem);
+            return covered;
+        }
+
+        if (!identifiersSchema.IsValid(files.DartIdentifiersText, DocumentGate.DEFAULT_MAX_DEPTH))
+        {
+            problems.Add($"{DART_IDENTIFIERS}: does not match dart-identifiers.schema.json");
+            return covered;
+        }
+
+        using var document = JsonDocument.Parse(files.DartIdentifiersText);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in document.RootElement.GetProperty("cases"u8).EnumerateArray())
+        {
+            var id = item.GetProperty("id"u8).GetString()!;
+            if (!ids.Add(id))
+            {
+                problems.Add($"{DART_IDENTIFIERS}: the case id '{id}' appears twice");
+            }
+
+            foreach (var rule in item.GetProperty("rules"u8).EnumerateArray())
+            {
+                covered.Add(rule.GetString()!);
+            }
+
+            var expected = item.GetProperty("identifier"u8).GetString();
+            var actual = TypeRules.DartIdentifier(
+                item.GetProperty("name"u8).GetString()!,
+                enumConstant: item.GetProperty("position"u8).GetString() == "enum"
+            );
+            if (actual != expected)
+            {
+                problems.Add($"{DART_IDENTIFIERS}: {id} is '{actual}' and the case states '{expected}'");
+            }
+        }
+
+        return covered;
+    }
+
+    /// <summary>
     /// The cases of pairs.json: every catalog of a pair conforms, and the merge or the drift guard reports exactly the
     /// findings the case states. Returns the rules the cases cover.
     /// </summary>
@@ -479,10 +542,130 @@ internal static partial class RepositoryCheck
             problems.AddRange(
                 Compare(id, expected, actual).Select(p => p.Replace(REFUSALS, PAIRS, StringComparison.Ordinal))
             );
+            if (pair.TryGetProperty("merged"u8, out var merged))
+            {
+                if (expected.Count > 0)
+                {
+                    problems.Add($"{PAIRS}: {id} states a merged catalog for a merge it expects to be refused");
+                }
+
+                problems.AddRange(CheckMerged(checker, id, catalogs, merged.GetRawText()));
+            }
         }
 
         return covered;
     }
+
+    /// <summary>
+    /// The merged catalog of an accepted merge (OT-CAT-090): it conforms and is the whole document of the fragments, as
+    /// section 9 of catalog.md writes it. Only <c>info</c> is taken from the case: it comes from the merge configuration.
+    /// </summary>
+    private static IEnumerable<string> CheckMerged(
+        CatalogChecker checker,
+        string id,
+        List<string> fragments,
+        string merged
+    )
+    {
+        foreach (var finding in checker.Check(merged))
+        {
+            yield return $"{PAIRS}: {id} merged catalog is refused with {finding}";
+        }
+
+        var stated = JsonNode.Parse(merged)!.AsObject();
+        if (!JsonNode.DeepEquals(ExpectedMerge(checker, fragments, stated["info"]), stated))
+        {
+            yield return $"{PAIRS}: {id} merged catalog is not the merge of the fragments: each type and service once, in the order of section 9, and the closed uses that nothing else names";
+        }
+    }
+
+    private static JsonObject ExpectedMerge(CatalogChecker checker, List<string> fragments, JsonNode? info)
+    {
+        var parsed = fragments.Select(f => JsonNode.Parse(f)!.AsObject()).ToList();
+        var types = parsed
+            .SelectMany(f => f["types"]!.AsArray())
+            .DistinctBy(t => ((string?)t!["namespace"], (string?)t["name"]))
+            .OrderBy(t => (string?)t!["namespace"], StringComparer.Ordinal)
+            .ThenBy(t => (string?)t!["name"], StringComparer.Ordinal)
+            .Select(t => t!.DeepClone())
+            .ToArray();
+        var services = parsed
+            .SelectMany(f => f["services"]!.AsArray())
+            .DistinctBy(s => (string?)s!["id"])
+            .OrderBy(s => (string?)s!["id"], StringComparer.Ordinal)
+            .Select(s => MergedService(s!.AsObject()))
+            .ToArray();
+        var expected = new JsonObject
+        {
+            ["format"] = parsed[0]["format"]!.DeepClone(),
+            ["info"] = info?.DeepClone(),
+            ["types"] = new JsonArray(types),
+            ["services"] = new JsonArray(services),
+        };
+
+        var uses = parsed
+            .SelectMany(f => f["closedUses"]?.AsArray() ?? [])
+            .Select(u => (string)u!)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (uses.Count == 0)
+        {
+            return expected;
+        }
+
+        // OT-CAT-004: what the merged catalog names or reaches is what the rules call redundant in the union
+        var union = expected.DeepClone().AsObject();
+        union["closedUses"] = new JsonArray([.. uses.Select(u => (JsonNode?)JsonValue.Create(u))]);
+        var redundant = checker
+            .Check(union.ToJsonString())
+            .Where(f => f.Code == "redundant-closed-use")
+            .Select(f => f.Path)
+            .ToHashSet(StringComparer.Ordinal);
+        var kept = uses.Where((_, k) => !redundant.Contains("/closedUses/" + k.ToString(CultureInfo.InvariantCulture)))
+            .Select(u => (JsonNode?)JsonValue.Create(u))
+            .ToArray();
+        if (kept.Length > 0)
+        {
+            expected["closedUses"] = new JsonArray(kept);
+        }
+
+        return expected;
+    }
+
+    /// <summary>A service as a merge writes it: hubs ascending by id, operations by composed path and then by name.</summary>
+    private static JsonObject MergedService(JsonObject service)
+    {
+        var copy = service.DeepClone().AsObject();
+        var prefix = (string?)copy["pattern"];
+        copy["operations"] = OrderedOperations(copy["operations"]!.AsArray(), prefix);
+        var hubs = copy["hubs"]!
+            .AsArray()
+            .OrderBy(h => (string?)h!["id"], StringComparer.Ordinal)
+            .Select(h =>
+            {
+                var hub = h!.DeepClone().AsObject();
+                hub["operations"] = OrderedOperations(
+                    hub["operations"]!.AsArray(),
+                    Composed(prefix, (string?)hub["pattern"])
+                );
+                return (JsonNode?)hub;
+            })
+            .ToArray();
+        copy["hubs"] = new JsonArray(hubs);
+        return copy;
+    }
+
+    private static JsonArray OrderedOperations(JsonArray operations, string? prefix) =>
+        [
+            .. operations
+                .OrderBy(o => Composed(prefix, (string?)o!["pattern"]), StringComparer.Ordinal)
+                .ThenBy(o => (string?)o!["name"], StringComparer.Ordinal)
+                .Select(o => o!.DeepClone()),
+        ];
+
+    private static string Composed(string? prefix, string? pattern) =>
+        string.Join('/', new[] { prefix, pattern }.Where(s => !string.IsNullOrEmpty(s)));
 
     private static IEnumerable<string> Compare(
         string id,

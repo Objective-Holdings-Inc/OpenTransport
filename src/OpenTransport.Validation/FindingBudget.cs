@@ -34,7 +34,7 @@ internal sealed class FindingBudget
     public bool Exhausted { get; private set; }
 
     /// <summary>The budget of one validation of a document of <paramref name="documentLength"/> characters.</summary>
-    public static FindingBudget For(ValidationOptions options, int documentLength) =>
+    public static FindingBudget For(ValidationOptions options, long documentLength) =>
         options.MaxFindings > 0
             ? new FindingBudget(options.MaxFindings, (2L * documentLength) + EXTRA_CHARACTERS)
             : new FindingBudget(0, 0);
@@ -49,7 +49,7 @@ internal sealed class FindingBudget
             return false;
         }
 
-        if (_maxFindings > 0 && (Exhausted || _count >= _maxFindings || _characters + pathLength > _maxCharacters))
+        if (_maxFindings > 0 && (Exhausted || _count >= _maxFindings || pathLength > _maxCharacters - _characters))
         {
             Exhausted = true;
             return false;

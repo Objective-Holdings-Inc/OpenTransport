@@ -419,7 +419,7 @@ internal static class TypeExpressions
         private TypeExpr? ParseLevel()
         {
             var start = Position;
-            while (Position < text.Length && char.IsAsciiLetterOrDigit(text[Position]))
+            while (Position < text.Length && (char.IsAsciiLetterOrDigit(text[Position]) || text[Position] == '.'))
             {
                 Position++;
             }
@@ -428,6 +428,19 @@ internal static class TypeExpressions
             if (name.Length == 0)
             {
                 return Fail("invalid-type-expression", $"'{text}' needs a name at position {start}");
+            }
+
+            // a qualified name (format 1.1) is segments that each begin with a capital letter (OT-CAT-097); no kind, constructor
+            // or banned name holds a dot, so those are judged on undotted names only
+            if (
+                name.Contains('.', StringComparison.Ordinal)
+                && !name.Split('.').All(segment => segment.Length > 0 && char.IsAsciiLetterUpper(segment[0]))
+            )
+            {
+                return Fail(
+                    "invalid-type-expression",
+                    $"'{text}' has a name at position {start} that is not segments joined by dots, each beginning with a capital letter (OT-CAT-097)"
+                );
             }
 
             var arguments = new List<TypeExpr>();

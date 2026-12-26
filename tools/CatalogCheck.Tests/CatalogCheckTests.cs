@@ -130,7 +130,7 @@ internal sealed partial class CatalogCheckTests
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,duplex-hub.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json,type-nesting-at-the-limit.catalog.json"
+                "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,dart-escapes.catalog.json,duplex-hub.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,namespaces.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json,type-nesting-at-the-limit.catalog.json"
             );
 
     private static JsonObject SessionOnlyHub() =>
@@ -445,7 +445,7 @@ internal sealed partial class CatalogCheckTests
 
         await Assert.That(codes.Count).IsEqualTo(92);
         await Assert.That(Joined(codes.Except(covered).Order(StringComparer.Ordinal))).IsEqualTo(string.Empty);
-        await Assert.That(rules.Count).IsEqualTo(41);
+        await Assert.That(rules.Count).IsEqualTo(43);
     }
 
     [Test]
@@ -501,6 +501,41 @@ internal sealed partial class CatalogCheckTests
         await Assert
             .That(Joined(problems))
             .Contains("#/$defs/member: an object schema with properties must set additionalProperties to false");
+    }
+
+    [Test]
+    public async Task TheRepositoryCheckCatchesAnOpenObjectInAThenThatIsNoRefinement()
+    {
+        const string SCHEMA = """
+            {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"d","type":"object",
+             "additionalProperties":false,"properties":{"a":{"description":"d","$ref":"#/$defs/open"}},
+             "$defs":{"open":{"description":"d","if":{"type":"object"},
+               "then":{"properties":{"b":{"description":"d","type":"string"}}}}}}
+            """;
+
+        var problems = CatalogSchema.Lint(SCHEMA);
+
+        await Assert
+            .That(Joined(problems))
+            .IsEqualTo("#/$defs/open/then: an object schema with properties must set additionalProperties to false");
+    }
+
+    [Test]
+    [Arguments("types")]
+    [Arguments("services")]
+    public async Task TheRepositoryCheckCatchesAMergedCatalogInAnotherOrder(string collection)
+    {
+        const string ID = "merge.ordered-by-namespace-then-name";
+        var pairs = JsonNode.Parse(Repository.PairsText)!;
+        var merged = pairs["cases"]!.AsArray().Single(c => (string?)c!["id"] == ID)!["merged"]!;
+        var items = merged[collection]!.AsArray();
+        var last = items[^1]!;
+        items.RemoveAt(items.Count - 1);
+        items.Insert(0, last);
+
+        var problems = RepositoryCheck.Run(With(f => f with { PairsText = pairs.ToJsonString() }));
+
+        await Assert.That(Joined(problems)).Contains(ID + " merged catalog is not the merge of the fragments");
     }
 
     [Test]
@@ -596,6 +631,7 @@ internal sealed partial class CatalogCheckTests
     [Arguments("joiners")]
     [Arguments("derived")]
     [Arguments("pairs")]
+    [Arguments("dart")]
     public async Task TheRepositoryCheckRefusesASchemaFileThatIsNoSchemaOfTheRepositoryAsAProblemNeverAnException(
         string which
     )
@@ -608,6 +644,7 @@ internal sealed partial class CatalogCheckTests
                 {
                     "joiners" => f with { JoinersSchemaText = REFUSED },
                     "derived" => f with { DerivedNamesSchemaText = REFUSED },
+                    "dart" => f with { DartIdentifiersSchemaText = REFUSED },
                     _ => f with { PairsSchemaText = REFUSED },
                 }
             )
@@ -920,7 +957,7 @@ internal sealed partial class CatalogCheckTests
         var original = (string)rich["info"]!["version"]!;
         rich["info"]!["version"] = "9.14";
         var moved = Checker.Check(rich.ToJsonString());
-        rich["format"] = "1.1";
+        rich["format"] = "1.2";
         var formatMoved = Checker.Check(rich.ToJsonString());
 
         await Assert.That(original).IsEqualTo("3.2");
@@ -975,7 +1012,7 @@ internal sealed partial class CatalogCheckTests
 
             foreach (var parent in parents)
             {
-                var entry = types.Single(t => (string)t["name"]! == parent);
+                var entry = types.Single(t => QualifiedName.Of((string?)t["namespace"], (string)t["name"]!) == parent);
                 await Assert.That((string)entry["entry"]! == "union" || entry["abstract"] is not null).IsTrue();
             }
 
@@ -1818,7 +1855,7 @@ internal sealed partial class CatalogCheckTests
             var unions = JsonNode.Parse(text)!["types"]!.AsArray().Where(t => (string)t!["entry"]! == "union");
             foreach (var c in unions.SelectMany(u => u!["cases"]!.AsArray()))
             {
-                var type = (string)c!["type"]!;
+                var type = QualifiedName.Simple((string)c!["type"]!);
                 await Assert.That((string)c["id"]!).IsEqualTo(char.ToLowerInvariant(type[0]) + type[1..]);
             }
         }

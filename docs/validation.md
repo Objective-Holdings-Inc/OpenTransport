@@ -1,6 +1,6 @@
 # Validating generated documents
 
-`OpenTransport.Validation` checks an OpenTransport catalog (format 1.0), an OpenAPI 3.2 document,
+`OpenTransport.Validation` checks an OpenTransport catalog (format 1.0 or 1.1, each by its own rules), an OpenAPI 3.2 document,
 or the merged output of several of either. `OpenTransport.Validation.Testing` is the embeddable
 gate: a test assertion and an MSBuild target. Both packages are WASM-safe on the validation side;
 the Testing package is for test hosts and MSBuild (it is not AOT-trimmed).
@@ -30,8 +30,8 @@ afterwards, so the budget does not bound their work; a message quotes at most 64
 of the document and the length of the whole where it quotes one, and no message is longer than `Finding.MAX_MESSAGE_LENGTH`. The schema engine collects its own
 results before they are counted. The walks over a document for numbers, texts, references, media types and
 the line and column of a finding are iterative, so the stack they take does not grow with the depth of the
-document, and they build a pointer only for a value that has a finding. The rules of a merged document copy
-schemas, which recurses, so a merged document is read at 256 levels at most. A text is measured and a stream is
+document, and they build a pointer only for a value that has a finding. The rules of a merged document compare
+schemas with a recursive walk, so a merged document is read at 256 levels at most. A text is measured and a stream is
 read in bytes without the encoder, which throws for a text over what a string holds (1 Gi characters), so a
 document too large for a validator is a finding, not an exception.
 
@@ -158,12 +158,17 @@ path, and names the document (`fragment 1`, `previous`, `current`).
 `ValidationOptions.Kind = DocumentKind.Merged` validates one document. For an OpenAPI document it
 runs the OpenAPI rules and `CheckMergedOpenApi`. For a catalog it runs the catalog rules: the
 output of a catalog merge is a catalog, and OT-CAT-090 compares fragments, so it needs
-`CheckCatalogMerge` with the fragments themselves.
+`CheckCatalogMerge` with the fragments themselves. `CheckCatalogMerge` compares the fragments and does not replace
+the catalog rules: the merged result must be validated against the catalog rules as well.
 
 The findings of the two comparisons have the codes and the pointers of `spec/catalog.md` section 9 and 11
-(`merge-format`, `merge-type-conflict`, `merge-service-conflict`, `merge-path-conflict`; `removed-` and `changed-` plus
+(`merge-format`, `merge-type-conflict`, `merge-service-conflict`, `merge-path-conflict`, and between fragments
+`name-case-collision`, `generated-name-collision` and `parameter-shadows-type`; `removed-` and `changed-` plus
 `type`, `service`, `hub` or `operation`; a merge finding is at a pointer that begins with the index of its fragment, `/1/types/0`, and a drift `schema` finding is at a pointer that begins with `/previous` or `/current`), and `conformance/catalog/pairs.json` holds the cases that every implementation
 of a merge or a drift guard must give. `tools/CatalogCheck` runs them against this library.
+
+In format 1.1 both comparisons match a type by its namespace and name (OT-CAT-097). A drift comparison of a `1.0`
+release with a `1.1` release compares the two without the namespaces.
 
 ## SpecAssert (any test framework)
 

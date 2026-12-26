@@ -12,6 +12,19 @@ internal sealed class CatalogSchema
 {
     private const string DEFS_PREFIX = "#/$defs/";
 
+    /// <summary>
+    /// The <c>then</c> subschemas that refine a value another schema declares and closes: the two format branches of the
+    /// root and the two operation refinements. No other <c>then</c> is excused from closing its objects.
+    /// </summary>
+    private static readonly HashSet<string> RefinementLocations =
+    [
+        with(StringComparer.Ordinal),
+        "#/allOf/0/then",
+        "#/allOf/1/then",
+        DEFS_PREFIX + "operation10/then",
+        DEFS_PREFIX + "operation11/then",
+    ];
+
     /// <summary>The most characters of the <c>pattern</c> of a service, a hub and an operation (OT-CAT-071, <c>maxLength</c> of the schema).</summary>
     internal const int MAX_PATTERN_LENGTH = 8192;
 
@@ -61,6 +74,26 @@ internal sealed class CatalogSchema
             "/$defs/enumMemberName/pattern",
             "invalid-name",
             "the enum member name '{0}' must match ^[A-Za-z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/reference10/pattern",
+            "invalid-type-name",
+            "the type name '{0}' must match ^[A-Z][A-Za-z0-9]*$ (OT-CAT-010)"
+        ),
+        (
+            "/$defs/reference11/pattern",
+            "invalid-type-name",
+            "the type name '{0}' must match ^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$ (OT-CAT-097)"
+        ),
+        (
+            "/$defs/namespaceName/pattern",
+            "invalid-name",
+            "the namespace '{0}' must match ^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$ (OT-CAT-097)"
+        ),
+        (
+            "/$defs/absentNamespace/type",
+            "schema",
+            "the key 'namespace' is not allowed in a catalog of format 1.0 (OT-CAT-001)"
         ),
         ("/$defs/id/pattern", "invalid-name", "the id '{0}' must match ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ (OT-CAT-010)"),
         (
@@ -321,7 +354,7 @@ internal sealed class CatalogSchema
         }
 
         var referenced = new HashSet<string>(StringComparer.Ordinal);
-        Walk(root, "#", root, referenced, problems);
+        Walk(root, "#", root, referenced, problems, refinement: false);
         if (root["$defs"] is JsonObject defs)
         {
             foreach (var (name, _) in defs.Where(d => !referenced.Contains(d.Key)))
@@ -338,7 +371,8 @@ internal sealed class CatalogSchema
         string path,
         JsonObject root,
         HashSet<string> referenced,
-        List<string> problems
+        List<string> problems,
+        bool refinement
     )
     {
         if (node is not JsonObject schema)
@@ -346,7 +380,7 @@ internal sealed class CatalogSchema
             return;
         }
 
-        CheckObject(schema, path, root, referenced, problems);
+        CheckObject(schema, path, root, referenced, problems, refinement);
         foreach (var (key, value) in schema)
         {
             switch (key)
@@ -354,19 +388,27 @@ internal sealed class CatalogSchema
                 case "properties" or "$defs":
                     foreach (var (name, child) in value!.AsObject())
                     {
-                        Walk(child, $"{path}/{key}/{name}", root, referenced, problems);
+                        Walk(child, $"{path}/{key}/{name}", root, referenced, problems, refinement && key != "$defs");
                     }
 
                     break;
                 case "items" or "then" or "else" or "additionalProperties":
-                    Walk(value, $"{path}/{key}", root, referenced, problems);
+                    var childPath = $"{path}/{key}";
+                    Walk(
+                        value,
+                        childPath,
+                        root,
+                        referenced,
+                        problems,
+                        refinement || RefinementLocations.Contains(childPath)
+                    );
                     break;
                 case "allOf" or "anyOf" or "oneOf":
                     var index = 0;
                     foreach (var child in value!.AsArray())
                     {
                         var number = index++.ToString(CultureInfo.InvariantCulture);
-                        Walk(child, $"{path}/{key}/{number}", root, referenced, problems);
+                        Walk(child, $"{path}/{key}/{number}", root, referenced, problems, refinement);
                     }
 
                     break;
@@ -381,7 +423,8 @@ internal sealed class CatalogSchema
         string path,
         JsonObject root,
         HashSet<string> referenced,
-        List<string> problems
+        List<string> problems,
+        bool refinement
     )
     {
         var target = (string?)schema["$ref"];
@@ -399,8 +442,11 @@ internal sealed class CatalogSchema
         }
 
         var closedShell = schema["allOf"] is not null;
+        // what stands in one of RefinementLocations refines a value that another schema declares and closes: closing it
+        // would refuse every key it does not refine
         if (
             schema["properties"] is not null
+            && !refinement
             && !closedShell
             && !(schema["additionalProperties"] is JsonValue value && !value.GetValue<bool>())
         )

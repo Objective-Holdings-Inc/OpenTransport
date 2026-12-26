@@ -14,7 +14,7 @@ namespace OpenTransport.Validation;
 public sealed partial class CatalogChecker
 {
     private const string SUPPORTED_MAJOR = "1";
-    private const int SUPPORTED_MINOR = 0;
+    private const int SUPPORTED_MINOR = 1;
 
     /// <summary>JSON parser maximum depth of the catalog specification.</summary>
     public const int DEFAULT_MAX_JSON_DEPTH = 256;
@@ -137,7 +137,7 @@ public sealed partial class CatalogChecker
 
         var catalog = JsonNode.Parse(catalogText, documentOptions: _documentOptions)!.AsObject();
         var version = (string)catalog["format"]!;
-        if (!IsSupported(version))
+        if (!IsSupported(version, out var minor))
         {
             return
             [
@@ -150,7 +150,7 @@ public sealed partial class CatalogChecker
         }
 
         var findings = new List<Finding>();
-        var types = new TypeRules(CatalogModel.Read(catalog), findings);
+        var types = new TypeRules(CatalogModel.Read(catalog), findings, minor);
         types.Run();
         new ServiceRules(catalog, types, findings).Run();
         types.CheckClosedUses(
@@ -193,11 +193,12 @@ public sealed partial class CatalogChecker
     [GeneratedRegex(@"^(0|-?[1-9][0-9]*)\z", RegexOptions.CultureInvariant)]
     private static partial Regex CanonicalInteger();
 
-    private static bool IsSupported(string version)
+    private static bool IsSupported(string version, out int minor)
     {
+        minor = 0;
         var parts = version.Split('.');
         return parts[0] == SUPPORTED_MAJOR
-            && int.TryParse(parts[1], CultureInfo.InvariantCulture, out var minor)
+            && int.TryParse(parts[1], CultureInfo.InvariantCulture, out minor)
             && minor <= SUPPORTED_MINOR;
     }
 

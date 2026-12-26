@@ -20,7 +20,7 @@ when, and only when, they appear in capitals.
 10. Authentication, sessions, revocation: `session.md` sections 2.4 and 4.3 to 4.7 (refresh in place: 4.5)
 11. Cancellation and deadlines: `session.md` section 7
 12. Limits and fairness: `session.md` section 12
-13. Catalog (OpenTransportApi 1.0): normative in `catalog.md`, with `catalog.schema.json` and `tools/CatalogCheck`
+13. Catalog (OpenTransportApi 1.1): normative in `catalog.md`, with `catalog.schema.json` and `tools/CatalogCheck`
 14. Version negotiation: the protocol token (`session.md` 2.3), the catalog version in the hello (`session.md` 4.2), the WebTransport draft (`draft-matrix.md`)
 
 See `draft-matrix.md` for the WebTransport-over-HTTP/3 draft capability table.

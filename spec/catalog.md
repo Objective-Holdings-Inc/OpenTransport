@@ -1,4 +1,4 @@
-# OpenTransport catalog (OpenTransportApi 1.0)
+# OpenTransport catalog (OpenTransportApi 1.1)
 
 Status: normative text for section 13 of `protocol.md`. The machine-readable form is
 `catalog.schema.json` (JSON Schema 2020-12); the rules a schema cannot express are checked by
@@ -44,7 +44,7 @@ its text is not canonical byte for byte; its content is.
 
 ```json
 {
-  "format": "1.0",
+  "format": "1.1",
   "info": { "title": "Example API", "version": "1.0" },
   "types": [],
   "services": []
@@ -64,12 +64,16 @@ its text is not canonical byte for byte; its content is.
   level of the document, a missing required key, a value of another JSON type, a repeated key and text that
   is not JSON (`schema`). It MUST NOT ignore, default or rename anything.
 - **OT-CAT-002.** `format` MUST be `"1.<minor>"` for a catalog of this specification, with `minor` a decimal
-  integer without a leading zero. A reader of this specification MUST refuse another major
-  (`unsupported-format`) and a minor higher than the one it implements (`unsupported-format`). `format`
-  changes only when this specification changes, never when an API changes.
+  integer without a leading zero. This specification is format `1.1`. A reader of this specification MUST refuse
+  another major (`unsupported-format`) and a minor higher than the one it implements (`unsupported-format`), and it
+  MUST judge a catalog by the rules of the minor the catalog states: the rules of format `1.0` are retained, so a
+  `1.0` catalog has the findings it had and no rule that this text gives to format `1.1` applies to it. A producer
+  that implements format `1.1` MUST write `"1.1"`, whether or not the catalog uses anything `1.1` adds, so that the
+  fragments of one API merge (OT-CAT-090). `format` changes only when this specification changes, never when an API
+  changes.
 - **OT-CAT-003.** `info.version` is the API's own version, `"<major>.<minor>"` (`schema` when malformed). It is
   the version of section 11, the one the hello of a session carries (design lock D14), and the one an OpenAPI
-  emitter writes as `info.version`. The two fields are independent: an API at `3.2` is written in format `1.0`,
+  emitter writes as `info.version`. The two fields are independent: an API at `3.2` is written in format `1.1`,
   and an API that adds an operation moves `info.version` and leaves `format` alone.
 - **OT-CAT-004 (closed uses).** The members, parents and operations of a catalog name closed generic uses
   (`Page<int32>`), and a generator emits the codecs of each of them. A library that other code calls with a use
@@ -109,6 +113,7 @@ and a catalog does not declare them (point P32).
 | Name | Pattern | Where |
 | --- | --- | --- |
 | type name | `^[A-Z][A-Za-z0-9]*$` | a `types[].name` |
+| namespace | `^[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)*$` | a `types[].namespace` of format `1.1` (OT-CAT-097) |
 | type parameter | `^[A-Z][A-Za-z0-9]*$` | `parameters[]` of an object |
 | wire name | `^[a-z][A-Za-z0-9]*$` | a member `name`, a union case `id` (OT-WIRE-527) |
 | enum member name | `^[A-Za-z][A-Za-z0-9]*$` | an enum member `name`; never on a wire |
@@ -118,16 +123,19 @@ and a catalog does not declare them (point P32).
 | role | `^[A-Za-z][A-Za-z0-9._-]*$` | `security.roles[]` when `roles` is an array (service, hub or operation) |
 
 - **OT-CAT-010.** Every name MUST match its pattern (`invalid-type-name`, `invalid-member-name` for a wire
-  name, `invalid-case-id` for a case id, `invalid-name` for the others). Type names are unique in a
-  catalog by exact, case-sensitive comparison (`duplicate-type-name`), and two names that differ only in
-  ASCII case are refused too (`name-case-collision`): they would be one file on a case-insensitive file system
-  and one identifier after the casing rules of a target language. The same holds for the member names of one
+  name, `invalid-case-id` for a case id, `invalid-name` for the others). A type entry is identified by its
+  namespace and its name in format `1.1` (OT-CAT-097) and by its name in format `1.0`; the number of its
+  `parameters` is no part of the identity, so two entries of one identity are refused whatever their parameters
+  or shape (`duplicate-type-name`). Both comparisons are exact and case-sensitive. Two names of one namespace
+  (in format `1.0`: of one catalog) that differ only in ASCII case are refused too (`name-case-collision`): they
+  would be one file on a case-insensitive file system and one identifier after the casing rules of a target
+  language. The same holds for the member names of one
   enum and the operation names of one scope. Wire member names are exempt: they are compared exactly
   (OT-WIRE-526), and a generator changes only the first letter of one (section 10), so the only case-only
   difference a wire name can have is that first letter, which the pattern forbids; `aB` and `ab` stay two
   members (`vectors/generator-diagnostics.json`, the accepted case `names-by-bytes-not-by-case`: `AB` and
-  `Ab` in C#). Everything else folds and collides (point P43); a type parameter MUST NOT equal a
-  type name or a kind name (`parameter-shadows-type`). The kind names and `list`, `map` and `nullable`
+  `Ab` in C#). Everything else folds and collides (point P43); a type parameter MUST NOT equal the simple
+  name of a declared type, in any namespace, or a kind name (`parameter-shadows-type`). The kind names and `list`, `map` and `nullable`
   are reserved by the grammar of section 5 and no pattern above matches them.
 
 A wire name begins with a lowercase letter so that byte order is the same in UTF-8, UTF-16 and ASCII
@@ -218,10 +226,43 @@ of a comment block a person reads (4,096 code units are about fifty lines of eig
 ## 4. Type entries
 
 `types[]` holds three entry kinds, told apart by `entry`: `object`, `enum` and `union`. Entries are
-unordered; a producer SHOULD write them ascending by the UTF-8 bytes of the name, so that a merge and a
-drift comparison see a stable file. There are no alias entries: a second name for a type would be a second
+unordered; a producer SHOULD write them ascending by the UTF-8 bytes of the name, in format `1.1` of the
+namespace and then of the name (OT-CAT-097), so that a merge and a drift comparison see a stable file. There are
+no alias entries: a second name for a type would be a second
 form (design lock D10). There is no entry per closed generic (section 4.4), and none for an interface or
 a constraint (point P34).
+
+In format `1.1` every entry also has a `namespace`, and every place that names a declared type writes its
+qualified name (OT-CAT-097). The examples of this section are in format `1.0`; in format `1.1` the entry below
+is `{ "namespace": "Contracts.Items", "name": "Leaf", "entry": "object", "parent": "Contracts.Items.Mid", ... }`.
+
+- **OT-CAT-097 (namespaces).** In format `1.1` every object, enum and union entry MUST have a `namespace`: segments
+  that each begin with a capital letter and hold letters and digits, joined by dots (`invalid-name`), at most 256
+  characters in all (`schema`). There is no global or empty namespace. A catalog of format `1.0` MUST NOT have the
+  key (`schema`). The **qualified name** of a type is its namespace, a dot and its `name`, and the `name` stays a
+  simple name with no dot (`invalid-type-name`). Every reference to a declared type, in a member type, a `parent`,
+  a case `type`, `record.type`, `record.patch`, a parameter type, a `request`, a `response`, a `closedUses` entry
+  and a generic argument, MUST be its qualified name, also from a type of the same namespace: there is no short form,
+  so a reference has one spelling and means the same everywhere. A qualified name therefore has a dot, a kind, a
+  constructor and a type parameter have none, and an undotted name that is no kind, constructor or type parameter in
+  scope is `unknown-type`. The identity of a type is its namespace and its name, compared exactly, and the number of
+  its parameters is no part of it: a name is declared once in a namespace (`duplicate-type-name`), and the same name
+  in another namespace is another type. Two namespaces, or two prefixes of namespaces, that differ only in ASCII case
+  are refused (`name-case-collision`, at the `namespace` of the first entry, in document order, of the later
+  spelling). Each clashing spelling is reported once, and an entry gets at most one `name-case-collision` finding,
+  at its shortest clashing prefix. A type whose qualified name is a namespace or a prefix of one, ignoring case, is refused
+  (`generated-name-collision`, at its `name`): `Contracts.Items` cannot be both a type and a namespace in a
+  generated language. The rules that keep a generated identifier legal judge the simple name: `reserved-type-name`,
+  `reserved-word` for `Function`, `member-named-as-its-type`, `parameter-shadows-type`, the id of a union case and
+  the collision with a generated client name (OT-CAT-091). The code of a malformed reference follows the place
+  that holds it. In format `1.0` a dot in a reference is refused by the schema: `invalid-type-name` at a union case
+  `type`, at `record.type` and at `record.patch`, which hold a type name, and `schema` at a member `type`, a
+  `parent`, a parameter `type`, a `request`, a `response` and a `closedUses` entry, which hold a type expression.
+  In format `1.1` a union case `type`, a `record.type` or a `record.patch` that does not match the pattern of a
+  namespace (section 3), the whole text (OT-CAT-012), is `invalid-type-name`. At a place that holds a type
+  expression, a name with a dot that is not segments joined by dots, each beginning with a capital letter, is
+  `invalid-type-expression`, and a character outside the characters of an expression, a line feed included, is
+  `schema`.
 
 Every entry and every member MAY carry `description` (a non-empty string) and `obsolete` (a non-empty
 string, the message that names the replacement; present exactly when the thing is obsolete). Neither
@@ -459,7 +500,8 @@ wire name, `type` the name of a case type.
   (OT-WIRE-530), so the tags of a union are exactly 0 to N - 1 (`union-tag`) and the cases are listed in tag
   order (`case-order`). Case ids MUST be unique (`duplicate-case-id`) and so MUST case types
   (`duplicate-case-type`). A case type MUST be a declared, concrete, non-generic object type
-  (`unknown-type`, `case-not-object`). The `id` of a case MUST be its case type's `name` with the first letter
+  (`unknown-type`, `case-not-object`). The `id` of a case MUST be its case type's `name`, the simple name in
+  format `1.1`, with the first letter
   lowered, as every C# generator derives it (`case-id-not-type-name`); the tag is the rank of that id. A union
   MUST NOT be a case of a union: a case type names an object. Every case type MUST have the union in its
   parent chain, whether or not the union declares `members` (`union-case-not-derived`): the union is the
@@ -506,11 +548,14 @@ kind      = "int8" / "int16" / "int32" / "int64" / "int128"
 list      = "list<" type ">"
 map       = "map<" type ">" / "map<uuid," type ">"
 nullable  = "nullable<" type ">"
-named     = name [ "<" type *( "," type ) ">" ]
-name      = [A-Z] *[A-Za-z0-9]
+named     = qualified [ "<" type *( "," type ) ">" ]
+qualified = segment *( "." segment )
+segment   = [A-Z] *[A-Za-z0-9]
 ```
 
-This is the slot-expression grammar of `vectors/README.md`, with no space anywhere. The text is the only
+This is the slot-expression grammar of `vectors/README.md`, with no space anywhere. A name with a dot is a
+qualified name of format `1.1` (OT-CAT-097); a catalog of format `1.0` has no dot in an expression (`schema`).
+The text is the only
 form: `map<string,V>` is refused, because the key kind `string` is written by leaving the key out
 (`non-canonical-type-expression`).
 
@@ -844,8 +889,9 @@ passes every rule above. A catalog reader judges one catalog; OT-CAT-090 and OT-
 merge tool and the drift guard check them, and `conformance/catalog/pairs.json` holds their cases (checked by
 `tools/CatalogCheck` against `CheckCatalogMerge` and `CheckCatalogDrift` of the validation library).
 
-- **OT-CAT-090.** The fragments MUST have the same `format`. A type name that occurs in two fragments MUST
-  have identical content (a type shared by two services is declared once); two fragments MUST NOT declare
+- **OT-CAT-090.** The fragments MUST have the same `format`. A type that occurs in two fragments, found by its
+  name and in format `1.1` by its namespace and name (OT-CAT-097), MUST
+  have identical content, its parameters included (a type shared by two services is declared once); two fragments MUST NOT declare
   the same service id or the same composed path, unless the services are identical. Otherwise the merge
   fails and names the entry. Identical is equal as a JSON value: the members of an object in any order, the items of
   an array in the order they have, and every text the same, a `description` included, so a type that two services
@@ -859,11 +905,27 @@ merge tool and the drift guard check them, and `conformance/catalog/pairs.json` 
   characters, is `schema` at its pointer under `/<i>`), so that two fragments that spell one number differently never pass as equal, and the length of OT-CAT-071 (a `pattern` of more than 8,192 code points is `schema` at its pointer under `/<i>`), so that the merge never composes a longer one. An entry of `services`, `hubs` or `operations` that is no JSON object gives no finding of the merge, which copies it unchanged into the result, after the entries it orders and in fragment order, and never drops it, so the catalog check of the result refuses it (`schema`). The pairs of `conformance/catalog/pairs.json` hold
   the merges that pass and the ones that fail, for every implementation of the merge (point P123).
 
+  The merge also refuses four cross-fragment name collisions, over the fragments in their order and the
+  types of each in their order. A namespace, or a prefix of one, that differs only in ASCII case from the first
+  spelling of it, when another fragment wrote that first spelling, is `name-case-collision` at
+  `/<i>/types/<k>/namespace`; as in OT-CAT-097, each clashing spelling is reported once and an entry once, at its
+  shortest clashing prefix. A type whose simple name differs only in ASCII case from the first spelling in the
+  same namespace (in format `1.0`, in the catalog), when another fragment wrote that first spelling, is
+  `name-case-collision` at `/<i>/types/<k>/name`. A type whose qualified name is, ignoring case, a namespace or a
+  prefix of one that another fragment wrote first is `generated-name-collision` at `/<i>/types/<k>/name`. A type
+  parameter with the simple name of a type that other fragments declare and its own fragment does not is
+  `parameter-shadows-type` at `/<i>/types/<k>/parameters`. A type that several fragments declare is judged at the
+  first of them. A collision inside one fragment is a fault of that fragment (OT-CAT-010, OT-CAT-097), not of the
+  merge; any other rule two valid fragments can break together, such as generated client names (OT-CAT-091), is
+  caught by the required catalog check of the merged result.
+
 The merged `info.title` comes from the merge configuration. The merge writes its collections in the
-order of sections 4 and 8: types ascending by name, services ascending by id, hubs ascending by id,
+order of sections 4 and 8: types ascending by name, in format `1.1` by namespace and then by name (both ordinal,
+so `A` + `Z` comes before `A.B` + `C`), services ascending by id, hubs ascending by id,
 operations ascending by composed path and then by name, and `closedUses` (OT-CAT-004) as the union of the
 fragments' entries, ascending, with no entry twice and without an entry that the merged catalog now names or reaches
 (a use that was a root of one fragment may be named by a member of another); it is absent when nothing is left.
+The merged catalog is checked as any catalog is, also after a merge that reports no finding.
 
 ## 10. Names generators derive
 
@@ -872,22 +934,24 @@ another; none changes a wire form.
 
 | Generated name | Derivation |
 | --- | --- |
-| DTO, enum, union base | the `name` of the entry |
+| DTO, enum, union base | the `name` of the entry, in format `1.1` inside the namespace of the entry (OT-CAT-097) |
 | a member | the member's wire name; a generator changes **the first letter only** (`aB` is `AB` in C#, `aB` in Dart), never another letter |
 | service client | `Pascal(service.id)` + `Client` |
 | hub client | `Pascal(hub.id)` + `HubClient` |
 | a method | the operation's `name`; a Dart generator lowers its first letter |
+| a Dart identifier of a member, an enum or flags constant, an operation or a path parameter | in format `1.1`, OT-CAT-098 |
 | a closed generic, where a document or a report needs one name for it | `Name_Arg_Arg` (OT-CAT-096) |
 
 `Pascal(s)` splits `s` at each `-`, uppercases the first letter of each part and joins the parts. A generator
 changes the first letter of a name and no other letter, with one exception: a wire name that is a keyword of C#
 is written with the `@` prefix where a generator uses it as an identifier (`@class`, `@string`); the wire name
-stays the key and the `@` is not part of it. A reserved word of Dart has no escape, so the catalog refuses it
-where it would become an identifier (OT-CAT-093). The case id of a union is the case type's `name` with the first
+stays the key and the `@` is not part of it. A reserved word of Dart has no escape in the language: format `1.0`
+refuses it where it would become an identifier (OT-CAT-093) and format `1.1` gives the identifier a trailing `$`
+(OT-CAT-098). The case id of a union is the case type's `name` with the first
 letter lowered: that is the id a C# generator derives from the type (OT-CAT-040).
 
-- **OT-CAT-091 (one namespace).** The type names and the generated client names (the service clients and the
-  hub clients of the table) are one namespace in a catalog, compared under ASCII case folding: a name that
+- **OT-CAT-091 (one namespace).** The type names, the simple names in format `1.1`, and the generated client names
+  (the service clients and the hub clients of the table) are one namespace in a catalog, compared under ASCII case folding: a name that
   occurs twice is refused (`generated-name-collision`). Two services each with a hub `notes` would both
   produce `NotesHubClient`; a type `MainClient` and a service `main` would both produce `MainClient`. A type
   name MUST NOT be a name that generated code uses unqualified (`reserved-type-name`). The list is derived from
@@ -901,7 +965,10 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   `tools/CatalogCheck.Tests` fails when `slots.json` gains a name the list lacks and when this text and the list
   of the tool differ. The names of a runtime package that only one generator imports (the exports of the Dart
   runtime and of the builder it uses) are the business of that generator and are not on this list (point P47). The list: `ArgumentError`, `Array`, `BigInt`, `Binary128`, `Bool`, `Boolean`, `Byte`, `Char`, `Comparable`, `DataContract`, `DataMember`, `DateOnly`, `DateTime`, `DateTimeOffset`, `Decimal`, `Decimal128`, `Decimal32`, `Decimal64`, `Dictionary`, `Double`, `Duration`, `Dynamic`, `Enum`, `EnumMember`, `Error`, `Exception`, `Flags`, `Float128`, `Float16`, `Float32`, `FormatException`, `Future`, `Guid`, `Half`, `IReadOnlyCollection`, `IReadOnlyDictionary`, `IReadOnlyList`, `IReadOnlySet`, `Int`, `Int128`, `Int16`, `Int32`, `Int64`, `IntPtr`, `Integer`, `Iterable`, `Iterator`, `JsonNode`, `JsonValue`, `KnownType`, `List`, `LocalDate`, `LocalTime`, `Map`, `MappableClass`, `MappableEnum`, `MappableField`, `MappableValue`, `Never`, `Null`, `Nullable`, `Numerics`, `Object`, `OffsetDateTime`, `OpenTransport`, `OtReader`, `OtWriter`, `Pattern`, `RangeError`, `Record`, `SByte`, `Serialization`, `Set`, `Single`, `StackTrace`, `StateError`, `Stream`, `String`, `Symbol`, `System`, `Task`, `TimeOnly`, `TimeSpan`, `Type`, `TypeError`, `UInt128`, `UInt16`, `UInt32`, `UInt64`, `UIntPtr`, `Uint128`, `Uint64`, `Uint8List`, `UnsupportedError`, `Uri`, `Uuid`, `UuidValue`, `Void`. The format
-  refuses these collisions, so no generator has to alias or qualify (points P43 and P47). The names are also refused
+  refuses these collisions. In format `1.0` no generator therefore has to alias or qualify a name (points P43 and
+  P47). In format `1.1`, where a namespace segment can hide a namespace of the language or of a sibling, a C#
+  generator writes every catalog type, `System.*` and `OpenTransport.*` reference with `global::`, and a Dart
+  generator imports with sorted aliases (`docs/design/generator-requirements.md`). The names are also refused
   as the name of a type parameter (OT-CAT-094).
 - **OT-CAT-092 (member identifiers).** A generated member must not clash with a member the language defines on
   every object. A wire member name, with its first letter in the case of the target language, MUST NOT be one
@@ -919,9 +986,12 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   `Client` for an operation of a service and `Pascal(hub.id)` + `HubClient` for one of a hub
   (`member-named-as-its-type`, CS0542). An enum member, with its first letter lowered,
   MUST NOT be one of `values`, `index`, `name`, `hashCode`, `toString`, `runtimeType`, `noSuchMethod`, which a Dart `enum` defines itself
-  (`reserved-member-name`). The sources are the C# language specification, the Roslyn record rules and
+  (`reserved-member-name`). That enum member rule is a rule of format `1.0`: format `1.1` escapes those names
+  (OT-CAT-098). The other rules of this paragraph hold in both formats. The sources are the C# language specification, the Roslyn record rules and
   `dart:core`; a language that adds a universal member adds it to these lists in a minor format version.
-- **OT-CAT-093 (reserved words).** The reserved words of Dart (the language specification, "Reserved words", with
+- **OT-CAT-093 (reserved words).** In format `1.0` the names below are refused at the places below. Format `1.1`
+  escapes them (OT-CAT-098) and refuses none of them; `Function` as a type name stays refused in both formats.
+  The reserved words of Dart (the language specification, "Reserved words", with
   `await` and `yield`, which are reserved inside the async bodies and generators of a client) are: `assert`, `await`, `break`, `case`, `catch`, `class`, `const`, `continue`, `default`, `do`, `else`, `enum`, `extends`, `false`, `final`, `finally`, `for`, `if`, `in`, `is`, `new`, `null`, `rethrow`, `return`, `super`, `switch`, `this`, `throw`, `true`, `try`, `var`, `void`, `while`, `with`, `yield`. A wire member name, an enum member
   name or an operation name with its first letter lowered, and a path parameter name, that is one of them is
   refused (`reserved-word`): Dart has no escape, and `dart analyze` refuses `final int in`. The core types of Dart
@@ -965,16 +1035,37 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   language that adds a parameter or a member adds it to this table in a minor format version. The generated
   client has no base class; a base-class member that a generator adds is a row of this table (point P118).
 
+- **OT-CAT-098 (Dart identifiers).** In format `1.1` the Dart identifier of a member, an enum or flags constant, an
+  operation or a path parameter is its name with the first letter in lower case, and when that identifier is in the
+  table below, one `$` is appended to it (`New` is `new$`, `Name` is `name$`, `Int` is `int$`). The escape changes no
+  wire name, no enum value and no text of the catalog.
+
+  | Position | Escaped identifiers (complete) |
+  | --- | --- |
+  | all four | `assert`, `await`, `break`, `case`, `catch`, `class`, `const`, `continue`, `default`, `do`, `else`, `enum`, `extends`, `false`, `final`, `finally`, `for`, `if`, `in`, `is`, `new`, `null`, `rethrow`, `return`, `super`, `switch`, `this`, `throw`, `true`, `try`, `var`, `void`, `while`, `with`, `yield` |
+  | all four | `bool`, `double`, `dynamic`, `int`, `num` |
+  | enum and flags constants only | `values`, `index`, `name`, `hashCode`, `toString`, `runtimeType`, `noSuchMethod`, `wireValue`, `wireName` |
+
+  `wireValue` and `wireName` are the members of the wire enum interface of a Dart runtime. No name of a catalog holds
+  a `$` (OT-CAT-010), so an escaped identifier is never the identifier of another name. The names of OT-CAT-092 that
+  are refused for a member or an operation, `Function` as a type name, and the names of OT-CAT-094 and OT-CAT-095
+  stay refused. Format `1.0` escapes nothing. The cases of `conformance/catalog/dart-identifiers.json` are the
+  vectors.
+
 - **OT-CAT-096 (the name of a closed generic).** A closed generic has no entry (section 4.4), and a document that
   holds one entry per closed generic (the components of an OpenAPI document, the types of a merged document, a
   report of a tool) needs one name for it, the same for every emitter, so that a merge of the output of two of them
   joins the same type (OT-CAT-090). The name is the name of the template, then, for each argument in order, `_` and
   the name of the argument. The name of an argument is: a kind as the catalog spells it (`int32`, `uuid`, `datetime`: a
   type name begins with a capital letter, so a kind never has the name of a type, and `Date` and `date` are two
-  names), the name of a declared type, its own name for a closed generic, and `Nullable_` followed by the name of what a
+  names), the name of a declared type (in format `1.1` always its qualified name, also where no other namespace has
+  the simple name), its own name for a closed generic, and `Nullable_` followed by the name of what a
   `nullable` wraps. So `Page<int32>` is `Page_int32`, `Pair<string,uuid>` is `Pair_string_uuid`,
-  `Outer<Page<Item>>` is `Outer_Page_Item` and `Page<nullable<int32>>` is `Page_Nullable_int32`. A list and a map are never an argument (OT-CAT-054), so they have no name here. The `_`
-  is in no type name (OT-CAT-010), so a derived name is never the name of a declared type, and the arity of a
+  `Outer<Page<Item>>` is `Outer_Page_Item` and `Page<nullable<int32>>` is `Page_Nullable_int32`. In format `1.1` the
+  name of a template is qualified too: a declared type is `Contracts.Items.Item` and a closed generic
+  `Contracts.Queries.Page_Contracts.Items.Item`. The problem types `Problem` and `ProblemError` that an OpenAPI
+  document adds are no types of the catalog and keep their bare names; no qualified name is bare. A list and a map are never an argument (OT-CAT-054), so they have no name here. The `_`
+  is in no type name or namespace (OT-CAT-010), so a derived name is never the name of a declared type, and the arity of a
   template fixes how a name reads back, so two closed generics never have one name. The language of a generator keeps
   its own spelling for a generic class, which has no name in this sense; this rule is for the names in a document. The cases of `conformance/catalog/derived-names.json` are the
   vectors (point P120).
@@ -989,7 +1080,11 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   (`description`, `summary` and `obsolete` of any element, and `info.title`) and what a minor adds. A minor version
   MAY add types, services, hubs of an existing service, operations of an existing service or hub, and closed uses
   (`closedUses`, OT-CAT-004). It MUST NOT remove anything, and for every element that the last released catalog of the
-  major has, every other key and value is the same: of an object type its `abstract`, `parent`, `parameters` and its
+  major has, every other key and value is the same. An element of `types` is found by its name, in format `1.1` by its
+  namespace and name, so a type that moves to another namespace is removed, and every element that names it is
+  changed. A release that moves `format` from `1.0` to `1.1` is no change of the catalog's content: it is compared
+  without the namespaces, a type of the older catalog matched to the one entry of the newer with its name, and when
+  several entries of the newer have that name, each of them is `changed-type`. Of an object type its `abstract`, `parent`, `parameters` and its
   members (their positions, names, types, `order` and `clientDefault`, OT-WIRE-528); of an enum or flags type its
   `underlying`, `flags` and members; of a union its cases and their types; of a service its `id`, `pattern`, `mount` and
   `security`; of a hub its `id`, `pattern`, `security` and `record`; of an operation its `name`, `shape`, `method`,
@@ -1064,7 +1159,10 @@ is the fixture of the object vectors in this format; its `closedUses` are the cl
 vectors name and no member does. `client-defaults.catalog.json` is a valid catalog whose request-only
 members carry `clientDefault` (OT-CAT-110, 111). `Draft.literal` in that catalog is the string a generator
 emits as an escaped literal. `duplex-hub.catalog.json` is a valid catalog of one service with one hub of one
-`duplex` operation whose request and response are one union. `anonymous.catalog.json` is a valid catalog of two
+`duplex` operation whose request and response are one union. `namespaces.catalog.json` and
+`dart-escapes.catalog.json` are valid catalogs of format `1.1`: the first declares one simple name in several
+namespaces, with a parent, a union, a record and a generic across namespaces (OT-CAT-097), the second holds every
+name of the table of OT-CAT-098 at every position it applies to. `anonymous.catalog.json` is a valid catalog of two
 services whose anonymous operations (`security: { "roles": null }`, OT-CAT-120, 121) are of every callable shape,
 REST-only, on the session pair and on both, including `roles: null` directly inside a role-gated service, sorted
 non-empty operation-level `roles`, a service that omits `security` (defaulting to `[]`, deny-all), and a hub that sets

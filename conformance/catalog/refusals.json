@@ -2747,7 +2747,7 @@
         {
           "code": "unsupported-format",
           "path": "/format",
-          "message": "'2.0' is not a catalog format this specification reads: the major is 1 and the highest minor is 0 (OT-CAT-002)"
+          "message": "'2.0' is not a catalog format this specification reads: the major is 1 and the highest minor is 1 (OT-CAT-002)"
         }
       ],
       "catalog": {
@@ -3014,11 +3014,11 @@
         {
           "code": "unsupported-format",
           "path": "/format",
-          "message": "'1.1' is not a catalog format this specification reads: the major is 1 and the highest minor is 0 (OT-CAT-002)"
+          "message": "'1.2' is not a catalog format this specification reads: the major is 1 and the highest minor is 1 (OT-CAT-002)"
         }
       ],
       "catalog": {
-        "format": "1.1",
+        "format": "1.2",
         "info": {
           "title": "Refusal base",
           "version": "1.0"
@@ -106365,6 +106365,1575 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "id": "schema.namespace-in-format-1-0",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "schema.namespace-missing-in-format-1-1",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/types/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "schema.namespace-too-long",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "schema.qualified-name-in-format-1-0",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/types/0/members/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "value",
+                "type": "Contracts.Item",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-empty",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-lower-case-segment",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.items",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-underscore",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.My_Items",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-trailing-dot",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-type-name.dotted-name-in-format-1-1",
+      "rules": [
+        "OT-CAT-010",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/types/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Items.Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "duplicate-type-name.same-namespace-and-name",
+      "rules": [
+        "OT-CAT-010",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "duplicate-type-name",
+          "path": "/types/1/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "duplicate-type-name.other-parameters-in-format-1-1",
+      "rules": [
+        "OT-CAT-010",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "duplicate-type-name",
+          "path": "/types/1/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "value",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "name-case-collision.type-in-a-namespace",
+      "rules": [
+        "OT-CAT-010",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "name-case-collision",
+          "path": "/types/1/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts",
+            "name": "ITEM",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "name-case-collision.namespace-segment",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "name-case-collision",
+          "path": "/types/1/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.API.Models",
+            "name": "First",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Api.Other",
+            "name": "Second",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "name-case-collision.namespace-prefix-once",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "name-case-collision",
+          "path": "/types/1/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.API.A",
+            "name": "First",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Api.B",
+            "name": "Second",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Api.C",
+            "name": "Third",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "generated-name-collision.namespace-below-a-clash",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "name-case-collision",
+          "path": "/types/1/namespace"
+        },
+        {
+          "code": "generated-name-collision",
+          "path": "/types/2/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.API",
+            "name": "First",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Api.Deep",
+            "name": "Second",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.API",
+            "name": "Deep",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "generated-name-collision.type-is-a-namespace",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "generated-name-collision",
+          "path": "/types/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Items",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Items",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "generated-name-collision.client-and-namespaced-type",
+      "rules": [
+        "OT-CAT-091",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "generated-name-collision",
+          "path": "/services/0/id"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "MainClient",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Contracts.MainClient",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-type.unqualified-name-in-format-1-1",
+      "rules": [
+        "OT-CAT-050",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "unknown-type",
+          "path": "/types/1/members/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "value",
+                "type": "Item",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "unknown-type.name-of-another-namespace",
+      "rules": [
+        "OT-CAT-050",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "unknown-type",
+          "path": "/types/1/members/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.Items",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "value",
+                "type": "Contracts.Orders.Item",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-type-expression.empty-namespace-segment",
+      "rules": [
+        "OT-CAT-050",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-expression",
+          "path": "/types/1/members/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "value",
+                "type": "Contracts..Item",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "parameter-shadows-type.of-another-namespace",
+      "rules": [
+        "OT-CAT-010",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "parameter-shadows-type",
+          "path": "/types/1/parameters"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.Items",
+            "name": "Item",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Queries",
+            "name": "Page",
+            "entry": "object",
+            "parameters": [
+              "Item"
+            ],
+            "members": [
+              {
+                "name": "items",
+                "type": "list<Item>",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "duplicate-case-id.two-namespaces",
+      "rules": [
+        "OT-CAT-040",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "duplicate-case-id",
+          "path": "/types/0/cases/1/id"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "dot",
+                "type": "Contracts.Left.Dot",
+                "tag": 0
+              },
+              {
+                "id": "dot",
+                "type": "Contracts.Right.Dot",
+                "tag": 1
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts.Left",
+            "name": "Dot",
+            "entry": "object",
+            "parent": "Contracts.Shape",
+            "members": []
+          },
+          {
+            "namespace": "Contracts.Right",
+            "name": "Dot",
+            "entry": "object",
+            "parent": "Contracts.Shape",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "reserved-type-name.in-a-namespace",
+      "rules": [
+        "OT-CAT-091",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "reserved-type-name",
+          "path": "/types/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "String",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "reserved-member-name.to-string-in-1-1",
+      "rules": [
+        "OT-CAT-092",
+        "OT-CAT-098"
+      ],
+      "expect": [
+        {
+          "code": "reserved-member-name",
+          "path": "/types/0/members/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "toString",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "reserved-word.type-function-in-1-1",
+      "rules": [
+        "OT-CAT-093",
+        "OT-CAT-098"
+      ],
+      "expect": [
+        {
+          "code": "reserved-word",
+          "path": "/types/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Function",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "schema.dotted-parent-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/types/1/parent"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          },
+          {
+            "name": "Child",
+            "entry": "object",
+            "parent": "Contracts.Note",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-type-name.dotted-case-type-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/types/0/cases/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "dot",
+                "type": "Contracts.Dot",
+                "tag": 0
+              }
+            ]
+          },
+          {
+            "name": "Dot",
+            "entry": "object",
+            "parent": "Shape",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-type-name.dotted-record-type-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/services/0/hubs/0/record/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [
+              {
+                "id": "notes",
+                "pattern": "notes",
+                "record": {
+                  "type": "Contracts.Note",
+                  "patch": "Note"
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest"
+                    ],
+                    "parameters": [],
+                    "response": "Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-type-name.dotted-record-patch-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/services/0/hubs/0/record/patch"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [
+              {
+                "id": "notes",
+                "pattern": "notes",
+                "record": {
+                  "type": "Note",
+                  "patch": "Contracts.Note"
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest"
+                    ],
+                    "parameters": [],
+                    "response": "Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.dotted-request-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/request"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "POST",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "response": "Note",
+                "problems": [],
+                "request": "Contracts.Note"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.dotted-response-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/response"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [],
+                "response": "Contracts.Note",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.dotted-parameter-type-in-format-1-0",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/parameters/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get/{id}",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest"
+                ],
+                "parameters": [
+                  {
+                    "name": "id",
+                    "type": "Contracts.Id"
+                  }
+                ],
+                "response": "Note",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.dotted-closed-use-in-format-1-0",
+      "rules": [
+        "OT-CAT-004",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/closedUses/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Box",
+            "entry": "object",
+            "parameters": [
+              "T"
+            ],
+            "members": [
+              {
+                "name": "value",
+                "type": "T",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [],
+        "closedUses": [
+          "Contracts.Box<int32>"
+        ]
+      }
+    },
+    {
+      "id": "invalid-type-name.empty-segment-in-a-case-type",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/types/0/cases/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "dot",
+                "type": "Contracts..Dot",
+                "tag": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Dot",
+            "entry": "object",
+            "parent": "Contracts.Shape",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-type-name.empty-segment-in-a-record-type",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/services/0/hubs/0/record/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [
+              {
+                "id": "notes",
+                "pattern": "notes",
+                "record": {
+                  "type": "Contracts..Dot",
+                  "patch": "Contracts.Note"
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-type-name.empty-segment-in-a-record-patch",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/services/0/hubs/0/record/patch"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": [
+          {
+            "id": "notes",
+            "hubs": [
+              {
+                "id": "notes",
+                "pattern": "notes",
+                "record": {
+                  "type": "Contracts.Note",
+                  "patch": "Contracts..Dot"
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Note",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-type-name.reference-ends-in-a-line-feed",
+      "rules": [
+        "OT-CAT-012",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-type-name",
+          "path": "/types/0/cases/0/type"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Shape",
+            "entry": "union",
+            "cases": [
+              {
+                "id": "dot",
+                "type": "Contracts.Dot\n",
+                "tag": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts",
+            "name": "Dot",
+            "entry": "object",
+            "parent": "Contracts.Shape",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-leading-dot",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": ".Contracts",
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-double-dot",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts..Items",
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-non-ascii-letter",
+      "rules": [
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contr\u00e4cts",
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
+      }
+    },
+    {
+      "id": "invalid-name.namespace-ends-in-a-line-feed",
+      "rules": [
+        "OT-CAT-012",
+        "OT-CAT-097"
+      ],
+      "expect": [
+        {
+          "code": "invalid-name",
+          "path": "/types/0/namespace"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts\n",
+            "name": "Note",
+            "entry": "object",
+            "members": []
+          }
+        ],
+        "services": []
       }
     }
   ]

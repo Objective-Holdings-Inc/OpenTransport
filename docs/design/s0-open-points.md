@@ -593,7 +593,14 @@ Status: **assumed** (the owner's round-2 decision).
 
 ## P43. Names: case folding, reserved core names, one namespace for generated names (round 2, B9 and B13)
 
-Status: **assumed**.
+Status: **decided** (issue 127, owner rulings of 2026-12-26; change record C33). Format `1.0` keeps the decision
+below; format `1.1` changes it in two places:
+
+- A type is identified by namespace and name, with no overloading by arity (OT-CAT-010, 097). Names that differ only in
+  ASCII case are refused within a namespace, and so are namespaces that differ only in case.
+- A Dart identifier that collides is escaped with a trailing `$` and is not refused (OT-CAT-098), the enum member names
+  `wireValue` and `wireName` included. The C# universal members (`ToString`, `GetHashCode`, `Equals`,
+  `EqualityContract`, `Deconstruct` and the rest of OT-CAT-092) stay refused.
 
 - **State.** Enum members `read` and `Read`, types `Foo` and `FOO`, and operations `Ping` and `PING` collapse into one
   identifier or one file in C# and Dart. Two services with a hub `notes` produce one `NotesHubClient`; a type `NotesClient`

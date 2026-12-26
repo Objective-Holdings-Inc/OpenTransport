@@ -28,7 +28,7 @@
             "type": "string",
             "maxLength": 4096
           },
-          "name": { "description": "The derived name.", "type": "string", "pattern": "^[A-Za-z0-9_]+$" }
+          "name": { "description": "The derived name.", "type": "string", "pattern": "^[A-Za-z0-9_.]+$" }
         }
       }
     }

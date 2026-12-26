@@ -244,7 +244,7 @@ internal static class DocumentGate
     }
 
     /// <summary>
-    /// The depth limit the options ask for. The rules of a merged document compare schemas by copying them, which recurses, so a
+    /// The depth limit the options ask for. The rules of a merged document compare schemas with a recursive walk, so a
     /// merged document is read at 256 levels at most.
     /// </summary>
     public static int DepthOf(ValidationOptions options)

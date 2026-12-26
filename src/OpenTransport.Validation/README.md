@@ -1,6 +1,6 @@
 # OpenTransport.Validation
 
-Validates an OpenTransport catalog (format 1.0), an OpenAPI 3.2 document, or the merged output of
+Validates an OpenTransport catalog (format 1.0 or 1.1), an OpenAPI 3.2 document, or the merged output of
 several of either. The core API has no file-system or process dependency: pass a string, UTF-8
 bytes or a stream, and receive a deterministic list of findings with JSON pointers and OT-CAT /
 OT-OAS ids.

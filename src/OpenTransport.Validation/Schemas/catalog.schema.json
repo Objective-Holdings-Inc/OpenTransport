@@ -2,184 +2,124 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://opentransport.dev/spec/catalog.schema.json",
   "title": "OpenTransport catalog 1.x",
-  "description": "The catalog document of spec/catalog.md: the types, services, hubs and operations of one API. Closed everywhere: an unknown key is a fault (OT-CAT-001). The rules a schema cannot express (declared types, positions, tags, paths, transports) are checked by tools/CatalogCheck.",
+  "description": "The catalog of spec/catalog.md: the types and services of one API. Closed: an unknown key is a fault (OT-CAT-001). tools/CatalogCheck checks what a schema cannot.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "info", "types", "services"],
+  "allOf": [
+    {
+      "if": { "required": ["format"], "properties": {"format": {"const": "1.0"}} },
+      "then": {
+        "properties": {
+          "types": {
+            "description": "The type entries, judged by the rules of format 1.0.",
+            "items": { "properties": {"namespace": {"$ref": "#/$defs/absentNamespace"}, "parent": {"$ref": "#/$defs/expression10"}, "members": {"description": "The members of an object or a union.", "items": {"properties": {"type": {"$ref": "#/$defs/expression10"}}}}, "cases": {"description": "The cases of a union.", "items": {"properties": {"type": {"$ref": "#/$defs/reference10"}}}}} }
+          },
+          "services": {
+            "description": "The type expressions of the services, judged by the rules of format 1.0.",
+            "items": {
+              "properties": {
+                "operations": { "description": "The operations of the service.", "items": {"$ref": "#/$defs/operation10"} },
+                "hubs": { "description": "The hubs of the service.", "items": {"properties": {"record": {"description": "The types of a record hub.", "properties": {"type": {"$ref": "#/$defs/reference10"}, "patch": {"$ref": "#/$defs/reference10"}}}, "operations": {"description": "The operations of the hub.", "items": {"$ref": "#/$defs/operation10"}}}} }
+              }
+            }
+          },
+          "closedUses": { "description": "The closed uses.", "items": {"$ref": "#/$defs/expression10"} }
+        }
+      }
+    },
+    {
+      "if": { "required": ["format"], "properties": {"format": {"const": "1.1"}} },
+      "then": {
+        "properties": {
+          "types": {
+            "description": "The type entries, judged by the rules of format 1.1.",
+            "items": {
+              "required": ["namespace"],
+              "properties": { "namespace": {"$ref": "#/$defs/namespaceName"}, "parent": {"$ref": "#/$defs/expression11"}, "members": {"description": "The members of an object or a union.", "items": {"properties": {"type": {"$ref": "#/$defs/expression11"}}}}, "cases": {"description": "The cases of a union.", "items": {"properties": {"type": {"$ref": "#/$defs/reference11"}}}} }
+            }
+          },
+          "services": {
+            "description": "The type expressions of the services, judged by the rules of format 1.1.",
+            "items": {
+              "properties": {
+                "operations": { "description": "The operations of the service.", "items": {"$ref": "#/$defs/operation11"} },
+                "hubs": { "description": "The hubs of the service.", "items": {"properties": {"record": {"description": "The types of a record hub.", "properties": {"type": {"$ref": "#/$defs/reference11"}, "patch": {"$ref": "#/$defs/reference11"}}}, "operations": {"description": "The operations of the hub.", "items": {"$ref": "#/$defs/operation11"}}}} }
+              }
+            }
+          },
+          "closedUses": { "description": "The closed uses.", "items": {"$ref": "#/$defs/expression11"} }
+        }
+      }
+    }
+  ],
   "properties": {
-    "$schema": {
-      "description": "The URI of this schema; optional, for editors. Free text of one line, at most 256 UTF-16 code units (OT-CAT-011).",
-      "type": "string"
-    },
-    "format": {
-      "description": "The version of this document format, \"<major>.<minor>\" (OT-CAT-002). This specification is format 1.0. It changes only when this specification does and never when an API changes.",
-      "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
-    },
+    "$schema": { "description": "This schema's URI, for editors: optional, one line of at most 256 UTF-16 code units (OT-CAT-011).", "type": "string" },
+    "format": { "description": "The document format, \"<major>.<minor>\" (OT-CAT-002): this is 1.1, and 1.0 keeps its rules. An API change never changes it.", "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
     "info": {
       "description": "Facts about the whole API.",
       "type": "object",
       "additionalProperties": false,
       "required": ["title", "version"],
       "properties": {
-        "title": {
-          "description": "The human title of the API; the merge tool takes it from its configuration. A line of at most 256 UTF-16 code units without a control, format, separator, private-use or noncharacter code point (OT-CAT-011, checked by tools/CatalogCheck).",
-          "type": "string",
-          "minLength": 1
-        },
-        "version": {
-          "description": "The version of the API itself, \"<major>.<minor>\" (OT-CAT-100): the hello of a session carries it and OpenAPI info.version takes it. A minor adds types, services, hubs and operations only (OT-WIRE-528). It is independent of format.",
-          "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
-        }
+        "title": { "description": "The human title of the API: a line of at most 256 UTF-16 code units of printable text (OT-CAT-011, checked by tools/CatalogCheck).", "type": "string", "minLength": 1 },
+        "version": { "description": "The API version, \"<major>.<minor>\" (OT-CAT-100), carried by the session hello; a minor only adds (OT-WIRE-528).", "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
       }
     },
-    "types": {
-      "description": "The named types: objects (with generic templates), enums (with flags) and unions. A producer writes them ascending by the UTF-8 bytes of the name.",
-      "type": "array",
-      "items": { "$ref": "#/$defs/typeEntry" }
-    },
-    "services": {
-      "description": "The services: each owns hubs and literal operations. A producer writes them ascending by id.",
-      "type": "array",
-      "items": { "$ref": "#/$defs/service" }
-    },
-    "closedUses": {
-      "description": "The closed generic uses a generator emits codecs for beyond those the members and operations name (OT-CAT-004): each a type expression that is the name of a template with its arguments, such as Page<int32>. Ascending by the UTF-8 bytes of the text, unique, at most 1,024. Absent when there are none.",
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 1024,
-      "uniqueItems": true,
-      "items": { "$ref": "#/$defs/typeExpression" }
-    }
+    "types": { "description": "The named types: objects, enums and unions, ascending by the UTF-8 bytes of the name (format 1.1: namespace, then name).", "type": "array", "items": {"$ref": "#/$defs/typeEntry"} },
+    "services": { "description": "The services, ascending by id.", "type": "array", "items": {"$ref": "#/$defs/service"} },
+    "closedUses": { "description": "Closed generic uses to emit codecs for beyond those members and operations name (OT-CAT-004), such as Page<int32> (1.1: fully qualified). Unique, ascending by UTF-8 bytes.", "type": "array", "minItems": 1, "maxItems": 1024, "uniqueItems": true, "items": {"$ref": "#/$defs/typeExpression"} }
   },
   "$defs": {
-    "description": {
-      "description": "Free text for people; never changes a wire form. At most 4,096 UTF-16 code units (256 and one line for a summary) of text that holds no control character but the line feed and the tab, no format, separator, private-use or noncharacter code point and no lone surrogate (OT-CAT-011); tools/CatalogCheck checks that, a schema cannot.",
-      "type": "string",
-      "minLength": 1
-    },
-    "obsolete": {
-      "description": "Present exactly when the thing is obsolete: the message names the replacement. Free text under the rule of description (OT-CAT-011).",
-      "type": "string",
-      "minLength": 1
-    },
-    "typeName": {
-      "description": "The name of a type (OT-CAT-010).",
-      "type": "string",
-      "pattern": "^[A-Z][A-Za-z0-9]*$"
-    },
-    "parameterName": {
-      "description": "The name of a type parameter of a generic template (OT-CAT-010).",
-      "type": "string",
-      "pattern": "^[A-Z][A-Za-z0-9]*$"
-    },
-    "memberName": {
-      "description": "A wire name (OT-WIRE-527): the key of a member on JSON, in position order on both wires.",
-      "type": "string",
-      "pattern": "^[a-z][A-Za-z0-9]*$"
-    },
-    "caseId": {
-      "description": "The id of a union case: a wire name (OT-WIRE-527); its UTF-8 rank is the tag (OT-WIRE-530).",
-      "type": "string",
-      "pattern": "^[a-z][A-Za-z0-9]*$"
-    },
-    "enumMemberName": {
-      "description": "The name of an enum member; it never appears on a wire (OT-WIRE-500: an enum is its integer).",
-      "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9]*$"
-    },
-    "id": {
-      "description": "The id of a service or a hub: lowercase words joined by hyphens.",
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
-    },
-    "operationName": {
-      "description": "The name of an operation; generated clients use it as the method name.",
-      "type": "string",
-      "pattern": "^[A-Z][A-Za-z0-9]*$"
-    },
-    "pathParameterName": {
-      "description": "The name of a path parameter: the same text as in the braces of the composed path.",
-      "type": "string",
-      "pattern": "^[a-z][A-Za-z0-9]*$"
-    },
-    "role": {
-      "description": "A role name.",
-      "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
-    },
-    "typeExpression": {
-      "description": "A type expression (OT-CAT-050): the slot-expression grammar of vectors/README.md, with no space: a kind, list<T>, map<V>, map<uuid,V>, nullable<T>, or a type name with its arguments. The grammar and the nesting (at most 64 levels, OT-CAT-053) are checked by tools/CatalogCheck; the schema holds the character set and the length.",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 4096,
-      "pattern": "^[A-Za-z0-9<>,]+$"
-    },
-    "position": {
-      "description": "The 0-based rank of the member's sort key among all the members of the type, every level included (OT-WIRE-524). Read, never computed.",
-      "type": "integer",
-      "minimum": 0
-    },
+    "description": { "description": "Free text for people, at most 4,096 UTF-16 code units (256 and one line for a summary); tools/CatalogCheck checks its characters (OT-CAT-011).", "type": "string", "minLength": 1 },
+    "obsolete": { "description": "Present exactly when obsolete: names the replacement (OT-CAT-011).", "type": "string", "minLength": 1 },
+    "typeName": { "description": "The name of a type (OT-CAT-010).", "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+    "parameterName": { "description": "The name of a type parameter of a generic template (OT-CAT-010).", "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+    "memberName": { "description": "A wire name (OT-WIRE-527): the JSON key of a member.", "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+    "caseId": { "description": "The wire name of a union case (OT-WIRE-527); its UTF-8 rank is the tag (OT-WIRE-530).", "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+    "enumMemberName": { "description": "An enum member name; never on a wire (OT-WIRE-500).", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+    "id": { "description": "The id of a service or a hub: lowercase words joined by hyphens.", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "operationName": { "description": "The name of an operation; generated clients use it as the method name.", "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+    "pathParameterName": { "description": "The name of a path parameter: the same text as in the braces of the composed path.", "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+    "role": { "description": "A role name.", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._-]*$" },
+    "typeExpression": { "description": "A type expression (OT-CAT-050, grammar of vectors/README.md, no space). tools/CatalogCheck checks grammar and nesting (OT-CAT-053).", "type": "string", "minLength": 1, "maxLength": 4096 },
+    "expression10": { "description": "The character set of a type expression of format 1.0.", "pattern": "^[A-Za-z0-9<>,]+$" },
+    "expression11": { "description": "Format 1.1 type expression characters; types are fully qualified (OT-CAT-097).", "pattern": "^[A-Za-z0-9<>,.]+$" },
+    "typeReference": { "description": "A declared type without arguments: a case, record or patch type.", "type": "string" },
+    "reference10": { "description": "A type reference of format 1.0: a type name.", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+    "reference11": { "description": "A type reference of format 1.1: a fully qualified type name (OT-CAT-097).", "pattern": "^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$" },
+    "namespace": { "description": "The namespace of a type: required in format 1.1, absent in 1.0 (OT-CAT-097).", "type": "string", "maxLength": 256 },
+    "namespaceName": { "description": "The syntax of a namespace: segments joined by dots (OT-CAT-097).", "pattern": "^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$" },
+    "absentNamespace": { "description": "Format 1.0 has no namespace: every string is refused (OT-CAT-001).", "type": "null" },
+    "position": { "description": "0-based rank of the member's sort key among all members of the type, every level (OT-WIRE-524).", "type": "integer", "minimum": 0 },
+    "operation10": { "description": "What format 1.0 adds to an operation of a service or of a hub.", "if": {"type": "object"}, "then": {"properties": {"request": {"$ref": "#/$defs/expression10"}, "response": {"$ref": "#/$defs/expression10"}, "parameters": {"description": "The path parameters.", "items": {"properties": {"type": {"$ref": "#/$defs/expression10"}}}}}} },
+    "operation11": { "description": "What format 1.1 adds to an operation of a service or of a hub.", "if": {"type": "object"}, "then": {"properties": {"request": {"$ref": "#/$defs/expression11"}, "response": {"$ref": "#/$defs/expression11"}, "parameters": {"description": "The path parameters.", "items": {"properties": {"type": {"$ref": "#/$defs/expression11"}}}}}} },
     "typeEntry": {
       "description": "One named type, told apart by entry.",
       "type": "object",
       "required": ["entry"],
-      "properties": {
-        "entry": {
-          "description": "The entry kind.",
-          "enum": ["object", "enum", "union"]
-        }
-      },
-      "allOf": [
-        {
-          "if": { "required": ["entry"], "properties": { "entry": { "const": "object" } } },
-          "then": { "$ref": "#/$defs/objectEntry" }
-        },
-        {
-          "if": { "required": ["entry"], "properties": { "entry": { "const": "enum" } } },
-          "then": { "$ref": "#/$defs/enumEntry" }
-        },
-        {
-          "if": { "required": ["entry"], "properties": { "entry": { "const": "union" } } },
-          "then": { "$ref": "#/$defs/unionEntry" }
-        }
-      ]
+      "properties": { "entry": {"description": "The entry kind.", "enum": ["object", "enum", "union"]} },
+      "allOf": [{"if": {"required": ["entry"], "properties": {"entry": {"const": "object"}}}, "then": {"$ref": "#/$defs/objectEntry"}}, {"if": {"required": ["entry"], "properties": {"entry": {"const": "enum"}}}, "then": {"$ref": "#/$defs/enumEntry"}}, {"if": {"required": ["entry"], "properties": {"entry": {"const": "union"}}}, "then": {"$ref": "#/$defs/unionEntry"}}]
     },
     "objectEntry": {
-      "description": "An object type, or with parameters a generic template (OT-CAT-020 to 023). Lists only its own members.",
+      "description": "An object type, or with parameters a generic template (OT-CAT-020 to 023); own members only.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "entry", "members"],
       "properties": {
+        "namespace": { "$ref": "#/$defs/namespace" },
         "name": { "$ref": "#/$defs/typeName" },
         "entry": { "const": "object", "description": "Marks an object entry." },
-        "parent": {
-          "description": "The base type: a type expression naming an object type (a closed generic is allowed).",
-          "$ref": "#/$defs/typeExpression"
-        },
-        "parameters": {
-          "description": "The type parameters of a generic template, in order; a bare name in the member types stands for the argument.",
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/parameterName" }
-        },
-        "abstract": {
-          "description": "True only when no value of the type exists; it is a base.",
-          "const": true
-        },
-        "members": {
-          "description": "The members this type declares, in any order; the position of each says its place on the wire.",
-          "type": "array",
-          "items": { "$ref": "#/$defs/member" }
-        },
+        "parent": { "description": "The base type: a type expression naming an object type (a closed generic is allowed).", "$ref": "#/$defs/typeExpression" },
+        "parameters": { "description": "The type parameters of a generic template, in order.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/parameterName"} },
+        "abstract": { "description": "True only when no value of the type exists; it is a base.", "const": true },
+        "members": { "description": "The members this type declares, in any order.", "type": "array", "items": {"$ref": "#/$defs/member"} },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
       }
     },
     "member": {
-      "description": "A member of an object type. It is always written: there is no optional member and no default on the wire or on read (OT-WIRE-551, 552); it is nullable only through its type expression. clientDefault is a generated-client constructor constant (OT-CAT-110), not a wire default.",
+      "description": "A member of an object type: always written, never optional or defaulted on the wire or on read (OT-WIRE-551, 552); nullable only by its type.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "type", "position"],
@@ -187,40 +127,24 @@
         "name": { "$ref": "#/$defs/memberName" },
         "type": { "$ref": "#/$defs/typeExpression" },
         "position": { "$ref": "#/$defs/position" },
-        "order": {
-          "description": "The explicit order of the member within its level (OT-WIRE-523), a sort key and not an index; present only where the source sets it.",
-          "type": "integer",
-          "minimum": 0
-        },
+        "order": { "description": "Explicit sort key within the level (OT-WIRE-523), only where the source sets it.", "type": "integer", "minimum": 0 },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" },
-        "clientDefault": {
-          "description": "The constant a generated client uses when its caller omits this member (OT-CAT-110, OT-CAT-111). Present only on a member the contract marks, and only when that member's type is reachable from a request and not from a read. The value is the slot's own JSON form, stored bare: a boolean, a canonical integer, a string, or null for a nullable member. It is not a wire default: the writer still writes the member and a reader still requires it (OT-WIRE-551, 552)."
-        }
+        "clientDefault": { "description": "Generated-client constructor constant for an omitted member (OT-CAT-110, 111), never a wire default: the slot's own JSON form, only on a marked, request-only member." }
       }
     },
     "enumEntry": {
-      "description": "An enum, or with flags a flags type (OT-CAT-030): its integer in the form of the underlying kind.",
+      "description": "An enum, or with flags a flags type (OT-CAT-030).",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "entry", "underlying", "members"],
       "properties": {
+        "namespace": { "$ref": "#/$defs/namespace" },
         "name": { "$ref": "#/$defs/typeName" },
         "entry": { "const": "enum", "description": "Marks an enum entry." },
-        "underlying": {
-          "description": "The integer kind of the wire form (OT-WIRE-500); explicit, never defaulted.",
-          "enum": ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
-        },
-        "flags": {
-          "description": "True only for a flags type (OT-WIRE-501).",
-          "const": true
-        },
-        "members": {
-          "description": "The declared members, in any order.",
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/enumMember" }
-        },
+        "underlying": { "description": "The integer kind of the wire form (OT-WIRE-500); explicit, never defaulted.", "enum": ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"] },
+        "flags": { "description": "True only for a flags type (OT-WIRE-501).", "const": true },
+        "members": { "description": "The declared members, in any order.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/enumMember"} },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
       }
@@ -230,35 +154,19 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "value"],
-      "properties": {
-        "name": { "$ref": "#/$defs/enumMemberName" },
-        "value": {
-          "description": "The integer value as a JSON number, never text; a 64-bit value needs a lossless number parser.",
-          "type": "integer"
-        },
-        "description": { "$ref": "#/$defs/description" },
-        "obsolete": { "$ref": "#/$defs/obsolete" }
-      }
+      "properties": { "name": {"$ref": "#/$defs/enumMemberName"}, "value": {"description": "A JSON integer, never text; 64-bit needs a lossless parser.", "type": "integer"}, "description": {"$ref": "#/$defs/description"}, "obsolete": {"$ref": "#/$defs/obsolete"} }
     },
     "unionEntry": {
-      "description": "A union: the abstract base of its cases, which are object types told apart by a tag (OT-CAT-040). One entry, with the one name.",
+      "description": "A union: the abstract base of its cases, object types told apart by a tag (OT-CAT-040).",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "entry", "cases"],
       "properties": {
+        "namespace": { "$ref": "#/$defs/namespace" },
         "name": { "$ref": "#/$defs/typeName" },
         "entry": { "const": "union", "description": "Marks a union entry." },
-        "members": {
-          "description": "The members of the union's own base level: the abstract base of the cases (OT-CAT-040). Every case type has the union in its parent chain and carries these members first. Absent when the base has none.",
-          "type": "array",
-          "items": { "$ref": "#/$defs/member" }
-        },
-        "cases": {
-          "description": "The cases, ascending by tag.",
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/unionCase" }
-        },
+        "members": { "description": "The members of the union's base level, carried first by every case (OT-CAT-040); absent when none.", "type": "array", "items": {"$ref": "#/$defs/member"} },
+        "cases": { "description": "The cases, ascending by tag.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/unionCase"} },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
       }
@@ -268,106 +176,52 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "type", "tag"],
-      "properties": {
-        "id": { "$ref": "#/$defs/caseId" },
-        "type": {
-          "description": "The name of the case's object type.",
-          "$ref": "#/$defs/typeName"
-        },
-        "tag": {
-          "description": "The 0-based rank of the id among the case ids by UTF-8 bytes (OT-WIRE-530). Read, never computed.",
-          "type": "integer",
-          "minimum": 0
-        }
-      }
+      "properties": { "id": {"$ref": "#/$defs/caseId"}, "type": {"description": "The name of the case's object type.", "$ref": "#/$defs/typeReference"}, "tag": {"description": "0-based rank of the id among the case ids by UTF-8 bytes (OT-WIRE-530).", "type": "integer", "minimum": 0} }
     },
     "service": {
-      "description": "A service: literal operations and hubs under one path prefix and one session mount (OT-CAT-070).",
+      "description": "A service: operations and hubs under one path prefix and session mount (OT-CAT-070).",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "hubs", "operations"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "pattern": {
-          "description": "The path prefix of every operation of the service; absent means none (OT-CAT-071: at most 8,192 characters).",
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 8192
-        },
-        "mount": {
-          "description": "The relative path of the service's WebTransport session; the WebSocket fallback is the same path plus -ws. Not part of the path join.",
-          "type": "string",
-          "minLength": 1
-        },
+        "pattern": { "description": "Path prefix of every operation; absent means none (OT-CAT-071).", "type": "string", "minLength": 1, "maxLength": 8192 },
+        "mount": { "description": "Relative path of the WebTransport session; WebSocket adds -ws. Not joined into paths.", "type": "string", "minLength": 1 },
         "security": { "$ref": "#/$defs/security" },
-        "hubs": {
-          "description": "The hubs of the service, ascending by id.",
-          "type": "array",
-          "items": { "$ref": "#/$defs/hub" }
-        },
-        "operations": {
-          "description": "The service's own operations, which are not part of a hub.",
-          "type": "array",
-          "items": { "$ref": "#/$defs/operation" }
-        },
+        "hubs": { "description": "The hubs of the service, ascending by id.", "type": "array", "items": {"$ref": "#/$defs/hub"} },
+        "operations": { "description": "The service's own operations, which are not part of a hub.", "type": "array", "items": {"$ref": "#/$defs/operation"} },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
       }
     },
     "security": {
-      "description": "The roles allowed to call (OT-CAT-121, 122). Empty is deny-all (fail-closed); absent inherits from the service or defaults to empty on a service; null is not allowed here.",
+      "description": "The allowed roles (OT-CAT-121, 122): empty is deny-all; absent inherits, and on a service is empty; never null.",
       "type": "object",
       "additionalProperties": false,
       "required": ["roles"],
-      "properties": {
-        "roles": {
-          "description": "Empty for deny-all, or unique role names ascending by UTF-8 bytes.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/role" }
-        }
-      }
+      "properties": { "roles": {"description": "Empty for deny-all, or unique role names ascending by UTF-8 bytes.", "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/role"}} }
     },
     "hub": {
-      "description": "A hub: a root path whose operations are sub paths, living for its session connection (design lock D1).",
+      "description": "A hub: a root path with sub-path operations, living for its session connection (design lock D1).",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "pattern", "operations"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "pattern": {
-          "description": "The hub's path segment (OT-CAT-071: at most 8,192 characters).",
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 8192
-        },
+        "pattern": { "description": "The hub's path segment (OT-CAT-071: at most 8,192 characters).", "type": "string", "minLength": 1, "maxLength": 8192 },
         "security": { "$ref": "#/$defs/security" },
         "record": { "$ref": "#/$defs/record" },
-        "operations": {
-          "description": "The hub's operations.",
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/operation" }
-        },
+        "operations": { "description": "The hub's operations.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/operation"} },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
       }
     },
     "record": {
-      "description": "Marks a record hub: the abstract record with a uuid id and bidirectional streamed updates (design lock D7, OT-CAT-080).",
+      "description": "Marks a record hub: a record with a uuid id and streamed updates (design lock D7, OT-CAT-080).",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "patch"],
-      "properties": {
-        "type": {
-          "description": "The record type: an object whose root ancestor declares an id of type uuid.",
-          "$ref": "#/$defs/typeName"
-        },
-        "patch": {
-          "description": "The type of a partial update: its own type, never a partly filled record (design lock D19).",
-          "$ref": "#/$defs/typeName"
-        }
-      }
+      "properties": { "type": {"description": "The record type: an object whose root ancestor declares an id of type uuid.", "$ref": "#/$defs/typeReference"}, "patch": {"description": "The partial update: its own type (design lock D19).", "$ref": "#/$defs/typeReference"} }
     },
     "operation": {
       "description": "One call (OT-CAT-060 to 064).",
@@ -376,45 +230,14 @@
       "required": ["name", "pattern", "shape", "transports", "parameters", "response", "problems"],
       "properties": {
         "name": { "$ref": "#/$defs/operationName" },
-        "pattern": {
-          "description": "The path segment of the operation: literals and {name} parameters joined by /; empty means exactly the parent path (OT-CAT-071: at most 8,192 characters).",
-          "type": "string",
-          "maxLength": 8192
-        },
-        "shape": {
-          "description": "The call shape (protocol section 5).",
-          "enum": ["unary", "server-stream", "client-stream", "duplex", "push"]
-        },
-        "method": {
-          "description": "The HTTP method of the REST projection, present exactly when the operation lists rest (OT-CAT-060); the channel opener of a stream.",
-          "enum": ["GET", "DELETE", "POST", "PATCH"]
-        },
-        "transports": {
-          "description": "Where the operation is served: rest, and the session pair websocket and webtransport (OT-CAT-061). Ascending.",
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "enum": ["rest", "websocket", "webtransport"] }
-        },
-        "parameters": {
-          "description": "The path parameters, in the order of the braces of the composed path.",
-          "type": "array",
-          "items": { "$ref": "#/$defs/pathParameter" }
-        },
-        "request": {
-          "description": "The body of a unary POST or PATCH, or the frame type a client sends on a stream; absent for GET and DELETE.",
-          "$ref": "#/$defs/typeExpression"
-        },
-        "response": {
-          "description": "The body of a unary call, or the frame type the server sends on a stream. Never absent: an operation that returns nothing returns an object type without members.",
-          "$ref": "#/$defs/typeExpression"
-        },
-        "problems": {
-          "description": "The HTTP problem statuses the operation declares (RFC 9457); 405 and 500 are implied and never listed (OT-CAT-063).",
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "enum": [400, 401, 403, 404, 409, 413, 422, 429, 503] }
-        },
+        "pattern": { "description": "Literals and {name} parameters joined by /; empty is the parent path (OT-CAT-071).", "type": "string", "maxLength": 8192 },
+        "shape": { "description": "The call shape (protocol section 5).", "enum": ["unary", "server-stream", "client-stream", "duplex", "push"] },
+        "method": { "description": "The REST method, present exactly with rest (OT-CAT-060).", "enum": ["GET", "DELETE", "POST", "PATCH"] },
+        "transports": { "description": "rest, websocket and webtransport, ascending (OT-CAT-061).", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["rest", "websocket", "webtransport"]} },
+        "parameters": { "description": "The path parameters, in the order of the braces of the composed path.", "type": "array", "items": {"$ref": "#/$defs/pathParameter"} },
+        "request": { "description": "Unary POST or PATCH body, or the client's stream frame.", "$ref": "#/$defs/typeExpression" },
+        "response": { "description": "The body of a unary call, or the frame type the server sends on a stream. Never absent: an operation that returns nothing returns an object type without members.", "$ref": "#/$defs/typeExpression" },
+        "problems": { "description": "Declared HTTP problem statuses (RFC 9457); 405 and 500 are implied (OT-CAT-063).", "type": "array", "uniqueItems": true, "items": {"enum": [400, 401, 403, 404, 409, 413, 422, 429, 503]} },
         "security": { "$ref": "#/$defs/operationSecurity" },
         "summary": { "$ref": "#/$defs/description" },
         "description": { "$ref": "#/$defs/description" },
@@ -422,29 +245,12 @@
       }
     },
     "operationSecurity": {
-      "description": "Optional security override on an operation (OT-CAT-120 to 122). Absent inherits from the hub, else the service, else empty (deny-all).",
+      "description": "Operation override (OT-CAT-120 to 122): absent inherits hub, then service, then deny-all.",
       "type": "object",
       "additionalProperties": false,
       "required": ["roles"],
-      "properties": {
-        "roles": {
-          "description": "Null for anonymous, empty for deny-all, or unique role names ascending by UTF-8 bytes.",
-          "type": ["array", "null"],
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/role" }
-        }
-      }
+      "properties": { "roles": {"description": "Null for anonymous, empty for deny-all, or unique role names ascending by UTF-8 bytes.", "type": ["array", "null"], "uniqueItems": true, "items": {"$ref": "#/$defs/role"}} }
     },
-    "pathParameter": {
-      "description": "A path parameter; never nullable, always required.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["name", "type"],
-      "properties": {
-        "name": { "$ref": "#/$defs/pathParameterName" },
-        "type": { "$ref": "#/$defs/typeExpression" },
-        "description": { "$ref": "#/$defs/description" }
-      }
-    }
+    "pathParameter": { "description": "A path parameter; never nullable, always required.", "type": "object", "additionalProperties": false, "required": ["name", "type"], "properties": {"name": {"$ref": "#/$defs/pathParameterName"}, "type": {"$ref": "#/$defs/typeExpression"}, "description": {"$ref": "#/$defs/description"}} }
   }
 }

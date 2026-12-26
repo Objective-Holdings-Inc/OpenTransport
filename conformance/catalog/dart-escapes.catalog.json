@@ -1,0 +1,1369 @@
+{
+  "format": "1.1",
+  "info": {
+    "title": "Dart escapes",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "namespace": "Contracts.Words",
+      "name": "Word",
+      "entry": "enum",
+      "underlying": "int32",
+      "members": [
+        {
+          "name": "assert",
+          "value": 0
+        },
+        {
+          "name": "await",
+          "value": 1
+        },
+        {
+          "name": "break",
+          "value": 2
+        },
+        {
+          "name": "case",
+          "value": 3
+        },
+        {
+          "name": "catch",
+          "value": 4
+        },
+        {
+          "name": "class",
+          "value": 5
+        },
+        {
+          "name": "const",
+          "value": 6
+        },
+        {
+          "name": "continue",
+          "value": 7
+        },
+        {
+          "name": "default",
+          "value": 8
+        },
+        {
+          "name": "do",
+          "value": 9
+        },
+        {
+          "name": "else",
+          "value": 10
+        },
+        {
+          "name": "enum",
+          "value": 11
+        },
+        {
+          "name": "extends",
+          "value": 12
+        },
+        {
+          "name": "false",
+          "value": 13
+        },
+        {
+          "name": "final",
+          "value": 14
+        },
+        {
+          "name": "finally",
+          "value": 15
+        },
+        {
+          "name": "for",
+          "value": 16
+        },
+        {
+          "name": "if",
+          "value": 17
+        },
+        {
+          "name": "in",
+          "value": 18
+        },
+        {
+          "name": "is",
+          "value": 19
+        },
+        {
+          "name": "new",
+          "value": 20
+        },
+        {
+          "name": "null",
+          "value": 21
+        },
+        {
+          "name": "rethrow",
+          "value": 22
+        },
+        {
+          "name": "return",
+          "value": 23
+        },
+        {
+          "name": "super",
+          "value": 24
+        },
+        {
+          "name": "switch",
+          "value": 25
+        },
+        {
+          "name": "this",
+          "value": 26
+        },
+        {
+          "name": "throw",
+          "value": 27
+        },
+        {
+          "name": "true",
+          "value": 28
+        },
+        {
+          "name": "try",
+          "value": 29
+        },
+        {
+          "name": "var",
+          "value": 30
+        },
+        {
+          "name": "void",
+          "value": 31
+        },
+        {
+          "name": "while",
+          "value": 32
+        },
+        {
+          "name": "with",
+          "value": 33
+        },
+        {
+          "name": "yield",
+          "value": 34
+        },
+        {
+          "name": "bool",
+          "value": 35
+        },
+        {
+          "name": "double",
+          "value": 36
+        },
+        {
+          "name": "dynamic",
+          "value": 37
+        },
+        {
+          "name": "int",
+          "value": 38
+        },
+        {
+          "name": "num",
+          "value": 39
+        },
+        {
+          "name": "values",
+          "value": 40
+        },
+        {
+          "name": "index",
+          "value": 41
+        },
+        {
+          "name": "name",
+          "value": 42
+        },
+        {
+          "name": "hashCode",
+          "value": 43
+        },
+        {
+          "name": "toString",
+          "value": 44
+        },
+        {
+          "name": "runtimeType",
+          "value": 45
+        },
+        {
+          "name": "noSuchMethod",
+          "value": 46
+        },
+        {
+          "name": "WireValue",
+          "value": 47
+        },
+        {
+          "name": "WireName",
+          "value": 48
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Words",
+      "name": "WordFlags",
+      "entry": "enum",
+      "underlying": "uint64",
+      "flags": true,
+      "members": [
+        {
+          "name": "Assert",
+          "value": 1
+        },
+        {
+          "name": "Await",
+          "value": 2
+        },
+        {
+          "name": "Break",
+          "value": 4
+        },
+        {
+          "name": "Case",
+          "value": 8
+        },
+        {
+          "name": "Catch",
+          "value": 16
+        },
+        {
+          "name": "Class",
+          "value": 32
+        },
+        {
+          "name": "Const",
+          "value": 64
+        },
+        {
+          "name": "Continue",
+          "value": 128
+        },
+        {
+          "name": "Default",
+          "value": 256
+        },
+        {
+          "name": "Do",
+          "value": 512
+        },
+        {
+          "name": "Else",
+          "value": 1024
+        },
+        {
+          "name": "Enum",
+          "value": 2048
+        },
+        {
+          "name": "Extends",
+          "value": 4096
+        },
+        {
+          "name": "False",
+          "value": 8192
+        },
+        {
+          "name": "Final",
+          "value": 16384
+        },
+        {
+          "name": "Finally",
+          "value": 32768
+        },
+        {
+          "name": "For",
+          "value": 65536
+        },
+        {
+          "name": "If",
+          "value": 131072
+        },
+        {
+          "name": "In",
+          "value": 262144
+        },
+        {
+          "name": "Is",
+          "value": 524288
+        },
+        {
+          "name": "New",
+          "value": 1048576
+        },
+        {
+          "name": "Null",
+          "value": 2097152
+        },
+        {
+          "name": "Rethrow",
+          "value": 4194304
+        },
+        {
+          "name": "Return",
+          "value": 8388608
+        },
+        {
+          "name": "Super",
+          "value": 16777216
+        },
+        {
+          "name": "Switch",
+          "value": 33554432
+        },
+        {
+          "name": "This",
+          "value": 67108864
+        },
+        {
+          "name": "Throw",
+          "value": 134217728
+        },
+        {
+          "name": "True",
+          "value": 268435456
+        },
+        {
+          "name": "Try",
+          "value": 536870912
+        },
+        {
+          "name": "Var",
+          "value": 1073741824
+        },
+        {
+          "name": "Void",
+          "value": 2147483648
+        },
+        {
+          "name": "While",
+          "value": 4294967296
+        },
+        {
+          "name": "With",
+          "value": 8589934592
+        },
+        {
+          "name": "Yield",
+          "value": 17179869184
+        },
+        {
+          "name": "Bool",
+          "value": 34359738368
+        },
+        {
+          "name": "Double",
+          "value": 68719476736
+        },
+        {
+          "name": "Dynamic",
+          "value": 137438953472
+        },
+        {
+          "name": "Int",
+          "value": 274877906944
+        },
+        {
+          "name": "Num",
+          "value": 549755813888
+        },
+        {
+          "name": "Values",
+          "value": 1099511627776
+        },
+        {
+          "name": "Index",
+          "value": 2199023255552
+        },
+        {
+          "name": "Name",
+          "value": 4398046511104
+        },
+        {
+          "name": "HashCode",
+          "value": 8796093022208
+        },
+        {
+          "name": "ToString",
+          "value": 17592186044416
+        },
+        {
+          "name": "RuntimeType",
+          "value": 35184372088832
+        },
+        {
+          "name": "NoSuchMethod",
+          "value": 70368744177664
+        },
+        {
+          "name": "WireValue",
+          "value": 140737488355328
+        },
+        {
+          "name": "WireName",
+          "value": 281474976710656
+        }
+      ]
+    },
+    {
+      "namespace": "Contracts.Words",
+      "name": "WordHolder",
+      "entry": "object",
+      "members": [
+        {
+          "name": "assert",
+          "type": "string",
+          "position": 0
+        },
+        {
+          "name": "await",
+          "type": "string",
+          "position": 1
+        },
+        {
+          "name": "bool",
+          "type": "string",
+          "position": 2
+        },
+        {
+          "name": "break",
+          "type": "string",
+          "position": 3
+        },
+        {
+          "name": "case",
+          "type": "string",
+          "position": 4
+        },
+        {
+          "name": "catch",
+          "type": "string",
+          "position": 5
+        },
+        {
+          "name": "class",
+          "type": "string",
+          "position": 6
+        },
+        {
+          "name": "const",
+          "type": "string",
+          "position": 7
+        },
+        {
+          "name": "continue",
+          "type": "string",
+          "position": 8
+        },
+        {
+          "name": "default",
+          "type": "string",
+          "position": 9
+        },
+        {
+          "name": "do",
+          "type": "string",
+          "position": 10
+        },
+        {
+          "name": "double",
+          "type": "string",
+          "position": 11
+        },
+        {
+          "name": "dynamic",
+          "type": "string",
+          "position": 12
+        },
+        {
+          "name": "else",
+          "type": "string",
+          "position": 13
+        },
+        {
+          "name": "enum",
+          "type": "string",
+          "position": 14
+        },
+        {
+          "name": "extends",
+          "type": "string",
+          "position": 15
+        },
+        {
+          "name": "false",
+          "type": "string",
+          "position": 16
+        },
+        {
+          "name": "final",
+          "type": "string",
+          "position": 17
+        },
+        {
+          "name": "finally",
+          "type": "string",
+          "position": 18
+        },
+        {
+          "name": "for",
+          "type": "string",
+          "position": 19
+        },
+        {
+          "name": "if",
+          "type": "string",
+          "position": 20
+        },
+        {
+          "name": "in",
+          "type": "string",
+          "position": 21
+        },
+        {
+          "name": "int",
+          "type": "string",
+          "position": 22
+        },
+        {
+          "name": "is",
+          "type": "string",
+          "position": 23
+        },
+        {
+          "name": "new",
+          "type": "string",
+          "position": 24
+        },
+        {
+          "name": "null",
+          "type": "string",
+          "position": 25
+        },
+        {
+          "name": "num",
+          "type": "string",
+          "position": 26
+        },
+        {
+          "name": "rethrow",
+          "type": "string",
+          "position": 27
+        },
+        {
+          "name": "return",
+          "type": "string",
+          "position": 28
+        },
+        {
+          "name": "super",
+          "type": "string",
+          "position": 29
+        },
+        {
+          "name": "switch",
+          "type": "string",
+          "position": 30
+        },
+        {
+          "name": "this",
+          "type": "string",
+          "position": 31
+        },
+        {
+          "name": "throw",
+          "type": "string",
+          "position": 32
+        },
+        {
+          "name": "true",
+          "type": "string",
+          "position": 33
+        },
+        {
+          "name": "try",
+          "type": "string",
+          "position": 34
+        },
+        {
+          "name": "var",
+          "type": "string",
+          "position": 35
+        },
+        {
+          "name": "void",
+          "type": "string",
+          "position": 36
+        },
+        {
+          "name": "while",
+          "type": "string",
+          "position": 37
+        },
+        {
+          "name": "with",
+          "type": "string",
+          "position": 38
+        },
+        {
+          "name": "yield",
+          "type": "string",
+          "position": 39
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "words",
+      "mount": "words/session",
+      "hubs": [],
+      "operations": [
+        {
+          "name": "Assert",
+          "pattern": "op/assert",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Await",
+          "pattern": "op/await",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Break",
+          "pattern": "op/break",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Case",
+          "pattern": "op/case",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Catch",
+          "pattern": "op/catch",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Class",
+          "pattern": "op/class",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Const",
+          "pattern": "op/const",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Continue",
+          "pattern": "op/continue",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Default",
+          "pattern": "op/default",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Do",
+          "pattern": "op/do",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Else",
+          "pattern": "op/else",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Enum",
+          "pattern": "op/enum",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Extends",
+          "pattern": "op/extends",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "False",
+          "pattern": "op/false",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Final",
+          "pattern": "op/final",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Finally",
+          "pattern": "op/finally",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "For",
+          "pattern": "op/for",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "If",
+          "pattern": "op/if",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "In",
+          "pattern": "op/in",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Is",
+          "pattern": "op/is",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "New",
+          "pattern": "op/new",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Null",
+          "pattern": "op/null",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Rethrow",
+          "pattern": "op/rethrow",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Return",
+          "pattern": "op/return",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Super",
+          "pattern": "op/super",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Switch",
+          "pattern": "op/switch",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "This",
+          "pattern": "op/this",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Throw",
+          "pattern": "op/throw",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "True",
+          "pattern": "op/true",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Try",
+          "pattern": "op/try",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Var",
+          "pattern": "op/var",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Void",
+          "pattern": "op/void",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "While",
+          "pattern": "op/while",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "With",
+          "pattern": "op/with",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Yield",
+          "pattern": "op/yield",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Bool",
+          "pattern": "op/bool",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Double",
+          "pattern": "op/double",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Dynamic",
+          "pattern": "op/dynamic",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Int",
+          "pattern": "op/int",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Num",
+          "pattern": "op/num",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        },
+        {
+          "name": "Parameters",
+          "pattern": "parameters/{assert}/{await}/{break}/{case}/{catch}/{class}/{const}/{continue}/{default}/{do}/{else}/{enum}/{extends}/{false}/{final}/{finally}/{for}/{if}/{in}/{is}/{new}/{null}/{rethrow}/{return}/{super}/{switch}/{this}/{throw}/{true}/{try}/{var}/{void}/{while}/{with}/{yield}/{bool}/{double}/{dynamic}/{int}/{num}",
+          "shape": "unary",
+          "method": "GET",
+          "transports": [
+            "rest",
+            "websocket",
+            "webtransport"
+          ],
+          "parameters": [
+            {
+              "name": "assert",
+              "type": "string"
+            },
+            {
+              "name": "await",
+              "type": "string"
+            },
+            {
+              "name": "break",
+              "type": "string"
+            },
+            {
+              "name": "case",
+              "type": "string"
+            },
+            {
+              "name": "catch",
+              "type": "string"
+            },
+            {
+              "name": "class",
+              "type": "string"
+            },
+            {
+              "name": "const",
+              "type": "string"
+            },
+            {
+              "name": "continue",
+              "type": "string"
+            },
+            {
+              "name": "default",
+              "type": "string"
+            },
+            {
+              "name": "do",
+              "type": "string"
+            },
+            {
+              "name": "else",
+              "type": "string"
+            },
+            {
+              "name": "enum",
+              "type": "string"
+            },
+            {
+              "name": "extends",
+              "type": "string"
+            },
+            {
+              "name": "false",
+              "type": "string"
+            },
+            {
+              "name": "final",
+              "type": "string"
+            },
+            {
+              "name": "finally",
+              "type": "string"
+            },
+            {
+              "name": "for",
+              "type": "string"
+            },
+            {
+              "name": "if",
+              "type": "string"
+            },
+            {
+              "name": "in",
+              "type": "string"
+            },
+            {
+              "name": "is",
+              "type": "string"
+            },
+            {
+              "name": "new",
+              "type": "string"
+            },
+            {
+              "name": "null",
+              "type": "string"
+            },
+            {
+              "name": "rethrow",
+              "type": "string"
+            },
+            {
+              "name": "return",
+              "type": "string"
+            },
+            {
+              "name": "super",
+              "type": "string"
+            },
+            {
+              "name": "switch",
+              "type": "string"
+            },
+            {
+              "name": "this",
+              "type": "string"
+            },
+            {
+              "name": "throw",
+              "type": "string"
+            },
+            {
+              "name": "true",
+              "type": "string"
+            },
+            {
+              "name": "try",
+              "type": "string"
+            },
+            {
+              "name": "var",
+              "type": "string"
+            },
+            {
+              "name": "void",
+              "type": "string"
+            },
+            {
+              "name": "while",
+              "type": "string"
+            },
+            {
+              "name": "with",
+              "type": "string"
+            },
+            {
+              "name": "yield",
+              "type": "string"
+            },
+            {
+              "name": "bool",
+              "type": "string"
+            },
+            {
+              "name": "double",
+              "type": "string"
+            },
+            {
+              "name": "dynamic",
+              "type": "string"
+            },
+            {
+              "name": "int",
+              "type": "string"
+            },
+            {
+              "name": "num",
+              "type": "string"
+            }
+          ],
+          "response": "Contracts.Words.WordHolder",
+          "problems": []
+        }
+      ]
+    }
+  ]
+}

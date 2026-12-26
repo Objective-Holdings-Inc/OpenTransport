@@ -1,0 +1,1680 @@
+{
+  "$schema": "./dart-identifiers.schema.json",
+  "spec": "opentransport-dart-identifiers/1",
+  "cases": [
+    {
+      "id": "member.assert",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "assert",
+      "identifier": "assert$"
+    },
+    {
+      "id": "member.await",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "await",
+      "identifier": "await$"
+    },
+    {
+      "id": "member.break",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "break",
+      "identifier": "break$"
+    },
+    {
+      "id": "member.case",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "case",
+      "identifier": "case$"
+    },
+    {
+      "id": "member.catch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "catch",
+      "identifier": "catch$"
+    },
+    {
+      "id": "member.class",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "class",
+      "identifier": "class$"
+    },
+    {
+      "id": "member.const",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "const",
+      "identifier": "const$"
+    },
+    {
+      "id": "member.continue",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "continue",
+      "identifier": "continue$"
+    },
+    {
+      "id": "member.default",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "default",
+      "identifier": "default$"
+    },
+    {
+      "id": "member.do",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "do",
+      "identifier": "do$"
+    },
+    {
+      "id": "member.else",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "else",
+      "identifier": "else$"
+    },
+    {
+      "id": "member.enum",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "enum",
+      "identifier": "enum$"
+    },
+    {
+      "id": "member.extends",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "extends",
+      "identifier": "extends$"
+    },
+    {
+      "id": "member.false",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "false",
+      "identifier": "false$"
+    },
+    {
+      "id": "member.final",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "final",
+      "identifier": "final$"
+    },
+    {
+      "id": "member.finally",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "finally",
+      "identifier": "finally$"
+    },
+    {
+      "id": "member.for",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "for",
+      "identifier": "for$"
+    },
+    {
+      "id": "member.if",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "if",
+      "identifier": "if$"
+    },
+    {
+      "id": "member.in",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "in",
+      "identifier": "in$"
+    },
+    {
+      "id": "member.is",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "is",
+      "identifier": "is$"
+    },
+    {
+      "id": "member.new",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "new",
+      "identifier": "new$"
+    },
+    {
+      "id": "member.null",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "null",
+      "identifier": "null$"
+    },
+    {
+      "id": "member.rethrow",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "rethrow",
+      "identifier": "rethrow$"
+    },
+    {
+      "id": "member.return",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "return",
+      "identifier": "return$"
+    },
+    {
+      "id": "member.super",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "super",
+      "identifier": "super$"
+    },
+    {
+      "id": "member.switch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "switch",
+      "identifier": "switch$"
+    },
+    {
+      "id": "member.this",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "this",
+      "identifier": "this$"
+    },
+    {
+      "id": "member.throw",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "throw",
+      "identifier": "throw$"
+    },
+    {
+      "id": "member.true",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "true",
+      "identifier": "true$"
+    },
+    {
+      "id": "member.try",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "try",
+      "identifier": "try$"
+    },
+    {
+      "id": "member.var",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "var",
+      "identifier": "var$"
+    },
+    {
+      "id": "member.void",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "void",
+      "identifier": "void$"
+    },
+    {
+      "id": "member.while",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "while",
+      "identifier": "while$"
+    },
+    {
+      "id": "member.with",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "with",
+      "identifier": "with$"
+    },
+    {
+      "id": "member.yield",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "yield",
+      "identifier": "yield$"
+    },
+    {
+      "id": "member.bool",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "bool",
+      "identifier": "bool$"
+    },
+    {
+      "id": "member.double",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "double",
+      "identifier": "double$"
+    },
+    {
+      "id": "member.dynamic",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "dynamic",
+      "identifier": "dynamic$"
+    },
+    {
+      "id": "member.int",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "int",
+      "identifier": "int$"
+    },
+    {
+      "id": "member.num",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "num",
+      "identifier": "num$"
+    },
+    {
+      "id": "enum.assert",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "assert",
+      "identifier": "assert$"
+    },
+    {
+      "id": "enum.await",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "await",
+      "identifier": "await$"
+    },
+    {
+      "id": "enum.break",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "break",
+      "identifier": "break$"
+    },
+    {
+      "id": "enum.case",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "case",
+      "identifier": "case$"
+    },
+    {
+      "id": "enum.catch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "catch",
+      "identifier": "catch$"
+    },
+    {
+      "id": "enum.class",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "class",
+      "identifier": "class$"
+    },
+    {
+      "id": "enum.const",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "const",
+      "identifier": "const$"
+    },
+    {
+      "id": "enum.continue",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "continue",
+      "identifier": "continue$"
+    },
+    {
+      "id": "enum.default",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "default",
+      "identifier": "default$"
+    },
+    {
+      "id": "enum.do",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "do",
+      "identifier": "do$"
+    },
+    {
+      "id": "enum.else",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "else",
+      "identifier": "else$"
+    },
+    {
+      "id": "enum.enum",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "enum",
+      "identifier": "enum$"
+    },
+    {
+      "id": "enum.extends",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "extends",
+      "identifier": "extends$"
+    },
+    {
+      "id": "enum.false",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "false",
+      "identifier": "false$"
+    },
+    {
+      "id": "enum.final",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "final",
+      "identifier": "final$"
+    },
+    {
+      "id": "enum.finally",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "finally",
+      "identifier": "finally$"
+    },
+    {
+      "id": "enum.for",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "for",
+      "identifier": "for$"
+    },
+    {
+      "id": "enum.if",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "if",
+      "identifier": "if$"
+    },
+    {
+      "id": "enum.in",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "in",
+      "identifier": "in$"
+    },
+    {
+      "id": "enum.is",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "is",
+      "identifier": "is$"
+    },
+    {
+      "id": "enum.new",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "new",
+      "identifier": "new$"
+    },
+    {
+      "id": "enum.null",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "null",
+      "identifier": "null$"
+    },
+    {
+      "id": "enum.rethrow",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "rethrow",
+      "identifier": "rethrow$"
+    },
+    {
+      "id": "enum.return",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "return",
+      "identifier": "return$"
+    },
+    {
+      "id": "enum.super",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "super",
+      "identifier": "super$"
+    },
+    {
+      "id": "enum.switch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "switch",
+      "identifier": "switch$"
+    },
+    {
+      "id": "enum.this",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "this",
+      "identifier": "this$"
+    },
+    {
+      "id": "enum.throw",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "throw",
+      "identifier": "throw$"
+    },
+    {
+      "id": "enum.true",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "true",
+      "identifier": "true$"
+    },
+    {
+      "id": "enum.try",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "try",
+      "identifier": "try$"
+    },
+    {
+      "id": "enum.var",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "var",
+      "identifier": "var$"
+    },
+    {
+      "id": "enum.void",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "void",
+      "identifier": "void$"
+    },
+    {
+      "id": "enum.while",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "while",
+      "identifier": "while$"
+    },
+    {
+      "id": "enum.with",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "with",
+      "identifier": "with$"
+    },
+    {
+      "id": "enum.yield",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "yield",
+      "identifier": "yield$"
+    },
+    {
+      "id": "enum.bool",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "bool",
+      "identifier": "bool$"
+    },
+    {
+      "id": "enum.double",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "double",
+      "identifier": "double$"
+    },
+    {
+      "id": "enum.dynamic",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "dynamic",
+      "identifier": "dynamic$"
+    },
+    {
+      "id": "enum.int",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "int",
+      "identifier": "int$"
+    },
+    {
+      "id": "enum.num",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "num",
+      "identifier": "num$"
+    },
+    {
+      "id": "enum.values",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "values",
+      "identifier": "values$"
+    },
+    {
+      "id": "enum.index",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "index",
+      "identifier": "index$"
+    },
+    {
+      "id": "enum.name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "name",
+      "identifier": "name$"
+    },
+    {
+      "id": "enum.hash-code",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "hashCode",
+      "identifier": "hashCode$"
+    },
+    {
+      "id": "enum.to-string",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "toString",
+      "identifier": "toString$"
+    },
+    {
+      "id": "enum.runtime-type",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "runtimeType",
+      "identifier": "runtimeType$"
+    },
+    {
+      "id": "enum.no-such-method",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "noSuchMethod",
+      "identifier": "noSuchMethod$"
+    },
+    {
+      "id": "operation.assert",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Assert",
+      "identifier": "assert$"
+    },
+    {
+      "id": "operation.await",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Await",
+      "identifier": "await$"
+    },
+    {
+      "id": "operation.break",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Break",
+      "identifier": "break$"
+    },
+    {
+      "id": "operation.case",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Case",
+      "identifier": "case$"
+    },
+    {
+      "id": "operation.catch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Catch",
+      "identifier": "catch$"
+    },
+    {
+      "id": "operation.class",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Class",
+      "identifier": "class$"
+    },
+    {
+      "id": "operation.const",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Const",
+      "identifier": "const$"
+    },
+    {
+      "id": "operation.continue",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Continue",
+      "identifier": "continue$"
+    },
+    {
+      "id": "operation.default",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Default",
+      "identifier": "default$"
+    },
+    {
+      "id": "operation.do",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Do",
+      "identifier": "do$"
+    },
+    {
+      "id": "operation.else",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Else",
+      "identifier": "else$"
+    },
+    {
+      "id": "operation.enum",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Enum",
+      "identifier": "enum$"
+    },
+    {
+      "id": "operation.extends",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Extends",
+      "identifier": "extends$"
+    },
+    {
+      "id": "operation.false",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "False",
+      "identifier": "false$"
+    },
+    {
+      "id": "operation.final",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Final",
+      "identifier": "final$"
+    },
+    {
+      "id": "operation.finally",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Finally",
+      "identifier": "finally$"
+    },
+    {
+      "id": "operation.for",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "For",
+      "identifier": "for$"
+    },
+    {
+      "id": "operation.if",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "If",
+      "identifier": "if$"
+    },
+    {
+      "id": "operation.in",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "In",
+      "identifier": "in$"
+    },
+    {
+      "id": "operation.is",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Is",
+      "identifier": "is$"
+    },
+    {
+      "id": "operation.new",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "New",
+      "identifier": "new$"
+    },
+    {
+      "id": "operation.null",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Null",
+      "identifier": "null$"
+    },
+    {
+      "id": "operation.rethrow",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Rethrow",
+      "identifier": "rethrow$"
+    },
+    {
+      "id": "operation.return",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Return",
+      "identifier": "return$"
+    },
+    {
+      "id": "operation.super",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Super",
+      "identifier": "super$"
+    },
+    {
+      "id": "operation.switch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Switch",
+      "identifier": "switch$"
+    },
+    {
+      "id": "operation.this",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "This",
+      "identifier": "this$"
+    },
+    {
+      "id": "operation.throw",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Throw",
+      "identifier": "throw$"
+    },
+    {
+      "id": "operation.true",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "True",
+      "identifier": "true$"
+    },
+    {
+      "id": "operation.try",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Try",
+      "identifier": "try$"
+    },
+    {
+      "id": "operation.var",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Var",
+      "identifier": "var$"
+    },
+    {
+      "id": "operation.void",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Void",
+      "identifier": "void$"
+    },
+    {
+      "id": "operation.while",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "While",
+      "identifier": "while$"
+    },
+    {
+      "id": "operation.with",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "With",
+      "identifier": "with$"
+    },
+    {
+      "id": "operation.yield",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Yield",
+      "identifier": "yield$"
+    },
+    {
+      "id": "operation.bool",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Bool",
+      "identifier": "bool$"
+    },
+    {
+      "id": "operation.double",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Double",
+      "identifier": "double$"
+    },
+    {
+      "id": "operation.dynamic",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Dynamic",
+      "identifier": "dynamic$"
+    },
+    {
+      "id": "operation.int",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Int",
+      "identifier": "int$"
+    },
+    {
+      "id": "operation.num",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Num",
+      "identifier": "num$"
+    },
+    {
+      "id": "parameter.assert",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "assert",
+      "identifier": "assert$"
+    },
+    {
+      "id": "parameter.await",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "await",
+      "identifier": "await$"
+    },
+    {
+      "id": "parameter.break",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "break",
+      "identifier": "break$"
+    },
+    {
+      "id": "parameter.case",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "case",
+      "identifier": "case$"
+    },
+    {
+      "id": "parameter.catch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "catch",
+      "identifier": "catch$"
+    },
+    {
+      "id": "parameter.class",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "class",
+      "identifier": "class$"
+    },
+    {
+      "id": "parameter.const",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "const",
+      "identifier": "const$"
+    },
+    {
+      "id": "parameter.continue",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "continue",
+      "identifier": "continue$"
+    },
+    {
+      "id": "parameter.default",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "default",
+      "identifier": "default$"
+    },
+    {
+      "id": "parameter.do",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "do",
+      "identifier": "do$"
+    },
+    {
+      "id": "parameter.else",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "else",
+      "identifier": "else$"
+    },
+    {
+      "id": "parameter.enum",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "enum",
+      "identifier": "enum$"
+    },
+    {
+      "id": "parameter.extends",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "extends",
+      "identifier": "extends$"
+    },
+    {
+      "id": "parameter.false",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "false",
+      "identifier": "false$"
+    },
+    {
+      "id": "parameter.final",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "final",
+      "identifier": "final$"
+    },
+    {
+      "id": "parameter.finally",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "finally",
+      "identifier": "finally$"
+    },
+    {
+      "id": "parameter.for",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "for",
+      "identifier": "for$"
+    },
+    {
+      "id": "parameter.if",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "if",
+      "identifier": "if$"
+    },
+    {
+      "id": "parameter.in",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "in",
+      "identifier": "in$"
+    },
+    {
+      "id": "parameter.is",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "is",
+      "identifier": "is$"
+    },
+    {
+      "id": "parameter.new",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "new",
+      "identifier": "new$"
+    },
+    {
+      "id": "parameter.null",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "null",
+      "identifier": "null$"
+    },
+    {
+      "id": "parameter.rethrow",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "rethrow",
+      "identifier": "rethrow$"
+    },
+    {
+      "id": "parameter.return",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "return",
+      "identifier": "return$"
+    },
+    {
+      "id": "parameter.super",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "super",
+      "identifier": "super$"
+    },
+    {
+      "id": "parameter.switch",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "switch",
+      "identifier": "switch$"
+    },
+    {
+      "id": "parameter.this",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "this",
+      "identifier": "this$"
+    },
+    {
+      "id": "parameter.throw",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "throw",
+      "identifier": "throw$"
+    },
+    {
+      "id": "parameter.true",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "true",
+      "identifier": "true$"
+    },
+    {
+      "id": "parameter.try",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "try",
+      "identifier": "try$"
+    },
+    {
+      "id": "parameter.var",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "var",
+      "identifier": "var$"
+    },
+    {
+      "id": "parameter.void",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "void",
+      "identifier": "void$"
+    },
+    {
+      "id": "parameter.while",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "while",
+      "identifier": "while$"
+    },
+    {
+      "id": "parameter.with",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "with",
+      "identifier": "with$"
+    },
+    {
+      "id": "parameter.yield",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "yield",
+      "identifier": "yield$"
+    },
+    {
+      "id": "parameter.bool",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "bool",
+      "identifier": "bool$"
+    },
+    {
+      "id": "parameter.double",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "double",
+      "identifier": "double$"
+    },
+    {
+      "id": "parameter.dynamic",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "dynamic",
+      "identifier": "dynamic$"
+    },
+    {
+      "id": "parameter.int",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "int",
+      "identifier": "int$"
+    },
+    {
+      "id": "parameter.num",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "num",
+      "identifier": "num$"
+    },
+    {
+      "id": "enum.capital-new",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "New",
+      "identifier": "new$"
+    },
+    {
+      "id": "enum.capital-name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "Name",
+      "identifier": "name$"
+    },
+    {
+      "id": "enum.capital-int",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "Int",
+      "identifier": "int$"
+    },
+    {
+      "id": "plain.member",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "title",
+      "identifier": "title"
+    },
+    {
+      "id": "plain.member-values",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "values",
+      "identifier": "values"
+    },
+    {
+      "id": "plain.member-index",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "index",
+      "identifier": "index"
+    },
+    {
+      "id": "plain.member-name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "name",
+      "identifier": "name"
+    },
+    {
+      "id": "plain.operation-values",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "Values",
+      "identifier": "values"
+    },
+    {
+      "id": "plain.operation-get-note",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "operation",
+      "name": "GetNote",
+      "identifier": "getNote"
+    },
+    {
+      "id": "plain.parameter-id",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "id",
+      "identifier": "id"
+    },
+    {
+      "id": "plain.parameter-name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "parameter",
+      "name": "name",
+      "identifier": "name"
+    },
+    {
+      "id": "plain.member-that-starts-with-a-word",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "newest",
+      "identifier": "newest"
+    },
+    {
+      "id": "plain.enum-red",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "Red",
+      "identifier": "red"
+    },
+    {
+      "id": "enum.wire-value",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "wireValue",
+      "identifier": "wireValue$"
+    },
+    {
+      "id": "enum.wire-name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "wireName",
+      "identifier": "wireName$"
+    },
+    {
+      "id": "enum.capital-wire-value",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "WireValue",
+      "identifier": "wireValue$"
+    },
+    {
+      "id": "enum.capital-wire-name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "enum",
+      "name": "WireName",
+      "identifier": "wireName$"
+    },
+    {
+      "id": "plain.member-wire-value",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "wireValue",
+      "identifier": "wireValue"
+    },
+    {
+      "id": "plain.member-wire-name",
+      "rules": [
+        "OT-CAT-098"
+      ],
+      "position": "member",
+      "name": "wireName",
+      "identifier": "wireName"
+    }
+  ]
+}
