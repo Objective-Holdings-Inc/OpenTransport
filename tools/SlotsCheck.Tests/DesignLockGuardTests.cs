@@ -137,18 +137,19 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
           set -euo pipefail
-          # Authors are always noreply@objective.holdings. Committers are noreply@objective.holdings, or
-          # noreply@github.com for the merge commits GitHub creates in the web interface.
+          # Authors are noreply@git.objective.holdings. Committers are noreply@git.objective.holdings, or
+          # noreply@github.com for the merge commits GitHub creates in the web interface. The step reads the whole
+          # history, so noreply@objective.holdings, the address of the earlier commits, stays accepted.
           authors="$(git log --format='%ae')"
           committers="$(git log --format='%ce')"
           if [ -z "$authors" ] || [ -z "$committers" ]; then
             echo "no commits found to check" >&2
             exit 1
           fi
-          bad_author="$(printf '%s\n' "$authors" | grep -cvxF 'noreply@objective.holdings' || true)"
-          bad_committer="$(printf '%s\n' "$committers" | grep -cvxF -e 'noreply@objective.holdings' -e 'noreply@github.com' || true)"
+          bad_author="$(printf '%s\n' "$authors" | grep -cvxF -e 'noreply@git.objective.holdings' -e 'noreply@objective.holdings' || true)"
+          bad_committer="$(printf '%s\n' "$committers" | grep -cvxF -e 'noreply@git.objective.holdings' -e 'noreply@objective.holdings' -e 'noreply@github.com' || true)"
           if [ "$bad_author" != 0 ] || [ "$bad_committer" != 0 ]; then
-            echo "author email must be noreply@objective.holdings; committer email must be noreply@objective.holdings or noreply@github.com" >&2
+            echo "author email must be noreply@git.objective.holdings; committer email must be noreply@git.objective.holdings or noreply@github.com" >&2
             echo "commits with another author email: $bad_author; with another committer email: $bad_committer" >&2
             exit 1
           fi

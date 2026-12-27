@@ -2,8 +2,9 @@
 
 1. Read `AGENTS.md` (the binding contract), `CONTEXT.md` (vocabulary) and `DESIGN-LOCK.md`
    (decisions that change only with the owner's say-so).
-2. Before your first commit in a clone: `git config user.email noreply@objective.holdings`
-   (author and committer email must be that address; CI checks it).
+2. Before your first commit in a clone: `git config user.email noreply@git.objective.holdings`
+   (author and committer email must be that address; CI checks the whole history, so it also accepts
+   `noreply@objective.holdings`, the address of the earlier commits, and `noreply@github.com` as a committer).
 3. Build and test: `dotnet tool restore`, `dotnet csharpier check .`, `dotnet build`, `dotnet test`.
    `dotnet test` also runs the vector generator cross-checks (`tools/VectorGen.Tests`). They need JDK 20 or newer
    (`Float.floatToFloat16`; CI installs 21) with `javac` and `java` on the path, Node.js, and GCC with libquadmath

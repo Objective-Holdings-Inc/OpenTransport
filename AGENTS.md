@@ -134,9 +134,11 @@ starts from. The differences from the consumer files, and the reason of each:
 
 ## Git identity (before the first commit in any new clone)
 
-Run `git config user.email noreply@objective.holdings` in every clone and worktree you use
+Run `git config user.email noreply@git.objective.holdings` in every clone and worktree you use
 before your first commit. Keep the configured name. Every commit's author and committer email
-must be that address; CI fails otherwise, and no personal email address belongs in any file.
+must be that address, and no personal email address belongs in any file. CI reads the whole history,
+so on any commit it also accepts `noreply@objective.holdings`, the address of the earlier commits, and
+`noreply@github.com` as a committer; it fails on any other address.
 Commits with this address are not attributed to a GitHub profile; that is intended.
 
 ## Commands

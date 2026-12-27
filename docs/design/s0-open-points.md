@@ -1409,6 +1409,7 @@ the rules and vectors, and a different answer is a known edit.
 - **P56 to P80, the session protocol (work package P1; round 2 resolved P56 to P58, P61, P62, P68 for the message limit, and P69 to P72 with the owner's decisions; the spec follow-up resolved P73 and adopted P76; the owner adopted P77, P79 and P80).** The protocol token is required on WebTransport (a Safari without it uses the WebSocket); credentials travel only in `AUTHENTICATE` and `REFRESH` on the control stream; an anonymous session can call only an operation the catalog marks `security.anonymous` (operation only, OT-CAT-120 and 121; P58, superseded by P135 / C32); credentials are refreshed in place (resolved, P59), a refresh with another subject closes the session (P69), refreshes are rate-limited (P70), no option keeps a session past its credential (P71), every server implements refresh (P72); a throwing refresh callback still re-judges and then closes `internal-error` (P73); a re-judge is bounded by `rejudgeDeadline` (P76); revocation closes the session; a `push` carries no request on the wire (the catalog should stop requiring one); creating a record is not part of `Open`; no record version, last writer wins; a patch's meaning is the hub's contract; a REST stream body is a frame sequence; no datagrams; problem types under `https://opentransport.dev/problems/`; the client channel takes no open request; the limits are the source implementation's; keep-alive bounds, a silent peer with no new close code, and no ping-storm limit are owner-adopted (P77); the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (P79); a validator of `AUTHENTICATE` that does not return by the handshake budget or throws closes `internal-error` (P80). Each default is reversible as the section of its number says.
 - **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
 - **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner-acknowledged 2026-12-08).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
+- **P137, how a REST call ends on its credential.** Confirmed by the owner, 2026-12-28. Nothing waits.
 
 ## P83 to P89. Lock 15: wire rules, uri text, key kind, guards, fixtures
 
@@ -1941,3 +1942,20 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   response carries `Referrer-Policy: no-referrer` and `Cache-Control: no-store`; a deployment redacts path segments
   from the access logs of its reverse proxy and host. If flipped: a header or a `POST` body carries the token, which
   needs a client-side step between the link and the download.
+- **P137, how a REST call ends when its token expires or is revoked (OT-SES-823, OT-SES-824; OpenTransport.NET issue
+  275).** Status: **confirmed by the owner, 2026-12-28** (answers relayed; only the words in quotation marks are the
+  owner's).
+  1. A unary, `client-stream` or `file-upload` response still being written completes: "Let it finish". This replaces
+     the recommendation to abort it. It has a time limit, `terminalWriteDeadline`: "Limit, 5 s default". It completes
+     within that limit or is aborted.
+  2. A `file-download` with no status yet is answered 401 `unauthenticated`; after the status its file data is aborted
+     (its error response is point 7).
+  3. The 401 or the `PROBLEM` waits for the cancelled handler, bounded by `terminalWriteDeadline`. OT-SES-824 states
+     what follows when it passes: the handler is abandoned, a 401 is sent before the status and the response is aborted
+     after it, and a 401 that the client does not take within one further `terminalWriteDeadline` is aborted.
+  4. A revocation learned while the token is being validated refuses the request.
+  5. REST uses the server option `terminalWriteDeadline` of OT-SES-944 and has no second option.
+  6. A server stream's error response (a status other than 200, with a problem body) that is being written also
+     completes, under the same limit: "Finish it".
+  7. A `file-download`'s error response (a status other than 200) that is being written completes under the same limit:
+     "Finish the same way". File data is still aborted.

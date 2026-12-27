@@ -755,6 +755,7 @@
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
         { "actor": "app", "side": "server", "do": "throw", "operation": "v1/files/get/{id}" },
         { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } },
         { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE", "Ri0x"] } },
@@ -832,6 +833,642 @@
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
         { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf", "content-length": "1025", "content-disposition": "attachment" }, "body": { "hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" } } },
         { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-token-already-expired-is-refused",
+      "summary": "A token that expired before the request is 401, although the validator's clock tolerance would still take it.",
+      "rules": ["OT-SES-824", "OT-SES-224"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-expired-in-tolerance" } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-token-revoked-while-it-is-validated",
+      "summary": "A token that is revoked while the server is still validating it is refused, although the validator then accepts it.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "delay-validation", "delayMs": 1000, "result": "accept" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-unary-returns-inside-the-grace",
+      "summary": "A unary call whose handler answers after the token's expiry and inside the grace is answered 200.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "clock", "advanceMs": 304999 },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } } }
+      ]
+    },
+    {
+      "id": "rest-unary-expires-before-the-status",
+      "summary": "A unary call is not ended 1 ms before its token's expiry plus the grace; when that has passed it is answered 401 and its handler is cancelled.",
+      "rules": ["OT-SES-824", "OT-SES-225", "OT-SES-833"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "clock", "advanceMs": 304999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-unary-expires-at-the-capped-expiry",
+      "summary": "A unary call with a token that has no expiry is answered 401 when maximumCredentialLifetime plus the grace has passed.",
+      "rules": ["OT-SES-824", "OT-SES-224"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-no-expiry" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "clock", "advanceMs": 3606000 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-unary-revoked-before-the-status",
+      "summary": "A unary call whose token is revoked before the status is answered 401, and its handler is cancelled.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-result-after-the-end-is-not-used",
+      "summary": "A handler that ignores the cancellation and then answers a value inside the terminal write deadline does not change the answer: it is 401.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-unary-handler-that-does-not-return",
+      "summary": "A handler that ignores the cancellation is waited for no longer than the terminal write deadline; then it is abandoned and the call is answered 401.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-server-stream-handler-that-does-not-return",
+      "summary": "After the 200, a handler that ignores the cancellation is abandoned at the terminal write deadline and the response is aborted, with no PROBLEM.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "aborted": true, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }] } } }
+      ]
+    },
+    {
+      "id": "rest-unary-response-being-written-completes-at-expiry",
+      "summary": "A unary response whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-writes" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } } }
+      ]
+    },
+    {
+      "id": "rest-unary-response-being-written-is-aborted-after-expiry",
+      "summary": "A unary response whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-client-stream-response-being-written-completes-at-revocation",
+      "summary": "A client-stream response whose body the client has not taken when the token is revoked completes when the client takes it 1 ms before the terminal write deadline.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/upload" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "end" }] } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/upload" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/upload", "value": { "count": 3 } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-writes" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "count": 3 } } } }
+      ]
+    },
+    {
+      "id": "rest-client-stream-response-being-written-is-aborted-after-revocation",
+      "summary": "A client-stream response whose body the client has not taken when the token is revoked is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/upload" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "end" }] } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/upload" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/upload", "value": { "count": 3 } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-file-upload-response-being-written-completes-at-expiry",
+      "summary": "A file-upload response whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-writes" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "count": 7 } } } }
+      ]
+    },
+    {
+      "id": "rest-file-upload-response-being-written-is-aborted-after-expiry",
+      "summary": "A file-upload response whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-client-stream-expires-before-the-status",
+      "summary": "A client stream whose token expiry plus the grace passes while its handler runs is answered 401.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/upload" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "end" }] } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/upload" },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/upload" }
+      ]
+    },
+    {
+      "id": "rest-file-upload-expires-before-the-status",
+      "summary": "An upload whose token expiry plus the grace passes while its handler runs is answered 401.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}" },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/upload/{id}" }
+      ]
+    },
+    {
+      "id": "rest-file-download-expires-before-the-status",
+      "summary": "A download whose token expiry plus the grace passes before its status is sent is answered 401, with the headers of a download route.",
+      "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-file-download-revoked-before-the-status",
+      "summary": "A download whose token is revoked before its status is sent is answered 401.",
+      "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-server-stream-expires-before-the-status",
+      "summary": "A server stream that has no frame ready when its token expiry plus the grace passes is answered 401, never 200.",
+      "rules": ["OT-SES-824", "OT-SES-820"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rest-server-stream-expires",
+      "summary": "A server stream is not ended 1 ms before its token's expiry plus the grace; when that has passed its body ends with a PROBLEM 401 and its handler is cancelled.",
+      "rules": ["OT-SES-824", "OT-SES-225", "OT-SES-812"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "clock", "advanceMs": 304999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames", "cache-control": "no-store" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rest-server-stream-expires-at-the-capped-expiry",
+      "summary": "A server stream with a token that has no expiry ends when maximumCredentialLifetime plus the grace has passed.",
+      "rules": ["OT-SES-824", "OT-SES-224"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-no-expiry", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "clock", "advanceMs": 3606000 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rest-server-stream-revoked",
+      "summary": "A server stream whose token is revoked ends with a PROBLEM 401 in the body, and its handler is cancelled.",
+      "rules": ["OT-SES-824", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rest-server-stream-message-partly-written-is-aborted",
+      "summary": "A server stream with a MESSAGE that the transport has not taken when the call ends is aborted at once.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 2 }] },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "aborted": true, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }] } } }
+      ]
+    },
+    {
+      "id": "rest-server-stream-problem-written-inside-the-deadline",
+      "summary": "A client that takes the PROBLEM 1 ms before the terminal write deadline gets the whole body.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-writes" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rest-server-stream-problem-not-written-is-aborted",
+      "summary": "A client that does not take the PROBLEM of an expired server stream: the response is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "aborted": true, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rest-anonymous-operation-with-a-token-expires",
+      "summary": "A call of a roles: null operation that carried a token is authenticated: it ends at the token's expiry plus the grace.",
+      "rules": ["OT-SES-824", "OT-CAT-120"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/public/feed", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/public/feed", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/public/feed" },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/public/feed" }
+      ]
+    },
+    {
+      "id": "rest-anonymous-call-does-not-expire",
+      "summary": "A request with no Authorization header has no token to expire: its stream runs on past the maximum credential lifetime.",
+      "rules": ["OT-SES-824", "OT-CAT-120"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/public/feed", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/public/feed", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/public/feed" },
+        { "actor": "clock", "advanceMs": 3606000 },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/feed" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "end" }] } } }
+      ]
+    },
+    {
+      "id": "rest-terminal-write-deadline-zero-refused",
+      "summary": "A server that serves REST with a terminal write deadline of zero is refused before serving.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 0, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "rest-terminal-write-deadline-above-30-seconds-refused",
+      "summary": "A server that serves REST with a terminal write deadline of 30,001 ms is refused before serving.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 30001, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "rest-terminal-write-deadline-at-30-seconds-accepted",
+      "summary": "A server that serves REST with a terminal write deadline of exactly 30 s is accepted.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "terminalWriteDeadline", "valueMs": 30000, "expect": "accepted" }
+      ]
+    },
+    {
+      "id": "rest-unary-401-not-taken-is-aborted",
+      "summary": "A client that does not take the 401 of a revoked call: the response is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-unary-401-after-an-abandoned-handler-not-taken-is-aborted",
+      "summary": "The 401 that follows an abandoned handler has one further terminal write deadline; a client that does not take it gets an aborted response.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-server-stream-error-response-being-written-completes-at-expiry",
+      "summary": "An error response of a server stream whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "rules": ["OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/watch/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-writes" },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json", "cache-control": "no-store" }, "body": { "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } } } }
+      ]
+    },
+    {
+      "id": "rest-server-stream-error-response-being-written-is-aborted-after-expiry",
+      "summary": "An error response of a server stream whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/items/watch/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-file-download-error-response-being-written-completes-at-expiry",
+      "summary": "An error response of a file-download whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/files/get/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-writes" },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-error-response-being-written-is-aborted-after-expiry",
+      "summary": "An error response of a file-download whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/files/get/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 305000 },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "aborted": true } }
       ]
     }
   ]

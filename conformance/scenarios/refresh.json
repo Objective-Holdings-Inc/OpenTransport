@@ -938,6 +938,7 @@
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
         { "actor": "clock", "advanceMs": 306000 },
         { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
       ]
@@ -952,6 +953,7 @@
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
         { "actor": "app", "side": "server", "do": "revoke" },
         { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
       ]
@@ -966,6 +968,7 @@
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/shared/{token}" },
         { "actor": "clock", "advanceMs": 306000 },
         { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
       ]
@@ -980,6 +983,7 @@
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-no-expiry" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
         { "actor": "clock", "advanceMs": 3606000 },
         { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
       ]
