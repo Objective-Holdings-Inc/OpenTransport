@@ -140,6 +140,43 @@
         { "actor": "server", "close": "overloaded" },
         { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
       ]
+    },
+    {
+      "id": "file-upload-message-over-the-operation-limit",
+      "summary": "The operation message limit applies to every chunk of a file: a MESSAGE of 4 MiB + 1 is refused from its header.",
+      "rules": ["OT-SES-101", "OT-SES-328", "OT-SES-950"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "transports": ["webtransport"], "stream": 1, "frameHex": "1180400001" },
+        { "actor": "client", "transports": ["websocket"], "stream": 1, "frameHex": "1180400001", "repeatPayload": 4194305 },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 1, "stopSending": "too-large" }
+      ]
+    },
+    {
+      "id": "file-message-limit-below-the-floor-refused",
+      "summary": "A server built with a message limit of 98,303 bytes for its file operations is refused before serving.",
+      "rules": ["OT-SES-328"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "fileMessageLimitBytes", "value": 98303, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "file-message-limit-at-the-floor-accepted",
+      "summary": "A server built with a message limit of 98,304 bytes for its file operations is accepted.",
+      "rules": ["OT-SES-328"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "fileMessageLimitBytes", "value": 98304, "expect": "accepted" }
+      ]
     }
   ]
 }

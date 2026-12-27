@@ -364,7 +364,8 @@ internal sealed class VectorFileTests
                 (long?)c["limit"],
                 c["frame"]?.ToJsonString(),
                 (string)c["hex"]!,
-                (string?)c["reason"]
+                (string?)c["reason"],
+                (string?)c["payload"]
             ))
             .ToList();
 

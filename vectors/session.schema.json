@@ -37,8 +37,9 @@
             "payloadLength": { "type": "integer", "minimum": 0 }
           }
         },
+        "payload": { "description": "The protocol type the reader also judges the payload as (spec/session.md OT-SES-113); absent for a case judged as a frame only.", "enum": ["filePart"] },
         "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
-        "reason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order"] }
+        "reason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order", "union-tag", "missing-member", "file-chunk", "file-length", "file-name"] }
       },
       "if": { "properties": { "expect": { "const": "refuse" } } },
       "then": { "required": ["reason"], "not": { "required": ["frame"] } },

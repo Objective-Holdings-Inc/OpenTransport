@@ -92,8 +92,27 @@
     "namespaceName": { "description": "The syntax of a namespace: segments joined by dots (OT-CAT-097).", "pattern": "^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$" },
     "absentNamespace": { "description": "Format 1.0 has no namespace: every string is refused (OT-CAT-001).", "type": "null" },
     "position": { "description": "0-based rank of the member's sort key among all members of the type, every level (OT-WIRE-524).", "type": "integer", "minimum": 0 },
-    "operation10": { "description": "What format 1.0 adds to an operation of a service or of a hub.", "if": {"type": "object"}, "then": {"properties": {"request": {"$ref": "#/$defs/expression10"}, "response": {"$ref": "#/$defs/expression10"}, "parameters": {"description": "The path parameters.", "items": {"properties": {"type": {"$ref": "#/$defs/expression10"}}}}}} },
-    "operation11": { "description": "What format 1.1 adds to an operation of a service or of a hub.", "if": {"type": "object"}, "then": {"properties": {"request": {"$ref": "#/$defs/expression11"}, "response": {"$ref": "#/$defs/expression11"}, "parameters": {"description": "The path parameters.", "items": {"properties": {"type": {"$ref": "#/$defs/expression11"}}}}}} },
+    "operation10": {
+      "description": "What format 1.0 adds to an operation of a service or of a hub.",
+      "if": { "type": "object" },
+      "then": {
+        "required": ["response"],
+        "properties": { "shape": {"description": "The call shapes of format 1.0.", "enum": ["unary", "server-stream", "client-stream", "duplex", "push"]}, "file": false, "request": {"$ref": "#/$defs/expression10"}, "response": {"$ref": "#/$defs/expression10"}, "parameters": {"description": "The path parameters.", "items": {"properties": {"type": {"$ref": "#/$defs/expression10"}}}} }
+      }
+    },
+    "operation11": {
+      "description": "What format 1.1 adds to an operation of a service or of a hub.",
+      "if": { "type": "object" },
+      "then": {
+        "$ref": "#/$defs/fileOperation",
+        "properties": {
+          "shape": { "description": "The call shapes of format 1.1.", "enum": ["unary", "server-stream", "client-stream", "duplex", "push", "file-download", "file-upload"] },
+          "request": { "$ref": "#/$defs/expression11" },
+          "response": { "$ref": "#/$defs/expression11" },
+          "parameters": { "description": "The path parameters.", "items": {"properties": {"type": {"$ref": "#/$defs/expression11"}}} }
+        }
+      }
+    },
     "typeEntry": {
       "description": "One named type, told apart by entry.",
       "type": "object",
@@ -224,25 +243,52 @@
       "properties": { "type": {"description": "The record type: an object whose root ancestor declares an id of type uuid.", "$ref": "#/$defs/typeReference"}, "patch": {"description": "The partial update: its own type (design lock D19).", "$ref": "#/$defs/typeReference"} }
     },
     "operation": {
-      "description": "One call (OT-CAT-060 to 064).",
+      "description": "One call (OT-CAT-060 to 069).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "pattern", "shape", "transports", "parameters", "response", "problems"],
+      "required": ["name", "pattern", "shape", "transports", "parameters", "problems"],
       "properties": {
         "name": { "$ref": "#/$defs/operationName" },
         "pattern": { "description": "Literals and {name} parameters joined by /; empty is the parent path (OT-CAT-071).", "type": "string", "maxLength": 8192 },
-        "shape": { "description": "The call shape (protocol section 5).", "enum": ["unary", "server-stream", "client-stream", "duplex", "push"] },
+        "shape": { "description": "The call shape (protocol section 5), judged per format at the root (OT-CAT-065, 066)." },
         "method": { "description": "The REST method, present exactly with rest (OT-CAT-060).", "enum": ["GET", "DELETE", "POST", "PATCH"] },
         "transports": { "description": "rest, websocket and webtransport, ascending (OT-CAT-061).", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["rest", "websocket", "webtransport"]} },
         "parameters": { "description": "The path parameters, in the order of the braces of the composed path.", "type": "array", "items": {"$ref": "#/$defs/pathParameter"} },
         "request": { "description": "Unary POST or PATCH body, or the client's stream frame.", "$ref": "#/$defs/typeExpression" },
-        "response": { "description": "The body of a unary call, or the frame type the server sends on a stream. Never absent: an operation that returns nothing returns an object type without members.", "$ref": "#/$defs/typeExpression" },
+        "response": { "description": "Unary body or server stream frame; absent only on a file-download (OT-CAT-065).", "$ref": "#/$defs/typeExpression" },
+        "file": { "description": "The file of a file-download or file-upload (OT-CAT-065 to 069)." },
         "problems": { "description": "Declared HTTP problem statuses (RFC 9457); 405 and 500 are implied (OT-CAT-063).", "type": "array", "uniqueItems": true, "items": {"enum": [400, 401, 403, 404, 409, 413, 422, 429, 503]} },
         "security": { "$ref": "#/$defs/operationSecurity" },
         "summary": { "$ref": "#/$defs/description" },
         "description": { "$ref": "#/$defs/description" },
         "obsolete": { "$ref": "#/$defs/obsolete" }
       }
+    },
+    "fileOperation": {
+      "description": "How a format 1.1 shape decides response and file (OT-CAT-065, 066).",
+      "allOf": [
+        { "if": {"required": ["shape"], "properties": {"shape": {"const": "file-download"}}}, "then": {"required": ["file"], "properties": {"file": {"$ref": "#/$defs/fileDownload"}, "response": false}}, "else": {"required": ["response"]} },
+        { "if": {"required": ["shape"], "properties": {"shape": {"const": "file-upload"}}}, "then": {"required": ["file"], "properties": {"file": {"$ref": "#/$defs/fileUpload"}}} },
+        { "if": {"required": ["shape"], "properties": {"shape": {"enum": ["file-download", "file-upload"]}}}, "else": {"properties": {"file": false}} }
+      ]
+    },
+    "mediaType": { "description": "Lower-case type/subtype without parameter or wildcard (OT-CAT-067).", "type": "string", "maxLength": 255, "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$" },
+    "mediaTypes": { "description": "The media types a file may have, unique and ascending by UTF-8 bytes (OT-CAT-067).", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/mediaType"} },
+    "byteLimit": { "description": "A limit in bytes, from 1 to the largest int64 (OT-CAT-068).", "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
+    "fileCount": { "description": "A number of files, from 1 to the largest int32 (OT-CAT-068).", "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "fileDownload": {
+      "description": "The file a file-download answers (OT-CAT-065).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mediaTypes", "maxBytes"],
+      "properties": { "mediaTypes": {"$ref": "#/$defs/mediaTypes"}, "maxBytes": {"$ref": "#/$defs/byteLimit"}, "disposition": {"description": "How a REST client treats the file; absent means attachment (OT-CAT-069).", "enum": ["attachment", "inline"]} }
+    },
+    "fileUpload": {
+      "description": "The files a file-upload takes (OT-CAT-066).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mediaTypes", "maxFileBytes", "maxTotalBytes"],
+      "properties": { "mediaTypes": {"$ref": "#/$defs/mediaTypes"}, "maxFileBytes": {"$ref": "#/$defs/byteLimit"}, "maxTotalBytes": {"$ref": "#/$defs/byteLimit"}, "minFiles": {"$ref": "#/$defs/fileCount"}, "maxFiles": {"$ref": "#/$defs/fileCount"} }
     },
     "operationSecurity": {
       "description": "Operation override (OT-CAT-120 to 122): absent inherits hub, then service, then deny-all.",

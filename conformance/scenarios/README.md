@@ -5,7 +5,7 @@ Every file follows `scenarios.schema.json` (JSON Schema 2020-12). A runner reads
 
 | File | Holds |
 | --- | --- |
-| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with role `member` and six hubs: `items` inheriting `member` with every shape plus `Audit` overriding to `roles: ["admin"]`, `alerts` with role `admin` and a `push`, `boards` a record hub inheriting `member`, `entries` inheriting `member` with overlapping REST routes (`publish` and `latest` beside `{name}`, `publish/{part}` beside `{name}/detail`, a session-only `live` and `{name}/tags`, and a `push` `changed`), `local` inheriting `member` with a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` with explicit deny-all `roles: []` holding `Announce` (a `push`) and `Locked` which inherit deny-all, plus `Feed` (a `server-stream`), `Submit` and `Welcome` overriding with `roles: null`); checked with `tools/CatalogCheck file` |
+| `session.catalog.json` | the neutral catalog every scenario runs against (a service `desk` with role `member` and seven hubs: `files` inheriting `member` with the file shapes (format `1.1`: `file-download` with `GET`, with `POST`, deny-all and anonymous behind a path token, `file-upload` with and without a `request`), `items` inheriting `member` with every shape plus `Audit` overriding to `roles: ["admin"]`, `alerts` with role `admin` and a `push`, `boards` a record hub inheriting `member`, `entries` inheriting `member` with overlapping REST routes (`publish` and `latest` beside `{name}`, `publish/{part}` beside `{name}/detail`, a session-only `live` and `{name}/tags`, and a `push` `changed`), `local` inheriting `member` with a `unary`, a `server-stream` and a `client-stream` that list the session pair only, `public` with explicit deny-all `roles: []` holding `Announce` (a `push`) and `Locked` which inherit deny-all, plus `Feed` (a `server-stream`), `Submit` and `Welcome` overriding with `roles: null`); checked with `tools/CatalogCheck file` |
 | `session.json` | connect, protocol token, origin, credentials, hello, authentication, deadlines, drain, close |
 | `refresh.json` | refreshing the credential in place: the session and its state stay, the refusals, expiry and grace |
 | `transport-selection.json` | the WebSocket fallback (design lock D1, guard `fallback`) |
@@ -83,7 +83,7 @@ re-judge deadline of five seconds (the unset default of OT-SES-259) and a refres
 keep-alive interval of 10 s and a WebSocket ping interval of 15 s (the unset defaults of OT-SES-021 and OT-SES-940), and
 it validates the tokens below; on the client side it exposes the generated client of the same catalog with the default
 refresh options. The client harness, when it controls its QUIC stack, uses the same idle-timeout bounds. An `option`
-step builds that side with one option set and expects the construction refusal (`refused`) or the construction (`accepted`, the value at its ceiling); it does not open a session. The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
+step builds that side with one option set and expects the construction refusal (`refused`) or the construction (`accepted`, the value at its bound); it does not open a session. `fileMessageLimitBytes` is the message limit, in bytes, that the server is built with for its `file-download` and `file-upload` operations (OT-SES-328). The harness offers no `onCredentialRefreshed` callback unless a step says `throw-on-refreshed`. The harness issues a token when a step uses it, from the clock of the scenario, so that its lifetime
 is exact (the clock moves only on `clock` steps):
 
 | Token | Subject | Roles | `iat` | Lifetime (`exp` from issue) |
@@ -152,10 +152,14 @@ The server's validator keeps its usual clock tolerance (five minutes); the expir
 | `expect-result` | client | the call returned `value` (or the stream yielded `values`) |
 | `expect-error` | client | the call failed with `problem`, a `reset` code (the error/reset code observed by the client application, whether or not a wire reset was sent, OT-SES-342) or a session `close`, or with `reason`: a failure the client reports itself (OT-SES-343) |
 | `expect-messages`, `expect-pushes` | client | the application received `values` (a stream, a record) or the pushes |
+| `return-file` | server | the handler of `operation` answers a `file-download` with `file`: its descriptor, then one write for each of `chunks` (base64), then it returns |
+| `hold-file` | server | the handler gives the descriptor and the `chunks` of `file` and then waits, as `hold` does; a later `return` step, with no `value` or `values`, ends the handler normally |
+| `expect-files` | server | the handler of `operation` received `request` (when the operation has one) and `files`, each with its whole content in `data` (base64) |
+| `expect-file` | client | the download call yielded `file` |
 
 `expect-messages` of a record stream accepts the first message, the last message and any of the states between (OT-SES-701 lets a record skip a state).
 
-Unless a step of the server drives it, the `upload` handler of the server harness takes the messages that the application layer collected (OT-SES-353) and answers their count at the client's `END`; that collection is what OT-SES-353 charges to the byte budget. `expect-error` with a `reason` and no `problem`, `reset` or `close` is a failure the client reports itself, not one it read from the server (OT-SES-343). A client runner fails a scenario on an app report that no step expects (a refresh, a failed refresh, a session closed, an error), as it fails on a frame that no step expects, except the report of the session closed, and the failure of a call or of a refresh that this close ends, after a `close` step of the scenario: those are checked only where an `expect-session-closed`, `expect-refresh-failed` or `expect-error` step names them.
+Unless a step of the server drives it, the `upload` handler of the server harness takes the messages that the application layer collected (OT-SES-353) and answers their count at the client's `END`; that collection is what OT-SES-353 charges to the byte budget. `expect-error` with a `reason` and no `problem`, `reset` or `close` is a failure the client reports itself, not one it read from the server (OT-SES-343). A REST download that the client refuses (OT-SES-327) has no wire code: its `expect-error` names only the `operation`. A client runner fails a scenario on an app report that no step expects (a refresh, a failed refresh, a session closed, an error), as it fails on a frame that no step expects, except the report of the session closed, and the failure of a call or of a refresh that this close ends, after a `close` step of the scenario: those are checked only where an `expect-session-closed`, `expect-refresh-failed` or `expect-error` step names them.
 
 The `boards` record hub of the server harness holds one record per id. `Open` with a `RecordOpen` whose `id` is set answers
 the record `change-record` last set for that id (404 `record-not-found` when there is none); with a null `id` it creates
@@ -166,6 +170,10 @@ changed) and answers the whole record, and on `boardDelete` deletes it and answe
 A frame step with `count` stands for that many steps: the same frame (an `open`, a `message`, an `end`, a `problem`,
 ...) on the streams `stream`, `stream + 1`, and so on, and on the one stream for a `push`. A `reset` step with `count` stands for that many resets on the streams
 `stream`, `stream + 1`, and so on. A `call` step with `count` starts that many calls one after another, without waiting for any to end, each on the next stream, and an `expect-error` step with `count` expects that many failed calls, in the order the calls started.
+
+A `message` of a file shape holds a `FilePart` (OT-SES-113) in its JSON wire form; it is a protocol type, not a catalog
+type. A `head` that a scenario sends where the server reads the `request` is written as that `FilePart`. A `call` of a `file-upload` gives the client `files`. Each file's `data` is passed as a byte source that the client reads after writing its `head` and splits into non-empty chunks itself, so `file-chunk` applies only to a client API that lets an application supply raw chunks directly and has no client `call` scenario (server refusal of an empty chunk is covered by the server scenarios). The `file-upload` handlers of the server harness read every
+file unless a step says otherwise; a `fail` step before the `open` makes the handler fail before it reads one. A `body` of `hex` is the raw bytes of a downloaded file.
 
 Response headers a step lists must be present with exactly those values; other headers are not judged, except that
 a response must carry none of the headers its step names in `absentHeaders` (lowercase names, matched without regard to
@@ -208,7 +216,8 @@ A scenario with a `harness` builds the server under test with the limits it name
 Every `OT-SES` rule is cited by a scenario except these, each for a stated reason: OT-SES-004 (the WebTransport draft is
 negotiated below this protocol; `spec/draft-matrix.md` and the scenarios of the WebTransport layer cover it);
 OT-SES-112 (the depth accounting of protocol objects is pinned by
-`vectors/session.json` and by `protocol.md` section 4 vectors, not by an exchange); OT-SES-231, OT-SES-351, OT-SES-352 and OT-SES-601 (what an application or a server does with no frame to show it);
+`vectors/session.json` and by `protocol.md` section 4 vectors, not by an exchange); OT-SES-970 (what a server writes to its
+logs is not on the wire); OT-SES-231, OT-SES-351, OT-SES-352 and OT-SES-601 (what an application or a server does with no frame to show it);
 OT-SES-242, the closes that a transport writes with no code of its own: a QUIC close without a session close and a WebSocket close frame with no status code (the observations of `refresh.json` and `websocket.json`; no `network` step writes them).
 
 ## Guards of the design lock

@@ -861,6 +861,128 @@
         {"actor": "server", "stream": 0, "frame": {"type": "refreshed", "expiresIn": 86400000001}},
         {"actor": "client", "close": "protocol-violation"}
       ]
+    },
+    {
+      "id": "file-download-demoted-ends",
+      "summary": "A demoting refresh ends a file-download that is running (403); a file-upload finishes with the principal it started with.",
+      "rules": ["OT-SES-253", "OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBE" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 1, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 1 } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YQ==" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "refresh-demotes-keeps-null-roles-download",
+      "summary": "A running file-download with security.roles: null bypasses OT-SES-312 on refresh and finishes after demotion to zero roles, while a role-gated client channel ends with 403 forbidden.",
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-324", "OT-CAT-121"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/shared/{token}", "parameters": { "token": "abc123" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/shared/{token}" },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-download-session-expires",
+      "summary": "A session that expires closes while a download runs.",
+      "rules": ["OT-SES-225", "OT-SES-823"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBE" } } },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "close": "auth-expired" }
+      ]
+    },
+    {
+      "id": "rest-file-download-aborted-at-expiry",
+      "summary": "A REST download that is still running when the token's expiry plus the grace has passed is aborted, so it never looks complete.",
+      "rules": ["OT-SES-822", "OT-SES-823", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-file-download-aborted-on-revocation",
+      "summary": "A REST download whose token is revoked is aborted.",
+      "rules": ["OT-SES-822", "OT-SES-823", "OT-SES-225"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-file-download-anonymous-operation-with-a-token-aborted-at-expiry",
+      "summary": "A download of a roles: null operation that was called with a token is authenticated: it is aborted when the token's expiry plus the grace has passed.",
+      "rules": ["OT-SES-822", "OT-SES-823", "OT-CAT-120"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 306000 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-file-download-aborted-at-the-capped-expiry",
+      "summary": "A REST download with a token that has no expiry is aborted when maximumCredentialLifetime (one hour) plus the grace has passed.",
+      "rules": ["OT-SES-822", "OT-SES-823", "OT-SES-224"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-no-expiry" } },
+        { "actor": "clock", "advanceMs": 3606000 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
+      ]
     }
   ]
 }

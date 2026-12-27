@@ -10186,6 +10186,362 @@
           "path": "/1/types/0/name"
         }
       ]
+    },
+    {
+      "id": "drift.file-changed",
+      "rules": [
+        "OT-CAT-100"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.1"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-operation",
+          "path": "/services/0/operations/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.file-default-written",
+      "rules": [
+        "OT-CAT-100"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.1"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1,
+                  "disposition": "attachment"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-operation",
+          "path": "/services/0/operations/0"
+        }
+      ]
+    },
+    {
+      "id": "merge.file-operation-identical",
+      "rules": [
+        "OT-CAT-090"
+      ],
+      "kind": "merge",
+      "fragments": [
+        {
+          "format": "1.1",
+          "info": {
+            "title": "Pair base",
+            "version": "1.0"
+          },
+          "types": [],
+          "services": [
+            {
+              "id": "files",
+              "mount": "files/.well-known/files",
+              "hubs": [],
+              "operations": [
+                {
+                  "name": "Fetch",
+                  "pattern": "fetch",
+                  "shape": "file-download",
+                  "method": "GET",
+                  "transports": [
+                    "rest",
+                    "websocket",
+                    "webtransport"
+                  ],
+                  "parameters": [],
+                  "problems": [
+                    401
+                  ],
+                  "file": {
+                    "mediaTypes": [
+                      "application/pdf"
+                    ],
+                    "maxBytes": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "format": "1.1",
+          "info": {
+            "title": "Pair base",
+            "version": "1.0"
+          },
+          "types": [],
+          "services": [
+            {
+              "id": "files",
+              "mount": "files/.well-known/files",
+              "hubs": [],
+              "operations": [
+                {
+                  "name": "Fetch",
+                  "pattern": "fetch",
+                  "shape": "file-download",
+                  "method": "GET",
+                  "transports": [
+                    "rest",
+                    "websocket",
+                    "webtransport"
+                  ],
+                  "parameters": [],
+                  "problems": [
+                    401
+                  ],
+                  "file": {
+                    "mediaTypes": [
+                      "application/pdf"
+                    ],
+                    "maxBytes": 1
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "id": "merge.file-operation-max-bytes-differs",
+      "rules": [
+        "OT-CAT-090"
+      ],
+      "kind": "merge",
+      "fragments": [
+        {
+          "format": "1.1",
+          "info": {
+            "title": "Pair base",
+            "version": "1.0"
+          },
+          "types": [],
+          "services": [
+            {
+              "id": "files",
+              "mount": "files/.well-known/files",
+              "hubs": [],
+              "operations": [
+                {
+                  "name": "Fetch",
+                  "pattern": "fetch",
+                  "shape": "file-download",
+                  "method": "GET",
+                  "transports": [
+                    "rest",
+                    "websocket",
+                    "webtransport"
+                  ],
+                  "parameters": [],
+                  "problems": [
+                    401
+                  ],
+                  "file": {
+                    "mediaTypes": [
+                      "application/pdf"
+                    ],
+                    "maxBytes": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "format": "1.1",
+          "info": {
+            "title": "Pair base",
+            "version": "1.0"
+          },
+          "types": [],
+          "services": [
+            {
+              "id": "files",
+              "mount": "files/.well-known/files",
+              "hubs": [],
+              "operations": [
+                {
+                  "name": "Fetch",
+                  "pattern": "fetch",
+                  "shape": "file-download",
+                  "method": "GET",
+                  "transports": [
+                    "rest",
+                    "websocket",
+                    "webtransport"
+                  ],
+                  "parameters": [],
+                  "problems": [
+                    401
+                  ],
+                  "file": {
+                    "mediaTypes": [
+                      "application/pdf"
+                    ],
+                    "maxBytes": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "code": "merge-service-conflict",
+          "path": "/1/services/0"
+        }
+      ]
     }
   ]
 }

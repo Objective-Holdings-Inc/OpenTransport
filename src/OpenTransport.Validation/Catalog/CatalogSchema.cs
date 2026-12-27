@@ -13,8 +13,9 @@ internal sealed class CatalogSchema
     private const string DEFS_PREFIX = "#/$defs/";
 
     /// <summary>
-    /// The <c>then</c> subschemas that refine a value another schema declares and closes: the two format branches of the
-    /// root and the two operation refinements. No other <c>then</c> is excused from closing its objects.
+    /// The <c>then</c> and <c>else</c> subschemas that refine a value another schema declares and closes: the two format
+    /// branches of the root, the two operation refinements and the three file-shape conditions. No other <c>then</c> or
+    /// <c>else</c> is excused from closing its objects.
     /// </summary>
     private static readonly HashSet<string> RefinementLocations =
     [
@@ -23,6 +24,9 @@ internal sealed class CatalogSchema
         "#/allOf/1/then",
         DEFS_PREFIX + "operation10/then",
         DEFS_PREFIX + "operation11/then",
+        DEFS_PREFIX + "fileOperation/allOf/0/then",
+        DEFS_PREFIX + "fileOperation/allOf/1/then",
+        DEFS_PREFIX + "fileOperation/allOf/2/else",
     ];
 
     /// <summary>The most characters of the <c>pattern</c> of a service, a hub and an operation (OT-CAT-071, <c>maxLength</c> of the schema).</summary>
@@ -40,6 +44,7 @@ internal sealed class CatalogSchema
         "enum",
         "pattern",
         "minimum",
+        "maximum",
         "minLength",
         "maxLength",
         "minItems",
@@ -121,7 +126,14 @@ internal sealed class CatalogSchema
         ),
     ];
 
+    /// <summary>The message of a key that the schema forbids where it stands.</summary>
+    private const string KEY_NOT_ALLOWED = "this key is not allowed here (OT-CAT-001)";
+
     private readonly CompiledSchema _schema;
+
+    // the pointers, from the schema root, of the properties whose subschema is false: a key that is forbidden under a
+    // condition
+    private readonly HashSet<string> _forbidden = [with(StringComparer.Ordinal)];
 
     /// <summary>Compiles the schema text.</summary>
     /// <exception cref="ArgumentException">The text is over a limit of <see cref="SuppliedSchema"/>, or does not compile.</exception>
@@ -129,6 +141,42 @@ internal sealed class CatalogSchema
     {
         ArgumentNullException.ThrowIfNull(schemaText);
         _schema = CompiledSchema.FromSuppliedText(schemaText);
+        using var document = JsonDocument.Parse(
+            schemaText,
+            new JsonDocumentOptions { MaxDepth = SuppliedSchema.READ_DEPTH }
+        );
+        CollectForbidden(document.RootElement, string.Empty, _forbidden);
+    }
+
+    // the recursion is as deep as the schema text, which SuppliedSchema has bounded
+    private static void CollectForbidden(JsonElement element, string pointer, HashSet<string> found)
+    {
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            var index = 0;
+            foreach (var item in element.EnumerateArray())
+            {
+                CollectForbidden(item, $"{pointer}/{index++.ToString(CultureInfo.InvariantCulture)}", found);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var member in element.EnumerateObject())
+            {
+                var child = $"{pointer}/{CatalogChecker.Escape(member.Name)}";
+                if (member.Name == "properties" && member.Value.ValueKind == JsonValueKind.Object)
+                {
+                    found.UnionWith(
+                        member
+                            .Value.EnumerateObject()
+                            .Where(p => p.Value.ValueKind == JsonValueKind.False)
+                            .Select(p => $"{child}/{CatalogChecker.Escape(p.Name)}")
+                    );
+                }
+
+                CollectForbidden(member.Value, child, found);
+            }
+        }
     }
 
     /// <summary>The faults of a catalog document against the schema; empty when it conforms.</summary>
@@ -171,8 +219,10 @@ internal sealed class CatalogSchema
                 continue;
             }
 
-            // The false schema of additionalProperties reports the unknown key itself.
-            var unknownKey = keyword == "additionalProperties";
+            // The false schema of additionalProperties reports the unknown key itself, and so does the false schema of a
+            // property that a condition forbids.
+            var unknownKey =
+                keyword == "additionalProperties" || _forbidden.Contains(SchemaPointer(failure.SchemaLocation));
             if (!unknownKey && !LeafKeywords.Contains(keyword))
             {
                 continue;
@@ -180,7 +230,7 @@ internal sealed class CatalogSchema
 
             var path = failure.InstanceLocation;
             var (code, text) = unknownKey
-                ? ("schema", "this key is not allowed here (OT-CAT-001)")
+                ? ("schema", KEY_NOT_ALLOWED)
                 : Describe(values, failure.SchemaLocation, path, failure.Message);
             if (seen.Add($"{code}|{path}|{text}"))
             {
@@ -218,6 +268,10 @@ internal sealed class CatalogSchema
 
         return [.. findings.OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Code, StringComparer.Ordinal)];
     }
+
+    // a schema location is a JSON pointer from the schema root, or a URI whose fragment is that pointer
+    private static string SchemaPointer(string location) =>
+        location.StartsWith('/') ? location : location[(location.IndexOf('#', StringComparison.Ordinal) + 1)..];
 
     private static (string Code, string Message) Describe(
         ValueResolver catalog,

@@ -219,6 +219,9 @@ internal sealed record SDate(string Text) : SV;
 /// <summary>An integer kind or a <c>duration</c>.</summary>
 internal sealed record SInt(long Value) : SV;
 
+/// <summary>A <c>bytes</c> value.</summary>
+internal sealed record SBytes(byte[] Data) : SV;
+
 /// <summary>Null.</summary>
 internal sealed record SNull : SV;
 
@@ -273,6 +276,9 @@ internal static class SessionValues
             case SInt i:
                 w.Int(i.Value);
                 break;
+            case SBytes bytes:
+                w.Bin(bytes.Data);
+                break;
             case SNull:
                 w.Nil();
                 break;
@@ -325,6 +331,9 @@ internal static class SessionValues
             case SInt i:
                 b.Append(i.Value.ToString(CultureInfo.InvariantCulture));
                 break;
+            case SBytes bytes:
+                b.Append('"').Append(Convert.ToBase64String(bytes.Data)).Append('"');
+                break;
             case SNull:
                 b.Append("null");
                 break;
@@ -371,4 +380,61 @@ internal static class SessionValues
 
         b.Append('}');
     }
+}
+
+/// <summary>The reader of the protocol union <c>FilePart</c> (spec/session.md OT-SES-113).</summary>
+internal static class FilePartCodec
+{
+    private static readonly Codec Reader = new(
+        new Catalog([
+            new ObjectDef("FileChunk", null, [], [new Member("data", "bytes", null)]),
+            new ObjectDef(
+                "FileHead",
+                null,
+                [],
+                [
+                    new Member("contentLength", "nullable<int64>", null),
+                    new Member("contentType", "string", null),
+                    new Member("fileName", "nullable<string>", null),
+                ]
+            ),
+            new UnionDef("FilePart", [new UnionCase("chunk", "FileChunk"), new UnionCase("head", "FileHead")]),
+        ])
+    );
+
+    /// <summary>Reads one <c>MESSAGE</c> payload; throws <see cref="Refusal"/> for a value OT-SES-113 refuses.</summary>
+    public static void Check(bool msgpack, byte[] payload)
+    {
+        var type = TypeRef.Parse("FilePart");
+        var value = msgpack ? Reader.ReadMsgPack(type, payload) : Reader.ReadJson(type, payload);
+        var members = ((VMembers)value).Members.ToDictionary(m => m.Key, m => m.Value, StringComparer.Ordinal);
+        if (members.TryGetValue("data", out var data))
+        {
+            if (((VBytes)data).Bytes.Length == 0)
+            {
+                throw new Refusal("file-chunk");
+            }
+
+            return;
+        }
+
+        if (members["contentLength"] is VInt length && length.Value < 0)
+        {
+            throw new Refusal("file-length");
+        }
+
+        if (members["fileName"] is VText name && !IsFileName(name.Text))
+        {
+            throw new Refusal("file-name");
+        }
+    }
+
+    /// <summary>1 to 255 bytes of UTF-8, no separator, no control or bidirectional control character, not a dot name.</summary>
+    private static bool IsFileName(string name) =>
+        Encoding.UTF8.GetByteCount(name) is >= 1 and <= 255
+        && name is not ("." or "..")
+        && !name.Any(c => c is '/' or '\\' || char.IsControl(c) || IsBidiControl(c));
+
+    private static bool IsBidiControl(char c) =>
+        c is '\u061c' or '\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069');
 }

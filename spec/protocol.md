@@ -12,7 +12,7 @@ when, and only when, they appear in capitals.
 2. Frame: `session.md` section 3 (type, varint length, payload; limits section 12; terminal frames section 5.4)
 3. Codecs and media types: `session.md` sections 2.3 and 10.3
 4. Wire forms (normative, below)
-5. Operation shapes: `session.md` section 5 (unary, server-stream, client-stream, duplex; `push` section 8; no datagram in protocol 1)
+5. Operation shapes: `session.md` section 5 (unary, server-stream, client-stream, duplex, and in catalog format 1.1 file-download and file-upload; `push` section 8; no datagram in protocol 1)
 6. Hubs: `session.md` section 8 (a hub per session, the client channel, `push`)
 7. REST projection: `session.md` section 10
 8. Errors: `session.md` section 6 (RFC 9457 problem details on every transport)

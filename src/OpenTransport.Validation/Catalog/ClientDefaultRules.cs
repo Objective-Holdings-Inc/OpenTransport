@@ -518,7 +518,8 @@ internal static class ClientDefaultRules
         private void Consider(JsonObject operation)
         {
             var push = (string)operation["shape"]! == "push";
-            Root((string)operation["response"]!, request: false);
+            // absent on a file-download
+            Root((string?)operation["response"], request: false);
             Root((string?)operation["request"], request: !push);
             foreach (var parameter in operation["parameters"]!.AsArray())
             {

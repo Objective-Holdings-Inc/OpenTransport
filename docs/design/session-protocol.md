@@ -216,10 +216,10 @@ later, and proxies must forward `/refresh`.
 - **Atomic swap.** An accepted refresh replaces the session's principal and expiry in one step. Every later call, and
   every later inbound message of a record hub, is authorized with the new principal; a call already running keeps the
   principal it started with (SignalR). Because a stream can outlive many refreshes, the server re-runs the role gate, and
-  for a record hub the record read check, on the streams that live on (server streams and duplexes still sending, client
-  channels, record hubs) and ends a stream that no longer passes with 403 (an open anonymous server stream or duplex
-  with `security.roles: null` bypasses OT-SES-312 and survives); a unary or client-stream call in flight
-  finishes with the principal it started with. The re-judge of one stream, including the terminal `PROBLEM`, is one
+  for a record hub the record read check, on the streams that live on (server streams, duplexes and `file-download` calls
+  still sending, client channels, record hubs) and ends a stream that no longer passes with 403 (an open anonymous server
+  stream, duplex or `file-download` with `security.roles: null` bypasses OT-SES-312 and survives); a unary,
+  client-stream or `file-upload` call in flight finishes with the principal it started with. The re-judge of one stream, including the terminal `PROBLEM`, is one
   deadline (`rejudgeDeadline`, five seconds when unset, greater than zero and at most 30 seconds). The handler owns
   the stream until it returns, so the `PROBLEM` follows that return and is not interleaved with the handler's writes.
   If the handler returns inside the deadline, exactly one `PROBLEM` 403 follows; if the deadline passes first, the

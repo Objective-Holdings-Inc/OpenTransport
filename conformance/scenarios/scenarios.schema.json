@@ -282,9 +282,24 @@
               "uniqueItems": true,
               "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
             },
+            "aborted": { "description": "The response does not complete: the connection is closed or the stream reset before the body ends (OT-SES-822).", "const": true },
             "body": { "$ref": "#/$defs/body" }
           }
         }
+      }
+    },
+    "file": {
+      "description": "A file as an application sees it: chunks is what a handler writes, one chunk each, and data is the whole content.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contentType", "fileName", "contentLength"],
+      "oneOf": [{ "required": ["chunks"] }, { "required": ["data"] }],
+      "properties": {
+        "contentType": { "type": "string" },
+        "fileName": { "type": ["string", "null"] },
+        "contentLength": { "type": ["integer", "null"] },
+        "chunks": { "type": "array", "items": { "type": "string" } },
+        "data": { "type": "string" }
       }
     },
     "body": {
@@ -300,20 +315,20 @@
       }
     },
     "optionStep": {
-      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944, a server option, greater than zero and at most 30 seconds) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes), for maxSessions and sessionBufferBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
+      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944, a server option, greater than zero and at most 30 seconds) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes), for maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "option", "expect"],
       "oneOf": [
-        { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
+        { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes", "fileMessageLimitBytes"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
         { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maximumCredentialLifetime"] } }, "required": ["valueMs"], "not": { "required": ["value"] } }
       ],
       "properties": {
         "actor": { "const": "app" },
         "side": { "$ref": "#/$defs/peer" },
-        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maxSessions", "sessionBufferBytes", "maximumCredentialLifetime"] },
+        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime"] },
         "valueMs": { "description": "A duration in milliseconds, for the options that are durations.", "type": "integer" },
-        "value": { "description": "A count, for maxSessions, and a number of bytes, for sessionBufferBytes. null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
+        "value": { "description": "A count, for maxSessions, and a number of bytes, for sessionBufferBytes and fileMessageLimitBytes (the message limit of the file-download and file-upload operations, OT-SES-328). null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
         "expect": { "description": "refused: construction fails; accepted: construction succeeds and the harness goes on with the server built with the option.", "enum": ["refused", "accepted"] }
       }
     },
@@ -331,6 +346,7 @@
             "return", "fail", "throw", "fail-validation", "hold", "stall", "push", "change-record", "delete-record", "refuse-patch-in-band",
             "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-validation", "throw-on-refreshed", "stop-reading", "resume-reading", "expect-cancelled", "expect-returned", "expect-not-called",
             "hold-writes", "release-writes", "delay-write-completion", "release-write-completion", "stop-accepting", "resume-accepting", "delay-validation", "hold-open", "release-open", "expect-open-held", "expect-write-held", "expect-failure-text", "open-session", "drain-host", "return-without-ending", "throw-token-provider", "expect-session-closed",
+            "return-file", "hold-file", "expect-files", "expect-file",
             "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
             "expect-refreshed", "expect-refresh-failed"
           ]
@@ -341,6 +357,8 @@
         "requests": { "type": "array" },
         "value": {},
         "values": { "type": "array" },
+        "file": { "description": "return-file and hold-file: the file the handler gives. expect-file: the file the client's application received.", "$ref": "#/$defs/file" },
+        "files": { "description": "call: the files the application uploads. expect-files: the files the handler received.", "type": "array", "items": { "$ref": "#/$defs/file" } },
         "problem": { "$ref": "#/$defs/problem" },
         "errors": { "type": "array", "items": { "$ref": "#/$defs/problemError" } },
         "reset": { "$ref": "#/$defs/resetCode" },
@@ -351,7 +369,7 @@
         "count": { "description": "throw-token-provider: the number of automatic refreshes. call: the application starts this many calls one after another without waiting for any to end, each on the next stream. expect-error: that many failed calls, in the order the calls started.", "type": "integer", "minimum": 1 },
         "contains": { "description": "expect-failure-text: strings the text the client composes about the failed call holds.", "type": "array", "items": { "type": "string" } },
         "excludes": { "description": "expect-failure-text: strings that text holds none of (OT-SES-404).", "type": "array", "items": { "type": "string" } },
-        "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 (OT-SES-343). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 or a file refusal of OT-SES-343 (unsupported-media-type, file-name, file-chunk, file-length). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
         "delayMs": { "description": "delay-validation: the validator answers this many milliseconds of the harness clock after it is called.", "type": "integer", "minimum": 1 },
         "result": { "description": "delay-validation: what the validator answers when it does.", "enum": ["accept", "refuse"] },
         "address": { "description": "open-session: the address the application of the client gives the generated client (OT-SES-030, OT-SES-031).", "type": "string" },

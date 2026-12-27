@@ -1253,6 +1253,364 @@
       "transport": "websocket",
       "hex": "0320020000",
       "reason": "frame-length"
+    },
+    {
+      "id": "frame.golden.file-head.msgpack",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113",
+        "OT-SES-322"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "head",
+          "contentLength": 5,
+          "contentType": "application/pdf",
+          "fileName": "a.pdf"
+        }
+      },
+      "payload": "filePart",
+      "hex": "1119940105af6170706c69636174696f6e2f706466a5612e706466"
+    },
+    {
+      "id": "frame.golden.file-head-unnamed.msgpack",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113",
+        "OT-SES-322"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "head",
+          "contentLength": null,
+          "contentType": "application/pdf",
+          "fileName": null
+        }
+      },
+      "payload": "filePart",
+      "hex": "11149401c0af6170706c69636174696f6e2f706466c0"
+    },
+    {
+      "id": "frame.golden.file-chunk.msgpack",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113",
+        "OT-SES-322"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "chunk",
+          "data": "JVBERi0="
+        }
+      },
+      "payload": "filePart",
+      "hex": "11099200c405255044462d"
+    },
+    {
+      "id": "frame.refuse.file-chunk-empty.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11049200c400",
+      "reason": "file-chunk"
+    },
+    {
+      "id": "frame.refuse.file-part-unknown-case.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11049202c400",
+      "reason": "union-tag"
+    },
+    {
+      "id": "frame.refuse.file-part-missing-member.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11029100",
+      "reason": "missing-member"
+    },
+    {
+      "id": "frame.refuse.file-head-negative-length.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11149401ffaf6170706c69636174696f6e2f706466c0",
+      "reason": "file-length"
+    },
+    {
+      "id": "frame.golden.file-head.json",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113",
+        "OT-SES-322"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "head",
+          "contentLength": 5,
+          "contentType": "application/pdf",
+          "fileName": "a.pdf"
+        }
+      },
+      "payload": "filePart",
+      "hex": "1140557b222474797065223a2268656164222c22636f6e74656e744c656e677468223a352c22636f6e74656e7454797065223a226170706c69636174696f6e2f706466222c2266696c654e616d65223a22612e706466227d"
+    },
+    {
+      "id": "frame.golden.file-head-unnamed.json",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113",
+        "OT-SES-322"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "head",
+          "contentLength": null,
+          "contentType": "application/pdf",
+          "fileName": null
+        }
+      },
+      "payload": "filePart",
+      "hex": "1140557b222474797065223a2268656164222c22636f6e74656e744c656e677468223a6e756c6c2c22636f6e74656e7454797065223a226170706c69636174696f6e2f706466222c2266696c654e616d65223a6e756c6c7d"
+    },
+    {
+      "id": "frame.golden.file-chunk.json",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113",
+        "OT-SES-322"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "chunk",
+          "data": "JVBERi0="
+        }
+      },
+      "payload": "filePart",
+      "hex": "11237b222474797065223a226368756e6b222c2264617461223a224a5642455269303d227d"
+    },
+    {
+      "id": "frame.refuse.file-chunk-empty.json",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "payload": "filePart",
+      "hex": "111b7b222474797065223a226368756e6b222c2264617461223a22227d",
+      "reason": "file-chunk"
+    },
+    {
+      "id": "frame.refuse.file-part-unknown-case.json",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "payload": "filePart",
+      "hex": "111a7b222474797065223a227461696c222c2264617461223a22227d",
+      "reason": "union-tag"
+    },
+    {
+      "id": "frame.refuse.file-part-missing-member.json",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "payload": "filePart",
+      "hex": "11117b222474797065223a226368756e6b227d",
+      "reason": "missing-member"
+    },
+    {
+      "id": "frame.refuse.file-head-negative-length.json",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "json",
+      "payload": "filePart",
+      "hex": "1140537b222474797065223a2268656164222c22636f6e74656e744c656e677468223a2d312c22636f6e74656e7454797065223a226170706c69636174696f6e2f706466222c2266696c654e616d65223a6e756c6c7d",
+      "reason": "file-length"
+    },
+    {
+      "id": "frame.refuse.file-name-empty.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11149401c0af6170706c69636174696f6e2f706466a0",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-256-bytes.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "1141169401c0af6170706c69636174696f6e2f706466da010061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-258-utf8-bytes.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "1141189401c0af6170706c69636174696f6e2f706466da0102e282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ac",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-c1-control.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11189401c0af6170706c69636174696f6e2f706466a461c28562",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-slash.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11179401c0af6170706c69636174696f6e2f706466a3612f62",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-backslash.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11179401c0af6170706c69636174696f6e2f706466a3615c62",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-control.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11179401c0af6170706c69636174696f6e2f706466a3610162",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-bidi.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11199401c0af6170706c69636174696f6e2f706466a561e280ae62",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-dot.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11159401c0af6170706c69636174696f6e2f706466a12e",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.refuse.file-name-dot-dot.msgpack",
+      "expect": "refuse",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "payload": "filePart",
+      "hex": "11169401c0af6170706c69636174696f6e2f706466a22e2e",
+      "reason": "file-name"
+    },
+    {
+      "id": "frame.golden.file-name-255-bytes.msgpack",
+      "expect": "golden",
+      "rules": [
+        "OT-SES-113"
+      ],
+      "transport": "webtransport",
+      "codec": "msgpack",
+      "frame": {
+        "type": "message",
+        "value": {
+          "$type": "head",
+          "contentLength": null,
+          "contentType": "application/pdf",
+          "fileName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "payload": "filePart",
+      "hex": "1141149401c0af6170706c69636174696f6e2f706466d9ff616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
     }
   ]
 }

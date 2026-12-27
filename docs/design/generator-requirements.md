@@ -100,9 +100,9 @@ These are rules of generated and library client code, which scenarios reach only
 asserts what the scenarios cannot.
 
 - A problem (OT-SES-403, OT-SES-404): for each call shape the generated client has (unary, server stream before and
-  after its first message, client stream, duplex, record open and an open record), a test makes the server answer a
-  `PROBLEM` with a `title`, a `detail`, two `errors` and a `type` that hold a line feed, an escape character, a backslash and the marker
-  `marker-text`, and asserts that the call fails with the problem and that `status`, `type`, `title`, `detail` and `errors` are
+  after its first message, client stream, duplex, `file-download`, `file-upload`, record open and an open record), a test
+  makes the server answer a `PROBLEM` with a `title`, a `detail`, two `errors` and a `type` that hold a line feed, an
+  escape character, a backslash and the marker `marker-text`, and asserts that the call fails with the problem and that `status`, `type`, `title`, `detail` and `errors` are
   observable as sent. The test then reads the text of the failure (its message and its string form) and every log line the client wrote, and
   asserts that `marker-text` is in no text the client composes itself (the message and the string form of the failure), and that
   no control character, U+2028, U+2029 or Cf character of the problem is in any log line unescaped and that each backslash of the problem is written `\\` in a log line.
@@ -247,6 +247,27 @@ A Dart generator, for a catalog of format `1.1`:
 For a catalog of format `1.0` the barrel of all DTOs is unchanged. The cases of `conformance/catalog/derived-names.json`
 and `dart-identifiers.json` are the vectors, and `namespaces.catalog.json` and `dart-escapes.catalog.json` are the
 fixtures of format `1.1`.
+
+## Format 1.1: file download and upload (OT-CAT-065 to OT-CAT-069)
+
+A generator that writes a catalog and implements format `1.1` writes a file transfer as an operation with the shape
+`file-download` (a `file` and no `response`) or `file-upload` (a `file`, a `response` and optionally a `request`). A
+generator that reads a catalog reports `media-types-order`, `active-media-type`, `file-limit-range` and
+`file-count-range` at the JSON pointers of `conformance/catalog/refusals.json`, and compares the limits as integers
+(OT-CAT-068). An absent `disposition` is `attachment` (OT-CAT-069).
+
+A generated client of these shapes:
+
+- A `file-download` method yields the file (its `contentType`, `fileName`, `contentLength` and bytes) and has no
+  response type. It applies OT-SES-327 to what it reads.
+- A `file-upload` method takes its files in the parameter `file` or `files`, so no path parameter of a `file-upload`
+  has one of those names (OT-CAT-095). It sends them in the order of OT-SES-323.
+- A file crosses as `FilePart` values (OT-SES-113), a protocol type: it is never a catalog type and no DTO is generated
+  from the catalog for it. Whoever splits a file into chunks SHOULD write 65,536 bytes in every `chunk` but the last,
+  and a runtime forwards the chunks that a handler writes as they are written, without coalescing them (OT-SES-328).
+
+The fixture is `conformance/catalog/files.catalog.json`, and the transport cases are the `file-download` and
+`file-upload` scenarios of `conformance/scenarios`.
 
 ## Reading a catalog (spec/catalog.md)
 

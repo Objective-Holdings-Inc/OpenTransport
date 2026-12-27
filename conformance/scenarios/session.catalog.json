@@ -1,11 +1,12 @@
 {
-  "format": "1.0",
+  "format": "1.1",
   "info": { "title": "Session scenarios API", "version": "2.1" },
   "types": [
     {
+      "namespace": "Contracts.Desk",
       "name": "Board",
       "entry": "object",
-      "parent": "BoardOutput",
+      "parent": "Contracts.Desk.BoardOutput",
       "members": [
         { "name": "title", "type": "string", "position": 1 },
         { "name": "votes", "type": "int32", "position": 2 }
@@ -13,43 +14,48 @@
       "description": "The record of the record hub: a case of the union the hub answers with."
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "BoardDelete",
       "entry": "object",
-      "parent": "BoardInput",
+      "parent": "Contracts.Desk.BoardInput",
       "members": [],
       "description": "What a client sends to delete the record."
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "BoardDeleted",
       "entry": "object",
-      "parent": "BoardOutput",
+      "parent": "Contracts.Desk.BoardOutput",
       "members": [],
       "description": "The last message of a record that ceased to exist."
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "BoardInput",
       "entry": "union",
       "cases": [
-        { "id": "boardDelete", "type": "BoardDelete", "tag": 0 },
-        { "id": "boardPatch", "type": "BoardPatch", "tag": 1 }
+        { "id": "boardDelete", "type": "Contracts.Desk.BoardDelete", "tag": 0 },
+        { "id": "boardPatch", "type": "Contracts.Desk.BoardPatch", "tag": 1 }
       ],
       "description": "What a client sends on the record hub."
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "BoardOutput",
       "entry": "union",
       "members": [{ "name": "id", "type": "uuid", "order": 0, "position": 0 }],
       "cases": [
-        { "id": "board", "type": "Board", "tag": 0 },
-        { "id": "boardDeleted", "type": "BoardDeleted", "tag": 1 },
-        { "id": "boardRejected", "type": "BoardRejected", "tag": 2 }
+        { "id": "board", "type": "Contracts.Desk.Board", "tag": 0 },
+        { "id": "boardDeleted", "type": "Contracts.Desk.BoardDeleted", "tag": 1 },
+        { "id": "boardRejected", "type": "Contracts.Desk.BoardRejected", "tag": 2 }
       ],
       "description": "What the server sends on the record hub; it declares the record's id."
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "BoardPatch",
       "entry": "object",
-      "parent": "BoardInput",
+      "parent": "Contracts.Desk.BoardInput",
       "members": [
         { "name": "title", "type": "nullable<string>", "position": 0 },
         { "name": "votes", "type": "nullable<int32>", "position": 1 }
@@ -57,14 +63,16 @@
       "description": "A partial update; a null member is not changed."
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "BoardRejected",
       "entry": "object",
-      "parent": "BoardOutput",
+      "parent": "Contracts.Desk.BoardOutput",
       "members": [{ "name": "reason", "type": "string", "position": 1 }],
       "description": "A refused patch, answered without ending the stream."
     },
-    { "name": "Empty", "entry": "object", "members": [] },
+    { "namespace": "Contracts.Desk", "name": "Empty", "entry": "object", "members": [] },
     {
+      "namespace": "Contracts.Desk",
       "name": "Item",
       "entry": "object",
       "members": [
@@ -73,6 +81,7 @@
       ]
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "Link",
       "entry": "object",
       "members": [
@@ -82,6 +91,7 @@
       ]
     },
     {
+      "namespace": "Contracts.Desk",
       "name": "Tick",
       "entry": "object",
       "members": [{ "name": "count", "type": "int64", "position": 0 }]
@@ -100,17 +110,17 @@
           "security": { "roles": ["admin"] },
           "description": "A hub with a role gate and a push.",
           "operations": [
-            { "name": "Alert", "pattern": "alert", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
-            { "name": "Raise", "pattern": "raise", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [] }
+            { "name": "Alert", "pattern": "alert", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Contracts.Desk.Tick", "problems": [] },
+            { "name": "Raise", "pattern": "raise", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Empty", "problems": [] }
           ]
         },
         {
           "id": "boards",
           "pattern": "boards",
-          "record": { "type": "Board", "patch": "BoardPatch" },
+          "record": { "type": "Contracts.Desk.Board", "patch": "Contracts.Desk.BoardPatch" },
           "description": "A record hub under the service's role gate.",
           "operations": [
-            { "name": "Open", "pattern": "open/{id}", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "BoardInput", "response": "BoardOutput", "problems": [403, 404, 409, 422] }
+            { "name": "Open", "pattern": "open/{id}", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Contracts.Desk.BoardInput", "response": "Contracts.Desk.BoardOutput", "problems": [403, 404, 409, 422] }
           ]
         },
         {
@@ -118,14 +128,28 @@
           "pattern": "entries",
           "description": "A hub under the service's role gate whose REST routes overlap: literals and a placeholder at one position, a session-only unary and a push (OT-SES-800).",
           "operations": [
-            { "name": "Changed", "pattern": "changed", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
+            { "name": "Changed", "pattern": "changed", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Contracts.Desk.Tick", "problems": [] },
             { "name": "Detail", "pattern": "{name}/detail", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "name", "type": "string" }], "response": "string", "problems": [] },
             { "name": "Latest", "pattern": "latest", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
             { "name": "Live", "pattern": "live", "shape": "unary", "transports": ["websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
             { "name": "Part", "pattern": "publish/{part}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "part", "type": "string" }], "response": "string", "problems": [] },
-            { "name": "Publish", "pattern": "publish", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [] },
+            { "name": "Publish", "pattern": "publish", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Empty", "problems": [] },
             { "name": "Read", "pattern": "{name}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "name", "type": "string" }], "response": "string", "problems": [] },
             { "name": "Tags", "pattern": "{name}/tags", "shape": "unary", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "name", "type": "string" }], "response": "string", "problems": [] }
+          ]
+        },
+        {
+          "id": "files",
+          "pattern": "files",
+          "description": "A hub under the service's role gate of the file shapes: downloads with GET, with POST, anonymous behind a path token and deny-all, and uploads with and without a request.",
+          "operations": [
+            { "name": "Attach", "pattern": "attach", "shape": "file-upload", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Link", "response": "Contracts.Desk.Tick", "problems": [400, 413], "file": { "mediaTypes": ["text/plain"], "maxFileBytes": 8, "maxTotalBytes": 12, "maxFiles": 2 } },
+            { "name": "Export", "pattern": "export", "shape": "file-download", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "problems": [], "file": { "mediaTypes": ["application/pdf", "text/csv"], "maxBytes": 1048576 } },
+            { "name": "Get", "pattern": "get/{id}", "shape": "file-download", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "problems": [404], "file": { "mediaTypes": ["application/pdf", "image/png"], "maxBytes": 1024 } },
+            { "name": "Import", "pattern": "import", "shape": "file-upload", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Desk.Tick", "problems": [400, 413], "file": { "mediaTypes": ["application/pdf", "text/plain"], "maxFileBytes": 8, "maxTotalBytes": 12, "maxFiles": 2 } },
+            { "name": "Sealed", "pattern": "sealed", "shape": "file-download", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "problems": [], "security": { "roles": [] }, "file": { "mediaTypes": ["application/pdf"], "maxBytes": 1024 } },
+            { "name": "Shared", "pattern": "shared/{token}", "shape": "file-download", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "token", "type": "string" }], "problems": [404], "security": { "roles": null }, "file": { "mediaTypes": ["application/pdf"], "maxBytes": 1024 } },
+            { "name": "Upload", "pattern": "upload/{id}", "shape": "file-upload", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Tick", "problems": [400, 413], "file": { "mediaTypes": ["application/pdf", "text/plain"], "maxFileBytes": 8, "maxTotalBytes": 12, "minFiles": 2, "maxFiles": 2 } }
           ]
         },
         {
@@ -133,17 +157,17 @@
           "pattern": "items",
           "description": "A hub under the service's role gate: every shape.",
           "operations": [
-            { "name": "At", "pattern": "at/{index}/{day}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "index", "type": "int32" }, { "name": "day", "type": "date" }], "response": "Item", "problems": [404] },
+            { "name": "At", "pattern": "at/{index}/{day}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "index", "type": "int32" }, { "name": "day", "type": "date" }], "response": "Contracts.Desk.Item", "problems": [404] },
             { "name": "Audit", "pattern": "audit", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [], "security": { "roles": ["admin"] } },
-            { "name": "Chat", "pattern": "chat/{id}", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Item", "response": "Item", "problems": [404] },
-            { "name": "Get", "pattern": "get/{id}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Item", "problems": [404, 503] },
-            { "name": "Link", "pattern": "link", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Link", "response": "Link", "problems": [400, 422] },
-            { "name": "Links", "pattern": "links", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Link", "response": "Tick", "problems": [400, 413] },
-            { "name": "Notify", "pattern": "notify", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
-            { "name": "Put", "pattern": "", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Item", "response": "Item", "problems": [400, 409, 422] },
-            { "name": "Remove", "pattern": "remove/{id}", "shape": "unary", "method": "DELETE", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Empty", "problems": [404] },
-            { "name": "Upload", "pattern": "upload", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [400, 413] },
-            { "name": "Watch", "pattern": "watch/{id}", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Empty", "response": "Tick", "problems": [404] }
+            { "name": "Chat", "pattern": "chat/{id}", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Contracts.Desk.Item", "response": "Contracts.Desk.Item", "problems": [404] },
+            { "name": "Get", "pattern": "get/{id}", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Contracts.Desk.Item", "problems": [404, 503] },
+            { "name": "Link", "pattern": "link", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Link", "response": "Contracts.Desk.Link", "problems": [400, 422] },
+            { "name": "Links", "pattern": "links", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Link", "response": "Contracts.Desk.Tick", "problems": [400, 413] },
+            { "name": "Notify", "pattern": "notify", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Contracts.Desk.Tick", "problems": [] },
+            { "name": "Put", "pattern": "", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Item", "response": "Contracts.Desk.Item", "problems": [400, 409, 422] },
+            { "name": "Remove", "pattern": "remove/{id}", "shape": "unary", "method": "DELETE", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "response": "Contracts.Desk.Empty", "problems": [404] },
+            { "name": "Upload", "pattern": "upload", "shape": "client-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Tick", "problems": [400, 413] },
+            { "name": "Watch", "pattern": "watch/{id}", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [{ "name": "id", "type": "uuid" }], "request": "Contracts.Desk.Empty", "response": "Contracts.Desk.Tick", "problems": [404] }
           ]
         },
         {
@@ -151,9 +175,9 @@
           "pattern": "local",
           "description": "A hub under the service's role gate whose operations, Collect, Follow and Latest, list the session pair only: they are served on the session and have no REST route (OT-CAT-061).",
           "operations": [
-            { "name": "Collect", "pattern": "collect", "shape": "client-stream", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Tick", "problems": [] },
-            { "name": "Follow", "pattern": "follow", "shape": "server-stream", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Empty", "response": "Tick", "problems": [] },
-            { "name": "Latest", "pattern": "latest", "shape": "unary", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] }
+            { "name": "Collect", "pattern": "collect", "shape": "client-stream", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Tick", "problems": [] },
+            { "name": "Follow", "pattern": "follow", "shape": "server-stream", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Empty", "response": "Contracts.Desk.Tick", "problems": [] },
+            { "name": "Latest", "pattern": "latest", "shape": "unary", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Contracts.Desk.Tick", "problems": [] }
           ]
         },
         {
@@ -162,10 +186,10 @@
           "security": { "roles": [] },
           "description": "A deny-all hub (roles: []): Announce (push, giving the hub a client channel) and Locked inherit empty roles and deny all callers, while Feed (server-stream), Submit and Welcome override with roles: null (anonymous).",
           "operations": [
-            { "name": "Announce", "pattern": "announce", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Tick", "problems": [] },
-            { "name": "Feed", "pattern": "feed", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Empty", "response": "Tick", "problems": [], "security": { "roles": null } },
+            { "name": "Announce", "pattern": "announce", "shape": "push", "transports": ["websocket", "webtransport"], "parameters": [], "response": "Contracts.Desk.Tick", "problems": [] },
+            { "name": "Feed", "pattern": "feed", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Empty", "response": "Contracts.Desk.Tick", "problems": [], "security": { "roles": null } },
             { "name": "Locked", "pattern": "locked", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
-            { "name": "Submit", "pattern": "submit", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Tick", "response": "Empty", "problems": [413], "security": { "roles": null } },
+            { "name": "Submit", "pattern": "submit", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Empty", "problems": [413], "security": { "roles": null } },
             { "name": "Welcome", "pattern": "welcome", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [], "security": { "roles": null } }
           ]
         }

@@ -107935,6 +107935,3007 @@
         ],
         "services": []
       }
+    },
+    {
+      "id": "schema.file-download-in-1-0",
+      "rules": [
+        "OT-CAT-002",
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file"
+        },
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/shape"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                },
+                "response": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-upload-in-1-0",
+      "rules": [
+        "OT-CAT-002",
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file"
+        },
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/shape"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-key-on-a-unary-in-1-0",
+      "rules": [
+        "OT-CAT-002"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file"
+        }
+      ],
+      "catalog": {
+        "format": "1.0",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Read",
+                "pattern": "read",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-download-with-a-response",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/response"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                },
+                "response": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-download-without-a-file",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-upload-without-a-file",
+      "rules": [
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-upload-without-a-response",
+      "rules": [
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.file-on-a-unary",
+      "rules": [
+        "OT-CAT-065",
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Read",
+                "pattern": "read",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.upload-key-on-a-file-download",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/maxFileBytes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1,
+                  "maxFileBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.disposition-on-a-file-upload",
+      "rules": [
+        "OT-CAT-066",
+        "OT-CAT-069"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/disposition"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1,
+                  "disposition": "attachment"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.media-type-with-an-upper-case-letter",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "Application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.media-type-with-a-parameter",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain;charset=utf-8"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.media-type-wildcard",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "image/*"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.media-types-empty",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/mediaTypes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.media-type-repeated",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/mediaTypes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain",
+                    "text/plain"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.max-bytes-zero",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/maxBytes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.max-bytes-one-past-int64",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/maxBytes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 9223372036854775808
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.max-files-one-past-int32",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/maxFiles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1,
+                  "maxFiles": 2147483648
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.min-files-zero",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/minFiles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1,
+                  "minFiles": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema.disposition-unknown",
+      "rules": [
+        "OT-CAT-069"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/operations/0/file/disposition"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1,
+                  "disposition": "download"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "media-types-order.descending",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "media-types-order",
+          "path": "/services/0/operations/0/file/mediaTypes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain",
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-html",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/html"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.xhtml",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/xhtml+xml"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.svg",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "image/svg+xml"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.application-javascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/javascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-inline",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript"
+                  ],
+                  "maxBytes": 1,
+                  "disposition": "inline"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.application-xml",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/xml"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-xml",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/xml"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.xml-suffix",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/atom+xml"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "file-limit-range.total-below-the-file-limit",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "file-limit-range",
+          "path": "/services/0/operations/0/file/maxTotalBytes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 2,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "file-limit-range.one-below-the-largest-int64",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "file-limit-range",
+          "path": "/services/0/operations/0/file/maxTotalBytes"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 9223372036854775807,
+                  "maxTotalBytes": 9223372036854775806
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "file-count-range.max-below-min",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "file-count-range",
+          "path": "/services/0/operations/0/file"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1,
+                  "minFiles": 3,
+                  "maxFiles": 2
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "file-count-range.min-above-the-default-max",
+      "rules": [
+        "OT-CAT-068"
+      ],
+      "expect": [
+        {
+          "code": "file-count-range",
+          "path": "/services/0/operations/0/file"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1,
+                  "minFiles": 2
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "request-not-allowed.file-download-on-get",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "request-not-allowed",
+          "path": "/services/0/operations/0/request"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                },
+                "request": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "request-required.file-download-on-post",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "request-required",
+          "path": "/services/0/operations/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-method.file-download-on-delete",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "invalid-method",
+          "path": "/services/0/operations/0/method"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "DELETE",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-method.file-download-on-patch",
+      "rules": [
+        "OT-CAT-065"
+      ],
+      "expect": [
+        {
+          "code": "invalid-method",
+          "path": "/services/0/operations/0/method"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "PATCH",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                },
+                "request": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-method.file-upload-on-get",
+      "rules": [
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "invalid-method",
+          "path": "/services/0/operations/0/method"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-method.file-upload-on-patch",
+      "rules": [
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "invalid-method",
+          "path": "/services/0/operations/0/method"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "PATCH",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-transports.file-download-outside-a-hub-without-rest",
+      "rules": [
+        "OT-CAT-061"
+      ],
+      "expect": [
+        {
+          "code": "invalid-transports",
+          "path": "/services/0/operations/0/transports"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "transports": [
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/pdf"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reserved-parameter-name.file-of-a-file-upload",
+      "rules": [
+        "OT-CAT-095"
+      ],
+      "expect": [
+        {
+          "code": "reserved-parameter-name",
+          "path": "/services/0/operations/0/parameters/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send/{file}",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [
+                  {
+                    "name": "file",
+                    "type": "string"
+                  }
+                ],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reserved-parameter-name.files-of-a-file-upload",
+      "rules": [
+        "OT-CAT-095"
+      ],
+      "expect": [
+        {
+          "code": "reserved-parameter-name",
+          "path": "/services/0/operations/0/parameters/0/name"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send/{files}",
+                "shape": "file-upload",
+                "method": "POST",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [
+                  {
+                    "name": "files",
+                    "type": "string"
+                  }
+                ],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.application-ecmascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/ecmascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-ecmascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/ecmascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.application-x-javascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/x-javascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-x-javascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/x-javascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.application-x-ecmascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "application/x-ecmascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-x-ecmascript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/x-ecmascript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-1-0",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript1.0"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-1-1",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript1.1"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-1-2",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript1.2"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-1-3",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript1.3"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-1-4",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript1.4"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-javascript-1-5",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/javascript1.5"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-jscript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/jscript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-livescript",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/livescript"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.text-xsl",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/xsl"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "active-media-type.multipart-x-mixed-replace",
+      "rules": [
+        "OT-CAT-067"
+      ],
+      "expect": [
+        {
+          "code": "active-media-type",
+          "path": "/services/0/operations/0/file/mediaTypes/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Fetch",
+                "pattern": "fetch",
+                "shape": "file-download",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "multipart/x-mixed-replace"
+                  ],
+                  "maxBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-method.file-upload-on-delete",
+      "rules": [
+        "OT-CAT-066"
+      ],
+      "expect": [
+        {
+          "code": "invalid-method",
+          "path": "/services/0/operations/0/method"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [],
+        "services": [
+          {
+            "id": "files",
+            "mount": "files/.well-known/files",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Send",
+                "pattern": "send",
+                "shape": "file-upload",
+                "method": "DELETE",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "string",
+                "problems": [
+                  401
+                ],
+                "file": {
+                  "mediaTypes": [
+                    "text/plain"
+                  ],
+                  "maxFileBytes": 1,
+                  "maxTotalBytes": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

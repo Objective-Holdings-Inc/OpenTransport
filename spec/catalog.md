@@ -341,7 +341,7 @@ A member is `{ name, type, position, order?, description?, obsolete?, clientDefa
   closed use of it is reached, and the member is judged once on that name, so a template used as a
   request and also as a response is `client-default-on-read`. The input roots, walked into the request
   set, are the `request` and each entry of `parameters` of an operation whose shape is `unary`,
-  `server-stream`, `client-stream` or `duplex`, and `record.patch`. The read roots, walked into the read
+  `server-stream`, `client-stream`, `duplex`, `file-download` or `file-upload`, and `record.patch`. The read roots, walked into the read
   set, are the `response` of every operation, a push included; the `request` and each entry of
   `parameters` of a push, because the client sends nothing on a push (OT-SES-611) and that request is not
   an input; `record.type`; and every entry of `closedUses`. The catalog has no event list. An event the
@@ -662,12 +662,13 @@ An operation is one call. It lives in a service (a literal, non-hub endpoint) or
 | --- | --- |
 | `name` | required operation name; unique within its hub, or within the service's own operations |
 | `pattern` | required string, may be empty (exactly the parent path); a path pattern (section 8.1) |
-| `shape` | required: `unary`, `server-stream`, `client-stream`, `duplex` or `push` |
+| `shape` | required: `unary`, `server-stream`, `client-stream`, `duplex` or `push`; in format `1.1` also `file-download` or `file-upload` (OT-CAT-065, OT-CAT-066) |
 | `method` | present exactly when `rest` is listed: `GET`, `DELETE`, `POST` or `PATCH`, uppercase; no other (OT-CAT-060) |
 | `transports` | required non-empty array, unique, ascending: a subset of `rest`, `websocket`, `webtransport` |
 | `parameters` | required array of path parameters `{ name, type, description? }`; empty when the path has no braces |
 | `request` | optional type expression: the body of a unary POST or PATCH, the frame type the client sends on a stream; a `push` has none (OT-CAT-060) |
-| `response` | required type expression: the body of a unary call, the frame type the server sends on a stream |
+| `response` | type expression: the body of a unary call, the frame type the server sends on a stream; required, except that a `file-download` has none (OT-CAT-065) |
+| `file` | required on `file-download` and `file-upload`, absent on every other shape (OT-CAT-065 to 069) |
 | `problems` | required array of unique HTTP status integers from the vocabulary of OT-CAT-063, ascending; may be empty |
 | `security` | optional `{ roles: [role...] \| null }`: overrides the parent's `security` (section 8.2); `null` is anonymous, `[]` is deny-all, absent inherits |
 | `summary`, `description`, `obsolete` | optional |
@@ -677,7 +678,7 @@ and a generator or an emitter takes from it, and does not invent: which operatio
 a path parameter and its percent-encoding (10.2), the media types of a body and of a stream (10.3), the success status
 and the problem statuses, and how 405 is documented (10.4 and 10.7).
 
-`shape` follows `protocol.md` section 5. `push` is the server-initiated shape, and a server-to-client call of a
+`shape` follows `protocol.md` section 5; the two file shapes are format `1.1` (design lock D22), and a catalog of format `1.0` that holds one, or a `file` key, is refused (`schema`). `push` is the server-initiated shape, and a server-to-client call of a
 hub is a `push` operation (point P36); `datagram` is not in the catalog (point P39). The per-connection client
 channel that carries those calls is protocol (`protocol.md` section 6), not an operation of the catalog.
 
@@ -696,7 +697,8 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
 - **OT-CAT-061 (transports).** `websocket` and `webtransport` are present together or not at all (the
   fallback of design lock D1: `invalid-transports`). `duplex` and `push` operations are not projectable to
   REST and MUST NOT list `rest`, and need the session pair (`invalid-transports`). Every other shape (`unary`,
-  `server-stream` and `client-stream`) of an operation that is not in a hub MUST list `rest` (D1, read as: every
+  `server-stream` and `client-stream`, and in format `1.1` `file-download` and `file-upload`, which follow the rules
+  of `unary`) of an operation that is not in a hub MUST list `rest` (D1, read as: every
   client-initiated non-duplex operation outside a hub is also exposed as REST; `invalid-transports`). An operation of a
   hub of one of those shapes MAY omit `rest`: it then lists the session pair only, is served on the session
   transports and has no REST route (design lock D1, amended). The rest of this section and OT-CAT-070 apply to it
@@ -730,6 +732,57 @@ channel that carries those calls is protocol (`protocol.md` section 6), not an o
 
 A response is never null: an operation that returns nothing returns an object type without members, whose
 MessagePack form is `90`.
+
+### 7.1 File transfer (format 1.1)
+
+A file is transferred by an operation of shape `file-download` or `file-upload` (design lock D22). On a session and in
+a REST upload the file is a sequence of `FilePart` values (`session.md` OT-SES-113); a REST download is the raw bytes.
+`FilePart` is a protocol type and no catalog names it. There is no `multipart/form-data`, no query parameter and no
+option that selects another form.
+
+```json
+{ "name": "UploadAttachments", "pattern": "{id}/attachments", "shape": "file-upload", "method": "POST",
+  "transports": ["rest", "websocket", "webtransport"], "parameters": [ { "name": "id", "type": "uuid" } ],
+  "request": "Contracts.Files.AttachmentNote", "response": "Contracts.Files.AttachmentList",
+  "problems": [401, 413],
+  "file": { "mediaTypes": ["application/pdf", "image/png"], "maxFileBytes": 10485760, "maxTotalBytes": 20971520,
+    "maxFiles": 4 } }
+```
+
+| Key of `file` | On | Rule |
+| --- | --- | --- |
+| `mediaTypes` | both | required, the media types a file may have (OT-CAT-067) |
+| `maxBytes` | `file-download` | required byte limit of the file (OT-CAT-068) |
+| `disposition` | `file-download` | optional, `attachment` or `inline` (OT-CAT-069) |
+| `maxFileBytes` | `file-upload` | required byte limit of one file (OT-CAT-068) |
+| `maxTotalBytes` | `file-upload` | required byte limit of all files of a call (OT-CAT-068) |
+| `minFiles`, `maxFiles` | `file-upload` | optional, each 1 when absent (OT-CAT-068) |
+
+- **OT-CAT-065 (`file-download`).** A `file-download` answers one file. It has a `file` and no `response` (`schema`).
+  Listed on `rest` its method is `GET` or `POST` (`invalid-method`); with `GET` it has no `request`
+  (`request-not-allowed`) and with `POST` it has one (`request-required`). Listed on the session pair only (a hub), it
+  has no `method` and may have a `request` or none. Its `file` holds `mediaTypes`, `maxBytes` and optionally
+  `disposition`, and no other key.
+- **OT-CAT-066 (`file-upload`).** A `file-upload` takes one or more files. It has a `file` and a `response`
+  (`schema`) and may have a `request`, the typed value that is sent before the files. Listed on `rest` its method is
+  `POST` (`invalid-method`). Its `file` holds `mediaTypes`, `maxFileBytes`, `maxTotalBytes` and optionally `minFiles`
+  and `maxFiles`, and no other key.
+- **OT-CAT-067 (media types).** `mediaTypes` is a non-empty array of unique media types, each `type/subtype` in lower
+  case with no parameter and no wildcard (`schema`), in ascending order of their UTF-8 bytes (`media-types-order`, at
+  the array). A `file-download` MUST NOT list a media type a browser can run, whatever its `disposition`
+  (`active-media-type`, at the item). The list is exact and closed: `text/html`, `application/xhtml+xml`,
+  `image/svg+xml`, `application/xml`, `text/xml`, every media type whose subtype ends in `+xml`, `text/xsl`,
+  `multipart/x-mixed-replace`, and the JavaScript MIME types of the WHATWG MIME Sniffing Standard section 4.6:
+  `application/ecmascript`, `application/javascript`, `application/x-ecmascript`, `application/x-javascript`,
+  `text/ecmascript`, `text/javascript`, `text/javascript1.0`, `text/javascript1.1`, `text/javascript1.2`,
+  `text/javascript1.3`, `text/javascript1.4`, `text/javascript1.5`, `text/jscript`, `text/livescript`,
+  `text/x-ecmascript` and `text/x-javascript`.
+- **OT-CAT-068 (limits).** A byte limit is an integer from 1 to 9223372036854775807 and a file count an integer from 1
+  to 2147483647 (`schema`). A reader compares them as integers, never as floating point. `maxTotalBytes` MUST NOT be
+  below `maxFileBytes` (`file-limit-range`, at `maxTotalBytes`), and `maxFiles` MUST NOT be below `minFiles`, each 1
+  when absent (`file-count-range`, at `file`).
+- **OT-CAT-069 (disposition).** `disposition` belongs to a `file-download` only and is `attachment` or `inline`
+  (`schema`). Absent means `attachment`.
 
 ## 8. Services and hubs
 
@@ -825,7 +878,8 @@ any `security` on its hub or service.
   the server calls a push and no client does, and it travels on the client channel of its hub, which is no operation of
   the catalog and is never anonymous. It MUST NOT be an operation of a record hub (`anonymous-on-record`, at
   `<operation>/security/roles`): the read and write checks of a record judge the principal of the session
-  (`session.md` OT-SES-700 to 702), which an anonymous caller has none of. Every other shape may be anonymous, in a
+  (`session.md` OT-SES-700 to 702), which an anonymous caller has none of. Every other shape, the two file shapes of
+  format `1.1` included, may be anonymous, in a
   service or in a hub, on REST, on the session pair or on both. A route that is not a catalog operation, which the REST projection does not serve (`session.md` OT-SES-800), is outside this rule.
 - **OT-CAT-121 (roles states and inheritance).** The effective `security.roles` of an operation MUST be resolved
   nearest-wins: the operation's own `security.roles` when `operation.security` is present, else its hub's
@@ -1023,11 +1077,13 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   | `cancellationToken` | the last parameter of every C# client method and every C# stub method | a path parameter `cancellationToken` |
   | `call` | the parameter that holds the open call of a C# stub method | a path parameter `call` |
   | `session` | the field that holds the session in a Dart client of a service or a hub, which every generated method calls | an operation named `Session`, and a path parameter `session`, which would hide the field |
+  | `file`, `files` | the parameter that holds the file or files of a `file-upload` method | a path parameter `file` or `files` of a `file-upload` |
   | `OpenClientChannel` | the method that opens the client channel in the client of a hub that has a `push` operation | an operation of that hub named `OpenClientChannel` |
 
   A path parameter that is `request`, `cancellationToken`, `call` or `session` is refused at its `name`
   (`reserved-parameter-name`), for every operation whether or not it has a request or lists the session transports:
-  the check reads the names and no transport. An operation that clashes with a member of the table is refused at its
+  the check reads the names and no transport. A path parameter `file` or `files` of a `file-upload` is refused in
+  the same way (`reserved-parameter-name`), and is allowed on every other shape. An operation that clashes with a member of the table is refused at its
   `name` (`generated-name-collision`); the push itself is never a method of the client, so it is not refused for its
   own name. The locals of a generated method body are not on the list: a catalog name that a generator cannot write
   without hiding a local of its own is that generator's diagnostic (a diagnostic outside this specification) and never a
@@ -1088,7 +1144,8 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   members (their positions, names, types, `order` and `clientDefault`, OT-WIRE-528); of an enum or flags type its
   `underlying`, `flags` and members; of a union its cases and their types; of a service its `id`, `pattern`, `mount` and
   `security`; of a hub its `id`, `pattern`, `security` and `record`; of an operation its `name`, `shape`, `method`,
-  `pattern`, `transports`, `parameters`, `request`, `response`, `problems` and `security` (for each of service, hub and
+  `pattern`, `transports`, `parameters`, `request`, `response`, `file`, `problems` and `security` (`file` is compared as
+  written, so an explicit `disposition` or file count and an omitted one differ; for each of service, hub and
   operation, `security` is compared as a JSON value as written, not as resolved effective roles, so omitted `security`,
   `{"roles": []}` and `{"roles": null}` are three distinct values). Adding a member to an object, a
   case to a union or a value to an enum is a new major, because an older reader would refuse the new value
@@ -1130,7 +1187,7 @@ file assigns them.
 `generic-argument-is-collection`, `nullable-type-parameter`, `client-default-ineligible`,
 `client-default-not-constant`, `client-default-missing`, `client-default-kind`, `client-default-range`,
 `client-default-undeclared`, `client-default-on-read`, `client-default-not-request`, `anonymous-on-push`,
-`anonymous-on-record`.
+`anonymous-on-record`, `media-types-order`, `active-media-type`, `file-limit-range`, `file-count-range`.
 
 The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
 `invalid-position` and `invalid-map-key` are the generator diagnostics of
@@ -1162,7 +1219,9 @@ emits as an escaped literal. `duplex-hub.catalog.json` is a valid catalog of one
 `duplex` operation whose request and response are one union. `namespaces.catalog.json` and
 `dart-escapes.catalog.json` are valid catalogs of format `1.1`: the first declares one simple name in several
 namespaces, with a parent, a union, a record and a generic across namespaces (OT-CAT-097), the second holds every
-name of the table of OT-CAT-098 at every position it applies to. `anonymous.catalog.json` is a valid catalog of two
+name of the table of OT-CAT-098 at every position it applies to.
+`files.catalog.json` is a valid catalog of format `1.1` of `file-download` and `file-upload` operations
+(OT-CAT-065 to 069). `anonymous.catalog.json` is a valid catalog of two
 services whose anonymous operations (`security: { "roles": null }`, OT-CAT-120, 121) are of every callable shape,
 REST-only, on the session pair and on both, including `roles: null` directly inside a role-gated service, sorted
 non-empty operation-level `roles`, a service that omits `security` (defaulting to `[]`, deny-all), and a hub that sets

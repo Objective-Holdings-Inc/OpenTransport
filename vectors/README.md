@@ -25,7 +25,7 @@ when it drifts.
 | `wire.json` | booleans, strings, bytes, uuid, uri, dates and times, lists, maps (string and uuid keys), nullable | 683 |
 | `fixture.opentransport.json` | the fixture catalog the objects vectors use (types, orders, positions, enums, union cases) | n/a |
 | `generator-diagnostics.json` | what a generator refuses when it builds a catalog (OT-WIRE-523, 524, 527, 514, and union case ids) | 34 |
-| `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 83 |
+| `session.json` | the session frame codec of `spec/session.md` (frames, varint lengths, the WebSocket message, protocol objects in both codecs): goldens and refusals | 108 |
 <!-- vector-counts:end -->
 
 `session.json` holds the frames of the session protocol (`spec/session.md`): goldens of every frame type in both codecs,
@@ -52,6 +52,8 @@ reset code `internal-error` and the close code `internal-error` are already in t
 `authenticate-refused` for the refusal). The re-judge deadline
 scenario also orders the `PROBLEM`: it follows the handler's return, and it is absent when the deadline abandons the
 handler.
+It also holds `MESSAGE` frames of the protocol union `FilePart` (OT-SES-113): a case with `"payload": "filePart"` is
+judged as a frame and then its payload as a `FilePart`.
 
 `vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
 the diagnostics file. `status` is `seed` while a file holds only the first verified cases, and `complete` when

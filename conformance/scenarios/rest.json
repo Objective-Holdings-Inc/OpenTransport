@@ -592,6 +592,247 @@
         { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/{name}/detail" },
         { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/entries/publish/{part}" }
       ]
+    },
+    {
+      "id": "rest-file-download-get",
+      "summary": "A GET file-download: 200, the raw bytes and the headers of the file.",
+      "rules": ["OT-SES-813", "OT-SES-821", "OT-SES-834"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''a.pdf", "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "hex": "255044462d" } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-post",
+      "summary": "A POST file-download takes its request as one value and answers the raw bytes; a name is percent-encoded and the disposition is the operation's.",
+      "rules": ["OT-SES-810", "OT-SES-821"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/export", "file": { "contentType": "text/csv", "fileName": "n\u00e9 w.csv", "contentLength": 3, "chunks": ["YTti"] } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/export", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": { "count": 1 } } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "text/csv", "content-length": "3", "content-disposition": "attachment; filename*=UTF-8''n%C3%A9%20w.csv" }, "body": { "hex": "613b62" } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-unknown-length-and-no-name",
+      "summary": "Without contentLength there is no Content-Length to check, and without a fileName the disposition stands alone.",
+      "rules": ["OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": null, "contentLength": null, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf", "content-disposition": "attachment" }, "body": { "hex": "255044462d" }, "absentHeaders": ["content-encoding"] } }
+      ]
+    },
+    {
+      "id": "rest-file-download-range-is-ignored",
+      "summary": "Range is ignored: 200 and the whole file, never 206, no Content-Encoding.",
+      "rules": ["OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "range": "bytes=0-1", "accept-encoding": "gzip" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-length": "5" }, "body": { "hex": "255044462d" }, "absentHeaders": ["content-range", "content-encoding"] } }
+      ]
+    },
+    {
+      "id": "rest-file-download-accept",
+      "summary": "Accept of a download: some listed media type must be acceptable, the most specific range decides, q=0 excludes; then any listed type may be sent.",
+      "rules": ["OT-SES-813", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "*/*" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "body": { "hex": "255044462d" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "application/*" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "body": { "hex": "255044462d" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "image/png" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "body": { "hex": "255044462d" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "application/pdf;q=0, */*" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "body": { "hex": "255044462d" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "text/html" } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "*/*;q=0" } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "application/pdf;q=0, image/png;q=0" } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "accept": "pdf" } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-problems-carry-the-headers",
+      "summary": "A problem of a download route is a problem document with no-store and no-referrer, from the handler too.",
+      "rules": ["OT-SES-813", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/files/get/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-anonymous-token",
+      "summary": "A link with its token in the path downloads without Authorization; a present Authorization is still judged.",
+      "rules": ["OT-SES-821", "OT-SES-830", "OT-SES-834", "OT-CAT-120"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''a.pdf", "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "hex": "255044462d" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123", "principal": "refused" } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123", "headers": { "authorization": "Basic YTpi" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-empty-roles-denies",
+      "summary": "A download with roles [] is 401 without a token and 403 with one.",
+      "rules": ["OT-SES-312", "OT-SES-803", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/sealed" } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/sealed", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 403, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 403, "title": "forbidden" } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/sealed" }
+      ]
+    },
+    {
+      "id": "rest-file-download-query-refused",
+      "summary": "A download takes no query: the token of a link is a path parameter.",
+      "rules": ["OT-SES-802"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123?download=1" } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 400, "title": "query-not-allowed" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-broken-before-the-status",
+      "summary": "A handler that breaks the descriptor before the status is answered 500.",
+      "rules": ["OT-SES-324"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "text/plain", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 500, "headers": { "content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer" }, "body": { "problem": { "status": 500, "title": "internal-error" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-aborted-on-a-fault",
+      "summary": "A handler that fails or breaks the file after the status: the response is aborted and does not look complete.",
+      "rules": ["OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "throw", "operation": "v1/files/get/{id}" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE", "Ri0x"] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-file-download-cors",
+      "summary": "A cross-origin download exposes Content-Disposition.",
+      "rules": ["OT-SES-832"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "OPTIONS", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "headers": { "origin": "https://app.example", "access-control-request-method": "GET", "access-control-request-headers": "authorization" } } },
+        { "actor": "server", "httpResponse": { "status": 204, "headers": { "access-control-allow-origin": "https://app.example", "access-control-allow-methods": "GET", "access-control-expose-headers": "Allow, WWW-Authenticate, Content-Disposition", "vary": "Origin" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "origin": "https://app.example" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "access-control-allow-origin": "https://app.example", "access-control-expose-headers": "Allow, WWW-Authenticate, Content-Disposition", "vary": "Origin" }, "absentHeaders": ["access-control-allow-credentials"], "body": { "hex": "255044462d" } } }
+      ]
+    },
+    {
+      "id": "rest-file-upload",
+      "summary": "A file-upload on REST: the body is the frames of the client direction, the answer one value.",
+      "rules": ["OT-SES-113", "OT-SES-810", "OT-SES-812", "OT-SES-323", "OT-SES-326"],
+      "transports": ["rest"],
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/upload/{id}", "request": { "count": 2 }, "files": [{ "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" }, { "contentType": "text/plain", "fileName": "b.txt", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": "b.txt" } }, { "type": "message", "value": { "$type": "chunk", "data": "aGk=" } }, { "type": "end" }] } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "count": 7 } } } }
+      ]
+    },
+    {
+      "id": "rest-file-upload-refusals",
+      "summary": "The judging of an upload answers the same problems on REST; a body without END is missing-end, and a media type that is not the frames form is 400.",
+      "rules": ["OT-SES-325", "OT-SES-803", "OT-SES-812"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "chunk", "data": "YQ==" } }, { "type": "end" }] } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "file-order" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "image/png", "fileName": null } }, { "type": "end" }] } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "head", "contentLength": 9, "contentType": "text/plain", "fileName": null } }, { "type": "end" }] } } },
+        { "actor": "server", "httpResponse": { "status": 413, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 413, "title": "payload-too-large" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "end" }] } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "file-count" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } }] } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "missing-end" } } } },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": {} } } },
+        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } }
+      ]
+    },
+    {
+      "id": "rest-file-download-client-refuses-the-response",
+      "summary": "A client refuses a download response with a media type the operation does not list, a refused file name or more bytes than maxBytes (1024).",
+      "rules": ["OT-SES-113", "OT-SES-327"],
+      "transports": ["rest"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "text/plain", "content-length": "5", "content-disposition": "attachment" }, "body": { "hex": "255044462d" } } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''..%2Fx" }, "body": { "hex": "255044462d" } } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf", "content-length": "1025", "content-disposition": "attachment" }, "body": { "hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" } } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}" }
+      ]
     }
   ]
 }

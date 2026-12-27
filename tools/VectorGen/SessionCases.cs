@@ -14,7 +14,8 @@ internal sealed record SessionCase(
     long? Limit,
     string? FrameJson,
     string Hex,
-    string? Reason
+    string? Reason,
+    string? Payload = null
 );
 
 /// <summary>The golden and refusal vectors of the session frame codec (spec/session.md sections 3 and 11).</summary>
@@ -25,6 +26,7 @@ internal static class SessionCases
     private const string PROBLEMS = "https://opentransport.dev/problems/";
     private const string WT = "webtransport";
     private const string WS = "websocket";
+    private const string FILE_PART = "filePart";
 
     /// <summary>Builds every case.</summary>
     public static List<SessionCase> Build()
@@ -311,7 +313,115 @@ internal static class SessionCases
                 "frame-length"
             )
         );
+        cases.AddRange(FileParts());
         return cases;
+    }
+
+    /// <summary>The <c>MESSAGE</c> frames of a file (OT-SES-113).</summary>
+    private static IEnumerable<SessionCase> FileParts()
+    {
+        var pdf = new SStr("application/pdf");
+        foreach (var codec in new[] { "msgpack", "json" })
+        {
+            foreach (
+                var (name, value) in new (string, SV)[]
+                {
+                    ("file-head", Head(new SInt(5), pdf, new SStr("a.pdf"))),
+                    ("file-head-unnamed", Head(new SNull(), pdf, new SNull())),
+                    ("file-chunk", Chunk("%PDF-"u8.ToArray())),
+                }
+            )
+            {
+                yield return Golden(
+                    $"frame.golden.{name}.{codec}",
+                    ["OT-SES-113", "OT-SES-322"],
+                    WT,
+                    codec,
+                    null,
+                    FrameType.MESSAGE,
+                    value
+                ) with
+                {
+                    Payload = FILE_PART,
+                };
+            }
+
+            var unknownCase = SessionValues.Case(2, "tail", ("data", new SBytes([])));
+            var chunkWithoutData = SessionValues.Case(0, "chunk");
+            yield return RefusePart("file-chunk-empty", codec, Chunk([]), "file-chunk");
+            yield return RefusePart("file-part-unknown-case", codec, unknownCase, "union-tag");
+            yield return RefusePart("file-part-missing-member", codec, chunkWithoutData, "missing-member");
+            yield return RefusePart(
+                "file-head-negative-length",
+                codec,
+                Head(new SInt(-1), pdf, new SNull()),
+                "file-length"
+            );
+        }
+
+        foreach (
+            var (name, fileName) in new[]
+            {
+                ("empty", ""),
+                ("256-bytes", new string('a', 256)),
+                ("258-utf8-bytes", new string('\u20ac', 86)),
+                ("c1-control", "a\u0085b"),
+                ("slash", "a/b"),
+                ("backslash", "a\\b"),
+                ("control", "a\u0001b"),
+                ("bidi", "a\u202eb"),
+                ("dot", "."),
+                ("dot-dot", ".."),
+            }
+        )
+        {
+            var head = Head(new SNull(), pdf, new SStr(fileName));
+            yield return RefusePart($"file-name-{name}", "msgpack", head, "file-name");
+        }
+
+        yield return Golden(
+            "frame.golden.file-name-255-bytes.msgpack",
+            ["OT-SES-113"],
+            WT,
+            "msgpack",
+            null,
+            FrameType.MESSAGE,
+            Head(new SNull(), pdf, new SStr(new string('a', 255)))
+        ) with
+        {
+            Payload = FILE_PART,
+        };
+    }
+
+    private static SUnion Chunk(byte[] data) => SessionValues.Case(0, "chunk", ("data", new SBytes(data)));
+
+    private static SUnion Head(SV contentLength, SV contentType, SV fileName) =>
+        SessionValues.Case(
+            1,
+            "head",
+            ("contentLength", contentLength),
+            ("contentType", contentType),
+            ("fileName", fileName)
+        );
+
+    private static SessionCase RefusePart(string name, string codec, SV value, string reason)
+    {
+        var payload =
+            codec == "json" ? Encoding.UTF8.GetBytes(SessionValues.Json(value)) : SessionValues.MsgPack(value);
+        var bytes = SessionFrames.Write(FrameType.MESSAGE, payload);
+        return new SessionCase(
+            $"frame.refuse.{name}.{codec}",
+            "refuse",
+            ["OT-SES-113"],
+            WT,
+            codec,
+            null,
+            null,
+            null,
+            Hex.Encode(bytes),
+            reason,
+            FILE_PART
+        );
     }
 
     /// <summary>Reads every case back with the reference reader; a disagreement is a finding.</summary>
@@ -344,6 +454,11 @@ internal static class SessionCases
                     }
 
                     frame = frames[0];
+                }
+
+                if (c.Payload == FILE_PART)
+                {
+                    FilePartCodec.Check(c.Codec == "msgpack", frame.Payload);
                 }
 
                 if (c.Expect != "golden")
@@ -430,6 +545,11 @@ internal static class SessionCases
                     w.WritePropertyName("frame");
                     using var frame = JsonDocument.Parse(c.FrameJson);
                     frame.RootElement.WriteTo(w);
+                }
+
+                if (c.Payload is not null)
+                {
+                    w.WriteString("payload", c.Payload);
                 }
 
                 w.WriteString("hex", c.Hex);

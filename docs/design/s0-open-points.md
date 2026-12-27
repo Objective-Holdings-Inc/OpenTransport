@@ -856,6 +856,9 @@ Status: **resolved (owner decision relayed 2026-12-02, adopted default, reversib
 Status: **superseded** by **P135** / `DESIGN-LOCK.md` C32 (`lockVersion` 16, 2026-12-18). Originally resolved by owner decision relayed 2026-12-02 for the anonymous session and owner decision 2026-12-06, issue OpenTransport-archive#80,
 option (a), for the catalog marker (`DESIGN-LOCK.md`, C14 and C16).
 
+Confirmed 2026-12-26 (owner ruling, issue 126): P135 stays in force for every shape, `file-download` and `file-upload`
+included; `security.anonymous` does not come back.
+
 - **State.** `catalog.md` 8.2 read absent roles as "authenticated, no role gate", so format 1.0 could not mark an
   operation anonymous. The adopter has anonymous endpoints today (sign-up, verification, an unauthenticated mount), and
   a server could host a pre-sign-in hub only at the session layer, with no operation to call.
@@ -1927,3 +1930,14 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   allow `roles: null` on hubs or services, widen `$defs/security.properties.roles.type` and define client-channel
   anonymity; to require `service.security`, add `"security"` to `service.required`; to restore an open-authenticated
   state, introduce a distinct explicit marker rather than overloading `[]`.
+  Confirmed 2026-12-26 (owner ruling, issue 126): `roles: null` is the only anonymous marker on every shape, an
+  anonymous `file-download` or `file-upload` included.
+- **P136, anonymous download links gated by a token (issue 126; owner decision 2026-12-26, design lock C34,
+  `lockVersion` 17).** A link that downloads a file without a session or an `Authorization` header carries its token as
+  a path parameter of a `file-download` operation whose `security.roles` is `null`, rate limited as every anonymous
+  operation is (`spec/session.md` section 14). REST keeps refusing query parameters (OT-SES-802), and one click on the
+  link downloads the file with no screen between. The token is a secret in a URL: a server logs the operation key or the
+  route template and never a path-parameter value, and never the raw path of an unmatched request (OT-SES-970); a
+  response carries `Referrer-Policy: no-referrer` and `Cache-Control: no-store`; a deployment redacts path segments
+  from the access logs of its reverse proxy and host. If flipped: a header or a `POST` body carries the token, which
+  needs a client-side step between the link and the download.

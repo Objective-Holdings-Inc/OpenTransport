@@ -1,0 +1,116 @@
+{
+  "format": "1.1",
+  "info": { "title": "File transfer API", "version": "1.0" },
+  "types": [
+    {
+      "namespace": "Contracts.Files",
+      "name": "AttachmentList",
+      "entry": "object",
+      "members": [{ "name": "ids", "type": "list<uuid>", "position": 0 }]
+    },
+    {
+      "namespace": "Contracts.Files",
+      "name": "AttachmentNote",
+      "entry": "object",
+      "members": [{ "name": "text", "type": "string", "position": 0 }]
+    },
+    {
+      "namespace": "Contracts.Files",
+      "name": "ReportQuery",
+      "entry": "object",
+      "members": [{ "name": "year", "type": "int32", "position": 0 }]
+    }
+  ],
+  "services": [
+    {
+      "id": "files",
+      "pattern": "v1",
+      "mount": "files/.well-known/files",
+      "security": { "roles": ["User"] },
+      "hubs": [
+        {
+          "id": "attachments",
+          "pattern": "attachments",
+          "operations": [
+            {
+              "name": "Download",
+              "pattern": "{id}/content",
+              "shape": "file-download",
+              "method": "GET",
+              "transports": ["rest", "websocket", "webtransport"],
+              "parameters": [{ "name": "id", "type": "uuid" }],
+              "problems": [401, 403, 404],
+              "file": { "mediaTypes": ["application/pdf", "image/png"], "maxBytes": 9223372036854775807 }
+            },
+            {
+              "name": "Import",
+              "pattern": "import",
+              "shape": "file-upload",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "response": "Contracts.Files.AttachmentList",
+              "problems": [401, 403, 413],
+              "file": {
+                "mediaTypes": ["text/csv"],
+                "maxFileBytes": 9223372036854775807,
+                "maxTotalBytes": 9223372036854775807,
+                "minFiles": 2,
+                "maxFiles": 2147483647
+              }
+            },
+            {
+              "name": "Preview",
+              "pattern": "preview",
+              "shape": "file-download",
+              "transports": ["websocket", "webtransport"],
+              "parameters": [],
+              "request": "Contracts.Files.ReportQuery",
+              "problems": [401, 403],
+              "file": { "mediaTypes": ["image/png"], "maxBytes": 1048576, "disposition": "inline" }
+            },
+            {
+              "name": "Upload",
+              "pattern": "{id}/upload",
+              "shape": "file-upload",
+              "method": "POST",
+              "transports": ["rest", "websocket", "webtransport"],
+              "parameters": [{ "name": "id", "type": "uuid" }],
+              "request": "Contracts.Files.AttachmentNote",
+              "response": "Contracts.Files.AttachmentList",
+              "problems": [401, 403, 413],
+              "file": {
+                "mediaTypes": ["application/pdf", "image/png", "text/html"],
+                "maxFileBytes": 10485760,
+                "maxTotalBytes": 10485760
+              }
+            }
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "name": "ExportReport",
+          "pattern": "reports/export",
+          "shape": "file-download",
+          "method": "POST",
+          "transports": ["rest", "websocket", "webtransport"],
+          "parameters": [],
+          "request": "Contracts.Files.ReportQuery",
+          "problems": [401, 403],
+          "file": { "mediaTypes": ["application/pdf", "text/csv"], "maxBytes": 104857600, "disposition": "attachment" }
+        },
+        {
+          "name": "SharedReport",
+          "pattern": "shared/{token}",
+          "shape": "file-download",
+          "method": "GET",
+          "transports": ["rest"],
+          "parameters": [{ "name": "token", "type": "string" }],
+          "security": { "roles": null },
+          "problems": [404, 429],
+          "file": { "mediaTypes": ["application/pdf"], "maxBytes": 1048576 }
+        }
+      ]
+    }
+  ]
+}

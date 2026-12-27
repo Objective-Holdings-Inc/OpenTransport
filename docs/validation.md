@@ -169,6 +169,14 @@ of a merge or a drift guard must give. `tools/CatalogCheck` runs them against th
 
 In format 1.1 both comparisons match a type by its namespace and name (OT-CAT-097). A drift comparison of a `1.0`
 release with a `1.1` release compares the two without the namespaces.
+A change of the `file` object of an operation is a change of that operation (OT-CAT-100), compared as written.
+
+## File shapes (format 1.1)
+
+For the shapes `file-download` and `file-upload` (OT-CAT-065 to 069 of `spec/catalog.md`) a 1.0 catalog is refused by
+the schema at the operation's `shape` and `file`. In 1.1 the rules report `media-types-order`, `active-media-type`,
+`file-limit-range` and `file-count-range`. Byte limits are compared as integers, never as floating point, so the
+largest limit, 9223372036854775807, and the value one above it are told apart.
 
 ## SpecAssert (any test framework)
 

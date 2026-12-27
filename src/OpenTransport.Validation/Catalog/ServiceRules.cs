@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -700,6 +701,7 @@ internal sealed partial class ServiceRules
 
     private void CheckParameters(JsonObject operation, string path, string composed)
     {
+        var upload = (string)operation["shape"]! == "file-upload";
         var braces = RouteKey.Names(composed).ToList();
         var parameters = operation["parameters"]!.AsArray();
         var names = parameters.Select(p => (string)p!["name"]!).ToList();
@@ -722,7 +724,15 @@ internal sealed partial class ServiceRules
 
         for (var k = 0; k < parameters.Count; k++)
         {
-            if (GeneratedParameters.Contains(names[k]))
+            if (upload && names[k] is "file" or "files")
+            {
+                Add(
+                    "reserved-parameter-name",
+                    $"{path}/parameters/{Ordinal(k)}/name",
+                    $"the path parameter '{names[k]}' is the parameter that a generated method of a file-upload adds for its files (OT-CAT-095)"
+                );
+            }
+            else if (GeneratedParameters.Contains(names[k]))
             {
                 Add(
                     "reserved-parameter-name",
@@ -791,6 +801,29 @@ internal sealed partial class ServiceRules
             );
         }
 
+        if (rest && shape == "file-download" && method is "DELETE" or "PATCH")
+        {
+            Add(
+                "invalid-method",
+                path + "/method",
+                $"a file-download listed on rest uses GET or POST, not {method} (OT-CAT-065)"
+            );
+        }
+
+        if (rest && shape == "file-upload" && method is "GET" or "DELETE" or "PATCH")
+        {
+            Add(
+                "invalid-method",
+                path + "/method",
+                $"a file-upload listed on rest uses POST, not {method} (OT-CAT-066)"
+            );
+        }
+
+        if (rest && shape == "file-download" && method == "GET" && request is not null)
+        {
+            Add("request-not-allowed", path + "/request", "a GET has no body, so it has no request (OT-CAT-065)");
+        }
+
         if (rest && shape is "server-stream" or "client-stream" && method is "GET" or "DELETE")
         {
             Add(
@@ -818,7 +851,13 @@ internal sealed partial class ServiceRules
             );
         }
 
-        if (request is null && shape != "push" && (!unary || (rest && method is "POST" or "PATCH")))
+        var file = shape is "file-download" or "file-upload";
+        if (shape == "file-download" && rest && method == "POST" && request is null)
+        {
+            Add("request-required", path, "a file-download on POST needs a request body type (OT-CAT-065)");
+        }
+
+        if (request is null && shape != "push" && !file && (!unary || (rest && method is "POST" or "PATCH")))
         {
             Add(
                 "request-required",
@@ -834,11 +873,101 @@ internal sealed partial class ServiceRules
             CheckNotNullable(_types.CheckExpression(request, path + "/request", _noParameters), path + "/request");
         }
 
-        CheckNotNullable(
-            _types.CheckExpression((string)operation["response"]!, path + "/response", _noParameters),
-            path + "/response"
-        );
+        // only a file-download has no response (the schema holds that)
+        if ((string?)operation["response"] is { } response)
+        {
+            CheckNotNullable(_types.CheckExpression(response, path + "/response", _noParameters), path + "/response");
+        }
+
+        if (operation["file"] is JsonObject transfer)
+        {
+            CheckFile(transfer, shape, path + "/file");
+        }
     }
+
+    /// <summary>
+    /// OT-CAT-067 and 068: the order of the media types, the media types that a download never has and the limits of a
+    /// file transfer. The limits are compared as integers of any size: a byte limit reaches the largest int64.
+    /// </summary>
+    private void CheckFile(JsonObject file, string shape, string path)
+    {
+        var mediaTypes = file["mediaTypes"]!.AsArray().Select(t => (string)t!).ToList();
+        for (var k = 1; k < mediaTypes.Count; k++)
+        {
+            if (string.CompareOrdinal(mediaTypes[k], mediaTypes[k - 1]) < 0)
+            {
+                Add(
+                    "media-types-order",
+                    path + "/mediaTypes",
+                    $"the media types '{CatalogSchema.Quoted(mediaTypes[k - 1])}' and '{CatalogSchema.Quoted(mediaTypes[k])}' are not in ascending order of their UTF-8 bytes (OT-CAT-067)"
+                );
+                break;
+            }
+        }
+
+        if (shape == "file-download")
+        {
+            for (var k = 0; k < mediaTypes.Count; k++)
+            {
+                if (IsActiveMediaType(mediaTypes[k]))
+                {
+                    Add(
+                        "active-media-type",
+                        $"{path}/mediaTypes/{Ordinal(k)}",
+                        $"'{CatalogSchema.Quoted(mediaTypes[k])}' is a media type that a browser can run, so a file-download never has it (OT-CAT-067)"
+                    );
+                }
+            }
+
+            return;
+        }
+
+        if (Integer(file["maxTotalBytes"]!) < Integer(file["maxFileBytes"]!))
+        {
+            Add(
+                "file-limit-range",
+                path + "/maxTotalBytes",
+                "maxTotalBytes is below maxFileBytes, so a file at the file limit could never be sent (OT-CAT-068)"
+            );
+        }
+
+        var minFiles = file["minFiles"] is { } min ? Integer(min) : BigInteger.One;
+        var maxFiles = file["maxFiles"] is { } max ? Integer(max) : BigInteger.One;
+        if (maxFiles < minFiles)
+        {
+            Add("file-count-range", path, "maxFiles is below minFiles, each 1 when absent (OT-CAT-068)");
+        }
+    }
+
+    private static BigInteger Integer(JsonNode node) =>
+        BigInteger.Parse(node.ToJsonString(), CultureInfo.InvariantCulture);
+
+    private static bool IsActiveMediaType(string mediaType) =>
+        mediaType
+            is "text/html"
+                or "application/xhtml+xml"
+                or "image/svg+xml"
+                or "application/xml"
+                or "text/xml"
+                or "text/xsl"
+                or "multipart/x-mixed-replace"
+                or "application/ecmascript"
+                or "application/javascript"
+                or "application/x-ecmascript"
+                or "application/x-javascript"
+                or "text/ecmascript"
+                or "text/javascript"
+                or "text/javascript1.0"
+                or "text/javascript1.1"
+                or "text/javascript1.2"
+                or "text/javascript1.3"
+                or "text/javascript1.4"
+                or "text/javascript1.5"
+                or "text/jscript"
+                or "text/livescript"
+                or "text/x-ecmascript"
+                or "text/x-javascript"
+        || mediaType.EndsWith("+xml", StringComparison.Ordinal);
 
     /// <summary>OT-CAT-064: the body of an operation and the frame of a stream is never null.</summary>
     private void CheckNotNullable(TypeExpr? expression, string path)

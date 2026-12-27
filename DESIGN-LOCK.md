@@ -1,6 +1,6 @@
 ---
-lockVersion: 16
-date: 2026-12-18
+lockVersion: 17
+date: 2026-12-26
 owner: the repository owner
 built: false
 ---
@@ -203,6 +203,15 @@ that name.
 - Date: 2026-12-01
 - Ports: the generators of `OpenTransport.NET` (S2) and `OpenTransport.Dart`, and the adopters' generators
 - Guard: `tools/SlotsCheck.Tests::GeneratedDtosAreImmutableAndTheGeneratorsAreHeldToIt`; the generator test suites of each language repository
+- Status: LOCKED
+
+### D22. Files are streamed on every transport
+
+- Decision: A catalog declares a file transfer with the shapes `file-download` and `file-upload`. Both are served on WebTransport, WebSocket and REST. On a session, and in a REST upload, a file is a sequence of `FilePart` values in `MESSAGE` frames; no frame type is added. A REST download is the raw bytes of the file. There is no `multipart/form-data`, no query parameter and no option that selects another form.
+- Owner words: "yes, and not only REST has to support this. OpenTransport has to support file uploading and downloading." (2026-12-26, relayed)
+- Date: 2026-12-26
+- Ports: `OpenTransport.NET`, `OpenTransport.Dart`, and `OpenEndpoints.Merge.OpenTransport`
+- Guard: `conformance/scenarios/operations.json::file-upload-session`; `conformance/scenarios/operations.json::file-download-session`; `conformance/scenarios/rest.json::rest-file-upload`; `conformance/scenarios/rest.json::rest-file-download-get`; `conformance/catalog/files.catalog.json`; `conformance/catalog/refusals.json` (`active-media-type.*`)
 - Status: LOCKED
 
 ## Change records
@@ -510,3 +519,14 @@ that name.
   - In `1.1` a Dart identifier that is a reserved word, a lower-case core type, or, for an enum or flags constant, one of the enum member names of OT-CAT-098, takes a trailing `$` instead of being refused (OT-CAT-092, 093). Point P43 is decided.
   - The closed code list of section 12 does not change (92), and the rule count moves from 41 to 43.
 - Evidence: `spec/catalog.md`; `spec/catalog.schema.json` and `src/OpenTransport.Validation/Schemas/catalog.schema.json` (byte-identical); `src/OpenTransport.Validation/Catalog/` and `Merge/MergedDocumentRules.cs`; `conformance/catalog/namespaces.catalog.json`, `dart-escapes.catalog.json`, `dart-identifiers.json` (186 cases), `derived-names.json`, `refusals.json` (497 cases) and `pairs.json` (79 cases); `tools/CatalogCheck` and `tools/CatalogCheck.Tests`; `docs/design/generator-requirements.md`; `docs/design/s0-open-points.md` (P43).
+
+### C34. Catalog format 1.1: streamed file upload and download on every transport
+
+- Date: 2026-12-26
+- Owner instruction: "yes, and not only REST has to support this. OpenTransport has to support file uploading and downloading." (2026-12-26, relayed, issue 126), and the owner rulings of 2026-12-26 on it (relayed): `security.roles: null` stays the only anonymous marker; a REST `POST` `file-download` has a `request` body; active media types are refused on `file-download`; the file limits and the closed list of `file-*` refusal details; an authenticated REST download is aborted at token expiry plus the session grace; an anonymous token-gated download link carries its token as a path parameter.
+- Change: decision D22 is added and `lockVersion` moves from 16 to 17. No existing frame, value or catalog of format `1.0` changes.
+  - Catalog `1.1` adds the shapes `file-download` and `file-upload` and the operation key `file` (OT-CAT-065 to 069). A `1.0` catalog that uses either is refused.
+  - The session protocol adds the built-in union `FilePart` (OT-SES-113) and OT-SES-323 to 328; REST adds OT-SES-813, 821 to 823 and 834; section 14 adds OT-SES-970.
+  - The closed catalog code list moves from 92 to 96 (`media-types-order`, `active-media-type`, `file-limit-range`, `file-count-range`), and the rule count from 43 to 48.
+  - Active media types: the scope of issue 126 names "active web/XSS types such as `text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/javascript`, and `text/javascript`", and the owner ruling on it (relayed) reads "always refuse `text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/javascript`, and `text/javascript` on `file-download` regardless of `disposition`, plus refuse generic XML media types". The closed list of OT-CAT-067 closes that category of browser-executable types: 23 types and every `+xml` subtype, which are HTML, SVG and XML, `text/xsl`, `multipart/x-mixed-replace` and all 16 JavaScript MIME types of the WHATWG MIME Sniffing Standard section 4.6.
+- Evidence: `spec/catalog.md`, `spec/session.md`, `spec/protocol.md`; the two copies of `catalog.schema.json`; `src/OpenTransport.Validation/Catalog/`; `tools/VectorGen` and `vectors/session.json`; `conformance/catalog/files.catalog.json`, `refusals.json` (556 cases) and `pairs.json` (83 cases); `conformance/scenarios/`; `tools/CatalogCheck.Tests`; `docs/design/s0-open-points.md` (P58, P135, P136).

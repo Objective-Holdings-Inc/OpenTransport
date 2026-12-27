@@ -969,6 +969,645 @@
         { "actor": "client", "stream": 1, "frameHex": "10405392b176312f6974656d732f6765742f7b69647d91dc003c010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101" },
         { "actor": "server", "close": "overloaded" }
       ]
+    },
+    {
+      "id": "file-download-session",
+      "summary": "A file-download without a request: OPEN, END; the head, the chunk and END.",
+      "rules": ["OT-SES-113", "OT-SES-321", "OT-SES-324", "OT-SES-328"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-file", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" } }
+      ]
+    },
+    {
+      "id": "file-download-with-a-request",
+      "summary": "A file-download with a request: one request MESSAGE; a head with no length and no name, two chunks.",
+      "rules": ["OT-SES-113", "OT-SES-320", "OT-SES-324"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/export", "file": { "contentType": "text/csv", "fileName": null, "contentLength": null, "chunks": ["YWI=", "Yw=="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/export", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/csv", "fileName": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YWI=" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "Yw==" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-download-empty-file",
+      "summary": "An empty file is a head with contentLength 0 and no chunk.",
+      "rules": ["OT-SES-113", "OT-SES-324", "OT-SES-334"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": null, "contentLength": 0, "chunks": [] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "application/pdf", "fileName": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-download-fails-after-the-head",
+      "summary": "A handler that fails after the head: the PROBLEM follows the bytes already sent.",
+      "rules": ["OT-SES-324"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBE" } } },
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/files/get/{id}", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 404, "title": "Item removed", "type": "https://app.example/problems/item-removed" } } }
+      ]
+    },
+    {
+      "id": "file-download-descriptor-broken-before-the-head",
+      "summary": "A handler that gives a media type the operation does not list, a file name OT-SES-113 refuses, a negative contentLength or one over maxBytes (1024), is answered 500 before any head.",
+      "rules": ["OT-SES-113", "OT-SES-324"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "text/plain", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a/b", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": -1, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 1025, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 4, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 4, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } }
+      ]
+    },
+    {
+      "id": "file-download-descriptor-broken-after-the-head",
+      "summary": "Bytes past contentLength, fewer bytes than it, or an empty chunk: PROBLEM 500 in place of the frame that would break the file.",
+      "rules": ["OT-SES-324"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 3, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 3, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBE" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } },
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": [""] } },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } }
+      ]
+    },
+    {
+      "id": "file-download-client-refuses-a-chunk-before-the-head",
+      "summary": "A client refuses a chunk before the head.",
+      "rules": ["OT-SES-327", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "file-download-client-refuses-bytes-past-the-length",
+      "summary": "A client refuses a chunk past the declared contentLength.",
+      "rules": ["OT-SES-327", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 3, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "file-download-client-refuses-an-unlisted-media-type",
+      "summary": "A client refuses a head whose contentType the operation does not list.",
+      "rules": ["OT-SES-327", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "text/plain", "fileName": "a.pdf" } } },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "file-upload-session",
+      "summary": "A file-upload with a request and two files: each a head and its chunks, one response after the END.",
+      "rules": ["OT-SES-113", "OT-SES-323", "OT-SES-325", "OT-SES-326", "OT-SES-328"],
+      "transports": ["webtransport", "websocket"],
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": { "count": 2 }, "files": [{ "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" }, { "contentType": "text/plain", "fileName": "b.txt", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/upload/{id}", "request": { "count": 2 }, "files": [{ "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" }, { "contentType": "text/plain", "fileName": "b.txt", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": "b.txt" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "aGk=" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 7 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": { "count": 7 } }
+      ]
+    },
+    {
+      "id": "file-upload-empty-file-without-a-request",
+      "summary": "A file-upload without a request whose one file is a head and no chunk.",
+      "rules": ["OT-SES-323", "OT-SES-325"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": null, "contentLength": 0, "data": "" }] },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 0 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-upload-at-the-limits",
+      "summary": "A file of maxFileBytes and a total of maxTotalBytes are taken, with and without declared lengths.",
+      "rules": ["OT-SES-325"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 12 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 8, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU2Nzg=" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNA==" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 12 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-upload-refuses-order-count-and-type",
+      "summary": "A chunk before a head, more files than maxFiles, fewer than minFiles, a media type that is not listed.",
+      "rules": ["OT-SES-325", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YQ==" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-order" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-count" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-count" } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "image/png", "fileName": null } } },
+        { "actor": "server", "stream": 4, "frame": { "type": "problem", "problem": { "status": 400, "title": "unsupported-media-type" } } },
+        { "actor": "server", "stream": 4, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "file-upload-refuses-names-lengths-and-empty-chunks",
+      "summary": "A refused file name, a negative length, an empty chunk, and lengths that do not hold.",
+      "rules": ["OT-SES-325", "OT-SES-332", "OT-SES-113"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": "a/b" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-name" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": ".." } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-name" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 3, "frame": { "type": "message", "value": { "$type": "head", "contentLength": -1, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-length" } } },
+        { "actor": "server", "stream": 3, "stopSending": "cancel" },
+        { "actor": "client", "stream": 4, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "chunk", "data": "" } } },
+        { "actor": "server", "stream": 4, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-chunk" } } },
+        { "actor": "server", "stream": 4, "stopSending": "cancel" },
+        { "actor": "client", "stream": 5, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 5, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 1, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 5, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YWI=" } } },
+        { "actor": "server", "stream": 5, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-length" } } },
+        { "actor": "server", "stream": 5, "stopSending": "cancel" },
+        { "actor": "client", "stream": 6, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 6, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 6, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YQ==" } } },
+        { "actor": "client", "stream": 6, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 6, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-length" } } },
+        { "actor": "server", "stream": 6, "stopSending": "cancel" },
+        { "actor": "client", "stream": 7, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 7, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 7, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YQ==" } } },
+        { "actor": "client", "stream": 7, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 7, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-length" } } }
+      ]
+    },
+    {
+      "id": "file-upload-refuses-over-the-byte-limits",
+      "summary": "maxFileBytes and maxTotalBytes, judged on the declared length at the head and on the bytes of the chunks.",
+      "rules": ["OT-SES-325", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 9, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 8, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU2Nzg=" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 3, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU2Nzg5" } } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 3, "stopSending": "cancel" },
+        { "actor": "client", "stream": 4, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU2Nzg=" } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU=" } } },
+        { "actor": "server", "stream": 4, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 4, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "file-upload-request-refused-before-the-files",
+      "summary": "A request that does not decode is refused at its frame, before any file is handed to the handler; END without the request is out of order; a head sent first is read as the request.",
+      "rules": ["OT-SES-320", "OT-SES-323", "OT-SES-325", "OT-SES-332", "OT-SES-341"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": "one" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "wrong-type" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "reset": "frame-error", "reason": "frame-order" },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "unknown-member" } } },
+        { "actor": "server", "stream": 3, "stopSending": "cancel" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/upload/{id}" }
+      ]
+    },
+    {
+      "id": "file-upload-handler-returns-early",
+      "summary": "A handler that returns before it read the files: the server reads and judges the rest, and a refusal wins over the answer.",
+      "rules": ["OT-SES-326", "OT-SES-332", "OT-SES-334"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 0 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU2Nzg5" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 0 } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 1, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YQ==" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 0 } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-download-anonymous-session",
+      "summary": "An anonymous session downloads from an operation with security.roles: null and gets 401 from one without it.",
+      "rules": ["OT-SES-226", "OT-SES-316", "OT-SES-324", "OT-SES-332", "OT-CAT-120"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "anonymous",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": null, "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/shared/{token}", "parameters": { "token": "abc123" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "file-upload-declared-total-at-the-limit",
+      "summary": "Two files whose declared lengths total exactly maxTotalBytes are taken: the files before a head are counted once.",
+      "rules": ["OT-SES-325"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 12 } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 8, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNDU2Nzg=" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 4, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "MTIzNA==" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 12 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "file-download-client-refuses-framing-faults",
+      "summary": "A client refuses a second head, an empty chunk, more bytes than maxBytes (1024), and a file short of its contentLength at END.",
+      "rules": ["OT-SES-327", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "$type": "chunk", "data": "" } } },
+        { "actor": "client", "stream": 2, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 3, "frame": { "type": "message", "value": { "$type": "chunk", "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" } } },
+        { "actor": "client", "stream": 3, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 4, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 4, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 4, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 4, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBE" } } },
+        { "actor": "server", "stream": 4, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "file-download-unknown-length-over-max-bytes",
+      "summary": "A file of unknown length that passes maxBytes (1024): PROBLEM 500 in place of the chunk that crosses the limit.",
+      "rules": ["OT-SES-324", "OT-SES-328"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": null, "chunks": ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="] } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } }
+      ]
+    },
+    {
+      "id": "file-download-client-refuses-a-file-name",
+      "summary": "A client refuses a head whose fileName OT-SES-113 refuses and does not give it to the application.",
+      "rules": ["OT-SES-113", "OT-SES-327", "OT-SES-342"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "../x" } } },
+        { "actor": "client", "stream": 1, "stopSending": "frame-error" },
+        { "actor": "app", "side": "client", "do": "expect-error", "reset": "frame-error" }
+      ]
+    },
+    {
+      "id": "file-upload-chunk-past-both-limits-is-file-length",
+      "summary": "A chunk of 9 bytes crosses both its contentLength (8) and maxFileBytes (8): the earlier row answers, file-length.",
+      "rules": ["OT-SES-325", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 8, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "AAAAAAAAAAAA" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-length" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "file-upload-short-last-file-below-min-files-is-file-length",
+      "summary": "END after one file that is short of its contentLength, where minFiles is 2: the earlier row answers, file-length.",
+      "rules": ["OT-SES-325"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "YQ==" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "invalid-data", "detail": "file-length" } } }
+      ]
+    },
+    {
+      "id": "file-upload-handler-fails-early",
+      "summary": "A handler that fails before it read the files: the PROBLEM is sent at once and the client's sending is stopped; no END is awaited.",
+      "rules": ["OT-SES-326", "OT-SES-332", "OT-SES-410"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "fail", "operation": "v1/files/import", "problem": { "status": 400, "title": "Rejected upload", "type": "https://app.example/problems/rejected-upload" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": null, "contentType": "text/plain", "fileName": null } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 400, "title": "Rejected upload", "type": "https://app.example/problems/rejected-upload" } } },
+        { "actor": "server", "stream": 1, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-on-first-head-opens-nothing",
+      "summary": "The first file has a fileName that OT-SES-113 refuses: the client opens no stream, writes no OPEN and reports the call failed with file-name.",
+      "rules": ["OT-SES-113", "OT-SES-343"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": "a/b", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-name" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-on-first-head-negative-length",
+      "summary": "The first file has a negative contentLength: the client opens no stream, writes no OPEN and reports the call failed with file-length.",
+      "rules": ["OT-SES-113", "OT-SES-343"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": "a.txt", "contentLength": -1, "data": "" }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-length" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-on-first-head-media-type",
+      "summary": "The first file has a contentType the operation does not list: the client opens no stream, writes no OPEN and reports the call failed with unsupported-media-type.",
+      "rules": ["OT-SES-113", "OT-SES-343"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "image/png", "fileName": "a.txt", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "unsupported-media-type" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-on-first-head-fault-order",
+      "summary": "A head with several faults reports the first in OT-SES-325 row order: unlisted contentType before refused fileName, and refused fileName before negative contentLength.",
+      "rules": ["OT-SES-113", "OT-SES-325", "OT-SES-343"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "image/png", "fileName": "a/b", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "unsupported-media-type" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": "a/b", "contentLength": -1, "data": "" }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-name" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-on-request-before-first-head",
+      "summary": "Both the request (a uri with a space) and the first file's head (unlisted contentType) fail: the client opens no stream, writes no OPEN and reports non-canonical-text.",
+      "rules": ["OT-SES-113", "OT-SES-325", "OT-SES-343", "OT-WIRE-422"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/attach", "request": { "label": "docs", "mirror": "https://example.com/a b", "target": "https://example.com/" }, "files": [{ "contentType": "image/png", "fileName": "a.txt", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/attach", "reason": "non-canonical-text" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-short-of-content-length",
+      "summary": "The application source ends short of the declared contentLength (5): the client writes the head, resets with cancel, never sends END and reports the call failed with file-length.",
+      "rules": ["OT-SES-113", "OT-SES-343", "OT-SES-501"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": "a.txt", "contentLength": 5, "data": "" }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "text/plain", "fileName": "a.txt" } } },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-length" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-past-content-length",
+      "summary": "The application source runs past the declared contentLength (0): the client writes the head, writes nothing of the offending chunk, resets with cancel, never sends END and reports the call failed with file-length.",
+      "rules": ["OT-SES-113", "OT-SES-343", "OT-SES-501"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": "a.txt", "contentLength": 0, "data": "YQ==" }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": "a.txt" } } },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-length" }
+      ]
+    },
+    {
+      "id": "file-upload-client-fails-inside-the-files-resets-cancel",
+      "summary": "The second file has a fileName that OT-SES-113 refuses: the first file was written, the client writes nothing of the second, resets with cancel, never sends END and reports the call failed with file-name.",
+      "rules": ["OT-SES-113", "OT-SES-343", "OT-SES-501"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "files": [{ "contentType": "text/plain", "fileName": "a.txt", "contentLength": 2, "data": "aGk=" }, { "contentType": "text/plain", "fileName": "a/b", "contentLength": 2, "data": "aGk=" }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": "a.txt" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "aGk=" } } },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-name" }
+      ]
     }
   ]
 }

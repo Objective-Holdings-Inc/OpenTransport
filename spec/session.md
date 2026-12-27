@@ -41,9 +41,9 @@ form: every payload is one value in the form section 4 fixes, and every operatio
   NOT open a second session on the same mount while one is open, except while the first one drains (section 4.6). A
   client MAY hold sessions of several services at once.
 - **OT-SES-003.** The session transports carry only the operations that list them, and the client channels of the
-  service's hubs. An operation that lists only `rest` is not on the session (section 5.2). A `unary`, `server-stream` or
-  `client-stream` operation of a hub that lists the session pair only is carried like any other call of its shape
-  (section 5.3) and has no REST route (section 10.1).
+  service's hubs. An operation that lists only `rest` is not on the session (section 5.2). A `unary`, `server-stream`,
+  `client-stream`, `file-download` or `file-upload` operation of a hub that lists the session pair only is carried like
+  any other call of its shape (section 5.3) and has no REST route (section 10.1).
 - **OT-SES-004.** A server speaks the WebTransport draft its peer speaks (design lock D3, `draft-matrix.md`). Nothing in
   this protocol depends on the draft: every rule below holds on each of them. A peer that announced a limit of one session
   per connection (the draft-13 line) holds one session on that connection; a client that needs a second service opens a
@@ -236,6 +236,19 @@ positions are the order of D17 (no `Order`, so ascending by name).
 - **OT-SES-112 (depth).** The protocol object around a value (`Open`, `Push`) adds no level to the depth limit of
   OT-WIRE-600: the 64 levels count from the value (the parameters object, `Push.value`, a `MESSAGE` payload), so every
   value that is legal in a `MESSAGE` is legal in a `PUSH`.
+- **OT-SES-113 (`FilePart`).** A file crosses a session, and a REST upload, as `MESSAGE` frames that each hold one
+  `FilePart`: a union (`protocol.md` OT-WIRE-530) of two cases. It is a protocol type, never a catalog type name.
+
+  | Tag | Case | Members (position, name, kind) |
+  | --- | --- | --- |
+  | 0 | `chunk` | 0 `data` `bytes` |
+  | 1 | `head` | 0 `contentLength` `nullable<int64>`, 1 `contentType` `string`, 2 `fileName` `nullable<string>` |
+
+  `data` is never empty. `contentLength` is null or at least 0 and is the number of bytes of the file. `contentType` is
+  one of the media types of the operation's `file` (`catalog.md` OT-CAT-067), compared byte for byte. `fileName` is
+  null or 1 to 255 bytes of UTF-8 that holds no `/`, no `\`, no character of general category `Cc` and no
+  bidirectional control character (the Unicode property `Bidi_Control`: U+061C, U+200E, U+200F, U+202A to U+202E and
+  U+2066 to U+2069), and is not `.` or `..`.
 
 ## 4. The control stream
 
@@ -374,11 +387,12 @@ server keeps for it (hub instances, group membership, client channels, record st
   The waits of steps 2 and 5 are bounded (OT-SES-261).
 - **OT-SES-253.** An accepted `REFRESH` MUST replace the session's principal and its expiry in one step, and `REFRESHED`
   carries the new `expiresIn`. From then on every new operation stream, and every client message a record hub
-  authorizes (OT-SES-702), is authorized with the new principal. A `unary` or `client-stream` call already running keeps
-  the principal it started with and finishes. A stream that lives on (a `server-stream` or `duplex` whose server
-  direction has not ended, a client channel, a record hub) is re-judged: the server MUST run the role gate of OT-SES-312
-  against the new principal (an open anonymous `server-stream` or `duplex`, whose effective `security.roles` is `null`,
-  bypasses OT-SES-312 and therefore survives refresh re-judge regardless of the new principal's roles), and for a record hub also the record read check of OT-SES-700, and end each stream that
+  authorizes (OT-SES-702), is authorized with the new principal. A `unary`, `client-stream` or `file-upload` call already
+  running keeps the principal it started with and finishes. A stream that lives on (a `server-stream`, `duplex` or
+  `file-download` whose server direction has not ended, a client channel, a record hub) is re-judged: the server MUST run
+  the role gate of OT-SES-312 against the new principal (an open anonymous `server-stream`, `duplex` or `file-download`,
+  whose effective `security.roles` is `null`, bypasses OT-SES-312 and therefore survives refresh re-judge regardless of
+  the new principal's roles), and for a record hub also the record read check of OT-SES-700, and end each stream that
   fails as OT-SES-259 requires: a `PROBLEM` 403 `forbidden` after the cancelled handler has returned, or a reset
   `internal-error` and no `PROBLEM` when the deadline passes first. A stream whose server direction has
   ended is not affected. Nothing else about the session changes: no other stream ends, no hub instance, group
@@ -595,16 +609,72 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 | `client-stream` | `OPEN`, any number of `MESSAGE`, `END` | one `MESSAGE`, `END`; or `PROBLEM` |
 | `duplex` | `OPEN`, any number of `MESSAGE`, `END` | any number of `MESSAGE`, then `END` or `PROBLEM` |
 | client channel | `OPEN`, `END` | any number of `PUSH`, then `END` or `PROBLEM` |
+| `file-download` | `OPEN`, one `request` `MESSAGE` when the operation has a `request`, `END` | `PROBLEM`; or one `head` `MESSAGE`, any number of `chunk` `MESSAGE`, then `END` or `PROBLEM` |
+| `file-upload` | `OPEN`, one `request` `MESSAGE` when the operation has a `request`, then for each file one `head` `MESSAGE` and any number of `chunk` `MESSAGE`, `END` | one `response` `MESSAGE`, `END`; or `PROBLEM` |
 
 - **OT-SES-320.** Each side MUST send exactly the frames of its row, in that order. A reader MUST refuse another count or
   order (`frame-order`): a second `MESSAGE` of a unary request, a `MESSAGE` before `OPEN` or in a request without
   `request`, a unary response `END` without a `MESSAGE`, a second response `MESSAGE` of a unary or client-stream call.
-- **OT-SES-321.** For `unary` and `server-stream` a server MUST read the client direction to its `END` before the handler
-  runs, so that a refused request has no effect. For `client-stream` it MUST NOT send the response `MESSAGE` before the
-  client's `END`; it MAY send a `PROBLEM` at any time. For `duplex` the two directions are independent.
+- **OT-SES-321.** For `unary`, `server-stream` and `file-download` a server MUST read the client direction to its `END` before the handler
+  runs, so that a refused request has no effect. For `client-stream` and `file-upload` it MUST NOT send the response
+  `MESSAGE` before the client's `END`; it MAY send a `PROBLEM` at any time, so a `file-upload` server may send one
+  before the client's `END` (OT-SES-325). For `duplex` the two directions are independent.
 - **OT-SES-322.** A `MESSAGE` holds one value of the operation's `request` (from the client) or `response` (from the
   server), as the catalog's type expression names it. A response is never null: an operation that returns nothing
   answers an object without members (`catalog.md` 7).
+- **OT-SES-323 (upload order).** The client of a `file-upload` sends `OPEN`, then the `request` `MESSAGE` when the
+  operation has a `request`, then the files one after another, each a `head` and zero or more `chunk`, then `END`. A
+  `head` with no `chunk` after it is an empty file. The server answers one `response` `MESSAGE` and `END`, or a
+  `PROBLEM`. When the operation has a `request`, an `END` before the `request` `MESSAGE` is `frame-order` (OT-SES-320);
+  the first `MESSAGE` is always read as the `request`, so a `head` sent first is decoded as the `request` and refused
+  400 `invalid-data` (OT-SES-341).
+- **OT-SES-324 (download order).** The client of a `file-download` sends `OPEN`, then the `request` `MESSAGE` when the
+  operation has a `request`, then `END`. The server answers a `PROBLEM`, or one `head` and zero or more `chunk` and then
+  `END` or a `PROBLEM`. A server never writes a file that breaks its descriptor (a media type that is not declared, a
+  `fileName` that OT-SES-113 refuses, an empty `chunk`, more bytes than `maxBytes`, or other bytes than
+  `contentLength` states). A fault that is known before the `head` (a media type that is not declared, a refused
+  `fileName`, or a declared `contentLength` that is negative or over `maxBytes`) is answered 500 `internal-error` there:
+  the server sends no `head`, and on REST no status 200. A fault that is found after the `head` is answered with a
+  `PROBLEM` 500 `internal-error` in place of the frame that would break the file (on REST the response is aborted,
+  OT-SES-822).
+- **OT-SES-325 (judging an upload).** A server judges the frames of a `file-upload` as it reads them and answers the
+  first fault; the `status` is that of the `PROBLEM`, the `detail` the one below, and the problem code is the one of
+  section 6.2. The limits are those of the operation's `file`; a server may lower `maxBytes`, `maxFileBytes`,
+  `maxTotalBytes` and `maxFiles` and never raises one. `minFiles` is fixed by the catalog.
+
+  | Frame | Fault | Answer |
+  | --- | --- | --- |
+  | `request` `MESSAGE` | does not decode or validate | the 400 of OT-SES-341 or the 422 of OT-SES-315, before any file byte is handed to the handler |
+  | `chunk` | before any `head` | 400 `invalid-data`, `file-order` |
+  | `head` | the previous file has fewer bytes than its `contentLength` | 400 `invalid-data`, `file-length` |
+  | `head` | more than `maxFiles` | 400 `invalid-data`, `file-count` |
+  | `head` | `contentType` not one of `mediaTypes` | 400 `unsupported-media-type` |
+  | `head` | `fileName` refused by OT-SES-113 | 400 `invalid-data`, `file-name` |
+  | `head` | negative `contentLength` | 400 `invalid-data`, `file-length` |
+  | `head` | `contentLength` over `maxFileBytes`, or the bytes read of the files before it plus its `contentLength` is over `maxTotalBytes` (computed without overflow, as `contentLength > maxTotalBytes - bytesRead`) | 413 `payload-too-large` |
+  | `chunk` | empty `data` | 400 `invalid-data`, `file-chunk` |
+  | `chunk` | past the declared `contentLength` | 400 `invalid-data`, `file-length` |
+  | `chunk` | the file over `maxFileBytes`, or all files over `maxTotalBytes` | 413 `payload-too-large` |
+  | `END` | the last file has fewer bytes than its `contentLength` | 400 `invalid-data`, `file-length` |
+  | `END` | fewer files than `minFiles` | 400 `invalid-data`, `file-count` |
+
+  Within one frame the checks are made in the order of the rows.
+- **OT-SES-326 (atomic upload).** A server sends no `response` `MESSAGE` before it has read the client's `END` and every
+  check of OT-SES-325 has passed. When the handler returns a `response` before it has read every file, the server reads
+  and judges the remaining frames, and a refusal wins over that answer. When the handler raises a problem, or fails
+  (OT-SES-410), before it has read every file, the server sends that `PROBLEM` at once, reads no further frame and stops
+  the client's sending with `cancel` (OT-SES-332).
+- **OT-SES-327 (a client judges a download).** A client applies OT-SES-113, the operation's `mediaTypes` and `maxBytes`
+  and the declared `contentLength` to a download it reads; a `chunk` before the `head`, a second `head`, an empty
+  `chunk`, a length that does not match at `END` and each other breach is a fault of the frame that OT-SES-342 names. On
+  REST, when the response has a `Content-Type` that the operation does not list, a body over `maxBytes` or one that does
+  not match its `Content-Length`, or a decoded `fileName` that OT-SES-113 refuses, the client aborts the response and
+  reports the call failed.
+- **OT-SES-328 (chunk size).** Whoever splits a file into chunks SHOULD write 65,536 bytes in every `chunk` but the
+  last. A runtime forwards the chunks that a handler writes as they are written, without coalescing them. The
+  operation's message limit is the only hard limit of a `chunk`, and a server MUST NOT set it below 98,304 bytes for a
+  `file-download` or a `file-upload` (a chunk of 65,536 bytes is 87,411 bytes of JSON); a lower configured value is
+  refused before serving.
 
 ### 5.4 Ending a direction
 
@@ -621,12 +691,14 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 - **OT-SES-334 (a handler that returns).** A handler of an operation never has to end its call. When it returns normally
   and the server direction of its call has no terminal frame and was not reset, the server ends that direction itself:
   with `END` when the row of its shape in section 5.3 is complete (a `server-stream` or a `duplex`, whatever number of
-  `MESSAGE` frames it wrote, none included; a `unary` or a `client-stream` that wrote its one `MESSAGE`), and otherwise
+  `MESSAGE` frames it wrote, none included; a `unary`, a `client-stream` or a `file-upload` that wrote its one
+  `MESSAGE`, which OT-SES-326 holds back until the upload was judged; a `file-download` that wrote its `head` and the
+  bytes its `contentLength` states, or any number of bytes when it is null), and otherwise
   with a `PROBLEM` 500 `internal-error` with a null `detail`, as for a handler that fails (OT-SES-410): a handler that
   returns without its response did not answer. When the client direction has not ended, the server then sends
   `STOP_SENDING` `cancel` (OT-SES-332), because nothing reads it any more. A direction that already has its terminal frame,
   from the handler or from the protocol layer (a 400 of OT-SES-341, a 413), and a stream that was reset, are over, and the
-  server writes nothing to them (OT-SES-330, OT-SES-501). This rule is for the handlers of the five rows of section 5.3:
+  server writes nothing to them (OT-SES-330, OT-SES-501). This rule is for the handlers of the call shapes of section 5.3:
   the stream of a record hub's `Open` that the hub stops before the record ceased to exist is answered `PROBLEM` 500
   `internal-error` (OT-SES-704 lets nothing else end it), and the client channel ends as section 8 says. A handler that
   fails is OT-SES-410. A handler that the server itself cancelled is ended by the rule that cancelled it: the re-judge of
@@ -645,9 +717,9 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 - **OT-SES-341.** A server that refuses the value inside a well-formed `OPEN` or `MESSAGE` under `protocol.md` section 4
   MUST answer a `PROBLEM` 400 `invalid-data` whose `detail` is the reason code of section 4 (`wrong-type`,
   `missing-member`, ...) and nothing else. It judges the value when it has read the frame, not when the call ends,
-  and after the charge of the message (OT-SES-353) has fitted the budget: a `MESSAGE` of a client stream or a duplex
-  whose value is refused is answered at once, before the client's `END`, and a `MESSAGE` with an empty payload is
-  refused so (`under-read`: no value is empty).
+  and after the charge of the message (OT-SES-353) has fitted the budget: a `MESSAGE` of a client stream, a duplex, a
+  `file-download` or a `file-upload` whose value is refused is answered at once, before the client's `END`, and a
+  `MESSAGE` with an empty payload is refused so (`under-read`: no value is empty).
 - **OT-SES-342.** A client that refuses a frame or a value from the server MUST reset the still-open direction(s) with
   `frame-error` (`too-large` for `frame-too-large`) per OT-SES-500 when the stream is not already over (except as
   stated below for WebSocket message-level faults of OT-SES-900 and WebTransport receive streams in `Data Recvd` or
@@ -685,14 +757,29 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   refusing a frame on an already-over stream may send one. A runner of the conformance scenarios fails on a client
   `RESET` (or, on WebTransport, `RESET_STREAM` or `STOP_SENDING`) for a stream that is already over where the scenario
   lists none. (Point P134, option (c).)
-- **OT-SES-343 (a client that cannot encode).** A client encodes the parameters of a call and, for a `unary` or a
-  `server-stream`, its request before it opens a stream; when either cannot be encoded (a value that `protocol.md`
-  section 4 refuses to write, such as a `uri` with a space) it opens no stream, writes no `OPEN`, and reports the call
-  failed with the reason of the write refusal (OT-WIRE-006). A client that cannot encode a later `MESSAGE` of a
+- **OT-SES-343 (a client that cannot encode).** A client encodes the parameters of a call and, for a `unary`, a
+  `server-stream` or a `file-download`, its request before it opens a stream; when either cannot be encoded (a value
+  that `protocol.md` section 4 refuses to write, such as a `uri` with a space) it opens no stream, writes no `OPEN`, and
+  reports the call failed with the reason of the write refusal (OT-WIRE-006). A client that cannot encode a later `MESSAGE` of a
   `client-stream` or a `duplex`, which the call being open allows, writes nothing of it, resets the stream with `cancel`,
   the code of a sender that gives up the call (section 7.1), reads the server direction no further (OT-SES-501) and
   reports the call failed with the reason. The one stream that stays usable is the patch of an open record: a patch that
   cannot be encoded is refused to the application, nothing is written and the stream goes on (OT-SES-702). (Point P110.)
+  A client of a `file-upload` opens no stream, writes no `OPEN` and reports the call failed with the reason when its
+  `request`, or the `head` of its first file, cannot be written (including a `contentType` the operation does not list,
+  a `fileName` that OT-SES-113 refuses, or a negative `contentLength`). Any later failure of a `FilePart` (an empty
+  `chunk`, a `contentType` the operation does not list, a refused `fileName`, a negative `contentLength`, or an
+  application source that ends short of or runs past its `contentLength` or fails while reading a file) writes nothing
+  of the offending part (the chunk that would pass `contentLength` is not written), resets the stream with `cancel` and
+  never sends `END` for that call; on REST the client aborts the HTTP request body so that the server never sees `END`.
+  In both cases the client reports the call failed with the reason of the write refusal (`protocol.md` section 4,
+  OT-WIRE-006), `unsupported-media-type` for a `contentType` the operation does not list, a closed file detail code of
+  OT-SES-325 (`file-name` for a refused `fileName`, `file-chunk` for an empty `chunk`, `file-length` for a negative
+  `contentLength` or a source that ends short of or runs past its `contentLength`), or the source's own failure when
+  the application source itself fails. When more than one of these faults applies, a path parameter that cannot be
+  encoded is reported before the `request` and the first `head`, and when both the `request` and the first `head`
+  cannot be written or a `head` has more than one of these faults, the client reports the first in the order of the
+  rows of OT-SES-325.
 
 ### 5.6 Ordering and flow control
 
@@ -748,8 +835,9 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 - **OT-SES-402.** A server MUST NOT put a stack trace, an exception message, a file path, a store key, a token or a
   peer-supplied text other than the request's own member path into any field of a problem.
 - **OT-SES-403 (what a client reports).** A `PROBLEM` ends the call it answers (OT-SES-330). For every shape of call (a
-  unary, a server stream before its first message and after it, a client stream, a duplex, the opening of a record and the
-  stream of an open record), a client that reads a `PROBLEM` reports that call failed with the problem it read, and its
+  unary, a server stream before its first message and after it, a client stream, a duplex, a `file-download`, a
+  `file-upload`, the opening of a record and the stream of an open record), a client that reads a `PROBLEM` reports that
+  call failed with the problem it read, and its
   application can observe `status`, `type`, `title`, `detail` and `errors` exactly as received, in the form its language
   gives (a type, a record, an exception: that form is the language's). A client decides on `status` and `type` (to obtain
   a new token on 401, to report a missing role on 403), never on a text. A `PROBLEM` that the client cannot read is
@@ -776,7 +864,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | Code | Status | When |
 | --- | --- | --- |
 | `invalid-data` | 400 | a value refused under `protocol.md` section 4 (`detail` is the reason code); a REST body or parameter in another form |
-| `unsupported-media-type` | 400 | a REST `Content-Type` or `Accept` that section 10 does not allow |
+| `unsupported-media-type` | 400 | a REST `Content-Type` or `Accept` that section 10 does not allow; a file `head` whose `contentType` the operation does not list (OT-SES-325) |
 | `query-not-allowed` | 400 | a REST request with a query string |
 | `token-in-url` | 400 | a REST request whose query names `access_token` |
 | `unauthenticated` | 401 | no token, or a refused token (REST; the control stream before a close; a refused `REFRESH`) |
@@ -787,7 +875,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | `not-allowed` | 405 | an `OPEN` of a `push`; a REST request for an operation that does not list `rest` (a duplex, a push, a session-only operation of a hub) or for a client channel, or with another method |
 | `client-already-open` | 409 | a second client channel of a hub on one session |
 | `stale-credential` | 409 | a `REFRESH` whose expiry is not later than the session's (OT-SES-252) |
-| `payload-too-large` | 413 | a message above the operation's limit |
+| `payload-too-large` | 413 | a message above the operation's limit; a file, or all files of an upload, above the limits of the operation's `file` (OT-SES-325) |
 | `validation` | 422 | the request failed validation; `errors` names each member |
 | `too-many-calls` | 429 | the server's rate limit for the principal or the session or, for a caller with neither (a REST call with no token to an anonymous operation), for the key the server limits by, such as the client address |
 | `internal-error` | 500 | the server failed; `detail` is null |
@@ -973,10 +1061,11 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   3. the origin of a cross-origin browser request (OT-SES-832): 403 `forbidden`;
   4. the credentials (OT-SES-830): 401 `unauthenticated` (including for effective `security.roles` equal to `[]` when no
      token is supplied, before step 7 runs OT-SES-312);
-  5. the media types (OT-SES-810, 811): 400 `unsupported-media-type`;
+  5. the media types (OT-SES-810, 811, and for a `file-download` 813): 400 `unsupported-media-type`;
   6. the path parameters (OT-SES-801): 400 `invalid-data`;
   7. the roles (OT-SES-312): 403 `forbidden`;
-  8. the body (OT-SES-810, 812, the message limit): 400 `invalid-data`, 413 `payload-too-large`;
+  8. the body (OT-SES-810, 812, the message limit, and for a `file-upload` the judging of OT-SES-325): 400
+     `invalid-data`, 400 `unsupported-media-type`, 413 `payload-too-large`;
   9. validation: 422 `validation`; then the handler.
 
 ### 10.2 Path parameters
@@ -1002,8 +1091,9 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 
 | Body | Media type |
 | --- | --- |
-| one value (a unary request or response, the request of a server stream) | `application/msgpack` or `application/json` |
-| a direction of frames (a client-stream request, a server-stream response) | `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` |
+| one value (a unary request or response, the request of a server stream or of a `file-download`, the response of a `file-upload`) | `application/msgpack` or `application/json` |
+| a direction of frames (a client-stream or `file-upload` request, a server-stream response) | `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` |
+| a file (the response of a `file-download`) | the `contentType` of the file (OT-SES-821) |
 | a problem | `application/problem+msgpack` or `application/problem+json` |
 
 - **OT-SES-810.** A `GET` or `DELETE` request MUST NOT have a body (400 `invalid-data`). A `POST` or `PATCH` request MUST
@@ -1011,9 +1101,14 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   `unsupported-media-type`); its codec reads the body.
 - **OT-SES-811.** The response media type is chosen by `Accept`: absent or `*/*` means the JSON media type of the
   response's row; exactly one media type of that row means it; anything else is 400 `unsupported-media-type`, answered in
-  `application/problem+json`. A problem is answered in the problem media type of the chosen codec. A refusal made
-  before an operation is selected (the 404 or 405 of OT-SES-800) is always answered in `application/problem+json`,
-  whatever `Accept` says.
+  `application/problem+json`. A problem is answered in the problem media type of the chosen codec. The `Accept` of a
+  `file-download` is judged by OT-SES-813 instead. A refusal made before an operation
+  is selected (the 404 or 405 of OT-SES-800) is always answered in `application/problem+json`, whatever `Accept` says.
+- **OT-SES-813 (`Accept` of a download).** A `file-download` accepts a request whose `Accept` is absent, `*/*`, or a list
+  of media ranges of RFC 9110 section 12.5.1 by which at least one media type of the operation is acceptable: the most
+  specific range that matches a type decides for it, `q=0` excludes it, and no other weight is read. A request by which
+  none is acceptable, or a malformed header, is 400 `unsupported-media-type`. The server may then send any media type
+  of the operation. A problem of a `file-download` is `application/problem+json`.
 - **OT-SES-812.** A frames body is the frames of one direction of section 5.3 without `OPEN`: `MESSAGE` frames, then `END`,
   or a `PROBLEM` in a server's body. Its payloads are in the codec the media type names. A reader refuses it as section 3
   refuses a stream (400 `invalid-data` with the frame reason, for a request); a body that ends without its terminal frame is
@@ -1024,6 +1119,22 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 - **OT-SES-820.** A success is 200 for every method. A server stream answers 200 when its first frame is ready; a
   failure after that is a `PROBLEM` frame in the body, never a second status. A failure before it is the problem's status
   with a problem body.
+- **OT-SES-821 (a downloaded file).** A successful `file-download` answers 200 with the raw bytes of the file as the body,
+  and these headers: `Content-Type`, exactly the file's `contentType`; `X-Content-Type-Options: nosniff`;
+  `Content-Length`, when `contentLength` is known; and `Content-Disposition`, always: `attachment` or `inline`, as the
+  operation's `disposition` says (`attachment` when absent), followed, when the file has a `fileName`, by
+  `; filename*=UTF-8''` and the name's UTF-8 bytes with every byte outside the unreserved set of OT-SES-801 as `%` and
+  two uppercase hex digits. A server ignores `Range`, never answers 206 and adds no `Content-Encoding`.
+- **OT-SES-822 (a download that fails after it started).** A server that cannot complete a file body after the status was
+  sent MUST abort the response: HTTP/1.1 closes the connection without the last chunk (or short of `Content-Length`),
+  and HTTP/2 and HTTP/3 reset the stream. The body MUST NOT look complete.
+- **OT-SES-823 (how long a download may run).** A server aborts (OT-SES-822) an authenticated `file-download` when its
+  token's expiry as OT-SES-224 gives it (capped at `maximumCredentialLifetime`, from the moment the server accepted the
+  request) plus the server's grace of OT-SES-225 has passed, or its token is revoked, as it closes a session. A
+  download is authenticated when its request carried a token, whatever the operation's `security.roles`: a download of a
+  `roles: null` operation that was called with a token is aborted in the same way. An anonymous download is one whose
+  request had no `Authorization` header (OT-SES-830). A server MAY set a deadline on an anonymous download that the client
+  does not read, and abort the download when it passes.
 
 ### 10.5 Authentication and origin
 
@@ -1048,8 +1159,9 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   header, compared byte for byte (OT-SES-800). A server MUST answer a preflight that selects
   an operation, from an origin of its allow list (OT-SES-012), with 204, `Access-Control-Allow-Origin` naming that origin (never `*`),
   `Access-Control-Allow-Methods` naming that one method, `Access-Control-Allow-Headers` naming `Authorization`,
-  `Content-Type` and `Accept`, `Access-Control-Expose-Headers` naming `Allow` and `WWW-Authenticate`, and
-  `Vary: Origin`; and MUST answer it with 403 and no CORS header when the origin is not in the allow list or is absent.
+  `Content-Type` and `Accept`, `Access-Control-Expose-Headers` naming `Allow` and `WWW-Authenticate` (and, for a route
+  of a `file-download`, `Content-Disposition`), and `Vary: Origin`; and MUST answer it with 403 and no CORS header when
+  the origin is not in the allow list or is absent.
   A preflight that selects no operation (an empty, repeated or unknown method, a method in the wrong letter case, or an
   operation hidden by a path that is not REST) is the 404 or 405 of OT-SES-800, whatever its origin, with no
   `Access-Control-*` header. An actual cross-origin request from an allowed origin carries
@@ -1061,6 +1173,8 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   No credential mode involves cookies (`Access-Control-Allow-Credentials` is never sent). A server without an allow list
   serves no cross-origin REST.
 - **OT-SES-833.** Every response to an authenticated REST request, a problem included, carries `Cache-Control: no-store`.
+- **OT-SES-834.** Every response of a route of a `file-download`, a problem and the answer to an anonymous request
+  included, carries `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
 - **OT-SES-831.** A REST call runs the same resolution (section 5.2), roles, validation and handler as the session call,
   and answers the same problems (OT-SES-411).
 
@@ -1072,7 +1186,9 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 ### 10.7 What an OpenAPI emitter needs (informative)
 
 The emitter (another package) writes, for each operation that lists `rest`: the path with its parameters (`in: path`,
-the schema of the kind, `required: true`), the method, the request and response bodies under the media types of 10.3,
+the schema of the kind, `required: true`), the method, the request and response bodies under the media types of 10.3
+(a `file-download` answers under each media type of its `file` with a raw binary body; a `file-upload` takes the frames
+media types, with the operation's `file` in an `x-opentransport-file-upload` extension),
 the frames media types of a stream with the item schema in an `x-opentransport-frames` extension, every status of
 `problems` plus 400, 401, 403, 404, 413, 429 and 500 with the `Problem` schema, the bearer security scheme projected
 from the operation's effective `security.roles` (`catalog.md` section 8.2) — `roles: null` emits `security: []` with no
@@ -1080,10 +1196,10 @@ from the operation's effective `security.roles` (`catalog.md` section 8.2) — `
 (deny-all, including omitted `service.security`) emits `security: [{"bearer": []}]` with `x-roles: []` (do not confuse
 catalog `roles: []`, which denies all callers, with OpenAPI `security: []`, which allows anonymous calls) — and for a
 duplex or a `push` operation (not projected) an `x-opentransport` extension naming the session key, so that a reader of
-the document sees every operation of those two shapes. An operation of a hub that is a `unary`, a `server-stream` or a
-`client-stream` and lists the session pair only (`catalog.md` OT-CAT-061) is not written to the document at all: it is
-not exposed as REST, and the document describes the REST surface; a duplex or a push keeps its `x-opentransport` entry
-(above).
+the document sees every operation of those two shapes. An operation of a hub that is a `unary`, a `server-stream`, a
+`client-stream`, a `file-download` or a `file-upload` and lists the session pair only (`catalog.md` OT-CAT-061) is not
+written to the document at all: it is not exposed as REST, and the document describes the REST surface; a duplex or a
+push keeps its `x-opentransport` entry (above).
 
 The schema of a kind in that document admits a superset of the text of the kind: it carries the pattern and the
 bounds that a schema can state, and `x-opentransport-kind` names the kind whose text rules are `number-text.md` and
@@ -1229,9 +1345,9 @@ the document is a JSON number and never a quoted text.
 A server MAY set a limit lower than its default, never higher than the ceiling. The message limit is fixed at 4 MiB in
 protocol 1 in both directions: a server may lower it for an operation, never raise it, so a client knows the largest
 message it can meet without reading anything (a catalog field may carry per-operation limits later). The keep-alive
-rows also name a floor. A configured value below that floor, or above the row's ceiling, is refused before serving:
-option validation fails at construction with an error, and the server does not serve. That refusal is not a session
-close code.
+rows and the file message limit row also name a floor. A configured value below that floor, or above the row's ceiling,
+is refused before serving: option validation fails at construction with an error, and the server does not serve. That
+refusal is not a session close code.
 
 | Limit | Default | Ceiling | At the limit |
 | --- | --- | --- | --- |
@@ -1264,6 +1380,9 @@ close code.
 | time since a whole message, a ping or a pong was received, and a message not whole 30 s after its first byte, WebSocket | 30 s | | the side closes the connection; the close frame carries no code (OT-SES-940) |
 | a frame being written to the WebSocket that the transport has not taken, from the start of the write | 30 s | | the side aborts the transport with no close frame and reports the session closed `overloaded` (OT-SES-943) |
 | sending a WebSocket close frame, the one a side starts or the one that answers | 2 s | | the side closes the connection without a close frame (OT-SES-942) |
+| operation message limit of a `file-download` or `file-upload` | 4 MiB | 4 MiB | a configured value below 98,304 bytes is refused before serving (OT-SES-328) |
+| the files of a `file-download` or `file-upload` | the operation's `file` | the operation's `file` | OT-SES-325 (upload), 500 `internal-error` (download, OT-SES-324) |
+| an anonymous `file-download` on REST that the client does not read | none | | the download is aborted when the server sets a deadline (OT-SES-823) |
 | nesting of a value | 64 | 64 | `protocol.md` OT-WIRE-600 |
 
 - **OT-SES-950.** A server MUST enforce every limit of the table at the stated point and with the stated refusal, before
@@ -1317,10 +1436,11 @@ close code.
   strict reader with the depth limit of OT-WIRE-600, and every wait of the server has a deadline (section 12), so a peer
   that sends slowly, partially or too much holds a bounded amount of memory and time. A server also applies the caps of
   its WebTransport layer (connections, sessions per connection, pending requests and streams, bytes per connection).
-- **Authentication.** No credential travels in a URL, a header of a session request or a cookie (OT-SES-013): a URL is
-  logged by proxies and servers, and a cookie of a WebSocket upgrade is sent by the browser to any page that opens one
-  (cross-site WebSocket hijacking). A session authenticates inside TLS before any call; a refused or late
-  authentication closes it (OT-SES-221, 222); a validator that does not return, or that throws, closes it
+- **Authentication.** The bearer credential of a session or of a REST request never travels in a URL, a header of a
+  session request or a cookie (OT-SES-013; a token that an anonymous link carries as a path parameter is the subject of
+  OT-SES-970): a URL is logged by proxies and servers, and a cookie of a WebSocket upgrade is sent by the browser to any
+  page that opens one (cross-site WebSocket hijacking). A session authenticates inside TLS before any call; a refused
+  or late authentication closes it (OT-SES-221, 222); a validator that does not return, or that throws, closes it
   `internal-error` with the code name only and no `PROBLEM`, and its late result is discarded (OT-SES-227); it ends at
   its credential's expiry or revocation unless renewed (OT-SES-225). A bearer token is replayable by whoever holds it:
   its lifetime is the defence, and a server MUST NOT accept `HELLO`, `AUTHENTICATE`, `REFRESH` or any stream in QUIC
@@ -1360,6 +1480,12 @@ close code.
   UTF-16 surrogates), and to write `\` as `\\`, so that a peer's text `\u000a` is not taken for an escape. A client does the same with the text of a problem
   (OT-SES-404): it writes `title`, `detail`, the messages and paths of `errors` and `type` escaped, and composes its own
   failure texts from the status and the protocol code only.
+- **OT-SES-970 (what is logged of a path).** For every operation, of the path a server MUST log only the operation key,
+  which is the route template (for example `reports/{token}`), and MUST NOT log the value of a path parameter or the raw
+  path. A REST request whose path names no route MUST be logged without its path. A response of a `file-download`
+  carries the headers of OT-SES-834. Deployments MUST redact raw path segments in the logs of a reverse proxy, the access
+  logs of a host and traces. An anonymous `file-download` that is reached by a link carries its token as a path parameter (there is no
+  query, OT-SES-802).
 - **Session slots.** `maxSessions` bounds what a server holds (OT-SES-005), and a peer that opens that many sessions and
   keeps them alive locks out every other client, an anonymous one where an operation is anonymous (OT-SES-226). A server
   SHOULD also limit the sessions of one client address and of one principal below `maxSessions`; the key is the server's
@@ -1399,6 +1525,8 @@ A unary `GET` on WebTransport, as the frames of one stream (`>` client, `<` serv
   `overloaded` 5, `internal-error` 6.
 - **Session close codes** (section 4.7): `done` 0, `protocol-violation` 1, `version-mismatch` 2, `unauthenticated` 3,
   `auth-expired` 4, `going-away` 5, `handshake-timeout` 6, `overloaded` 7, `internal-error` 8, `subject-changed` 9.
+- **File details** (the `detail` of an upload refusal, OT-SES-325): `file-order`, `file-length`, `file-count`,
+  `file-name`, `file-chunk`.
 - **Problem codes** (section 6.2): `invalid-data`, `unsupported-media-type`, `query-not-allowed`, `token-in-url`,
   `unauthenticated`, `forbidden`, `unknown-operation`, `not-allowed`, `client-already-open`, `payload-too-large`,
   `validation`, `too-many-calls`, `internal-error`, `client-too-slow`, `unavailable`, `subject-changed`,

@@ -183,6 +183,7 @@ public sealed partial class CatalogChecker
                         .Concat(s["hubs"]!.AsArray().SelectMany(h => h!["operations"]!.AsArray()))
                 )
                 .SelectMany(o =>
+                    // a file-download has no response
                     new[] { (string?)o!["request"], (string?)o["response"] }.Concat(
                         o["parameters"]!.AsArray().Select(p => (string?)p!["type"])
                     )
