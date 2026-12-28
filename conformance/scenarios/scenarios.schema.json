@@ -86,6 +86,7 @@
         { "$ref": "#/$defs/finStep" },
         { "$ref": "#/$defs/resetStep" },
         { "$ref": "#/$defs/stopSendingStep" },
+        { "$ref": "#/$defs/sessionGoneStep" },
         { "$ref": "#/$defs/closeStep" },
         { "$ref": "#/$defs/connectStep" },
         { "$ref": "#/$defs/connectResponseStep" },
@@ -153,6 +154,16 @@
         "count": { "description": "The step stands for this many resets, on the streams stream, stream + 1, ....", "type": "integer", "minimum": 2 },
         "reset": { "$ref": "#/$defs/resetCode" },
         "reason": { "description": "The refusal behind the reset, for the reader; not on the wire.", "$ref": "#/$defs/frameReason" }
+      }
+    },
+    "sessionGoneStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "stream", "sessionGone"],
+      "properties": {
+        "actor": { "enum": ["client", "server"] },
+        "stream": { "type": "integer", "minimum": 1 },
+        "sessionGone": { "const": true }
       }
     },
     "stopSendingStep": {
@@ -315,18 +326,18 @@
       }
     },
     "optionStep": {
-      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes), for maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
+      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes), for maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "option", "expect"],
       "oneOf": [
         { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes", "fileMessageLimitBytes"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
-        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maximumCredentialLifetime"] } }, "required": ["valueMs"], "not": { "required": ["value"] } }
+        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maximumCredentialLifetime", "heldInputDeadline"] } }, "required": ["valueMs"], "not": { "required": ["value"] } }
       ],
       "properties": {
         "actor": { "const": "app" },
         "side": { "$ref": "#/$defs/peer" },
-        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime"] },
+        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline"] },
         "valueMs": { "description": "A duration in milliseconds, for the options that are durations.", "type": "integer" },
         "value": { "description": "A count, for maxSessions, and a number of bytes, for sessionBufferBytes and fileMessageLimitBytes (the message limit of the file-download and file-upload operations, OT-SES-328). null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
         "expect": { "description": "refused: construction fails; accepted: construction succeeds and the harness goes on with the server built with the option.", "enum": ["refused", "accepted"] }
@@ -344,7 +355,7 @@
         "do": {
           "enum": [
             "return", "fail", "throw", "fail-validation", "hold", "stall", "push", "change-record", "delete-record", "refuse-patch-in-band",
-            "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-validation", "throw-on-refreshed", "stop-reading", "resume-reading", "expect-cancelled", "expect-held", "expect-returned", "expect-not-called",
+            "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-validation", "throw-on-refreshed", "stop-reading", "resume-reading", "hold-results", "release-results", "hold-input", "expect-input-held", "release-input", "expect-input", "expect-input-completed", "expect-write-fails", "expect-session-gone-read", "expect-pending", "expect-cancelled", "expect-held", "expect-returned", "expect-not-called",
             "hold-writes", "release-writes", "delay-write-completion", "release-write-completion", "stop-accepting", "resume-accepting", "delay-validation", "hold-open", "release-open", "expect-open-held", "expect-write-held", "expect-failure-text", "open-session", "drain-host", "return-without-ending", "throw-token-provider", "expect-session-closed",
             "return-file", "hold-file", "expect-files", "expect-file",
             "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
@@ -393,7 +404,7 @@
       "required": ["actor", "do"],
       "properties": {
         "actor": { "const": "network" },
-        "do": { "enum": ["block-udp", "expect-ended", "expect-open", "expect-closed-without-code", "lose-control-stream", "fail-writes", "close-without-reason", "close-with-wrong-reason", "close-with-unknown-code"] }
+        "do": { "enum": ["block-udp", "expect-ended", "expect-open", "expect-closed-without-code", "lose-control-stream", "fail-writes", "close-without-reason", "close-with-wrong-reason", "close-with-unknown-code", "drop-connection"] }
       }
     },
     "frame": {

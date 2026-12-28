@@ -1608,6 +1608,46 @@
         { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
         { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/import", "reason": "file-name" }
       ]
+    },
+    {
+      "id": "wt-session-gone-reset-with-the-session-open-fails-the-call",
+      "summary": "The server resets a stream with WT_SESSION_GONE and leaves the session open. The call has not ended 4,999 ms after the client read the reset, and at 5,000 ms it fails with internal-error (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-500"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "sessionGone": true },
+        { "actor": "app", "side": "client", "do": "expect-session-gone-read" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "client", "do": "expect-pending", "operation": "v1/items/watch/{id}" },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "reset": "internal-error" }
+      ]
+    },
+    {
+      "id": "wt-session-gone-reset-then-the-close-fails-the-call-with-the-close",
+      "summary": "The server resets a stream with WT_SESSION_GONE and closes the session 4,999 ms after the client read it. The call fails with the close, not with internal-error (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-241"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "sessionGone": true },
+        { "actor": "app", "side": "client", "do": "expect-session-gone-read" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "going-away" }
+      ]
     }
   ]
 }

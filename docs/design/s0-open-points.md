@@ -1959,3 +1959,75 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
      completes, under the same limit: "Finish it".
   7. A `file-download`'s error response (a status other than 200) that is being written completes under the same limit:
      "Finish the same way". File data is still aborted.
+- **P138, results and items that had arrived when a session ends (OT-SES-266; OpenTransport.NET issue 296).** Status:
+  **confirmed by the owner, 2026-12-28**, with the order of precedence below (relayed; only the words in quotation marks
+  are the owner's). The answers: "Deliver, then close"; "Lost yes, violation no"; "Only what was read"; "Report at
+  once"; "Server too"; "The result". The order: "all cases you should be aligning with RFCs first. My decisions if no
+  answer comes from RFCs." "(And no answer from big implementations that are otherwise aligned with the RFCs)". So an
+  RFC or draft comes first, then what large conforming implementations do, then the owner's answer. Implementations that
+  disagree with each other give no answer. **One answer is replaced by that order**: "The result".
+
+  RFCs and drafts (from-IETF-text; the W3C and WHATWG texts from-third-party-text; nothing captured):
+  RFC 9000 section 3.2 lets a receiver deliver or discard data of a reset stream that was not consumed, and section 10.2
+  treats the streams of a closed connection as reset. RFC 6455 section 7.1.7 stops further processing of the peer's data
+  after a failed connection and says nothing about messages already received whole.
+  draft-ietf-webtrans-http3-17 section 6 requires an endpoint to abort reading; the HTTP/2 draft says nothing. No text
+  answers the report of the closed session, server handlers, a result without `END`, the handler's cancellation or a
+  handler not yet started. RFC 9114 section 4.1 makes the end of a stream mark a complete HTTP message. RFC 9220 and
+  RFC 8441 add nothing.
+
+  Implementations (source read at the commit in each link, from-third-party-text; nothing run or captured):
+  - **Items read before the end are delivered before it is reported** (close, lost connection): the SignalR client
+    completes each stream channel with the error, after the buffered items
+    ([InvocationRequest.cs line 139](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/SignalR/clients/csharp/Client.Core/src/Internal/InvocationRequest.cs#L139)); the gRPC
+    Go client appends the error behind the received data
+    ([http2_client.go line 1007](https://github.com/grpc/grpc-go/blob/698819aca0bc323db6ec6d5b62f63327e17cefa4/internal/transport/http2_client.go#L1007)). Agrees with the answer.
+  - **Protocol violation**: split, so "violation no" stands, for clients and servers. The SignalR and gRPC Go clients
+    deliver what they had buffered; the .NET HTTP/2 client, under gRPC .NET, aborts every stream on a connection protocol
+    error ([Http2Connection.cs line 628](https://github.com/dotnet/runtime/blob/9dc8f5c93b2838af1b63d5c410698d6df3951b28/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/Http2Connection.cs#L628)) and throws before it reads its buffer
+    ([Http2Stream.cs line 1123](https://github.com/dotnet/runtime/blob/9dc8f5c93b2838af1b63d5c410698d6df3951b28/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/Http2Stream.cs#L1123)). Servers are split as below.
+  - **Only what was read**: the draft answers; quic-go drops unread stream data at a connection close
+    ([receive_stream.go line 599](https://github.com/quic-go/quic-go/blob/cc8ae60d615b5721eeb095894ec7463274a0c4d6/receive_stream.go#L599)) and Chromium errors the receive streams
+    ([web_transport.cc line 2598](https://github.com/chromium/chromium/blob/b9b31d73118cecccd0a583ae9b82f3be46591db8/third_party/blink/renderer/modules/webtransport/web_transport.cc#L2598)).
+  - **Report at once**: the SignalR client raises its closed event without waiting for stream consumers
+    ([HubConnection.cs line 2101](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/SignalR/clients/csharp/Client.Core/src/HubConnection.cs#L2101)). Agrees.
+  - **Server handlers**: split, so the answer stands. SignalR completes the handler's channels after their buffered items
+    ([HubConnectionContext.cs line 936](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/SignalR/server/Core/src/HubConnectionContext.cs#L936)); gRPC Go may return the
+    cancellation first ([transport.go line 287](https://github.com/grpc/grpc-go/blob/698819aca0bc323db6ec6d5b62f63327e17cefa4/internal/transport/transport.go#L287)); Kestrel fails the request
+    body with its buffered bytes unread
+    ([Http2Stream.cs line 639](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/Servers/Kestrel/Core/src/Internal/Http2/Http2Stream.cs#L639),
+    [Pipe.cs line 1075](https://github.com/dotnet/runtime/blob/9dc8f5c93b2838af1b63d5c410698d6df3951b28/src/libraries/System.IO.Pipelines/src/System/IO/Pipelines/Pipe.cs#L1075)).
+  - **A single result without its end**: gRPC fails the call
+    ([stream.go line 216](https://github.com/grpc/grpc-go/blob/698819aca0bc323db6ec6d5b62f63327e17cefa4/stream.go#L216), [GrpcCall.cs line 568](https://github.com/grpc/grpc-dotnet/blob/7c1a477368ddb27327d018a344b858ace64b3fec/src/Grpc.Net.Client/Internal/GrpcCall.cs#L568)). SignalR has no such case:
+    result and completion are one message. **Replaces** "The result".
+  - **Handler cancellation is signalled at once**: SignalR
+    ([HubConnectionContext.cs line 879](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/SignalR/server/Core/src/HubConnectionContext.cs#L879)), gRPC Go
+    ([http2_server.go line 1367](https://github.com/grpc/grpc-go/blob/698819aca0bc323db6ec6d5b62f63327e17cefa4/internal/transport/http2_server.go#L1367)), Kestrel
+    ([Http2Stream.cs line 635](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/Servers/Kestrel/Core/src/Internal/Http2/Http2Stream.cs#L635)).
+  - **A call read before the end still runs**: SignalR dispatches each invocation as it reads it, before it reads the
+    end ([HubConnectionHandler.cs line 517](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/SignalR/server/Core/src/HubConnectionHandler.cs#L517)); gRPC Go starts the
+    handler when the headers arrive ([server.go line 1110](https://github.com/grpc/grpc-go/blob/698819aca0bc323db6ec6d5b62f63327e17cefa4/server.go#L1110)).
+
+  **Two further maintainer decisions**, on points that no RFC or draft settles and on which the implementations read
+  differ: a side that ends the session itself (drain deadline, `overloaded`, expired credential, stalled write) does not
+  give its calls or handlers what had arrived; and a write of a handler after the close fails (gRPC Go fails it
+  ([http2_server.go line 1223](https://github.com/grpc/grpc-go/blob/698819aca0bc323db6ec6d5b62f63327e17cefa4/internal/transport/http2_server.go#L1223)),
+  SignalR completes it silently
+  ([HubConnectionContext.cs line 287](https://github.com/dotnet/aspnetcore/blob/d2747c28fe99ff86b0e47062081ec94af8aca584/src/SignalR/server/Core/src/HubConnectionContext.cs#L287))).
+  The silence close of OT-SES-940, the idle timeout and OT-SES-264 stay lost connections, which deliver ("Lost yes").
+
+  **Maintainer decisions on the points that the security review and the rule raised**, none of which an RFC, a draft or
+  an implementation read settles:
+  - After the credential's expiry plus grace, or its revocation (OT-SES-225), no handler starts or is given more, and a
+    call that a re-judge cancelled is given nothing (OT-SES-259).
+  - What is held after the end is bounded by a deadline only (`heldInputDeadline`, default 5 s, at most 30 s), and the
+    `maxSessions` slot is free as soon as the transport has ended. The maintainer chose this over keeping the slot until
+    everything is released.
+  - A `WT_SESSION_GONE` reset with no end of the session is `internal-error` after 5 s.
+  - A `protocol-violation` close that the peer sends delivers nothing.
+
+  Also maintainer decisions: "a side that ends the session itself" includes an application's normal close (`done`), not
+  only the drain deadline, `overloaded`, the expired credential and the stalled write; and the option is named
+  `heldInputDeadline`.
+
+  REST has no session and is not touched.

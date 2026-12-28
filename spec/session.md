@@ -490,7 +490,7 @@ server keeps for it (hub instances, group membership, client channels, record st
   stream fails, a `REFRESH` included, ends the session as a lost connection: it closes its side of the transport with no
   session close code (OT-SES-240), it reports
   the session closed as `going-away` (OT-SES-242), it reports every call that had not ended as failed with `going-away`
-  (OT-SES-241), and it opens no further call: a call opened afterwards fails at once with the same report and writes
+  (OT-SES-241, after what OT-SES-266 has it deliver), and it opens no further call: a call opened afterwards fails at once with the same report and writes
   nothing. It does not keep the session open for the server to close it at its credential's expiry plus the grace, and it
   does not rethrow the error of the write as the failure of a refresh: a `refreshAuthentication()` that is waiting for its
   answer fails with the report of the closed session (`going-away`), and an automatic refresh reports
@@ -516,7 +516,8 @@ The client surface mirrors the authentication refresh of SignalR, so that a deve
 (informative): an option `enableAutoRefresh` (default true) and `refreshBeforeExpiration` (default five minutes); a
 token provider called for each refresh, with a flag that forces a new token (after a 409); a method `refreshAuthentication()` that answers the new lifetime; events
 `authenticationRefreshed` and `authenticationRefreshFailed`. The server surface: `maximumCredentialLifetime` (default one
-hour, at most 24 hours, OT-SES-224), `expiryGrace` (default five seconds, at most 30 s), `rejudgeDeadline` (default five seconds, at most 30 s,
+hour, at most 24 hours, OT-SES-224), `expiryGrace` (default five seconds, at most 30 s), `heldInputDeadline` (default
+five seconds, at most 30 s, OT-SES-266), `rejudgeDeadline` (default five seconds, at most 30 s,
 OT-SES-259), `terminalWriteDeadline` (default five seconds, at most 30 s, OT-SES-944, OT-SES-824), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), a refresh policy hook given
 the previous principal, the new principal, the
 new expiry and the session (the equivalent of `OnAuthenticationRefresh`), and a hook after an accepted refresh that hubs
@@ -552,8 +553,93 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
   reports it; the closes that a transport writes when it is given no code (code 0 or 1000 with an empty reason) are
   not this close either.
 - **OT-SES-241.** The close of a session ends every stream of it at once; no terminal frame is owed. A client reports
-  each call that had not ended as failed with the close's name, and a call opened afterwards fails at once with the same
-  report and writes nothing.
+  each call that had not ended as failed with the close's name, after what OT-SES-266 has it deliver first, and a call
+  opened afterwards fails at once with the same report and writes nothing.
+- **OT-SES-266 (what had arrived is delivered before a call reports the end of its session).** This rule applies when a
+  side learns that the peer closed the session with a session close code (OT-SES-240) other than `protocol-violation`, or
+  that the connection was lost: an end with no session close code (OT-SES-021, OT-SES-242, OT-SES-264, OT-SES-940). The
+  side MUST then deliver to the application what it had
+  already received for each call that had not ended, and only then report the end to that call. This holds on both
+  sides:
+  - a client delivers every result and every item of an operation stream: the response of a `unary`, a `client-stream`
+    or a `file-upload` that is complete, the `MESSAGE` frames of a `server-stream`, a `duplex` or a record hub, the
+    `PUSH` frames of a client channel, and the `head` and `chunk` frames of a `file-download`;
+  - a server gives the handler of a `client-stream`, a `duplex`, a record hub or a `file-upload` the client's `MESSAGE`
+    frames that had arrived.
+
+  What "had arrived" and "deliver" mean:
+
+  - A frame had arrived when the side had read all of its bytes from the transport, on the WebSocket the whole message
+    that holds it, when it learned of the end. A side does not read the transport further for this rule, and what the
+    transport still holds is not delivered: on WebTransport an endpoint aborts reading every stream of a session once it
+    learns that the session ended (draft-ietf-webtrans-http3-17 section 6, from-IETF-text). Whether the application had
+    asked for a frame does not matter. On the WebSocket that is every whole message before the close frame, which no data
+    frame follows (RFC 6455 section 5.5.1).
+  - A side takes the received frames of a stream in their order and judges them as on an open session. A frame or a value
+    that it refuses is not delivered, nor is anything after it, and the call fails with that reason (OT-SES-341,
+    OT-SES-342).
+  - A received `END` completes what it ends: the call on a client, the request stream of the handler on a server (unless
+    anything of that stream is withheld or dropped, below). A
+    received `PROBLEM` fails the call with that problem. A `unary`, `client-stream` or `file-upload` call returns its
+    response only when the `END` after it was received too; without it the call fails with the close's name and the
+    response is not delivered. Every other call without a received terminal frame fails with the close's name, and every
+    request stream without a received `END` fails, after the last received item, so that a cut stream or file never looks
+    complete.
+  - A frame of which only a part had arrived is discarded. It is not delivered and it is not a fault of its own.
+  - A side writes nothing for these calls: no terminal frame and no reset of this protocol (OT-SES-241). The reset of every stream of the session that WebTransport requires
+    (draft-ietf-webtrans-http3-17 section 6) is the transport's.
+  - What had arrived stays available to the handler after the cancellation below is signalled, until it takes it, it returns or the
+    time of the next bullet has passed.
+  - A server holds the input of a session that ended, and the calls of it that it has not started, for a limited time
+    from the moment it learned of the end: the server option `heldInputDeadline`. When the option is unset it MUST be
+    five seconds. A configured value MUST be greater than zero and at most 30 seconds, and a server MUST refuse any
+    other value before it serves a session (the name of the option is a maintainer decision). When the time has passed, the server drops the input that no handler has
+    taken and starts none of those calls, and the request stream of a handler whose input was dropped fails. The
+    session's slot is not held for this: it is free when the transport has ended (OT-SES-005). (A maintainer decision.)
+  - A server still runs the handler of a call that it had not yet started, with that cancellation already signalled, when
+    it had read the call's `OPEN`, and for a `unary`, a `server-stream` or a `file-download` its request to the `END`
+    (OT-SES-321), an open session would not have refused it (section 5.2, OT-SES-223, OT-SES-230, OT-SES-951), and the time of
+    `heldInputDeadline` has not passed.
+  - A credential still binds a server after the session ended. Once the expiry of the session's credential plus the grace
+    has passed, or the server has learned that the credential was revoked (OT-SES-225), it starts no handler of that
+    session, gives no handler anything more and drops what it holds for them. A call whose handler a re-judge has
+    cancelled (OT-SES-253) is given nothing more either: the close abandons that handler (OT-SES-259).
+  - What a side holds for delivery stays under the limits and the charges it had before the end (OT-SES-353, OT-SES-930)
+    until it is handed to the application or dropped. The end raises no limit. When the application cancels or gives up
+    a call, what is held for it is dropped.
+  - A call that had already ended is not changed. In particular a call whose stream was reset, by either side, before the
+    end stays ended by that reset (OT-SES-501, OT-SES-920), and nothing of it is delivered on account of this rule. A
+    reset that the end of the session itself brings is not such a reset: a `WT_SESSION_GONE` reset, which may arrive
+    before the session close does (draft-ietf-webtrans-http3-17 section 6), and the implicit reset of a closed connection
+    (RFC 9000 section 10.2). When the session has not ended five seconds after a side read a `WT_SESSION_GONE` reset, on
+    the session clock, the side MUST treat it as a reset of the call with no application error code
+    (draft-ietf-webtrans-http3-17 section 4.4), read as `internal-error` (OT-SES-500). The five seconds are fixed (a
+    maintainer decision).
+  - The report that the session closed MUST NOT wait for the application to take what is delivered. Each call still gives
+    its items before it reports its own end.
+
+  A side that ends the session itself does not deliver (a maintainer decision): a drain deadline or a stop (OT-SES-230,
+  OT-SES-231), `overloaded`, an expired or revoked credential (OT-SES-225), a frame that the peer does not take
+  (OT-SES-943), or any other close that the side makes, an application's normal
+  close (`done`) included (a maintainer decision). It MUST NOT give its calls or its handlers what they had not
+  taken, and it starts no handler: each call that had not ended fails with the name the side reports, and every request
+  stream of a handler fails. The other side is not bound by this: it learns of a close, or of a lost connection, and
+  delivers as above. The silence of OT-SES-940, the idle timeout of OT-SES-021 and the failure of OT-SES-264 are lost
+  connections and not ends of this kind.
+
+  However a session ended, a server signals cancellation to every running handler of it as soon as it learns of the
+  end, without waiting for the handler to take anything, and a write of a handler to a call of it MUST fail from that
+  moment (a maintainer decision). Nothing of that write is sent.
+
+  Wherever this rule withholds or drops anything of a request stream, an item or its `END`, whatever the reason (the
+  end by the server itself, a protocol violation, the credential, a re-judge or `heldInputDeadline`), that request stream
+  MUST fail and MUST NOT complete, whether or not its `END` had arrived: a handler never reads a cut stream as whole.
+
+  When a session ends on a protocol violation, that is, with the close code `protocol-violation`, sent or received, or
+  with a close that OT-SES-242 reports as `protocol-violation` (a code that the table does not hold, or a reason that is
+  not the name of the code), a side MUST NOT deliver what the application had not taken and starts no handler: each call
+  that had not ended fails with `protocol-violation`. A side that fails a WebSocket connection likewise processes no more
+  of the peer's data (RFC 6455 section 7.1.7). (Point P138.)
 - **OT-SES-242.** A side that receives a code the table does not hold reports the session closed as `protocol-violation`,
   and so does a side that receives a code of the table with a reason that is not exactly the name of that code
   (OT-SES-240), except the two closes below. A session that ends with no code at all is reported as `going-away`: a QUIC
@@ -1387,6 +1473,8 @@ refusal is not a session close code.
 | token | 8 KiB | 8 KiB | session close `protocol-violation` (OT-SES-111); on REST 401 `unauthenticated` (OT-SES-830) |
 | operation streams open at once per session | 98 | | reset `refused` (OT-SES-951) |
 | sessions held at once (`maxSessions`) | none: a required option of at least 1 | | `503`, no body, at the CONNECT or the upgrade (OT-SES-005) |
+| held input and unstarted calls of a session that ended (`heldInputDeadline`) | 5 s | 30 s | dropped (OT-SES-266) |
+| a `WT_SESSION_GONE` reset with no end of the session (fixed, no option) | 5 s | | the call ends `internal-error` (OT-SES-266) |
 | bytes buffered per session, received and queued to send (the per-session byte budget, `sessionBufferBytes`; a held frame counts its payload plus 64 bytes, a `MESSAGE` or an `OPEN` that has been read its payload plus 64 bytes for each value in it, OT-SES-353) | 16 MiB | 16 MiB | close `overloaded` (OT-SES-930, OT-SES-353) |
 | payload of the control stream read and not yet judged, WebSocket | 16 KiB | 16 KiB | close `overloaded` (OT-SES-930) |
 | streams accepted and not yet resolved or refused, WebSocket | the operation cap plus 2 (100 by default) | | close `overloaded` (OT-SES-930) |

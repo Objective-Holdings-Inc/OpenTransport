@@ -670,6 +670,713 @@
         { "actor": "clock", "advanceMs": 1 },
         { "actor": "network", "do": "expect-closed-without-code" }
       ]
+    },
+    {
+      "id": "ws-close-delivers-the-received-items",
+      "summary": "The server sends two items and the first fragment of a third, and closes the session while the application has taken nothing. The client reports the session closed at once, delivers the two items, discards the part and then fails the call with the close (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-241"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "fragmentHex": "011126" },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-messages", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }, { "count": 2 }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "ws-lost-connection-delivers-the-received-items",
+      "summary": "The server sends two items and the connection is lost with no session close code. The client delivers the two items and then fails the call with going-away (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-242"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "network", "do": "drop-connection" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-messages", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }, { "count": 2 }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "ws-close-after-a-received-problem-keeps-the-problem",
+      "summary": "The server sends the PROBLEM of a call and closes the session. The call fails with that problem, not with the close (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/get/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error" } } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/get/{id}", "problem": { "status": 500, "title": "internal-error" } }
+      ]
+    },
+    {
+      "id": "ws-client-close-gives-the-handler-the-received-items",
+      "summary": "The client sends two messages of a duplex and the first fragment of a third, and closes the session while the handler has taken nothing. The server reports the session closed at once; the handler receives the two messages and its request stream then fails (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "fragmentHex": "011126" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" }, { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" }] }
+      ]
+    },
+    {
+      "id": "ws-lost-client-connection-gives-the-handler-the-received-items",
+      "summary": "The client sends two messages of a duplex and the connection is lost with no session close code. The handler receives both and its request stream then fails (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-242"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "network", "do": "drop-connection" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" }, { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" }] }
+      ]
+    },
+    {
+      "id": "ws-close-after-a-response-without-end-fails-the-call",
+      "summary": "The server sends the response MESSAGE of a unary call and closes the session before its END. The call fails with the close and the response is not delivered (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/get/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/get/{id}", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "ws-close-after-a-complete-response-returns-it",
+      "summary": "The server sends the response MESSAGE and the END of a unary call and closes the session while the application has taken nothing. The call returns the response (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/get/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-result", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } }
+      ]
+    },
+    {
+      "id": "ws-close-before-the-handler-started-still-runs-it",
+      "summary": "The client sends a whole unary call and closes the session while the server resolves no OPEN. The server then still runs the handler, which observes its cancellation (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-321"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-protocol-violation-close-delivers-nothing",
+      "summary": "The server sends two items and closes the session with protocol-violation while the application has taken nothing. The client delivers neither item and fails the call with protocol-violation (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "close": "protocol-violation" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-messages", "operation": "v1/items/watch/{id}", "values": [] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "ws-protocol-violation-close-gives-the-handler-nothing",
+      "summary": "The client sends two messages of a duplex and closes the session with protocol-violation while the handler has taken nothing. The handler receives neither and its request stream fails (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-own-protocol-violation-close-delivers-nothing",
+      "summary": "The server sends two items and then a text message. The client closes the session with protocol-violation, delivers neither item and fails the call with protocol-violation (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "text": "x" },
+        { "actor": "client", "close": "protocol-violation" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-messages", "operation": "v1/items/watch/{id}", "values": [] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "ws-own-protocol-violation-close-gives-the-handler-nothing",
+      "summary": "The client sends two messages of a duplex and then a text message. The server closes the session with protocol-violation and the handler receives neither message (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "text": "x" },
+        { "actor": "server", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-close-does-not-run-a-call-without-its-end",
+      "summary": "The client opens a unary call and closes the session before its END, while the server resolves no OPEN. The handler never runs (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-321"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-close-does-not-run-a-refused-call",
+      "summary": "The client sends a whole call for an operation whose role it does not hold and closes the session while the server resolves no OPEN. The handler never runs (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-312"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/audit", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/audit" }
+      ]
+    },
+    {
+      "id": "ws-revocation-after-the-close-starts-no-handler",
+      "summary": "The client sends a whole call and closes the session while the server resolves no OPEN, and the credential is then revoked. The handler never runs (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-225"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-expiry-after-the-close-starts-no-handler",
+      "summary": "The server resolves no OPEN. 2 s before the credential's expiry plus grace the client sends a whole call and closes the session; 3 s later, inside the held-input deadline, the server resolves it. The handler never runs (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-225"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "clock", "advanceMs": 303000 },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "clock", "advanceMs": 3000 },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-revocation-after-the-close-gives-the-handler-nothing",
+      "summary": "The client sends two messages and closes the session, and the credential is revoked before the handler takes them. The handler receives neither (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-225"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-close-during-a-re-judge-gives-the-handler-nothing",
+      "summary": "A refresh demotes the session while a duplex handler holds two messages, and the client closes the session. The cancelled handler receives neither (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-253", "OT-SES-259"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-client-close-after-end-completes-the-request-stream",
+      "summary": "The client sends two messages and the END of a duplex and closes the session. The handler receives both and its request stream completes normally (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input-completed", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" }, { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "two" }] }
+      ]
+    },
+    {
+      "id": "ws-client-close-cuts-an-upload",
+      "summary": "The client sends the request, the head and a chunk of a file-upload and closes the session before its END. The handler receives the file's bytes and its request stream then fails (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-323"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/upload/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/upload/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/upload/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/files/upload/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/files/upload/{id}", "files": [{ "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" }] }
+      ]
+    },
+    {
+      "id": "ws-close-delivers-the-received-pushes",
+      "summary": "The server sends two calls on the client channel and closes the session while the application has taken neither. The client delivers both (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-611"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/notify" },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/notify" },
+        { "actor": "app", "side": "client", "do": "expect-pushes", "operation": "v1/items/notify", "values": [{ "count": 1 }, { "count": 2 }] }
+      ]
+    },
+    {
+      "id": "ws-close-delivers-the-received-record",
+      "summary": "The server sends the record of a record hub and closes the session while the application has not taken it. The client delivers it and then fails the call with the close (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-700"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/boards/open/{id}", "parameters": { "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50" } } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/boards/open/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 } } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/boards/open/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-messages", "operation": "v1/boards/open/{id}", "values": [{ "$type": "board", "id": "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f50", "title": "Plan", "votes": 0 }] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/boards/open/{id}", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "ws-close-after-a-whole-download-returns-the-file",
+      "summary": "The server sends a whole file-download and closes the session while the application has not taken it. The client delivers the file (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-324"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/files/get/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" } }
+      ]
+    },
+    {
+      "id": "ws-close-cuts-a-download",
+      "summary": "The server sends the head and a chunk of a file-download and closes the session before its END. The download fails and never looks complete (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-324"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/files/get/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } } },
+        { "actor": "server", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "ws-own-revocation-close-gives-the-handler-nothing",
+      "summary": "The client sends a message of a duplex and the server closes the session because the credential was revoked. The handler does not receive the message, and its write fails (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-225"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] },
+        { "actor": "app", "side": "server", "do": "expect-write-fails", "operation": "v1/items/chat/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } }
+      ]
+    },
+    {
+      "id": "ws-own-revocation-close-starts-no-handler",
+      "summary": "The client sends a whole call while the server resolves no OPEN, and the server closes the session because the credential was revoked. The handler never runs (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-225"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-own-stalled-write-close-delivers-nothing",
+      "summary": "The application has taken neither of two items when the client's transport stops taking its bytes. After 30 s the client aborts the transport, delivers neither item and fails the call with overloaded (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-943"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" }, "request": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "hold-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "app", "side": "client", "do": "hold-writes" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "app", "side": "client", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 15000 },
+        { "actor": "server", "send": "keep-alive" },
+        { "actor": "clock", "advanceMs": 15000 },
+        { "actor": "network", "do": "expect-ended" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "overloaded" },
+        { "actor": "app", "side": "client", "do": "release-results", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "client", "do": "expect-messages", "operation": "v1/items/watch/{id}", "values": [] },
+        { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "overloaded" }
+      ]
+    },
+    {
+      "id": "ws-handler-write-after-the-client-close-fails",
+      "summary": "The client closes the session while a duplex handler runs. The handler's write then fails (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" }] },
+        { "actor": "app", "side": "server", "do": "expect-write-fails", "operation": "v1/items/chat/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } }
+      ]
+    },
+    {
+      "id": "ws-held-input-is-given-before-its-deadline",
+      "summary": "The client sends a message of a duplex and closes the session. The handler takes its input 4,999 ms later and receives it (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" }] }
+      ]
+    },
+    {
+      "id": "ws-held-input-is-dropped-at-its-deadline",
+      "summary": "The client sends a message of a duplex and closes the session. The handler takes its input 5,000 ms later and receives none (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-unstarted-call-is-dropped-at-its-deadline",
+      "summary": "The client sends a whole call and closes the session while the server resolves no OPEN for 5,000 ms more. The handler never runs (OT-SES-266).",
+      "rules": ["OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-protocol-violation-after-end-fails-the-request-stream",
+      "summary": "The client sends a message and the END of a duplex and then a text message. The server closes the session with protocol-violation; the handler receives nothing and its request stream fails although the END had arrived (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-900"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "text": "x" },
+        { "actor": "server", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-revocation-after-end-fails-the-request-stream",
+      "summary": "The client sends a message and the END of a duplex and closes the session, and the credential is then revoked. The handler receives nothing and its request stream fails although the END had arrived (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-225"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-re-judge-after-end-fails-the-request-stream",
+      "summary": "A refresh demotes the session while a duplex handler holds a message and the END, and the client closes the session. The handler receives nothing and its request stream fails (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-253", "OT-SES-259"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [] }
+      ]
+    },
+    {
+      "id": "ws-session-slot-is-free-while-input-is-held",
+      "summary": "The server is built with maxSessions 1. A duplex handler holds input of a session that the client closed, and a second upgrade before the held-input deadline is accepted (OT-SES-266).",
+      "rules": ["OT-SES-266", "OT-SES-005"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "maxSessions": 1 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "client", "session": 2, "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "session": 2, "connectResponse": { "status": 101, "protocol": "opentransport.1.msgpack" } }
+      ]
     }
   ]
 }
