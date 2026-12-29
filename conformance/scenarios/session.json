@@ -1219,6 +1219,39 @@
       "steps": [
         { "actor": "app", "side": "server", "option": "heldInputDeadline", "valueMs": 30001, "expect": "refused" }
       ]
+    },
+    {
+      "id": "rate-limit-timeout-negative-refused",
+      "summary": "A server built with a negative rateLimitTimeout is refused before serving: option validation fails at construction with an error, no session is opened and no close code is sent (OT-SES-317).",
+      "rules": ["OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "rateLimitTimeout", "valueMs": -1, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "rate-limit-timeout-zero-accepted",
+      "summary": "A server built with rateLimitTimeout set to zero (disables the timeout) is accepted (OT-SES-317).",
+      "rules": ["OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "rateLimitTimeout", "valueMs": 0, "expect": "accepted" }
+      ]
+    },
+    {
+      "id": "rate-limit-timeout-above-30-seconds-accepted",
+      "summary": "A server built with rateLimitTimeout set to 60,000 ms is accepted: OT-SES-317 sets no upper bound (point P140).",
+      "rules": ["OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "rateLimitTimeout", "valueMs": 60000, "expect": "accepted" }
+      ]
     }
   ]
 }

@@ -447,10 +447,12 @@ server keeps for it (hub instances, group membership, client channels, record st
   carries the new `expiresIn`. From then on every new operation stream, and every client message a record hub
   authorizes (OT-SES-702), is authorized with the new principal. A `unary`, `client-stream` or `file-upload` call already
   running keeps the principal it started with and finishes. A stream that lives on (a `server-stream`, `duplex` or
-  `file-download` whose server direction has not ended, a client channel, a record hub) is re-judged: the server MUST run
+  `file-download` whose server direction has not ended, a client channel, a record hub) is re-judged (a stream whose
+  `OPEN` the check of OT-SES-317 still holds is not re-judged here: OT-SES-317 judges it against the new principal when
+  the call is let through): the server MUST run
   the role gate of OT-SES-312 against the new principal (an open anonymous `server-stream`, `duplex` or `file-download`,
   whose effective `security.roles` is `null`, bypasses OT-SES-312 and therefore survives refresh re-judge regardless of
-  the new principal's roles), and for a record hub also the record read check of OT-SES-700, and end each stream that
+  the new principal's roles; the optional per-call rate limit of OT-SES-317 is not re-run on refresh re-judge), and for a record hub also the record read check of OT-SES-700, and end each stream that
   fails as OT-SES-259 requires: a `PROBLEM` 403 `forbidden` after the cancelled handler has returned, or a reset
   `internal-error` and no `PROBLEM` when the deadline passes first. A stream whose server direction has
   ended is not affected. Nothing else about the session changes: no other stream ends, no hub instance, group
@@ -577,7 +579,7 @@ token provider called for each refresh, with a flag that forces a new token (aft
 10 seconds, at most 30 s, OT-SES-228). The server surface: `maximumCredentialLifetime` (default one
 hour, at most 24 hours, OT-SES-224), `expiryGrace` (default five seconds, at most 30 s), `heldInputDeadline` (default
 five seconds, at most 30 s, OT-SES-266), `rejudgeDeadline` (default five seconds, at most 30 s,
-OT-SES-259), `terminalWriteDeadline` (default five seconds, at most 30 s, OT-SES-944, OT-SES-824), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), `credentialValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-835), a refresh policy hook given
+OT-SES-259), `terminalWriteDeadline` (default five seconds, at most 30 s, OT-SES-944, OT-SES-824), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), `credentialValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-835), `rateLimitTimeout` (default 20 ms, 0 disables the timeout, no ceiling, OT-SES-317), `failureModeDeny` (default `false`, OT-SES-317), a refresh policy hook given
 the previous principal, the new principal, the
 new expiry and the session (the equivalent of `OnAuthenticationRefresh`), and a hook after an accepted refresh that hubs
 can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredentialRefreshed`, OT-SES-260).
@@ -738,11 +740,59 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
    else the hub's, else the service's, else `[]`, matched ordinally by exact UTF-8 bytes; an empty `[]` matches nobody
    and is always 403 `forbidden`, `catalog.md` 8.2); otherwise 403 `forbidden`.
 5. **OT-SES-313.** For a client channel: no client channel of this hub is open on this session; otherwise 409
-   `client-already-open` (section 8.2).
-6. **OT-SES-314.** The request messages read, within the operation's message limit (section 12); otherwise 400
+   `client-already-open` (section 8.2). Passing this check claims the hub's client channel on this session in the same
+   step, and a claimed channel counts as open for the next `OPEN`. The claim is released whenever the channel does not
+   open, whatever the reason: a denial, a timeout or fault with `failureModeDeny` on, a 403 of the second OT-SES-312, a
+   reset, or the end of the session. On a reset the claim is released when the server reads the reset, before it signals
+   cancellation to the check, and without waiting for the check to return.
+6. **OT-SES-317 (optional per-call rate limit).** A stream arriving after `DRAIN` is reset `refused` (OT-SES-230) and
+   never reaches this step. A stream over the operation cap is reset `refused` (OT-SES-951) and never reaches this step.
+   A stream that has reached this step counts toward that cap and no longer toward the accepted streams of OT-SES-930.
+   When a server configures a per-call rate-limit check, it runs here (after authentication
+   OT-SES-316, authorization OT-SES-312 and OT-SES-313, and before request messages are read in OT-SES-314 and before
+   handler, hub or client-channel invocation). A check that is waiting holds only its own call: the server goes on
+   judging the other `OPEN`s and the control stream of the session while it waits. A denial is a `PROBLEM` 429
+   `too-many-calls` with `detail` null (section 6.2). The check's time limit and failure mode are governed by two server
+   options (point P140):
+   - **`rateLimitTimeout` (server option).** A configurable duration, counted on the session clock (on REST, the server
+     clock) from the moment the server invokes the check. When unset, the timeout MUST be 20 ms. A value of 0 disables
+     the timeout (the server waits for the check until it returns or the call ends). There is no upper bound. A
+     configured value below 0 MUST be refused before serving: option validation fails at construction with an error, and
+     the server does not serve (not a session close code). A check that yields (it awaits, it is asynchronous, it waits
+     on I/O or on a signal) is stopped waiting for at the timeout, with the same meaning for a runtime that cannot
+     preempt as in OT-SES-227: a runtime that cannot preempt documents that a check which blocks its thread is outside
+     the bound.
+   - **`failureModeDeny` (server option).** A configurable boolean, default `false` (off). When the check times out
+     (does not return within `rateLimitTimeout` when greater than 0), the server signals cancellation to the check (if
+     cancellable), discards any later result from it and treats the check as failed. On a timeout or any failure of the
+     check (an exception or unexpected failure): when `failureModeDeny` is `false`, the server lets the call through to
+     the next step of judging; when `failureModeDeny` is `true`, the server refuses the call with `PROBLEM` 500
+     `internal-error` with `detail` null and no exception text on the wire (OT-SES-402), and MUST NOT start the
+     handler, hub or client channel.
+   - If the client reset the stream while the check ran, the server signals cancellation to the check (if cancellable),
+     writes no `PROBLEM` and no other frame of the call (on the WebSocket it still answers the `RESET`, OT-SES-920), and
+     MUST NOT start the handler, hub or client channel. When the session ends, the server writes no frame (OT-SES-241),
+     and does not cancel a check whose call OT-SES-266 may still start; it waits for the check within `rateLimitTimeout`
+     and `heldInputDeadline`, and when `heldInputDeadline` passes it cancels the check and drops the call. When
+     OT-SES-266 does not start the call (the server ended the session itself, the session ended with the close code
+     `protocol-violation` or with a close that OT-SES-242 reports as `protocol-violation`, the request had not arrived
+     to its `END` where OT-SES-321 needs it, the credential expired or was revoked, or the stream is a client channel),
+     the server signals cancellation to the check (if cancellable) as soon as it learns of that, and drops the call. A check that
+     ends because the server cancelled it for a reset, a client abort, the end of the session or OT-SES-824 is not a
+     failure of the check, and never lets the call through. When the session ended while the check ran, the server
+     starts the handler only when OT-SES-266 has it do so and the check lets the call through (allowed, or timed out /
+     failed with `failureModeDeny` `false`); a call the check denied, or whose check timed out or failed with
+     `failureModeDeny` `true`, is dropped. When the principal was replaced by a `REFRESH` while the check ran and the
+     call is let through, the server runs OT-SES-312 again with the new principal at once when the call is let through
+     (the check allowed it, failed or timed out), before OT-SES-314; the check itself is not repeated. On REST, a call that OT-SES-824 ends during the check is answered 401
+     at once, without waiting for the check (cancellation signalled if cancellable, later result discarded), and a
+     client abort during the check signals cancellation and does not start the handler. This check is not re-run when an
+     open stream is re-judged after a `REFRESH` (OT-SES-253). When no per-call rate-limit check is configured, this step
+     does nothing. (Point P140.)
+7. **OT-SES-314.** The request messages read, within the operation's message limit (section 12); otherwise 400
    `invalid-data` or 413 `payload-too-large`.
-7. **OT-SES-315.** The request passes validation; otherwise 422 `validation` with at least one entry in `errors`.
-8. The handler runs; its own refusals are section 6.2.
+8. **OT-SES-315.** The request passes validation; otherwise 422 `validation` with at least one entry in `errors`.
+9. The handler runs; its own refusals are section 6.2.
 
 ### 5.3 Shapes
 
@@ -1110,13 +1160,14 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 - **OT-SES-612.** A hub has at most one open client channel per session: an `OPEN` of it while one is open is 409
   `client-already-open`. Once a channel has fully ended (a terminal frame and FIN both ways, or a reset), the client MAY
   open it again on the same session; the new channel carries only the calls sent after it opened, and the client
-  reloads what it shows, as after a reconnect. An `OPEN` refused with 403 or 404 opened nothing. The hub's effective
+  reloads what it shows, as after a reconnect. An `OPEN` refused with 403, 404, 429 or 500 opened nothing. The hub's effective
   `security.roles` (its own, else its service's, else `[]`; never `null`, because a hub whose effective `roles` is `null`
   declares no `push` and so has no client channel: 404 `unknown-operation`, OT-SES-310, `catalog.md` OT-CAT-120) apply:
   an empty `[]` denies all authenticated
   callers with 403 `forbidden` (an anonymous session is 401 `unauthenticated` at OT-SES-316 before OT-SES-312 runs).
 - **OT-SES-613.** A server MUST NOT drop a call from a client channel that stays open. A channel takes calls only from the
-  moment the server has read its `END` (OT-SES-610): a call the hub sends before that moment is not a call of the channel: it is not queued and never sent,
+  moment the server has read its `END` (OT-SES-610) and the channel has opened (every step of section 5.2 let it through,
+  OT-SES-317 included), whichever is later: a call the hub sends before that moment is not a call of the channel: it is not queued and never sent,
   the hub is told it was not accepted (how is an implementation matter), and "after it opened" in OT-SES-612 means after
   that moment. A call the channel takes is queued from the moment the hub sends it until the transport has sent its last
   byte; a server MUST NOT hand the transport more bytes of a channel
@@ -1211,9 +1262,17 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   5. the media types (OT-SES-810, 811, and for a `file-download` 813): 400 `unsupported-media-type`;
   6. the path parameters (OT-SES-801): 400 `invalid-data`;
   7. the roles (OT-SES-312): 403 `forbidden`;
-  8. the body (OT-SES-810, 812, the message limit, and for a `file-upload` the judging of OT-SES-325): 400
-     `invalid-data`, 400 `unsupported-media-type`, 413 `payload-too-large`;
-  9. validation: 422 `validation`; then the handler.
+  8. drain: if the host is draining (OT-SES-005), 503 `unavailable` (`detail` null);
+  9. the optional per-call rate limit (OT-SES-317, before the body is read and before the handler runs; bounded by
+     `rateLimitTimeout`, default 20 ms, 0 disables it; `failureModeDeny` default `false`): 429 `too-many-calls`
+     (`detail` null) on denial; on a timeout or any check failure, lets the call through when `failureModeDeny` is
+     `false` or answers 500 `internal-error` (`detail` null, no exception text on the wire) when `failureModeDeny` is
+     `true`; if the host starts draining while the check runs and the call is let through, it checks drain again before
+     step 10 and answers 503 `unavailable`; if OT-SES-824 ends the call while the check runs, it is answered 401 at
+     once, without waiting for the check, whose later result is discarded;
+  10. the body (OT-SES-810, 812, the message limit, and for a `file-upload` the judging of OT-SES-325): 400
+      `invalid-data`, 400 `unsupported-media-type`, 413 `payload-too-large`;
+  11. validation: 422 `validation`; then the handler.
 
 ### 10.2 Path parameters
 
@@ -1403,7 +1462,7 @@ the schema of the kind, `required: true`), the method, the request and response 
 (a `file-download` answers under each media type of its `file` with a raw binary body; a `file-upload` takes the frames
 media types, with the operation's `file` in an `x-opentransport-file-upload` extension),
 the frames media types of a stream with the item schema in an `x-opentransport-frames` extension, every status of
-`problems` plus 400, 401, 403, 404, 413, 429 and 500 with the `Problem` schema, the bearer security scheme projected
+`problems` plus 400, 401, 403, 404, 413, 429, 500 and 503 with the `Problem` schema, the bearer security scheme projected
 from the operation's effective `security.roles` (`catalog.md` section 8.2) — `roles: null` emits `security: []` with no
 `x-roles`; non-empty `roles: ["..."]` emits `security: [{"bearer": []}]` with `x-roles: ["..."]`; and empty `roles: []`
 (deny-all, including omitted `service.security` of `1.0`) emits `security: [{"bearer": []}]` with `x-roles: []` (do not confuse
@@ -1558,7 +1617,7 @@ the document is a JSON number and never a quoted text.
 A server MAY set a limit lower than its default, never higher than the ceiling. The message limit is fixed at 4 MiB in
 protocol 1 in both directions: a server may lower it for an operation, never raise it, so a client knows the largest
 message it can meet without reading anything (a catalog field may carry per-operation limits later). The keep-alive
-rows and the file message limit row also name a floor. A configured value below that floor, or above the row's ceiling,
+rows, the file message limit row and the per-call rate-limit timeout row also name a floor (0 for `rateLimitTimeout`). A configured value below that floor, or above the row's ceiling,
 is refused before serving (for the client's `handshakeTimeout` row, before opening a session): option validation fails
 at construction with an error, and the server does not serve (or the client opens no session). That
 refusal is not a session close code.
@@ -1591,6 +1650,7 @@ refusal is not a session close code.
 | the end of a REST call whose token expired or was revoked, from the decision to end it (`terminalWriteDeadline`) | 5 s | 30 s | the handler is abandoned; before the status the 401, aborted when not taken within one further `terminalWriteDeadline`; after the status the response is aborted; zero or less, or above 30 s: refused before serving (OT-SES-824) |
 | validation of one `REFRESH`, and the refresh policy hook | 10 s | 30 s | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-261) |
 | validation of a REST request's credential (`credentialValidationDeadline`, OT-SES-835) | 10 s | 30 s | no handler in any of these cases. Client abort: validator cancelled, late result discarded, no answer. The validator returns the subject inside the deadline and the token was revoked meanwhile: 401 `unauthenticated` (OT-SES-824). The deadline passes or the validation ends without a result: validator cancelled, late result discarded, 500 `internal-error` (`detail` null, `Cache-Control: no-store`). The 401 or the 500 is aborted if not taken within one `terminalWriteDeadline`; zero or less, or above 30 s: refused before serving |
+| optional per-call rate-limit check (`rateLimitTimeout`; 0 disables the timeout; `failureModeDeny` default `false`) | 20 ms | none | lets the call through when `failureModeDeny` is `false`, or `PROBLEM` 500 `internal-error` (`detail` null) when `failureModeDeny` is `true`; below 0: refused before serving (OT-SES-317, OT-SES-803) |
 | time since the last accepted `REFRESH` | 5 s | | `PROBLEM` 429 `too-many-calls` on the control stream |
 | `REFRESH` frames in sixty seconds | 10 | | close `overloaded` (OT-SES-256) |
 | WebTransport idle timeout (`idleTimeout`) | 30 s | 1 h | below 30 s or above 1 h: refused before serving (OT-SES-021). At the timeout, the connection closes with no session close code |
@@ -1639,7 +1699,12 @@ refusal is not a session close code.
   for an anonymous session, the client address or another key of its choosing for a REST call), and SHOULD NOT let a
   limit keyed by principal be skipped because there is none; the key is the server's choice and no conformance run tests
   it. Disabling anonymous sessions (`allowAnonymous = false`) gates only null-token `AUTHENTICATE` (OT-SES-226) and
-  does not block unauthenticated REST requests (no `Authorization` header) to `roles: null` operations (OT-SES-830). The order of judging is not changed by the marker: an `OPEN` is still resolved (OT-SES-310) and its parameters
+  does not block unauthenticated REST requests (no `Authorization` header) to `roles: null` operations (OT-SES-830). Because
+  OT-SES-317 runs after authentication and authorization, it does not limit calls refused with 401 or 403 and does not
+  bound token validation on REST. Its default fail-open mode (`failureModeDeny` `false`, point P140) favors
+  availability when a rate-limit backend fails or exceeds `rateLimitTimeout` (default 20 ms); operators that require
+  strict enforcement set `failureModeDeny` `true` (500 `internal-error`), and setting `rateLimitTimeout` to 0 disables
+  the wait bound and leaves calls waiting on the backend. The order of judging is not changed by the marker: an `OPEN` is still resolved (OT-SES-310) and its parameters
   read (OT-SES-311) before the session is judged (OT-SES-316), so an anonymous caller learns of a path or an operation
   that is unknown or not allowed the same way an authenticated one does.
 - **Fail-closed default (`roles: []`).** In a `1.0` catalog, omitting `service.security` defaults to `roles: []`, and `roles: []` denies
@@ -1655,7 +1720,8 @@ refusal is not a session close code.
   generated from the catalog, and the session judges every call of it as section 5.2 says.
 
 - **Size and time.** Every frame length is checked before its payload is read (OT-SES-101), every payload is read by a
-  strict reader with the depth limit of OT-WIRE-600, and every wait of the server has a deadline (section 12), so a peer
+  strict reader with the depth limit of OT-WIRE-600, and every wait of the server has a deadline (section 12), except
+  the per-call rate-limit check when the operator sets `rateLimitTimeout` to 0 (OT-SES-317), so a peer
   that sends slowly, partially or too much holds a bounded amount of memory and time. A server also applies the caps of
   its WebTransport layer (connections, sessions per connection, pending requests and streams, bytes per connection).
 - **Authentication.** The bearer credential of a session or of a REST request never travels in a URL, a header of a

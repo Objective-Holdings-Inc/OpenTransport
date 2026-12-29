@@ -1667,6 +1667,578 @@
         { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "going-away" },
         { "actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "close": "going-away" }
       ]
+    },
+    {
+      "id": "rate-limit-after-roles-403-before-429",
+      "summary": "The optional per-call rate-limit check denies the next call, and the caller lacks the admin role for v1/items/audit: roles (OT-SES-312) run before OT-SES-317, so the answer is 403 forbidden, not 429.",
+      "rules": ["OT-SES-312", "OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/audit", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } }
+      ]
+    },
+    {
+      "id": "rate-limit-denies-429-before-body",
+      "summary": "The optional per-call rate-limit check denies the call: OT-SES-317 runs before request body reading (OT-SES-314), so an invalid request body still answers 429 too-many-calls with detail null.",
+      "rules": ["OT-SES-317", "OT-SES-314"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "bad": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls", "detail": null } } }
+      ]
+    },
+    {
+      "id": "rate-limit-409-before-429-client-channel",
+      "summary": "A client channel is already open for v1/items and the rate-limit check would deny: OT-SES-313 runs before OT-SES-317, so the second OPEN answers 409 client-already-open.",
+      "rules": ["OT-SES-313", "OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 409, "title": "client-already-open" } } }
+      ]
+    },
+    {
+      "id": "rate-limit-held-second-channel-open-answers-409",
+      "summary": "A second client-channel OPEN arrives while the first is held in OT-SES-317: OT-SES-313 claimed the channel atomically, so the second OPEN answers 409 client-already-open while the first opens when released (OT-SES-313, OT-SES-317).",
+      "rules": ["OT-SES-313", "OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 409, "title": "client-already-open" } } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } }
+      ]
+    },
+    {
+      "id": "rate-limit-channel-denied-429-then-reopens",
+      "summary": "A client-channel OPEN is denied with 429 too-many-calls by OT-SES-317: the OT-SES-313 claim is released, and a second OPEN of the channel succeeds without 409 (OT-SES-313, OT-SES-317, OT-SES-612).",
+      "rules": ["OT-SES-313", "OT-SES-317", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls", "detail": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } }
+      ]
+    },
+    {
+      "id": "rate-limit-channel-fault-500-then-reopens",
+      "summary": "A client-channel OPEN fails with 500 internal-error when OT-SES-317 throws with failureModeDeny on: the OT-SES-313 claim is released, and a second OPEN of the channel succeeds without 409 (OT-SES-313, OT-SES-317, OT-SES-612).",
+      "rules": ["OT-SES-313", "OT-SES-317", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "throw-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error", "detail": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } }
+      ]
+    },
+    {
+      "id": "rate-limit-channel-refresh-demotes-403-then-reopens",
+      "summary": "A REFRESH demotes the principal while a client-channel OPEN is held in OT-SES-317 so the second OT-SES-312 answers 403 forbidden: the OT-SES-313 claim is released, and after refreshing back to a principal with the role, a second OPEN of the channel succeeds without 409 (OT-SES-313, OT-SES-317, OT-SES-312, OT-SES-612).",
+      "rules": ["OT-SES-313", "OT-SES-317", "OT-SES-312", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } }
+      ]
+    },
+    {
+      "id": "rate-limit-fault-allows-by-default",
+      "summary": "The optional per-call rate-limit check throws with failureModeDeny off (the default): OT-SES-317 fails open and lets the call through to the handler.",
+      "rules": ["OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "throw-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "rate-limit-fault-500-detail-null",
+      "summary": "The optional per-call rate-limit check throws with failureModeDeny on: the server answers 500 internal-error with detail null and never invokes the handler (OT-SES-317, OT-SES-402).",
+      "rules": ["OT-SES-317", "OT-SES-402"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "throw-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error", "detail": null } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-timeout-allows-by-default",
+      "summary": "The optional per-call rate-limit check exceeds the default 20 ms rateLimitTimeout with failureModeDeny off: OT-SES-317 fails open and lets the call through to the handler, and a late deny result is discarded.",
+      "rules": ["OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 19 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "deny" }
+      ]
+    },
+    {
+      "id": "rate-limit-timeout-denies-500-when-failure-mode-deny",
+      "summary": "The optional per-call rate-limit check exceeds the default 20 ms rateLimitTimeout with failureModeDeny on: the server answers 500 internal-error with detail null, signals cancellation, discards a late allow result, and never invokes the handler (OT-SES-317, OT-SES-402).",
+      "rules": ["OT-SES-317", "OT-SES-402"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 19 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error", "detail": null } } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-timeout-zero-disables-timeout",
+      "summary": "With rateLimitTimeout set to 0 (and failureModeDeny on), advancing the clock 5,000 ms while OT-SES-317 is held does not time out; releasing with allow invokes the handler.",
+      "rules": ["OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0, "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "rate-limit-not-rerun-on-refresh-rejudge",
+      "summary": "An open server stream is re-judged after a REFRESH while the rate-limit check would deny: OT-SES-253 does not re-run OT-SES-317, so the stream stays open and finishes normally.",
+      "rules": ["OT-SES-317", "OT-SES-253"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}" },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "rate-limit-held-client-resets-channel-then-reopens",
+      "summary": "The client resets a client-channel OPEN while OT-SES-317 is held: the OT-SES-313 claim is released at once without waiting for the check to return, cancellation is signalled, the WebSocket answers the RESET (OT-SES-920), no PROBLEM or call frame is written on stream 1, a second OPEN succeeds while the first check is still held, and releasing the first check afterwards starts nothing on stream 1 (OT-SES-313, OT-SES-317, OT-SES-920).",
+      "rules": ["OT-SES-313", "OT-SES-317", "OT-SES-920"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 3, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 409, "title": "client-already-open" } } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 2 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } }
+      ]
+    },
+    {
+      "id": "rate-limit-held-client-resets-unary-throw-does-not-invoke-handler",
+      "summary": "The client resets a unary OPEN while OT-SES-317 is held in default fail-open mode: cancellation is signalled, the WebSocket answers the RESET (OT-SES-920), and releasing with throw does not treat that cancellation as a check failure and never invokes the handler (OT-SES-317, OT-SES-920).",
+      "rules": ["OT-SES-317", "OT-SES-920"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "stream": 1, "reset": "cancel" },
+        { "actor": "server", "transports": ["websocket"], "stream": 1, "frame": { "type": "reset", "code": "cancel" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-refresh-demotes-then-allow",
+      "summary": "A REFRESH demotes the principal while OT-SES-317 is held (with rateLimitTimeout 0 so the 10 s clock step does not time out the check); releasing with allow re-runs OT-SES-312 against the new principal and answers 403 forbidden without starting the handler (OT-SES-317, OT-SES-312).",
+      "rules": ["OT-SES-317", "OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-refresh-demotes-then-allow-403-before-body",
+      "summary": "A REFRESH demotes the principal while OT-SES-317 is held on a call with an invalid body: the second OT-SES-312 runs at once when the check returns, before OT-SES-314, so the answer is 403 forbidden, not 400 invalid-data (OT-SES-317, OT-SES-312, OT-SES-314).",
+      "rules": ["OT-SES-317", "OT-SES-312", "OT-SES-314"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "bad": 1 } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-refresh-demotes-then-timeout-403",
+      "summary": "A REFRESH demotes the principal while OT-SES-317 is held (rateLimitTimeout 15 s, default fail-open mode) and the check times out at 15 s: the second OT-SES-312 runs at once when the call is let through on timeout, answering 403 forbidden without starting the handler (OT-SES-317, OT-SES-312).",
+      "rules": ["OT-SES-317", "OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 15000 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 5000 },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-counts-toward-operation-cap",
+      "summary": "With rateLimitTimeout 0, stream 1 is held in OT-SES-317 and 97 more streams are open (98 total): stream 1 counts toward the operation cap (OT-SES-951), so stream 99 is reset refused without invoking its handler (OT-SES-317, OT-SES-951, OT-SES-930).",
+      "rules": ["OT-SES-317", "OT-SES-951", "OT-SES-930"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "stream": 2, "count": 97, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 2, "count": 97, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 2, "count": 97, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 2, "count": 97, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 99, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 99, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 99, "reset": "refused" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-operation-cap-refused-before-429",
+      "summary": "98 operation streams are open and the rate-limit check would deny: the operation cap (OT-SES-951) runs before OT-SES-317, so stream 99 is reset refused, not 429 too-many-calls (OT-SES-951, OT-SES-317).",
+      "rules": ["OT-SES-951", "OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "stream": 1, "count": 98, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "count": 98, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "count": 98, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "count": 98, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "client", "stream": 99, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 99, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 99, "reset": "refused" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-drain-refused-before-429",
+      "summary": "A stream arriving after DRAIN is reset refused (OT-SES-230) before OT-SES-317 runs, even when the rate-limit check would deny (OT-SES-230, OT-SES-317, OT-SES-502).",
+      "rules": ["OT-SES-230", "OT-SES-317", "OT-SES-502"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "drain" },
+        { "actor": "server", "stream": 0, "frame": { "type": "drain" } },
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "server", "stream": 2, "reset": "refused" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-channel-client-closes-cancels-at-once",
+      "summary": "With rateLimitTimeout 0, a client-channel OPEN is held in OT-SES-317 and the client closes the session: OT-SES-266 does not start a client channel, so the server signals cancellation at once without waiting for heldInputDeadline (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-incomplete-unary-client-closes-cancels-at-once",
+      "summary": "With rateLimitTimeout 0, a unary OPEN without its END is held in OT-SES-317 and the client closes the session: OT-SES-266 does not start an incomplete unary call (OT-SES-321), so the server signals cancellation at once and never invokes the handler even when released with throw (OT-SES-317, OT-SES-266, OT-SES-321).",
+      "rules": ["OT-SES-317", "OT-SES-266", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-refresh-demotes-then-throw-403",
+      "summary": "A REFRESH demotes the principal while OT-SES-317 is held (rateLimitTimeout 0, default fail-open mode) and releasing with throw lets the call through: the second OT-SES-312 runs at once and answers 403 forbidden without starting the handler (OT-SES-317, OT-SES-312).",
+      "rules": ["OT-SES-317", "OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-refresh-demotes-then-deny-429",
+      "summary": "A REFRESH demotes the principal while a server-stream OPEN is held in OT-SES-317 (rateLimitTimeout 0) and releasing with deny refuses the call: OT-SES-253 does not re-judge a held stream and OT-SES-312 runs again only when let through, so the answer is 429 too-many-calls, not 403 (OT-SES-253, OT-SES-317).",
+      "rules": ["OT-SES-253", "OT-SES-317"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/watch/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "deny" },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 429, "title": "too-many-calls", "detail": null } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
+      "id": "rate-limit-held-refresh-renewed-does-not-repeat-check",
+      "summary": "A REFRESH renews the principal while OT-SES-317 is held (rateLimitTimeout 0) and deny-rate-limit is armed for any subsequent call: releasing with allow runs OT-SES-312 again without repeating OT-SES-317, so the handler runs normally (OT-SES-317, OT-SES-312).",
+      "rules": ["OT-SES-317", "OT-SES-312"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-renewed" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "server", "do": "deny-rate-limit" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "rate-limit-held-drain-lets-call-finish",
+      "summary": "A session DRAIN starts while a stream opened before DRAIN is held in OT-SES-317: OT-SES-230 lets the open call finish after the check allows it, and then closes going-away (OT-SES-317, OT-SES-230).",
+      "rules": ["OT-SES-317", "OT-SES-230"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } },
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "app", "side": "server", "do": "drain" },
+        { "actor": "server", "stream": 0, "frame": { "type": "drain" } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first" } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "close": "going-away" }
+      ]
+    },
+    {
+      "id": "rate-limit-channel-timeout-500-releases-claim-then-reopens",
+      "summary": "A client-channel OPEN times out at 20 ms with failureModeDeny on (500 internal-error): the OT-SES-313 claim is released without waiting for the check to return, and a second OPEN of the channel succeeds without 409 (OT-SES-313, OT-SES-317, OT-SES-612).",
+      "rules": ["OT-SES-313", "OT-SES-317", "OT-SES-612"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 20 },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 500, "title": "internal-error", "detail": null } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "server", "stream": 2, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 1 } } }
+      ]
     }
   ]
 }

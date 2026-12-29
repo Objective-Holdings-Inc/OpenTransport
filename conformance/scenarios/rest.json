@@ -1693,6 +1693,286 @@
       "steps": [
         { "actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 30000, "expect": "accepted" }
       ]
+    },
+    {
+      "id": "rest-rate-limit-after-roles-403-before-429",
+      "summary": "On REST, roles (OT-SES-803 step 7) run before the optional per-call rate limit (step 9): a caller lacking the admin role answers 403 forbidden even when the limiter would deny.",
+      "rules": ["OT-SES-803", "OT-SES-312", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "deny-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/audit", "principal": "member"}},
+        {"actor": "server", "httpResponse": {"status": 403, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 403, "title": "forbidden"}}}}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-denies-429-before-body",
+      "summary": "On REST, the optional per-call rate limit (OT-SES-803 step 9) runs before body reading (step 10): an invalid body still answers 429 too-many-calls with detail null.",
+      "rules": ["OT-SES-803", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "deny-rate-limit"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items", "principal": "member", "headers": {"content-type": "application/json"}, "body": {"value": {"bad": 1}}}},
+        {"actor": "server", "httpResponse": {"status": 429, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 429, "title": "too-many-calls", "detail": null}}}}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-fault-allows-by-default",
+      "summary": "On REST, a throwing per-call rate-limit check with failureModeDeny off (the default) fails open and lets the call through to the handler (OT-SES-803, OT-SES-317).",
+      "rules": ["OT-SES-803", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "app", "side": "server", "do": "throw-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json", "cache-control": "no-store"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}}}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-fault-500-detail-null",
+      "summary": "On REST, a throwing per-call rate-limit check with failureModeDeny on answers 500 internal-error with detail null and never invokes the handler (OT-SES-803, OT-SES-317, OT-SES-402).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-402"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"failureModeDeny": true},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "throw-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "server", "httpResponse": {"status": 500, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 500, "title": "internal-error", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-timeout-allows-by-default",
+      "summary": "On REST, a per-call rate-limit check that exceeds the default 20 ms rateLimitTimeout with failureModeDeny off fails open and lets the call through to the handler, and a late deny result is discarded (OT-SES-803, OT-SES-317).",
+      "rules": ["OT-SES-803", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "clock", "advanceMs": 19},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json", "cache-control": "no-store"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-cancelled"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "deny"}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-timeout-denies-500-when-failure-mode-deny",
+      "summary": "On REST, a per-call rate-limit check that exceeds the default 20 ms rateLimitTimeout with failureModeDeny on answers 500 internal-error with detail null, signals cancellation, discards a late allow result, and never invokes the handler (OT-SES-803, OT-SES-317, OT-SES-402).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-402"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"failureModeDeny": true},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "clock", "advanceMs": 19},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 500, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 500, "title": "internal-error", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-cancelled"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-timeout-zero-disables-timeout",
+      "summary": "On REST, with rateLimitTimeout set to 0 (and failureModeDeny on), advancing the clock 5,000 ms while OT-SES-317 is held does not time out; releasing with allow invokes the handler (OT-SES-803, OT-SES-317).",
+      "rules": ["OT-SES-803", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"rateLimitTimeoutMs": 0, "failureModeDeny": true},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow"},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json", "cache-control": "no-store"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}}}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-held-revoked-answers-401-at-once",
+      "summary": "On REST, a revocation while OT-SES-317 is held answers 401 unauthenticated at once without waiting for the check to return (OT-SES-803, OT-SES-317, OT-SES-824).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "app", "side": "server", "do": "revoke"},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-cancelled"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-client-abort-cancels-and-does-not-invoke-handler",
+      "summary": "On REST, the client drops the connection while OT-SES-317 is held in default fail-open mode: the server signals cancellation to the check, does not treat that cancellation as a check failure, and never invokes the handler (OT-SES-803, OT-SES-317).",
+      "rules": ["OT-SES-803", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "network", "do": "drop-connection"},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-cancelled"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-drain-403-before-503",
+      "summary": "On REST, roles (OT-SES-803 step 7) run before drain (step 8): a caller lacking the admin role answers 403 forbidden even when the host is draining.",
+      "rules": ["OT-SES-803", "OT-SES-312", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/audit", "principal": "member"}},
+        {"actor": "server", "httpResponse": {"status": 403, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 403, "title": "forbidden"}}}}
+      ]
+    },
+    {
+      "id": "rest-drain-503-before-429",
+      "summary": "On REST, drain (OT-SES-803 step 8) runs before the optional per-call rate limit (step 9): a draining host answers 503 unavailable even when the limiter would deny.",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "app", "side": "server", "do": "deny-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 503, "title": "unavailable", "detail": null}}}}
+      ]
+    },
+    {
+      "id": "rest-drain-starts-while-rate-limit-held-answers-503",
+      "summary": "On REST, if the host starts draining while OT-SES-317 is held, it checks drain again before step 10 and answers 503 unavailable (OT-SES-803, OT-SES-317, OT-SES-005).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow"},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 503, "title": "unavailable", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-drain-starts-while-rate-limit-held-503-before-body",
+      "summary": "On REST, if the host starts draining while OT-SES-317 is held on a request with an invalid body, the second drain check runs before step 10 and answers 503 unavailable, not 400 invalid-data (OT-SES-803, OT-SES-317, OT-SES-005).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items", "principal": "member", "headers": {"content-type": "application/json"}, "body": {"value": {"bad": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow"},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 503, "title": "unavailable", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items"}
+      ]
+    },
+    {
+      "id": "rest-drain-starts-while-rate-limit-held-throw-answers-503",
+      "summary": "On REST, if the host starts draining while OT-SES-317 is held in default fail-open mode and the check throws, the call is let through to the second drain check before step 10 and answers 503 unavailable without invoking the handler (OT-SES-803, OT-SES-317, OT-SES-005).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw"},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 503, "title": "unavailable", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-rate-limit-held-expiry-answers-401-at-once",
+      "summary": "On REST with rateLimitTimeout 0, a token's expiry plus grace (305 s) passes while OT-SES-317 is held: at 304,999 ms the check is not cancelled, and at 305,000 ms OT-SES-824 answers 401 unauthenticated at once, signals cancellation, discards a late throw, and never invokes the handler (OT-SES-803, OT-SES-317, OT-SES-824).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"rateLimitTimeoutMs": 0},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "clock", "advanceMs": 304999},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-cancelled"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-drain-starts-while-rate-limit-held-deny-answers-429",
+      "summary": "On REST, if the host starts draining while OT-SES-317 is held and the check denies, the second drain check runs only when let through, so the answer is 429 too-many-calls, not 503 (OT-SES-803, OT-SES-317, OT-SES-005).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "deny"},
+        {"actor": "server", "httpResponse": {"status": 429, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 429, "title": "too-many-calls", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-drain-starts-while-rate-limit-held-timeout-answers-503",
+      "summary": "On REST, if the host starts draining while OT-SES-317 is held in default fail-open mode and the check times out at 20 ms, the call is let through to the second drain check before step 10 and answers 503 unavailable without invoking the handler (OT-SES-803, OT-SES-317, OT-SES-005).",
+      "rules": ["OT-SES-803", "OT-SES-317", "OT-SES-005"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "app", "side": "server", "do": "drain-host"},
+        {"actor": "clock", "advanceMs": 20},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 503, "title": "unavailable", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
     }
   ]
 }

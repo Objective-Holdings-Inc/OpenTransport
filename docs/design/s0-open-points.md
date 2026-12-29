@@ -2111,3 +2111,30 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   - *Operations a minor adds (was Q6).* One that would inherit `null`, from a hub or service that is already public,
     states its own roles, `null` or an array: otherwise the drift guard reports `roles-missing` (OT-CAT-100). A hub or
     service that becomes anonymous or stops being so is `changed-hub` or `changed-service`.
+- **P140, time limit and failure mode of the optional per-call rate-limit check (OT-SES-317, OT-SES-803; OpenTransport issue 125).**
+  Status: **confirmed by the owner, 2026-12-29** (relayed; only the words in quotation marks are the owner's): `"Same as Envoy"`.
+  - **What the RFCs leave open (from-IETF-text).** [RFC 6585 section 4](https://www.rfc-editor.org/rfc/rfc6585.html#section-4)
+    defines 429 Too Many Requests for a caller that sends too many requests in a given time, and does not specify a
+    timeout on a server's rate-limit check or whether a failed or timed-out check fails open or closed.
+  - **Envoy evidence (from-third-party-text; source read at commit `66f759b`, nothing captured).** Envoy's HTTP rate
+    limit filter
+    ([`rate_limit.proto` at `66f759b`](https://github.com/envoyproxy/envoy/blob/66f759bb083321b51631ba013822462a462fb602/api/envoy/extensions/filters/http/ratelimit/v3/rate_limit.proto#L105-L112),
+    [`config.cc` at `66f759b`](https://github.com/envoyproxy/envoy/blob/66f759bb083321b51631ba013822462a462fb602/source/extensions/filters/http/ratelimit/config.cc#L28-L33),
+    [`rate_limit_filter.rst` at `66f759b`](https://github.com/envoyproxy/envoy/blob/66f759bb083321b51631ba013822462a462fb602/docs/root/configuration/http/http_filters/rate_limit_filter.rst)):
+    - `timeout`: default 20 ms; `0` disables the timeout (infinite); no upper bound (no validation ceiling in
+      `rate_limit.proto` and no maximum in `config.cc`; negative durations are refused in
+      [`utility.cc`](https://github.com/envoyproxy/envoy/blob/66f759bb083321b51631ba013822462a462fb602/source/common/protobuf/utility.cc#L34-L46)).
+    - `failure_mode_deny`: boolean, default `false` (fail-open: on timeout or check failure, the call is let through).
+    - `status_on_error`: default HTTP 500 (when `failure_mode_deny` is `true`, OpenTransport answers 500 `internal-error`
+      with `detail` null and no exception text on the wire, OT-SES-402).
+    - When a request is destroyed, Envoy cancels the in-flight RPC
+      (`Filter::onDestroy` in [`ratelimit.cc`](https://github.com/envoyproxy/envoy/blob/66f759bb083321b51631ba013822462a462fb602/source/extensions/filters/http/ratelimit/ratelimit.cc#L401-L404),
+      `GrpcClientImpl::cancel()` in [`ratelimit_impl.cc`](https://github.com/envoyproxy/envoy/blob/66f759bb083321b51631ba013822462a462fb602/source/extensions/filters/common/ratelimit/ratelimit_impl.cc#L59-L66))
+      and never continues the request; a server-initiated cancellation is therefore not a failure of the check and never
+      lets a call through.
+  - **Option names.** `rateLimitTimeout` and `failureModeDeny` stand as lowerCamelCase names following Envoy (not words
+    given by the owner).
+  - **Refresh during a held check.** Neither RFCs nor Envoy have in-place session credential refresh; consistent with
+    OT-SES-253 (which re-judges running streams) and OT-SES-317, a stream whose `OPEN` the rate-limit check still holds
+    is not re-judged at the `REFRESH` itself and is instead judged against the new principal by OT-SES-317 when the call
+    is let through.

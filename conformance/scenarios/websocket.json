@@ -1377,6 +1377,375 @@
         { "actor": "client", "session": 2, "connect": { "transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"] } },
         { "actor": "server", "session": 2, "connectResponse": { "status": 101, "protocol": "opentransport.1.msgpack" } }
       ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-then-allow",
+      "summary": "On the WebSocket, a complete unary call arrives and the client closes normally while OT-SES-317 is held; releasing with allow starts the handler with cancellation already signalled (OT-SES-266) and writes no frame (OT-SES-241).",
+      "rules": ["OT-SES-317", "OT-SES-266", "OT-SES-241"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-then-deny",
+      "summary": "On the WebSocket, a complete unary call arrives and the client closes normally while OT-SES-317 is held; releasing with deny drops the call without starting the handler and writes no frame (OT-SES-317, OT-SES-266, OT-SES-241).",
+      "rules": ["OT-SES-317", "OT-SES-266", "OT-SES-241"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "deny" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-then-throw-allows-by-default",
+      "summary": "On the WebSocket, a complete unary call arrives and the client closes normally while OT-SES-317 is held with failureModeDeny off; releasing with throw fails open and starts the handler with cancellation already signalled (OT-SES-317, OT-SES-266, OT-SES-241).",
+      "rules": ["OT-SES-317", "OT-SES-266", "OT-SES-241"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-then-throw-drops-when-failure-mode-deny",
+      "summary": "On the WebSocket, a complete unary call arrives and the client closes normally while OT-SES-317 is held with failureModeDeny on; releasing with throw drops the call without starting the handler and writes no frame (OT-SES-317, OT-SES-266, OT-SES-241).",
+      "rules": ["OT-SES-317", "OT-SES-266", "OT-SES-241"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-server-revokes-throw-does-not-invoke-handler",
+      "summary": "On the WebSocket, the server revokes the credential and closes auth-expired while OT-SES-317 is held in default fail-open mode: cancellation is signalled and releasing with throw does not treat that cancellation as a check failure and never invokes the handler (OT-SES-317, OT-SES-225, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-225", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "auth-expired" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-held-input-deadline-cancels",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a complete unary call arrives and the client closes normally while OT-SES-317 is held: when heldInputDeadline (5 s) passes, the server cancels the check and drops the call without invoking the handler even if released with allow (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-timeout-allows-by-default",
+      "summary": "On the WebSocket, a complete unary call arrives and the client closes normally while OT-SES-317 is held in default fail-open mode: the wait stays within rateLimitTimeout (20 ms), so at 20 ms the check is cancelled and the handler starts with cancellation already signalled (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "clock", "advanceMs": 20 },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-closes-timeout-drops-when-failure-mode-deny",
+      "summary": "On the WebSocket, a complete unary call arrives and the client closes normally while OT-SES-317 is held with failureModeDeny on: at 20 ms the check is cancelled and the call is dropped without invoking the handler even if released with allow (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "failureModeDeny": true },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "clock", "advanceMs": 20 },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-channel-does-not-take-pushes-until-open",
+      "summary": "On the WebSocket, a client channel's OPEN and END are read while OT-SES-317 is held: a push sent before the check lets the channel open is not taken, and a push sent after release is delivered (OT-SES-613, OT-SES-317).",
+      "rules": ["OT-SES-613", "OT-SES-317"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 1 } },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "push", "operation": "v1/items/notify", "value": { "count": 2 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "push", "operation": "v1/items/notify", "value": { "count": 2 } } }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-protocol-violation-cancels-at-once",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a complete unary call is held in OT-SES-317 and the client closes protocol-violation: OT-SES-266 does not start the call, so the server signals cancellation at once and never invokes the handler even when released with throw (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-revoked-after-client-close-cancels-at-once",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a complete unary call is held in OT-SES-317 and the client closes normally (check stays uncancelled), then the credential is revoked: the server signals cancellation at once without waiting for heldInputDeadline and never invokes the handler even when released with throw (OT-SES-317, OT-SES-225, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-225", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-expiry-after-client-close-cancels-at-once",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a complete unary call is held in OT-SES-317 and the client closes normally (check stays uncancelled), then the credential's expiry plus grace passes (306 s, inside the 5 s heldInputDeadline): the server signals cancellation at once and never invokes the handler even when released with throw (OT-SES-317, OT-SES-225, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-225", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "clock", "advanceMs": 303000 },
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "clock", "advanceMs": 3000 },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-unknown-close-code-cancels-at-once",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a complete unary call is held in OT-SES-317 and the client closes with an unknown close code that OT-SES-242 reports as protocol-violation: OT-SES-266 does not start the call, so the server signals cancellation at once and never invokes the handler even when released with throw (OT-SES-317, OT-SES-242, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-242", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "network", "do": "close-with-unknown-code" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-client-wrong-close-reason-cancels-at-once",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a complete unary call is held in OT-SES-317 and the client closes with a wrong reason that OT-SES-242 reports as protocol-violation: OT-SES-266 does not start the call, so the server signals cancellation at once and never invokes the handler even when released with throw (OT-SES-317, OT-SES-242, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-242", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "network", "do": "close-with-wrong-reason" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "protocol-violation" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-lost-connection-does-not-cancel",
+      "summary": "On the WebSocket, a complete unary call is held in OT-SES-317 and the connection is lost: OT-SES-266 applies to a lost connection, so the server does not cancel the check and starts the handler with cancellation already signalled when released with allow (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "network", "do": "drop-connection" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "going-away" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-duplex-without-end-does-not-cancel",
+      "summary": "On the WebSocket, a duplex call with one MESSAGE and no END is held in OT-SES-317 and the client closes normally: only OT-SES-321 shapes need their END, so the server does not cancel the check and delivers the held input to the handler when released with allow (OT-SES-317, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "app", "side": "server", "do": "hold-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/chat/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" } } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-not-cancelled" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "release-input", "operation": "v1/items/chat/{id}" },
+        { "actor": "app", "side": "server", "do": "expect-input", "operation": "v1/items/chat/{id}", "values": [{ "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "one" }] }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-does-not-count-in-accept-queue",
+      "summary": "On the WebSocket with rateLimitTimeout 0, stream 1 is held in OT-SES-317 and no longer counts toward the accepted-stream queue of OT-SES-930: 100 more OPENs fit in the accept queue without closing overloaded, and on resume streams 99..101 are reset refused (OT-SES-317, OT-SES-930, OT-SES-951).",
+      "rules": ["OT-SES-317", "OT-SES-930", "OT-SES-951"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "app", "side": "server", "do": "stop-accepting" },
+        { "actor": "client", "stream": 2, "count": 100, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "app", "side": "server", "do": "resume-accepting" },
+        { "actor": "server", "stream": 99, "count": 3, "reset": "refused" }
+      ]
+    },
+    {
+      "id": "ws-rate-limit-held-refresh-demotes-then-client-closes-does-not-run-handler",
+      "summary": "On the WebSocket with rateLimitTimeout 0, a REFRESH demotes the principal and then the client closes normally while OT-SES-317 is held: releasing with allow re-runs OT-SES-312 against the demoted principal, so the handler never starts (OT-SES-317, OT-SES-312, OT-SES-266).",
+      "rules": ["OT-SES-317", "OT-SES-312", "OT-SES-266"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "rateLimitTimeoutMs": 0 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-rate-limit" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "expect-rate-limit-held" },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
     }
   ]
 }
