@@ -7,7 +7,7 @@
   "scenarios": [
     {
       "id": "client-cleartext-addresses",
-      "summary": "The application gives the generated client an address (OT-SES-030). The runner gives the client a connection factory and a resolver that record every request and reach no network, and maps the name server.test to itself. A ws or http address whose host is not loopback is refused (OT-SES-031): the client asks the factory for no connection and the resolver for no name, and reports the refusal to its application naming the class of the host and not the host, a token or the user information; the hosts that only look like loopback are among them (a final dot, a subdomain of localhost, localhost as a prefix, the IPv4-compatible IPv6 form, an address outside 127.0.0.0/8, the numeric spellings 127.1, 0x7f.0.0.1, 0127.0.0.1 and 2130706433, a zone identifier, a name that starts like an address, user information before the host). wss and https are not limited by this rule. Which loopback hosts a client allows is not a step of this scenario, because a client may refuse more than OT-SES-031 requires; the generator requirements say what a client that allows them allows.",
+      "summary": "The application gives the generated client an address (OT-SES-030). The runner gives the client a connection factory and a resolver that record every request and reach no network, and maps the name server.test to itself. A ws or http address whose host is not loopback is refused (OT-SES-031): the client asks the factory for no connection and the resolver for no name, and reports the refusal to its application naming the class of the host and not the host, a token or the user information; the hosts that only look like loopback are among them (a final dot, a subdomain of localhost, localhost as a prefix, the IPv4-compatible IPv6 form, an address outside 127.0.0.0/8, the numeric spellings 127.1, 0x7f.0.0.1, 0127.0.0.1 and 2130706433, a zone identifier, a name that starts like an address, user information before the host). wss and https are not limited by this rule (a zone identifier is refused for every scheme, OT-SES-032). Which loopback hosts a client allows is not a step of this scenario, because a client may refuse more than OT-SES-031 requires; the generator requirements say what a client that allows them allows.",
       "rules": ["OT-SES-030", "OT-SES-031"],
       "transports": ["websocket"],
       "subject": "client",
@@ -31,6 +31,31 @@
         {"actor": "app", "side": "client", "do": "open-session", "address": "ws://[::1%25lo]/", "expect": "refused"},
         {"actor": "app", "side": "client", "do": "open-session", "address": "ws://localhost@server.test/", "expect": "refused"},
         {"actor": "app", "side": "client", "do": "open-session", "address": "ws://user:secret@server.test/", "expect": "refused"}
+      ]
+    },
+    {
+      "id": "client-ipv6-zone-identifier",
+      "summary": "The application gives the generated client a server address whose host is an IPv6 literal carrying a zone identifier, percent-encoded, raw or empty (OT-SES-030, OT-SES-032). The client refuses it for every scheme (wss, https, ws and http) before opening a connection or looking up a name, and reports the refusal naming the class of the fault and never the host, a token or user information.",
+      "rules": ["OT-SES-030", "OT-SES-032"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://[::1%25lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://[fe80::1%25eth0]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://[fe80::1%eth0]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://[fe80::1%25]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "wss://[fe80::1%]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "https://[::1%25lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "https://[fe80::1%25eth0]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "https://[::1%lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "https://[fe80::1%25]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://[::1%25lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://[::1%lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "ws://[::1%25]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "http://[::1%25lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "http://[::1%lo]/", "expect": "refused"},
+        {"actor": "app", "side": "client", "do": "open-session", "address": "http://[::1%25]/", "expect": "refused"}
       ]
     },
     {

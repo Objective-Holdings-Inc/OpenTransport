@@ -144,7 +144,8 @@ peer refuses every frame type and every field it does not know (OT-SES-104). The
   decimal octets without a leading zero), the IPv6 address `::1`, an IPv6 address that is the IPv4-mapped form
   (`::ffff:`) of such an address, in any spelling of the same address (`0:0:0:0:0:0:0:1`, `::ffff:7f00:1`), or exactly the
   name `localhost` in any ASCII case. Every other host is remote: `localhost.` with a final dot, `foo.localhost`,
-  `localhost.example`, the deprecated IPv4-compatible IPv6 form (`::127.0.0.1`), an IPv6 literal with a zone identifier,
+  `localhost.example`, the deprecated IPv4-compatible IPv6 form (`::127.0.0.1`), an IPv6 literal with a zone identifier
+  (refused for every scheme by OT-SES-032),
   any other numeric spelling of an IPv4 address (`127.1`, `0x7f.0.0.1`, `0127.0.0.1`, `2130706433`: each is a name, not an
   address, under that grammar), a name that only starts like an address, and every other name. A client connects to the
   name `localhost` only at `127.0.0.1` or `::1`, without asking a resolver, and sends a cleartext connection to a loopback
@@ -152,6 +153,13 @@ peer refuses every frame type and every field it does not know (OT-SES-104). The
   follows no redirect that leaves the origin (scheme, host and port) of its address. The refusal names the class of the
   host (remote) and never the host, a token or the user information of the address. A client MAY refuse more than this,
   up to every `ws` and `http` address. The schemes `wss` and `https` have no such rule here. (Point P100.)
+- **OT-SES-032 (IPv6 zone identifier).** A client MUST refuse a server address whose host is an IPv6 literal carrying a
+  zone identifier (for example `[::1%25lo]`, `[fe80::1%25eth0]`, `[fe80::1%eth0]` or an empty zone such as `[fe80::1%25]`
+  or `[fe80::1%]`, whether percent-encoded or raw) for every scheme (`wss`, `https`, `ws` and `http`), before it opens a
+  connection and before it looks the host up. OT-SES-032 is judged before OT-SES-031 for every scheme. RFC 3986 section
+  3.2.2 gives `IP-literal` no zone identifier, and RFC 9844 obsoletes RFC 6874, which had added one to the URI syntax.
+  The refusal names the class of the fault (a zone identifier or an invalid host) and never the host, a token or the
+  user information of the address.
 
 ## 3. Frames
 
