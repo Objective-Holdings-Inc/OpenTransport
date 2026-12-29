@@ -1,4 +1,7 @@
 #!/usr/bin/env dotnet
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 // The repository gate. Three checks:
 //   1. Banned packages named by the repository (no secret needed): no tracked file may name a package whose
 //      id equals or starts with a banned id (no commercial or community-licensed test dependencies in any

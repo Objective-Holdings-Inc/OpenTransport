@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 // The document text box, read and written outside Blazor's event path. A lone surrogate in a JavaScript string
 // would reach .NET as an escape that the event reader refuses, and the event would be dropped without a word.
 // Here the UTF-16 code units cross as bytes, so the validator sees exactly what the box holds and refuses it

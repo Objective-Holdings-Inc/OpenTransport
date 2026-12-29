@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 # OpenTransport session and RPC protocol (protocol 1)
 
 Status: normative text for sections 1, 2, 5 to 12 and 14 of `protocol.md`. The decisions, their evidence and the

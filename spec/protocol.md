@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 # OpenTransport protocol
 
 Status: section 4 (wire forms) is normative text here; section 13 is normative in `catalog.md`; sections

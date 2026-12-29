@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+  Source-available, not open source. Use is subject to LICENSE.md in the repository root.
+-->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>OpenTransport.Validation</RootNamespace>
@@ -21,6 +26,7 @@
     <InternalsVisibleTo Include="OpenTransport.Validation.Tests" />
     <None Include="README.md" Pack="true" PackagePath="\" />
     <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\SPEC-LICENSE.md" Pack="true" PackagePath="\" />
     <None Include="..\licenses\*.txt" Pack="true" PackagePath="licenses" />
     <None Include="Schemas\LICENSE-Apache-2.0.txt" Pack="true" PackagePath="Schemas\" />
     <None

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 namespace VectorGen.Tests;
 
 /// <summary>The binary16 cross-check calls <c>Float.floatToFloat16</c>, which exists from JDK 20.</summary>

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 // The grammar of the uri kind (number-text.md section 9): an RFC 3986 URI with an authority, narrowed to what the platform URI
 // types hold, composed from the ABNF as regular expressions. `uriAccepts` is the checker (regular expression plus the port value and
 // the hostname length in code); `PATTERN` is the same grammar as one ECMA-262 pattern with no code, the pattern of the OpenAPI schema

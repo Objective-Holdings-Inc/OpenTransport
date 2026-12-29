@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
+  OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
+-->
 # Safari captures (macOS), 2026-11-30
 
 Captured on a Mac (Safari 27.2) against the DraftCapture server on a Linux host in the same network, with one

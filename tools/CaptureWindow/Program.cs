@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 // Runs one DraftCapture server per (client, profile) pair, one after the other, on one certificate, and exposes a
 // small control API on the LAN address so a client on another machine can learn what to connect to and say when it
 // is done. It binds only the capture ports and the control port, on one address. Every port defaults to 0: the
