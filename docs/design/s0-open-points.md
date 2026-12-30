@@ -1944,7 +1944,7 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   response carries `Referrer-Policy: no-referrer` and `Cache-Control: no-store`; a deployment redacts path segments
   from the access logs of its reverse proxy and host. If flipped: a header or a `POST` body carries the token, which
   needs a client-side step between the link and the download.
-- **P137, how a REST call ends when its token expires or is revoked (OT-SES-823, OT-SES-824; OpenTransport.NET issue
+- **P137, how a REST call ends when its token expires or is revoked, and REST credential validation (OT-SES-823, OT-SES-824, OT-SES-835; OpenTransport.NET issue
   275).** Status: **confirmed by the owner, 2026-12-28** (answers relayed; only the words in quotation marks are the
   owner's).
   1. A unary, `client-stream` or `file-upload` response still being written completes: "Let it finish". This replaces
@@ -1961,6 +1961,29 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
      completes, under the same limit: "Finish it".
   7. A `file-download`'s error response (a status other than 200) that is being written completes under the same limit:
      "Finish the same way". File data is still aborted.
+  8. Confirmed by the owner, 2026-12-29 ("Accept", on the two cases in OpenTransport.NET PR 311): OT-SES-824 keeps its
+     definition of "taken" and requires a server that cannot tell whether the transport has taken a response that was
+     not complete at the decision to end the call to treat it as not taken and abort it when OT-SES-824 or OT-SES-823
+     has an untaken response aborted. Bytes already accepted by the transport before the decision to end the call may
+     still reach the client, and a response already complete at that moment (the handler has returned, every body write
+     and the completion of the response have returned, and none is waiting) may still be read by the client afterwards
+     only when the server cannot tell that the transport has not taken it or can no longer withdraw it (for example an
+     HTTP/2 client opening its flow-control window later); a server that can tell and can still reset the stream aborts
+     it. The server starts to send no result and no `MESSAGE` of the handler after that decision; a response already
+     being written follows the bullets of OT-SES-824. The effect of an abort on HTTP/3 bytes already accepted by the
+     transport is **unknown** until captured.
+  9. Confirmed by the owner, 2026-12-29 ("Add a setting", on OpenTransport.NET PR 311): REST credential validation is
+     bounded by the server option `credentialValidationDeadline` (default 10 s, greater than zero and at most 30 s,
+     matching `refreshValidationDeadline` of OT-SES-261). RFC 6750 section 3.1 (from-IETF-text) defines `invalid_token`
+     for a token that is expired, revoked, malformed or invalid for other reasons; by the orchestrator's reading, a
+     server that has no validator result yet does not know the token's subject and cannot say that of the token. Point
+     4 stands (the request is still refused): a by-subject revocation learned during validation answers 401
+     `unauthenticated` once the validator returns the subject within the deadline (no handler, aborted if not taken
+     within one `terminalWriteDeadline`), while client abort, deadline expiry, or validator throw/cancellation cancels
+     the validator, discards any later result, and does not invoke the handler — owing no answer on client abort, and
+     answering 500 `internal-error` (`detail` null, `Cache-Control: no-store`) when the deadline passes or validation
+     ends without a result, whether or not a revocation occurred meanwhile, aborting an untaken 500 after one
+     `terminalWriteDeadline` (OT-SES-835).
 - **P138, results and items that had arrived when a session ends (OT-SES-266; OpenTransport.NET issue 296).** Status:
   **confirmed by the owner, 2026-12-28**, with the order of precedence below (relayed; only the words in quotation marks
   are the owner's). The answers: "Deliver, then close"; "Lost yes, violation no"; "Only what was read"; "Report at

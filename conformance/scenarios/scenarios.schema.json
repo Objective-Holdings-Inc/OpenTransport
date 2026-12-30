@@ -326,25 +326,25 @@
       }
     },
     "optionStep": {
-      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes), for maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
+      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), credentialValidationDeadline (OT-SES-835, a server option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes), for maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies only to idleTimeout, for a client that controls its QUIC stack.",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "option", "expect"],
       "oneOf": [
         { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes", "fileMessageLimitBytes"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
-        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maximumCredentialLifetime", "heldInputDeadline"] } }, "required": ["valueMs"], "not": { "required": ["value"] } }
+        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "credentialValidationDeadline", "maximumCredentialLifetime", "heldInputDeadline"] } }, "required": ["valueMs"], "not": { "required": ["value"] } }
       ],
       "properties": {
         "actor": { "const": "app" },
         "side": { "$ref": "#/$defs/peer" },
-        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline"] },
+        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "credentialValidationDeadline", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline"] },
         "valueMs": { "description": "A duration in milliseconds, for the options that are durations.", "type": "integer" },
         "value": { "description": "A count, for maxSessions, and a number of bytes, for sessionBufferBytes and fileMessageLimitBytes (the message limit of the file-download and file-upload operations, OT-SES-328). null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
         "expect": { "description": "refused: construction fails; accepted: construction succeeds and the harness goes on with the server built with the option.", "enum": ["refused", "accepted"] }
       }
     },
     "appStep": {
-      "description": "What the application of the implementation under test does, or must observe (README: the harness API). expect-returned is a barrier on that live call: the runner accepts no frame of its stream after the cancel until the handler has returned, and a re-judge PROBLEM written earlier fails the scenario (OT-SES-259). A call already reset is abandoned, not returned. stall-validation is a credential validator that does not return for the next validation, an AUTHENTICATE or a REFRESH, and does not observe cancellation (OT-SES-227, OT-SES-261). throw-validation is a credential validator that throws for the next validation of an AUTHENTICATE or a REFRESH (OT-SES-227, OT-SES-261).",
+      "description": "What the application of the implementation under test does, or must observe (README: the harness API). expect-returned is a barrier on that live call: the runner accepts no frame of its stream after the cancel until the handler has returned, and a re-judge PROBLEM written earlier fails the scenario (OT-SES-259). A call already reset is abandoned, not returned. stall-validation is a credential validator that does not return for the next validation, an AUTHENTICATE, a REFRESH or a REST request, and does not observe cancellation (OT-SES-227, OT-SES-261, OT-SES-835). throw-validation is a credential validator that throws for the next validation of an AUTHENTICATE, a REFRESH or a REST request (OT-SES-227, OT-SES-261, OT-SES-835).",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "do"],
@@ -355,8 +355,8 @@
         "do": {
           "enum": [
             "return", "fail", "throw", "fail-validation", "hold", "stall", "push", "change-record", "delete-record", "refuse-patch-in-band",
-            "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-validation", "throw-on-refreshed", "stop-reading", "resume-reading", "hold-results", "release-results", "hold-input", "expect-input-held", "release-input", "expect-input", "expect-input-completed", "expect-write-fails", "expect-session-gone-read", "expect-pending", "expect-cancelled", "expect-held", "expect-returned", "expect-not-called",
-            "hold-writes", "release-writes", "delay-write-completion", "release-write-completion", "stop-accepting", "resume-accepting", "delay-validation", "hold-open", "release-open", "expect-open-held", "expect-write-held", "expect-failure-text", "open-session", "drain-host", "return-without-ending", "throw-token-provider", "expect-session-closed",
+            "drain", "revoke", "hold-authentication", "refuse-refresh", "stall-validation", "throw-validation", "expect-validation-cancelled", "throw-on-refreshed", "stop-reading", "resume-reading", "hold-results", "release-results", "hold-input", "expect-input-held", "release-input", "expect-input", "expect-input-completed", "expect-write-fails", "expect-session-gone-read", "expect-pending", "expect-cancelled", "expect-held", "expect-returned", "expect-not-called",
+            "hold-writes", "release-writes", "buffer-writes", "delay-write-completion", "release-write-completion", "stop-accepting", "resume-accepting", "delay-validation", "hold-open", "release-open", "expect-open-held", "expect-write-held", "expect-failure-text", "open-session", "drain-host", "return-without-ending", "throw-token-provider", "expect-session-closed",
             "return-file", "hold-file", "expect-files", "expect-file",
             "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
             "expect-refreshed", "expect-refresh-failed"

@@ -118,9 +118,9 @@ asserts what the scenarios cannot.
   redirect that leaves the origin of its address (a test sends it to an origin that redirects to another host and asserts
   that it stops). A client that refuses every cleartext address needs the allow list no test and says so in its
   documentation.
-- A runtime that can preempt (OT-SES-227, OT-SES-261): a test builds the server with a validator that blocks its thread
+- A runtime that can preempt (OT-SES-227, OT-SES-261, OT-SES-835): a test builds the server with a validator that blocks its thread
   and ignores cancellation, as `stall-validation` does not (it yields), and asserts the close `internal-error` at the
-  deadline, so that a runtime that runs the validator inline on its read loop fails the test.
+  deadline (on REST, the 500 `internal-error` of OT-SES-835), so that a runtime that runs the validator inline on its read loop fails the test.
 - A client that cannot encode (OT-SES-343): a test gives a record handle a patch that the writer refuses (a member that holds
   a `uri` with a space, in a catalog that has one) and asserts that nothing is written, that the application is told, and
   that the stream stays open and takes the next patch; the scenarios of `operations.json` cover the other shapes.

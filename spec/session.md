@@ -525,7 +525,7 @@ token provider called for each refresh, with a flag that forces a new token (aft
 `authenticationRefreshed` and `authenticationRefreshFailed`. The server surface: `maximumCredentialLifetime` (default one
 hour, at most 24 hours, OT-SES-224), `expiryGrace` (default five seconds, at most 30 s), `heldInputDeadline` (default
 five seconds, at most 30 s, OT-SES-266), `rejudgeDeadline` (default five seconds, at most 30 s,
-OT-SES-259), `terminalWriteDeadline` (default five seconds, at most 30 s, OT-SES-944, OT-SES-824), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), a refresh policy hook given
+OT-SES-259), `terminalWriteDeadline` (default five seconds, at most 30 s, OT-SES-944, OT-SES-824), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), `credentialValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-835), a refresh policy hook given
 the previous principal, the new principal, the
 new expiry and the session (the equivalent of `OnAuthenticationRefresh`), and a hook after an accepted refresh that hubs
 can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredentialRefreshed`, OT-SES-260).
@@ -1224,7 +1224,8 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   sent MUST abort the response: HTTP/1.1 closes the connection without the last chunk (or short of `Content-Length`),
   and HTTP/2 and HTTP/3 reset the stream. The body MUST NOT look complete.
 - **OT-SES-823 (how long a download may run).** A server aborts (OT-SES-822) an authenticated `file-download` whose
-  status 200 has been sent, and whose whole body the transport has not taken, when its token's expiry as OT-SES-224
+  status 200 has been sent, and whose whole body the transport has not taken (what the transport has taken: OT-SES-824),
+  when its token's expiry as OT-SES-224
   gives it (capped at `maximumCredentialLifetime`, from the moment the server accepted the request) plus the server's
   grace of OT-SES-225 has passed, or its token is revoked, as it closes a session. Before the status, and when its
   status is other than 200, it is ended as OT-SES-824 ends a REST call. A download is authenticated when its request
@@ -1235,7 +1236,8 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 - **OT-SES-824 (how long a REST call may run).** A REST request is authenticated when it carried a token, whatever the
   operation's `security.roles`. A server judges the token's expiry as OT-SES-224 gives it, from the moment it accepted
   the request, and refuses a token already expired (401 `unauthenticated`). A revocation that the server learns of at any
-  moment from the arrival of the request, the validation of its token included, refuses the request or ends the call. The
+  moment from the arrival of the request, the validation of its token included (once the validator has returned the
+  token's subject; a validation that yields no subject is OT-SES-835), refuses the request or ends the call. The
   server ends the call when that expiry plus the grace of OT-SES-225 has passed, or when it learns that the token was
   revoked: it cancels the handler and uses no result that the handler gives from then on.
   - If no status has been sent, the answer is 401 `unauthenticated` with `WWW-Authenticate: Bearer` and
@@ -1249,16 +1251,26 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   The server writes that 401 or `PROBLEM` after the cancelled handler has returned, and never beside a write of the
   handler. One deadline bounds the end of a call, the server option `terminalWriteDeadline` of OT-SES-944, with the
   default and the bounds that rule gives. It is counted from the decision to end the call, taken at the first of the
-  two: when that expiry plus the grace has passed, or when the server learns of the revocation. A later one does not
-  restart it. It includes the wait for the handler and for the writer. When it passes with the handler still running,
+  two: when that expiry plus the grace has passed, or when the server learns of the revocation (for an expiry or a
+  revocation that falls in the validation of the token, when the validator has returned its result, OT-SES-835). A later
+  one does not restart it. It includes the wait for the handler and for the writer. When it passes with the handler still running,
   the server abandons the handler: before the status it answers that 401 then, and aborts the response when the
   transport has not taken the whole 401 within one further `terminalWriteDeadline`; after the status it aborts the
   response. When it passes after the handler has returned and before the transport has taken the whole 401 or `PROBLEM`,
   the server aborts the response. A `file-download` is ended in the same way; after its status 200 that is the abort of
   OT-SES-823. In this rule and in OT-SES-823 the transport has not taken bytes that the server still holds in a buffer
   of its own: on HTTP/2 and HTTP/3 it has taken a response when all of it has been sent within the flow-control credit
-  that the client gives, and on HTTP/1.1 when the operating system has accepted all of it for the connection. (Point
-  P137.)
+  that the client gives, and on HTTP/1.1 when the operating system has accepted all of it for the connection. A server
+  that cannot tell whether the transport has taken a response that was not complete when it decided to end the call
+  MUST treat it as not taken, and abort it when this rule or OT-SES-823 has an untaken response aborted. A response is
+  complete when the handler has returned, every write of the body and the completion of the response have returned, and
+  none is waiting. Bytes that the transport had accepted before the server decided to end the call may still reach the
+  client. A response that was already complete at that moment may still be read by the client afterwards only when the
+  server cannot tell that the transport has not taken it, or can no longer withdraw it (for example, an HTTP/2 client
+  that opens its flow-control window later). A server that can tell, and can still reset the stream, aborts it as this
+  rule and OT-SES-823 say. This does not release the server from aborting a response that was not complete at that
+  moment. The server starts to send no result and no `MESSAGE` of the handler after that decision; a response already
+  being written follows the bullets above. (Point P137.)
 
 ### 10.5 Authentication and origin
 
@@ -1299,6 +1311,31 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 - **OT-SES-833.** Every response to an authenticated REST request, a problem included, carries `Cache-Control: no-store`.
 - **OT-SES-834.** Every response of a route of a `file-download`, a problem and the answer to an anonymous request
   included, carries `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+- **OT-SES-835 (a fault in REST credential validation).** A server MUST bound the credential validation of a REST
+  request (OT-SES-830) by the server option `credentialValidationDeadline`. When the option is unset it MUST be 10
+  seconds; a configured value MUST be greater than zero and at most 30 seconds, and a server MUST refuse any other
+  value before it serves a request. The deadline is counted from the moment the server calls the validator for that
+  request. A validator that does not return, or that ignores cancellation, MUST NOT hold the request past the deadline
+  (with the same meaning for a runtime that cannot preempt as in OT-SES-227). If the validation returns inside the
+  deadline, the server judges the result as OT-SES-830 and OT-SES-824 require (a result at the instant the deadline
+  passes may be judged either way). Before the validator returns, the server does not know the token's subject and
+  cannot tell whether a by-subject revocation applies to the request. A revocation learned of during validation applies
+  once the validator has returned the token's subject within the deadline: the server then refuses the request with the
+  401 `unauthenticated` of OT-SES-824 and MUST NOT invoke the handler, aborting that 401 (as OT-SES-822 does) when the
+  transport has not taken all of it within one `terminalWriteDeadline` counted from the decision to answer it (what the
+  transport has taken is as OT-SES-824 says, and a server that cannot tell treats it as not taken). A token whose
+  expiry has passed when the validator returns is refused with the same 401, under the same deadline. When the client
+  aborts the request during the validation, the server MUST cancel the validator, discard any later result and MUST NOT
+  invoke the handler; it owes no answer. If the deadline passes first, or the validation ends without a result (it
+  throws, or it is cancelled), the validator yields no subject — so the server cannot say that the token is revoked
+  (RFC 6750 section 3.1 defines `invalid_token` for a token that is expired, revoked, malformed or invalid for other
+  reasons; a server that has no result cannot say that of the token) — and the server MUST cancel
+  the validator, discard any later result, MUST NOT invoke the handler, and MUST answer 500 `internal-error` (`detail`
+  null, `Cache-Control: no-store` per OT-SES-833, with no exception text on the wire per OT-SES-402), whether or not a
+  revocation occurred meanwhile. The server aborts the 500 (as OT-SES-822 does) when the transport has not taken all of
+  it within one `terminalWriteDeadline`, counted from the decision to answer it. What the transport has taken is as
+  OT-SES-824 says, and a server that cannot tell treats it as not taken. A refused token stays 401 `unauthenticated`
+  (OT-SES-830); a validator SHOULD return a refusal, not throw, for a token it cannot read. (Point P137.)
 - **OT-SES-831.** A REST call runs the same resolution (section 5.2), roles, validation and handler as the session call,
   and answers the same problems (OT-SES-411).
 
@@ -1499,6 +1536,7 @@ refusal is not a session close code.
 | a terminal frame the server writes itself on an operation stream, from the decision to write it | 5 s | 30 s | reset `internal-error`; the operation slot is released (OT-SES-944) |
 | the end of a REST call whose token expired or was revoked, from the decision to end it (`terminalWriteDeadline`) | 5 s | 30 s | the handler is abandoned; before the status the 401, aborted when not taken within one further `terminalWriteDeadline`; after the status the response is aborted; zero or less, or above 30 s: refused before serving (OT-SES-824) |
 | validation of one `REFRESH`, and the refresh policy hook | 10 s | 30 s | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-261) |
+| validation of a REST request's credential (`credentialValidationDeadline`, OT-SES-835) | 10 s | 30 s | no handler in any of these cases. Client abort: validator cancelled, late result discarded, no answer. The validator returns the subject inside the deadline and the token was revoked meanwhile: 401 `unauthenticated` (OT-SES-824). The deadline passes or the validation ends without a result: validator cancelled, late result discarded, 500 `internal-error` (`detail` null, `Cache-Control: no-store`). The 401 or the 500 is aborted if not taken within one `terminalWriteDeadline`; zero or less, or above 30 s: refused before serving |
 | time since the last accepted `REFRESH` | 5 s | | `PROBLEM` 429 `too-many-calls` on the control stream |
 | `REFRESH` frames in sixty seconds | 10 | | close `overloaded` (OT-SES-256) |
 | WebTransport idle timeout (`idleTimeout`) | 30 s | 1 h | below 30 s or above 1 h: refused before serving (OT-SES-021). At the timeout, the connection closes with no session close code |
@@ -1573,7 +1611,9 @@ refusal is not a session close code.
   `internal-error` with the code name only and no `PROBLEM`, and its late result is discarded (OT-SES-227); it ends at
   its credential's expiry or revocation unless renewed (OT-SES-225), and an authenticated REST call ends at its token's
   expiry or revocation too (OT-SES-823, OT-SES-824), except that a response already being written that OT-SES-824 lets
-  complete has `terminalWriteDeadline` to do so. A bearer token is replayable by whoever holds it:
+  complete has `terminalWriteDeadline` to do so, and bytes already accepted by the transport, or a response already
+  complete at the decision to end the call when the server cannot tell it was not taken or can no longer withdraw it,
+  may still reach the client; REST credential validation is bounded by `credentialValidationDeadline` (OT-SES-835). A bearer token is replayable by whoever holds it:
   its lifetime is the defence, and a server MUST NOT accept `HELLO`, `AUTHENTICATE`, `REFRESH` or any stream in QUIC
   0-RTT data, which an attacker can replay.
 - **Refresh.** A refresh renews a session only for the same subject (OT-SES-252); another subject closes the session

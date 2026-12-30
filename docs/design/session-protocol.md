@@ -126,7 +126,10 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   A CONNECT or upgrade that carries an `Authorization` header, a credential in the query string, or a cookie the server
   would read as a credential is refused. The client renews the credential in place with `REFRESH` (S5a); without a
   renewal the session ends at the credential's expiry (`auth-expired`). REST carries the token in
-  `Authorization: Bearer`, per request. A validator that does not return by the 10 s handshake budget of OT-SES-222
+  `Authorization: Bearer`, per request; REST credential validation is bounded by `credentialValidationDeadline` (default
+  10 s, at most 30 s; no answer on a client abort; 401 `unauthenticated` for a token revoked meanwhile, once the
+  validator has returned its subject; 500 `internal-error` when the deadline passes or the validation ends without a
+  result; a late result is discarded, OT-SES-835). A validator that does not return by the 10 s handshake budget of OT-SES-222
   (counted from the session being established), or that throws, closes the session `internal-error` with the code name
   only and no `PROBLEM`; its late result is dropped (OT-SES-227, P80). A refused token stays the `PROBLEM` and
   `unauthenticated`.

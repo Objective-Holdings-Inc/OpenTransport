@@ -1340,6 +1340,25 @@
       ]
     },
     {
+      "id": "rest-server-stream-revoked-problem-not-taken-is-aborted",
+      "summary": "A server stream with a MESSAGE already accepted, then a revocation, under a host that buffers writes and completion immediately while the client takes nothing: the server cannot tell whether the PROBLEM was taken and MUST treat the incomplete response as not taken and abort it at the terminal write deadline (OT-SES-824, OT-SES-822).",
+      "rules": ["OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
+        { "actor": "app", "side": "server", "do": "buffer-writes" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "aborted": true, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }] } } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}" }
+      ]
+    },
+    {
       "id": "rest-anonymous-operation-with-a-token-expires",
       "summary": "A call of a roles: null operation that carried a token is authenticated: it ends at the token's expiry plus the grace.",
       "rules": ["OT-SES-824", "OT-CAT-120"],
@@ -1522,6 +1541,157 @@
         { "actor": "clock", "advanceMs": 4999 },
         { "actor": "clock", "advanceMs": 1 },
         { "actor": "server", "httpResponse": { "status": 404, "headers": { "content-type": "application/problem+json" }, "aborted": true } }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-deadline-expires",
+      "summary": "A REST request whose credential validator stalls past credentialValidationDeadline (10 s default): after 9999 + 1 ms the server answers 500 internal-error with detail null and Cache-Control: no-store, cancels the validator, discards any late result, and never invokes the handler (OT-SES-835, OT-SES-833).",
+      "rules": ["OT-SES-835", "OT-SES-833"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall-validation" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 500, "headers": { "content-type": "application/problem+json", "cache-control": "no-store" }, "body": { "problem": { "status": 500, "title": "internal-error", "detail": null } } } },
+        { "actor": "app", "side": "server", "do": "expect-validation-cancelled" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-throw",
+      "summary": "A REST request whose credential validator throws answers 500 internal-error with detail null and Cache-Control: no-store, with no exception text on the wire, and never invokes the handler (OT-SES-835, OT-SES-833, OT-SES-402).",
+      "rules": ["OT-SES-835", "OT-SES-833", "OT-SES-402"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "throw-validation" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "server", "httpResponse": { "status": 500, "headers": { "content-type": "application/problem+json", "cache-control": "no-store" }, "body": { "problem": { "status": 500, "title": "internal-error", "detail": null } } } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-revoked-during-stall-answers-500",
+      "summary": "A REST request whose credential validator stalls past credentialValidationDeadline while a by-subject revocation occurs: because the stalled validator yields no subject, the server cannot know whether the revocation applies and answers 500 internal-error at the 10 s deadline, cancels the validator, and never invokes the handler (OT-SES-835, OT-SES-833).",
+      "rules": ["OT-SES-835", "OT-SES-833"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "stall-validation" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 500, "headers": { "content-type": "application/problem+json", "cache-control": "no-store" }, "body": { "problem": { "status": 500, "title": "internal-error", "detail": null } } } },
+        { "actor": "app", "side": "server", "do": "expect-validation-cancelled" },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-revoked-before-accept-401-not-taken-is-aborted",
+      "summary": "A REST request whose token is revoked while its credential validator is running, and whose validator returns the subject inside the deadline while the client does not take the 401 body: the server answers 401 unauthenticated (OT-SES-824, OT-SES-835) and aborts it at terminalWriteDeadline (OT-SES-822).",
+      "rules": ["OT-SES-835", "OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "delay-validation", "delayMs": 1000, "result": "accept" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "aborted": true } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-throw-500-not-taken-is-aborted",
+      "summary": "A REST request whose credential validator throws while the client does not take the 500 response body: the 500 is aborted at terminalWriteDeadline counted from the decision to answer it (OT-SES-835, OT-SES-822, OT-SES-824).",
+      "rules": ["OT-SES-835", "OT-SES-822", "OT-SES-824"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "throw-validation" },
+        { "actor": "app", "side": "server", "do": "hold-writes" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-write-held" },
+        { "actor": "clock", "advanceMs": 4999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "server", "httpResponse": { "status": 500, "headers": { "content-type": "application/problem+json", "cache-control": "no-store" }, "aborted": true } },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-client-abort-does-not-invoke-handler",
+      "summary": "The client aborts a REST request while its credential validator is running: the server cancels the validator, discards any later result, owes no answer, and never invokes the handler (OT-SES-835).",
+      "rules": ["OT-SES-835"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "delay-validation", "delayMs": 1000, "result": "accept" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "network", "do": "drop-connection" },
+        { "actor": "app", "side": "server", "do": "expect-validation-cancelled" },
+        { "actor": "clock", "advanceMs": 1000 },
+        { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-inside-deadline",
+      "summary": "A REST request whose credential validator returns accept 9,900 ms after being called (inside the 10 s default credentialValidationDeadline) succeeds with 200 (OT-SES-835).",
+      "rules": ["OT-SES-835", "OT-SES-830"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "delay-validation", "delayMs": 9900, "result": "accept" },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "ok" } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 9900 },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "value": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "ok" } } } }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-deadline-zero-refused",
+      "summary": "A REST server configured with credentialValidationDeadline of 0 is refused before serving (OT-SES-835).",
+      "rules": ["OT-SES-835"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 0, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-deadline-above-max-refused",
+      "summary": "A REST server configured with credentialValidationDeadline above 30 s is refused before serving (OT-SES-835).",
+      "rules": ["OT-SES-835"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 30001, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "rest-credential-validation-deadline-at-max-accepted",
+      "summary": "A REST server configured with credentialValidationDeadline at the 30 s ceiling is accepted (OT-SES-835).",
+      "rules": ["OT-SES-835"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 30000, "expect": "accepted" }
       ]
     }
   ]
