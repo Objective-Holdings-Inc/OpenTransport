@@ -1,0 +1,2533 @@
+{
+  "spec": "opentransport-agui-wire-vectors/1",
+  "source": {
+    "repository": "https://github.com/ag-ui-protocol/ag-ui",
+    "commit": "3cd41f922185583e56930bae48e1f56b68e21747",
+    "licence": "MIT"
+  },
+  "cases": [
+    {
+      "id": "fixture.ActivityDeltaEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ActivityDeltaEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "ACTIVITY_DELTA",
+        "messageId": "a1",
+        "activityType": "search",
+        "patch": [
+          {
+            "op": "add",
+            "path": "/hits",
+            "value": 3
+          }
+        ]
+      },
+      "otJson": "{\"activityType\":\"search\",\"messageId\":\"a1\",\"patch\":[{\"op\":\"add\",\"path\":\"/hits\",\"value\":3}],\"type\":\"ACTIVITY_DELTA\"}",
+      "otMsgPack": "84ac616374697669747954797065a6736561726368a96d6573736167654964a26131a570617463689183a26f70a3616464a470617468a52f68697473a576616c756503a474797065ae41435449564954595f44454c5441"
+    },
+    {
+      "id": "fixture.ActivityDeltaEvent.patch-every-operation",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ActivityDeltaEvent/valid/patch-every-operation.json",
+      "aguiJson": {
+        "type": "ACTIVITY_DELTA",
+        "messageId": "a1",
+        "activityType": "search",
+        "patch": [
+          {
+            "op": "add",
+            "path": "/items/-",
+            "value": {
+              "id": 1
+            }
+          },
+          {
+            "op": "remove",
+            "path": "/items/0"
+          },
+          {
+            "op": "replace",
+            "path": "/status",
+            "value": "done"
+          },
+          {
+            "op": "move",
+            "from": "/draft",
+            "path": "/final"
+          },
+          {
+            "op": "copy",
+            "from": "/template",
+            "path": "/instance"
+          },
+          {
+            "op": "test",
+            "path": "/version",
+            "value": 3
+          }
+        ]
+      },
+      "otJson": "{\"activityType\":\"search\",\"messageId\":\"a1\",\"patch\":[{\"op\":\"add\",\"path\":\"/items/-\",\"value\":{\"id\":1}},{\"op\":\"remove\",\"path\":\"/items/0\"},{\"op\":\"replace\",\"path\":\"/status\",\"value\":\"done\"},{\"from\":\"/draft\",\"op\":\"move\",\"path\":\"/final\"},{\"from\":\"/template\",\"op\":\"copy\",\"path\":\"/instance\"},{\"op\":\"test\",\"path\":\"/version\",\"value\":3}],\"type\":\"ACTIVITY_DELTA\"}",
+      "otMsgPack": "84ac616374697669747954797065a6736561726368a96d6573736167654964a26131a570617463689683a26f70a3616464a470617468a82f6974656d732f2da576616c756581a269640182a26f70a672656d6f7665a470617468a82f6974656d732f3083a26f70a77265706c616365a470617468a72f737461747573a576616c7565a4646f6e6583a466726f6da62f6472616674a26f70a46d6f7665a470617468a62f66696e616c83a466726f6da92f74656d706c617465a26f70a4636f7079a470617468a92f696e7374616e636583a26f70a474657374a470617468a82f76657273696f6ea576616c756503a474797065ae41435449564954595f44454c5441"
+    },
+    {
+      "id": "fixture.ActivitySnapshotEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ActivitySnapshotEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "ACTIVITY_SNAPSHOT",
+        "messageId": "a1",
+        "activityType": "search",
+        "content": {
+          "query": "q"
+        }
+      },
+      "otJson": "{\"activityType\":\"search\",\"content\":{\"query\":\"q\"},\"messageId\":\"a1\",\"type\":\"ACTIVITY_SNAPSHOT\"}",
+      "otMsgPack": "84ac616374697669747954797065a6736561726368a7636f6e74656e7481a57175657279a171a96d6573736167654964a26131a474797065b141435449564954595f534e415053484f54"
+    },
+    {
+      "id": "fixture.ActivitySnapshotEvent.replace-absent",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ActivitySnapshotEvent/valid/replace-absent.json",
+      "aguiJson": {
+        "type": "ACTIVITY_SNAPSHOT",
+        "messageId": "a1",
+        "activityType": "search",
+        "content": {}
+      },
+      "otJson": "{\"activityType\":\"search\",\"content\":{},\"messageId\":\"a1\",\"type\":\"ACTIVITY_SNAPSHOT\"}",
+      "otMsgPack": "84ac616374697669747954797065a6736561726368a7636f6e74656e7480a96d6573736167654964a26131a474797065b141435449564954595f534e415053484f54"
+    },
+    {
+      "id": "fixture.ActivitySnapshotEvent.replace-false",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ActivitySnapshotEvent/valid/replace-false.json",
+      "aguiJson": {
+        "type": "ACTIVITY_SNAPSHOT",
+        "messageId": "a1",
+        "activityType": "search",
+        "content": {},
+        "replace": false
+      },
+      "otJson": "{\"activityType\":\"search\",\"content\":{},\"messageId\":\"a1\",\"replace\":false,\"type\":\"ACTIVITY_SNAPSHOT\"}",
+      "otMsgPack": "85ac616374697669747954797065a6736561726368a7636f6e74656e7480a96d6573736167654964a26131a77265706c616365c2a474797065b141435449564954595f534e415053484f54"
+    },
+    {
+      "id": "fixture.AgentCapabilities.full",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/AgentCapabilities/valid/full.json",
+      "aguiJson": {
+        "identity": {
+          "name": "Research Assistant",
+          "type": "langgraph",
+          "description": "Finds, reads and summarises sources.",
+          "version": "1.2.0",
+          "provider": "Example Org",
+          "documentationUrl": "https://example.com/agents/research",
+          "metadata": {
+            "team": "platform",
+            "tier": 2,
+            "flags": [
+              "beta"
+            ]
+          }
+        },
+        "transport": {
+          "streaming": true,
+          "websocket": false,
+          "httpBinary": true,
+          "pushNotifications": false,
+          "resumable": false
+        },
+        "tools": {
+          "supported": true,
+          "items": [
+            {
+              "name": "search",
+              "description": "Search the web.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q"
+                ]
+              }
+            },
+            {
+              "name": "now",
+              "description": "The current time. Takes no arguments."
+            }
+          ],
+          "parallelCalls": true,
+          "clientProvided": true
+        },
+        "output": {
+          "structuredOutput": true,
+          "supportedMimeTypes": [
+            "text/plain",
+            "application/json"
+          ]
+        },
+        "state": {
+          "snapshots": true,
+          "deltas": true,
+          "memory": false,
+          "persistentState": true
+        },
+        "multiAgent": {
+          "supported": true,
+          "delegation": true,
+          "handoffs": false,
+          "subagents": [
+            {
+              "name": "researcher",
+              "description": "Gathers sources."
+            },
+            {
+              "name": "writer"
+            }
+          ]
+        },
+        "reasoning": {
+          "supported": true,
+          "streaming": true,
+          "encrypted": false
+        },
+        "multimodal": {
+          "input": {
+            "image": true,
+            "audio": false,
+            "video": false,
+            "pdf": true,
+            "file": true
+          },
+          "output": {
+            "image": false,
+            "audio": false
+          }
+        },
+        "execution": {
+          "codeExecution": true,
+          "sandboxed": true,
+          "maxIterations": 25,
+          "maxExecutionTime": 120000
+        },
+        "humanInTheLoop": {
+          "supported": true,
+          "approvals": true,
+          "interventions": false,
+          "feedback": true,
+          "interrupts": true,
+          "approveWithEdits": true
+        },
+        "custom": {
+          "vendor:feature": true,
+          "nested": {
+            "a": [
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "otJson": "{\"custom\":{\"nested\":{\"a\":[1,2]},\"vendor:feature\":true},\"execution\":{\"codeExecution\":true,\"maxExecutionTime\":120000,\"maxIterations\":25,\"sandboxed\":true},\"humanInTheLoop\":{\"approvals\":true,\"approveWithEdits\":true,\"feedback\":true,\"interrupts\":true,\"interventions\":false,\"supported\":true},\"identity\":{\"description\":\"Finds, reads and summarises sources.\",\"documentationUrl\":\"https://example.com/agents/research\",\"metadata\":{\"flags\":[\"beta\"],\"team\":\"platform\",\"tier\":2},\"name\":\"Research Assistant\",\"provider\":\"Example Org\",\"type\":\"langgraph\",\"version\":\"1.2.0\"},\"multiAgent\":{\"delegation\":true,\"handoffs\":false,\"subagents\":[{\"description\":\"Gathers sources.\",\"name\":\"researcher\"},{\"name\":\"writer\"}],\"supported\":true},\"multimodal\":{\"input\":{\"audio\":false,\"file\":true,\"image\":true,\"pdf\":true,\"video\":false},\"output\":{\"audio\":false,\"image\":false}},\"output\":{\"structuredOutput\":true,\"supportedMimeTypes\":[\"text/plain\",\"application/json\"]},\"reasoning\":{\"encrypted\":false,\"streaming\":true,\"supported\":true},\"state\":{\"deltas\":true,\"memory\":false,\"persistentState\":true,\"snapshots\":true},\"tools\":{\"clientProvided\":true,\"items\":[{\"description\":\"Search the web.\",\"name\":\"search\",\"parameters\":{\"properties\":{\"q\":{\"type\":\"string\"}},\"required\":[\"q\"],\"type\":\"object\"}},{\"description\":\"The current time. Takes no arguments.\",\"name\":\"now\"}],\"parallelCalls\":true,\"supported\":true},\"transport\":{\"httpBinary\":true,\"pushNotifications\":false,\"resumable\":false,\"streaming\":true,\"websocket\":false}}",
+      "otMsgPack": "8ba6637573746f6d82a66e657374656481a161920102ae76656e646f723a66656174757265c3a9657865637574696f6e84ad636f6465457865637574696f6ec3b06d6178457865637574696f6e54696d65ce0001d4c0ad6d6178497465726174696f6e7319a973616e64626f786564c3ae68756d616e496e5468654c6f6f7086a9617070726f76616c73c3b0617070726f7665576974684564697473c3a8666565646261636bc3aa696e7465727275707473c3ad696e74657276656e74696f6e73c2a9737570706f72746564c3a86964656e7469747987ab6465736372697074696f6ed92446696e64732c20726561647320616e642073756d6d61726973657320736f75726365732eb0646f63756d656e746174696f6e55726cd92368747470733a2f2f6578616d706c652e636f6d2f6167656e74732f7265736561726368a86d6574616461746183a5666c61677391a462657461a47465616da8706c6174666f726da47469657202a46e616d65b2526573656172636820417373697374616e74a870726f7669646572ab4578616d706c65204f7267a474797065a96c616e676772617068a776657273696f6ea5312e322e30aa6d756c74694167656e7484aa64656c65676174696f6ec3a868616e646f666673c2a97375626167656e74739282ab6465736372697074696f6eb04761746865727320736f75726365732ea46e616d65aa7265736561726368657281a46e616d65a6777269746572a9737570706f72746564c3aa6d756c74696d6f64616c82a5696e70757485a5617564696fc2a466696c65c3a5696d616765c3a3706466c3a5766964656fc2a66f757470757482a5617564696fc2a5696d616765c2a66f757470757482b0737472756374757265644f7574707574c3b2737570706f727465644d696d65547970657392aa746578742f706c61696eb06170706c69636174696f6e2f6a736f6ea9726561736f6e696e6783a9656e63727970746564c2a973747265616d696e67c3a9737570706f72746564c3a5737461746584a664656c746173c3a66d656d6f7279c2af70657273697374656e745374617465c3a9736e617073686f7473c3a5746f6f6c7384ae636c69656e7450726f7669646564c3a56974656d739283ab6465736372697074696f6eaf53656172636820746865207765622ea46e616d65a6736561726368aa706172616d657465727383aa70726f7065727469657381a17181a474797065a6737472696e67a8726571756972656491a171a474797065a66f626a65637482ab6465736372697074696f6ed9255468652063757272656e742074696d652e2054616b6573206e6f20617267756d656e74732ea46e616d65a36e6f77ad706172616c6c656c43616c6c73c3a9737570706f72746564c3a97472616e73706f727485aa6874747042696e617279c3b1707573684e6f74696669636174696f6e73c2a9726573756d61626c65c2a973747265616d696e67c3a9776562736f636b6574c2"
+    },
+    {
+      "id": "fixture.AgentCapabilities.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/AgentCapabilities/valid/minimal.json",
+      "aguiJson": {},
+      "otJson": "{}",
+      "otMsgPack": "80"
+    },
+    {
+      "id": "fixture.AgentCapabilities.open-values-null",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/AgentCapabilities/valid/open-values-null.json",
+      "aguiJson": {
+        "identity": {
+          "name": "Research Assistant",
+          "metadata": {
+            "region": null,
+            "tier": 2
+          }
+        },
+        "custom": {
+          "flag": null,
+          "nested": {
+            "a": null
+          }
+        }
+      },
+      "otJson": "{\"custom\":{\"flag\":null,\"nested\":{\"a\":null}},\"identity\":{\"metadata\":{\"region\":null,\"tier\":2},\"name\":\"Research Assistant\"}}",
+      "otMsgPack": "82a6637573746f6d82a4666c6167c0a66e657374656481a161c0a86964656e7469747982a86d6574616461746182a6726567696f6ec0a47469657202a46e616d65b2526573656172636820417373697374616e74"
+    },
+    {
+      "id": "fixture.AgentCapabilities.partial",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/AgentCapabilities/valid/partial.json",
+      "aguiJson": {
+        "identity": {
+          "type": "langgraph"
+        },
+        "humanInTheLoop": {
+          "supported": true,
+          "interrupts": true,
+          "approveWithEdits": true
+        },
+        "state": {
+          "snapshots": true,
+          "deltas": false,
+          "persistentState": true
+        },
+        "transport": {
+          "streaming": true
+        }
+      },
+      "otJson": "{\"humanInTheLoop\":{\"approveWithEdits\":true,\"interrupts\":true,\"supported\":true},\"identity\":{\"type\":\"langgraph\"},\"state\":{\"deltas\":false,\"persistentState\":true,\"snapshots\":true},\"transport\":{\"streaming\":true}}",
+      "otMsgPack": "84ae68756d616e496e5468654c6f6f7083b0617070726f7665576974684564697473c3aa696e7465727275707473c3a9737570706f72746564c3a86964656e7469747981a474797065a96c616e676772617068a5737461746583a664656c746173c2af70657273697374656e745374617465c3a9736e617073686f7473c3a97472616e73706f727481a973747265616d696e67c3"
+    },
+    {
+      "id": "fixture.CustomEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/CustomEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "CUSTOM",
+        "name": "app.progress",
+        "value": 0.5
+      },
+      "otJson": "{\"name\":\"app.progress\",\"type\":\"CUSTOM\",\"value\":0.5}",
+      "otMsgPack": "83a46e616d65ac6170702e70726f6772657373a474797065a6435553544f4da576616c7565cb3fe0000000000000"
+    },
+    {
+      "id": "fixture.CustomEvent.value-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/CustomEvent/valid/value-array.json",
+      "aguiJson": {
+        "type": "CUSTOM",
+        "name": "app.thing",
+        "value": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"name\":\"app.thing\",\"type\":\"CUSTOM\",\"value\":[1,2]}",
+      "otMsgPack": "83a46e616d65a96170702e7468696e67a474797065a6435553544f4da576616c7565920102"
+    },
+    {
+      "id": "fixture.CustomEvent.value-null",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/CustomEvent/valid/value-null.json",
+      "aguiJson": {
+        "type": "CUSTOM",
+        "name": "app.thing",
+        "value": null
+      },
+      "otJson": "{\"name\":\"app.thing\",\"type\":\"CUSTOM\",\"value\":null}",
+      "otMsgPack": "83a46e616d65a96170702e7468696e67a474797065a6435553544f4da576616c7565c0"
+    },
+    {
+      "id": "fixture.CustomEvent.value-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/CustomEvent/valid/value-number.json",
+      "aguiJson": {
+        "type": "CUSTOM",
+        "name": "app.thing",
+        "value": 42
+      },
+      "otJson": "{\"name\":\"app.thing\",\"type\":\"CUSTOM\",\"value\":42}",
+      "otMsgPack": "83a46e616d65a96170702e7468696e67a474797065a6435553544f4da576616c75652a"
+    },
+    {
+      "id": "fixture.CustomEvent.value-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/CustomEvent/valid/value-object.json",
+      "aguiJson": {
+        "type": "CUSTOM",
+        "name": "app.thing",
+        "value": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"name\":\"app.thing\",\"type\":\"CUSTOM\",\"value\":{\"a\":1}}",
+      "otMsgPack": "83a46e616d65a96170702e7468696e67a474797065a6435553544f4da576616c756581a16101"
+    },
+    {
+      "id": "fixture.CustomEvent.value-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/CustomEvent/valid/value-string.json",
+      "aguiJson": {
+        "type": "CUSTOM",
+        "name": "app.thing",
+        "value": "text"
+      },
+      "otJson": "{\"name\":\"app.thing\",\"type\":\"CUSTOM\",\"value\":\"text\"}",
+      "otMsgPack": "83a46e616d65a96170702e7468696e67a474797065a6435553544f4da576616c7565a474657874"
+    },
+    {
+      "id": "fixture.ExecutionCapabilities.limits-at-maximum",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ExecutionCapabilities/valid/limits-at-maximum.json",
+      "aguiJson": {
+        "maxIterations": 9007199254740991,
+        "maxExecutionTime": 9007199254740991
+      },
+      "otJson": "{\"maxExecutionTime\":9007199254740991,\"maxIterations\":9007199254740991}",
+      "otMsgPack": "82b06d6178457865637574696f6e54696d65cf001fffffffffffffad6d6178497465726174696f6e73cf001fffffffffffff"
+    },
+    {
+      "id": "fixture.FileSource.full",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/FileSource/valid/full.json",
+      "aguiJson": {
+        "type": "file",
+        "value": "files/xyz789",
+        "provider": "google",
+        "mimeType": "video/mp4"
+      },
+      "otJson": "{\"mimeType\":\"video/mp4\",\"provider\":\"google\",\"type\":\"file\",\"value\":\"files/xyz789\"}",
+      "otMsgPack": "84a86d696d6554797065a9766964656f2f6d7034a870726f7669646572a6676f6f676c65a474797065a466696c65a576616c7565ac66696c65732f78797a373839"
+    },
+    {
+      "id": "fixture.FileSource.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/FileSource/valid/minimal.json",
+      "aguiJson": {
+        "type": "file",
+        "value": "file-abc123"
+      },
+      "otJson": "{\"type\":\"file\",\"value\":\"file-abc123\"}",
+      "otMsgPack": "82a474797065a466696c65a576616c7565ab66696c652d616263313233"
+    },
+    {
+      "id": "fixture.Interrupt.attributed",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Interrupt/valid/attributed.json",
+      "aguiJson": {
+        "id": "i1",
+        "reason": "tool_approval",
+        "subagentRunId": "s1",
+        "expiresAt": "2026-08-20T17:00:00Z",
+        "responseSchema": {
+          "type": "boolean"
+        }
+      },
+      "otJson": "{\"expiresAt\":\"2026-08-20T17:00:00Z\",\"id\":\"i1\",\"reason\":\"tool_approval\",\"responseSchema\":{\"type\":\"boolean\"},\"subagentRunId\":\"s1\"}",
+      "otMsgPack": "85a9657870697265734174b4323032362d30382d32305431373a30303a30305aa26964a26931a6726561736f6ead746f6f6c5f617070726f76616cae726573706f6e7365536368656d6181a474797065a7626f6f6c65616ead7375626167656e7452756e4964a27331"
+    },
+    {
+      "id": "fixture.Interrupt.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Interrupt/valid/minimal.json",
+      "aguiJson": {
+        "id": "i1",
+        "reason": "tool_approval"
+      },
+      "otJson": "{\"id\":\"i1\",\"reason\":\"tool_approval\"}",
+      "otMsgPack": "82a26964a26931a6726561736f6ead746f6f6c5f617070726f76616c"
+    },
+    {
+      "id": "fixture.MessagesSnapshotEvent.attributed-messages",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/MessagesSnapshotEvent/valid/attributed-messages.json",
+      "aguiJson": {
+        "type": "MESSAGES_SNAPSHOT",
+        "messages": [
+          {
+            "id": "1",
+            "role": "assistant",
+            "content": "hi",
+            "subagentRunId": "s1"
+          },
+          {
+            "id": "2",
+            "role": "user",
+            "content": "and you?",
+            "subagentRunId": "s1"
+          }
+        ]
+      },
+      "otJson": "{\"messages\":[{\"content\":\"hi\",\"id\":\"1\",\"role\":\"assistant\",\"subagentRunId\":\"s1\"},{\"content\":\"and you?\",\"id\":\"2\",\"role\":\"user\",\"subagentRunId\":\"s1\"}],\"type\":\"MESSAGES_SNAPSHOT\"}",
+      "otMsgPack": "82a86d657373616765739284a7636f6e74656e74a26869a26964a131a4726f6c65a9617373697374616e74ad7375626167656e7452756e4964a2733184a7636f6e74656e74a8616e6420796f753fa26964a132a4726f6c65a475736572ad7375626167656e7452756e4964a27331a474797065b14d455353414745535f534e415053484f54"
+    },
+    {
+      "id": "fixture.MessagesSnapshotEvent.every-role",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/MessagesSnapshotEvent/valid/every-role.json",
+      "aguiJson": {
+        "type": "MESSAGES_SNAPSHOT",
+        "messages": [
+          {
+            "id": "1",
+            "role": "developer",
+            "content": "be brief"
+          },
+          {
+            "id": "2",
+            "role": "system",
+            "content": "you are an agent"
+          },
+          {
+            "id": "3",
+            "role": "user",
+            "content": "hello"
+          },
+          {
+            "id": "4",
+            "role": "assistant",
+            "content": "hi",
+            "toolCalls": [
+              {
+                "id": "c1",
+                "type": "function",
+                "function": {
+                  "name": "search",
+                  "arguments": "{\"q\":\"x\"}"
+                }
+              }
+            ]
+          },
+          {
+            "id": "5",
+            "role": "tool",
+            "content": "3 results",
+            "toolCallId": "c1"
+          },
+          {
+            "id": "6",
+            "role": "activity",
+            "activityType": "search",
+            "content": {
+              "hits": 3
+            }
+          },
+          {
+            "id": "7",
+            "role": "reasoning",
+            "content": "weighing options"
+          }
+        ]
+      },
+      "otJson": "{\"messages\":[{\"content\":\"be brief\",\"id\":\"1\",\"role\":\"developer\"},{\"content\":\"you are an agent\",\"id\":\"2\",\"role\":\"system\"},{\"content\":\"hello\",\"id\":\"3\",\"role\":\"user\"},{\"content\":\"hi\",\"id\":\"4\",\"role\":\"assistant\",\"toolCalls\":[{\"function\":{\"arguments\":\"{\\\"q\\\":\\\"x\\\"}\",\"name\":\"search\"},\"id\":\"c1\",\"type\":\"function\"}]},{\"content\":\"3 results\",\"id\":\"5\",\"role\":\"tool\",\"toolCallId\":\"c1\"},{\"activityType\":\"search\",\"content\":{\"hits\":3},\"id\":\"6\",\"role\":\"activity\"},{\"content\":\"weighing options\",\"id\":\"7\",\"role\":\"reasoning\"}],\"type\":\"MESSAGES_SNAPSHOT\"}",
+      "otMsgPack": "82a86d657373616765739783a7636f6e74656e74a86265206272696566a26964a131a4726f6c65a9646576656c6f70657283a7636f6e74656e74b0796f752061726520616e206167656e74a26964a132a4726f6c65a673797374656d83a7636f6e74656e74a568656c6c6fa26964a133a4726f6c65a47573657284a7636f6e74656e74a26869a26964a134a4726f6c65a9617373697374616e74a9746f6f6c43616c6c739183a866756e6374696f6e82a9617267756d656e7473a97b2271223a2278227da46e616d65a6736561726368a26964a26331a474797065a866756e6374696f6e84a7636f6e74656e74a93320726573756c7473a26964a135a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a2633184ac616374697669747954797065a6736561726368a7636f6e74656e7481a46869747303a26964a136a4726f6c65a8616374697669747983a7636f6e74656e74b07765696768696e67206f7074696f6e73a26964a137a4726f6c65a9726561736f6e696e67a474797065b14d455353414745535f534e415053484f54"
+    },
+    {
+      "id": "fixture.MessagesSnapshotEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/MessagesSnapshotEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "MESSAGES_SNAPSHOT",
+        "messages": []
+      },
+      "otJson": "{\"messages\":[],\"type\":\"MESSAGES_SNAPSHOT\"}",
+      "otMsgPack": "82a86d6573736167657390a474797065b14d455353414745535f534e415053484f54"
+    },
+    {
+      "id": "fixture.MessagesSnapshotEvent.user-content-empty-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/MessagesSnapshotEvent/valid/user-content-empty-array.json",
+      "aguiJson": {
+        "type": "MESSAGES_SNAPSHOT",
+        "messages": [
+          {
+            "id": "msg_1",
+            "role": "user",
+            "content": []
+          }
+        ]
+      },
+      "otJson": "{\"messages\":[{\"content\":[],\"id\":\"msg_1\",\"role\":\"user\"}],\"type\":\"MESSAGES_SNAPSHOT\"}",
+      "otMsgPack": "82a86d657373616765739183a7636f6e74656e7490a26964a56d73675f31a4726f6c65a475736572a474797065b14d455353414745535f534e415053484f54"
+    },
+    {
+      "id": "fixture.MultiAgentCapabilities.subagents",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/MultiAgentCapabilities/valid/subagents.json",
+      "aguiJson": {
+        "supported": true,
+        "delegation": true,
+        "subagents": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b",
+            "description": "B"
+          }
+        ]
+      },
+      "otJson": "{\"delegation\":true,\"subagents\":[{\"name\":\"a\"},{\"description\":\"B\",\"name\":\"b\"}],\"supported\":true}",
+      "otMsgPack": "83aa64656c65676174696f6ec3a97375626167656e74739281a46e616d65a16182ab6465736372697074696f6ea142a46e616d65a162a9737570706f72746564c3"
+    },
+    {
+      "id": "fixture.RawEvent.event-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RawEvent/valid/event-array.json",
+      "aguiJson": {
+        "type": "RAW",
+        "event": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"event\":[1,2],\"type\":\"RAW\"}",
+      "otMsgPack": "82a56576656e74920102a474797065a3524157"
+    },
+    {
+      "id": "fixture.RawEvent.event-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RawEvent/valid/event-number.json",
+      "aguiJson": {
+        "type": "RAW",
+        "event": 42
+      },
+      "otJson": "{\"event\":42,\"type\":\"RAW\"}",
+      "otMsgPack": "82a56576656e742aa474797065a3524157"
+    },
+    {
+      "id": "fixture.RawEvent.event-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RawEvent/valid/event-object.json",
+      "aguiJson": {
+        "type": "RAW",
+        "event": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"event\":{\"a\":1},\"type\":\"RAW\"}",
+      "otMsgPack": "82a56576656e7481a16101a474797065a3524157"
+    },
+    {
+      "id": "fixture.RawEvent.event-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RawEvent/valid/event-string.json",
+      "aguiJson": {
+        "type": "RAW",
+        "event": "text"
+      },
+      "otJson": "{\"event\":\"text\",\"type\":\"RAW\"}",
+      "otMsgPack": "82a56576656e74a474657874a474797065a3524157"
+    },
+    {
+      "id": "fixture.RawEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RawEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "RAW",
+        "event": {
+          "kind": "provider.chunk"
+        }
+      },
+      "otJson": "{\"event\":{\"kind\":\"provider.chunk\"},\"type\":\"RAW\"}",
+      "otMsgPack": "82a56576656e7481a46b696e64ae70726f76696465722e6368756e6ba474797065a3524157"
+    },
+    {
+      "id": "fixture.RawEvent.with-source",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RawEvent/valid/with-source.json",
+      "aguiJson": {
+        "type": "RAW",
+        "event": {},
+        "source": "langgraph"
+      },
+      "otJson": "{\"event\":{},\"source\":\"langgraph\",\"type\":\"RAW\"}",
+      "otMsgPack": "83a56576656e7480a6736f75726365a96c616e676772617068a474797065a3524157"
+    },
+    {
+      "id": "fixture.ReasoningEncryptedValueEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningEncryptedValueEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_ENCRYPTED_VALUE",
+        "subtype": "message",
+        "entityId": "n1",
+        "encryptedValue": "b64"
+      },
+      "otJson": "{\"encryptedValue\":\"b64\",\"entityId\":\"n1\",\"subtype\":\"message\",\"type\":\"REASONING_ENCRYPTED_VALUE\"}",
+      "otMsgPack": "84ae656e6372797074656456616c7565a3623634a8656e746974794964a26e31a773756274797065a76d657373616765a474797065b9524541534f4e494e475f454e435259505445445f56414c5545"
+    },
+    {
+      "id": "fixture.ReasoningEncryptedValueEvent.subtype-tool-call",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningEncryptedValueEvent/valid/subtype-tool-call.json",
+      "aguiJson": {
+        "type": "REASONING_ENCRYPTED_VALUE",
+        "subtype": "tool-call",
+        "entityId": "call_1",
+        "encryptedValue": "b64"
+      },
+      "otJson": "{\"encryptedValue\":\"b64\",\"entityId\":\"call_1\",\"subtype\":\"tool-call\",\"type\":\"REASONING_ENCRYPTED_VALUE\"}",
+      "otMsgPack": "84ae656e6372797074656456616c7565a3623634a8656e746974794964a663616c6c5f31a773756274797065a9746f6f6c2d63616c6ca474797065b9524541534f4e494e475f454e435259505445445f56414c5545"
+    },
+    {
+      "id": "fixture.ReasoningEndEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningEndEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_END",
+        "messageId": "n1"
+      },
+      "otJson": "{\"messageId\":\"n1\",\"type\":\"REASONING_END\"}",
+      "otMsgPack": "82a96d6573736167654964a26e31a474797065ad524541534f4e494e475f454e44"
+    },
+    {
+      "id": "fixture.ReasoningMessageChunkEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningMessageChunkEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_MESSAGE_CHUNK"
+      },
+      "otJson": "{\"type\":\"REASONING_MESSAGE_CHUNK\"}",
+      "otMsgPack": "81a474797065b7524541534f4e494e475f4d4553534147455f4348554e4b"
+    },
+    {
+      "id": "fixture.ReasoningMessageContentEvent.empty-delta",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningMessageContentEvent/valid/empty-delta.json",
+      "aguiJson": {
+        "type": "REASONING_MESSAGE_CONTENT",
+        "messageId": "n1",
+        "delta": ""
+      },
+      "otJson": "{\"delta\":\"\",\"messageId\":\"n1\",\"type\":\"REASONING_MESSAGE_CONTENT\"}",
+      "otMsgPack": "83a564656c7461a0a96d6573736167654964a26e31a474797065b9524541534f4e494e475f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.ReasoningMessageContentEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningMessageContentEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_MESSAGE_CONTENT",
+        "messageId": "n1",
+        "delta": "weighing"
+      },
+      "otJson": "{\"delta\":\"weighing\",\"messageId\":\"n1\",\"type\":\"REASONING_MESSAGE_CONTENT\"}",
+      "otMsgPack": "83a564656c7461a87765696768696e67a96d6573736167654964a26e31a474797065b9524541534f4e494e475f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.ReasoningMessageEndEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningMessageEndEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_MESSAGE_END",
+        "messageId": "n1"
+      },
+      "otJson": "{\"messageId\":\"n1\",\"type\":\"REASONING_MESSAGE_END\"}",
+      "otMsgPack": "82a96d6573736167654964a26e31a474797065b5524541534f4e494e475f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.ReasoningMessageStartEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningMessageStartEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_MESSAGE_START",
+        "messageId": "n1",
+        "role": "reasoning"
+      },
+      "otJson": "{\"messageId\":\"n1\",\"role\":\"reasoning\",\"type\":\"REASONING_MESSAGE_START\"}",
+      "otMsgPack": "83a96d6573736167654964a26e31a4726f6c65a9726561736f6e696e67a474797065b7524541534f4e494e475f4d4553534147455f5354415254"
+    },
+    {
+      "id": "fixture.ReasoningStartEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ReasoningStartEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "REASONING_START",
+        "messageId": "n1"
+      },
+      "otJson": "{\"messageId\":\"n1\",\"type\":\"REASONING_START\"}",
+      "otMsgPack": "82a96d6573736167654964a26e31a474797065af524541534f4e494e475f5354415254"
+    },
+    {
+      "id": "fixture.ResumeEntry.cancelled",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ResumeEntry/valid/cancelled.json",
+      "aguiJson": {
+        "interruptId": "i1",
+        "status": "cancelled"
+      },
+      "otJson": "{\"interruptId\":\"i1\",\"status\":\"cancelled\"}",
+      "otMsgPack": "82ab696e746572727570744964a26931a6737461747573a963616e63656c6c6564"
+    },
+    {
+      "id": "fixture.ResumeEntry.resolved",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ResumeEntry/valid/resolved.json",
+      "aguiJson": {
+        "interruptId": "i1",
+        "status": "resolved",
+        "payload": {
+          "ok": true
+        }
+      },
+      "otJson": "{\"interruptId\":\"i1\",\"payload\":{\"ok\":true},\"status\":\"resolved\"}",
+      "otMsgPack": "83ab696e746572727570744964a26931a77061796c6f616481a26f6bc3a6737461747573a87265736f6c766564"
+    },
+    {
+      "id": "fixture.RunAgentInput.forwarded-props-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/forwarded-props-array.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "forwardedProps": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"forwardedProps\":[1,2],\"messages\":[],\"runId\":\"r1\",\"threadId\":\"t1\"}",
+      "otMsgPack": "84ae666f7277617264656450726f7073920102a86d6573736167657390a572756e4964a27231a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.forwarded-props-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/forwarded-props-number.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "forwardedProps": 42
+      },
+      "otJson": "{\"forwardedProps\":42,\"messages\":[],\"runId\":\"r1\",\"threadId\":\"t1\"}",
+      "otMsgPack": "84ae666f7277617264656450726f70732aa86d6573736167657390a572756e4964a27231a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.forwarded-props-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/forwarded-props-object.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "forwardedProps": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"forwardedProps\":{\"a\":1},\"messages\":[],\"runId\":\"r1\",\"threadId\":\"t1\"}",
+      "otMsgPack": "84ae666f7277617264656450726f707381a16101a86d6573736167657390a572756e4964a27231a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.forwarded-props-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/forwarded-props-string.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "forwardedProps": "text"
+      },
+      "otJson": "{\"forwardedProps\":\"text\",\"messages\":[],\"runId\":\"r1\",\"threadId\":\"t1\"}",
+      "otMsgPack": "84ae666f7277617264656450726f7073a474657874a86d6573736167657390a572756e4964a27231a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.full",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/full.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r2",
+        "parentRunId": "r1",
+        "messages": [
+          {
+            "id": "1",
+            "role": "developer",
+            "content": "be brief"
+          },
+          {
+            "id": "2",
+            "role": "system",
+            "content": "you are an agent"
+          },
+          {
+            "id": "3",
+            "role": "user",
+            "content": "hello"
+          },
+          {
+            "id": "4",
+            "role": "assistant",
+            "content": "hi",
+            "toolCalls": [
+              {
+                "id": "c1",
+                "type": "function",
+                "function": {
+                  "name": "search",
+                  "arguments": "{\"q\":\"x\"}"
+                }
+              }
+            ]
+          },
+          {
+            "id": "5",
+            "role": "tool",
+            "content": "3 results",
+            "toolCallId": "c1"
+          },
+          {
+            "id": "6",
+            "role": "activity",
+            "activityType": "search",
+            "content": {
+              "hits": 3
+            }
+          },
+          {
+            "id": "7",
+            "role": "reasoning",
+            "content": "weighing options"
+          }
+        ],
+        "tools": [
+          {
+            "name": "search",
+            "description": "Searches",
+            "parameters": {}
+          }
+        ],
+        "context": [
+          {
+            "description": "locale",
+            "value": "en-GB"
+          }
+        ],
+        "resume": [
+          {
+            "interruptId": "i1",
+            "status": "resolved",
+            "payload": true
+          }
+        ]
+      },
+      "otJson": "{\"context\":[{\"description\":\"locale\",\"value\":\"en-GB\"}],\"messages\":[{\"content\":\"be brief\",\"id\":\"1\",\"role\":\"developer\"},{\"content\":\"you are an agent\",\"id\":\"2\",\"role\":\"system\"},{\"content\":\"hello\",\"id\":\"3\",\"role\":\"user\"},{\"content\":\"hi\",\"id\":\"4\",\"role\":\"assistant\",\"toolCalls\":[{\"function\":{\"arguments\":\"{\\\"q\\\":\\\"x\\\"}\",\"name\":\"search\"},\"id\":\"c1\",\"type\":\"function\"}]},{\"content\":\"3 results\",\"id\":\"5\",\"role\":\"tool\",\"toolCallId\":\"c1\"},{\"activityType\":\"search\",\"content\":{\"hits\":3},\"id\":\"6\",\"role\":\"activity\"},{\"content\":\"weighing options\",\"id\":\"7\",\"role\":\"reasoning\"}],\"parentRunId\":\"r1\",\"resume\":[{\"interruptId\":\"i1\",\"payload\":true,\"status\":\"resolved\"}],\"runId\":\"r2\",\"threadId\":\"t1\",\"tools\":[{\"description\":\"Searches\",\"name\":\"search\",\"parameters\":{}}]}",
+      "otMsgPack": "87a7636f6e746578749182ab6465736372697074696f6ea66c6f63616c65a576616c7565a5656e2d4742a86d657373616765739783a7636f6e74656e74a86265206272696566a26964a131a4726f6c65a9646576656c6f70657283a7636f6e74656e74b0796f752061726520616e206167656e74a26964a132a4726f6c65a673797374656d83a7636f6e74656e74a568656c6c6fa26964a133a4726f6c65a47573657284a7636f6e74656e74a26869a26964a134a4726f6c65a9617373697374616e74a9746f6f6c43616c6c739183a866756e6374696f6e82a9617267756d656e7473a97b2271223a2278227da46e616d65a6736561726368a26964a26331a474797065a866756e6374696f6e84a7636f6e74656e74a93320726573756c7473a26964a135a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a2633184ac616374697669747954797065a6736561726368a7636f6e74656e7481a46869747303a26964a136a4726f6c65a8616374697669747983a7636f6e74656e74b07765696768696e67206f7074696f6e73a26964a137a4726f6c65a9726561736f6e696e67ab706172656e7452756e4964a27231a6726573756d659183ab696e746572727570744964a26931a77061796c6f6164c3a6737461747573a87265736f6c766564a572756e4964a27232a87468726561644964a27431a5746f6f6c739183ab6465736372697074696f6ea85365617263686573a46e616d65a6736561726368aa706172616d657465727380"
+    },
+    {
+      "id": "fixture.RunAgentInput.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/minimal.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": []
+      },
+      "otJson": "{\"messages\":[],\"runId\":\"r1\",\"threadId\":\"t1\"}",
+      "otMsgPack": "83a86d6573736167657390a572756e4964a27231a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.state-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/state-array.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "state": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"messages\":[],\"runId\":\"r1\",\"state\":[1,2],\"threadId\":\"t1\"}",
+      "otMsgPack": "84a86d6573736167657390a572756e4964a27231a57374617465920102a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.state-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/state-number.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "state": 42
+      },
+      "otJson": "{\"messages\":[],\"runId\":\"r1\",\"state\":42,\"threadId\":\"t1\"}",
+      "otMsgPack": "84a86d6573736167657390a572756e4964a27231a573746174652aa87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.state-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/state-object.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "state": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"messages\":[],\"runId\":\"r1\",\"state\":{\"a\":1},\"threadId\":\"t1\"}",
+      "otMsgPack": "84a86d6573736167657390a572756e4964a27231a5737461746581a16101a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.state-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/state-string.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [],
+        "state": "text"
+      },
+      "otJson": "{\"messages\":[],\"runId\":\"r1\",\"state\":\"text\",\"threadId\":\"t1\"}",
+      "otMsgPack": "84a86d6573736167657390a572756e4964a27231a57374617465a474657874a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunAgentInput.without-tools-or-context",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunAgentInput/valid/without-tools-or-context.json",
+      "aguiJson": {
+        "threadId": "t1",
+        "runId": "r1",
+        "messages": [
+          {
+            "id": "1",
+            "role": "developer",
+            "content": "be brief"
+          },
+          {
+            "id": "2",
+            "role": "system",
+            "content": "you are an agent"
+          },
+          {
+            "id": "3",
+            "role": "user",
+            "content": "hello"
+          },
+          {
+            "id": "4",
+            "role": "assistant",
+            "content": "hi",
+            "toolCalls": [
+              {
+                "id": "c1",
+                "type": "function",
+                "function": {
+                  "name": "search",
+                  "arguments": "{\"q\":\"x\"}"
+                }
+              }
+            ]
+          },
+          {
+            "id": "5",
+            "role": "tool",
+            "content": "3 results",
+            "toolCallId": "c1"
+          },
+          {
+            "id": "6",
+            "role": "activity",
+            "activityType": "search",
+            "content": {
+              "hits": 3
+            }
+          },
+          {
+            "id": "7",
+            "role": "reasoning",
+            "content": "weighing options"
+          }
+        ]
+      },
+      "otJson": "{\"messages\":[{\"content\":\"be brief\",\"id\":\"1\",\"role\":\"developer\"},{\"content\":\"you are an agent\",\"id\":\"2\",\"role\":\"system\"},{\"content\":\"hello\",\"id\":\"3\",\"role\":\"user\"},{\"content\":\"hi\",\"id\":\"4\",\"role\":\"assistant\",\"toolCalls\":[{\"function\":{\"arguments\":\"{\\\"q\\\":\\\"x\\\"}\",\"name\":\"search\"},\"id\":\"c1\",\"type\":\"function\"}]},{\"content\":\"3 results\",\"id\":\"5\",\"role\":\"tool\",\"toolCallId\":\"c1\"},{\"activityType\":\"search\",\"content\":{\"hits\":3},\"id\":\"6\",\"role\":\"activity\"},{\"content\":\"weighing options\",\"id\":\"7\",\"role\":\"reasoning\"}],\"runId\":\"r1\",\"threadId\":\"t1\"}",
+      "otMsgPack": "83a86d657373616765739783a7636f6e74656e74a86265206272696566a26964a131a4726f6c65a9646576656c6f70657283a7636f6e74656e74b0796f752061726520616e206167656e74a26964a132a4726f6c65a673797374656d83a7636f6e74656e74a568656c6c6fa26964a133a4726f6c65a47573657284a7636f6e74656e74a26869a26964a134a4726f6c65a9617373697374616e74a9746f6f6c43616c6c739183a866756e6374696f6e82a9617267756d656e7473a97b2271223a2278227da46e616d65a6736561726368a26964a26331a474797065a866756e6374696f6e84a7636f6e74656e74a93320726573756c7473a26964a135a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a2633184ac616374697669747954797065a6736561726368a7636f6e74656e7481a46869747303a26964a136a4726f6c65a8616374697669747983a7636f6e74656e74b07765696768696e67206f7074696f6e73a26964a137a4726f6c65a9726561736f6e696e67a572756e4964a27231a87468726561644964a27431"
+    },
+    {
+      "id": "fixture.RunErrorEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunErrorEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "RUN_ERROR",
+        "message": "upstream refused the request"
+      },
+      "otJson": "{\"message\":\"upstream refused the request\",\"type\":\"RUN_ERROR\"}",
+      "otMsgPack": "82a76d657373616765bc757073747265616d2072656675736564207468652072657175657374a474797065a952554e5f4552524f52"
+    },
+    {
+      "id": "fixture.RunErrorEvent.usage-cache-breakdown",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunErrorEvent/valid/usage-cache-breakdown.json",
+      "aguiJson": {
+        "type": "RUN_ERROR",
+        "message": "provider timed out after the first call",
+        "usage": [
+          {
+            "provider": "bedrock",
+            "model": "anthropic.claude-x",
+            "inputTokens": 100,
+            "outputTokens": 5,
+            "totalTokens": 105,
+            "cachedInputTokens": 60,
+            "cacheWriteInputTokens": 20
+          }
+        ]
+      },
+      "otJson": "{\"message\":\"provider timed out after the first call\",\"type\":\"RUN_ERROR\",\"usage\":[{\"cacheWriteInputTokens\":20,\"cachedInputTokens\":60,\"inputTokens\":100,\"model\":\"anthropic.claude-x\",\"outputTokens\":5,\"provider\":\"bedrock\",\"totalTokens\":105}]}",
+      "otMsgPack": "83a76d657373616765d92770726f76696465722074696d6564206f7574206166746572207468652066697273742063616c6ca474797065a952554e5f4552524f52a575736167659187b563616368655772697465496e707574546f6b656e7314b1636163686564496e707574546f6b656e733cab696e707574546f6b656e7364a56d6f64656cb2616e7468726f7069632e636c617564652d78ac6f7574707574546f6b656e7305a870726f7669646572a7626564726f636bab746f74616c546f6b656e7369"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1"
+      },
+      "otJson": "{\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "83a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.outcome-absent",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/outcome-absent.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1"
+      },
+      "otJson": "{\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "83a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.outcome-cancelled",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/outcome-cancelled.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "outcome": {
+          "type": "cancelled"
+        }
+      },
+      "otJson": "{\"outcome\":{\"type\":\"cancelled\"},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a76f7574636f6d6581a474797065a963616e63656c6c6564a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.outcome-interrupt-full",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/outcome-interrupt-full.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "outcome": {
+          "type": "interrupt",
+          "interrupts": [
+            {
+              "id": "i1",
+              "reason": "tool_approval",
+              "message": "Approve the transfer?",
+              "toolCallId": "c1",
+              "responseSchema": {
+                "type": "object",
+                "properties": {
+                  "approved": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "expiresAt": "2026-08-21T12:00:00Z",
+              "metadata": {
+                "channel": "email",
+                "priority": null
+              },
+              "subagentRunId": "s1"
+            }
+          ]
+        }
+      },
+      "otJson": "{\"outcome\":{\"interrupts\":[{\"expiresAt\":\"2026-08-21T12:00:00Z\",\"id\":\"i1\",\"message\":\"Approve the transfer?\",\"metadata\":{\"channel\":\"email\",\"priority\":null},\"reason\":\"tool_approval\",\"responseSchema\":{\"properties\":{\"approved\":{\"type\":\"boolean\"}},\"type\":\"object\"},\"subagentRunId\":\"s1\",\"toolCallId\":\"c1\"}],\"type\":\"interrupt\"},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a76f7574636f6d6582aa696e74657272757074739188a9657870697265734174b4323032362d30382d32315431323a30303a30305aa26964a26931a76d657373616765b5417070726f766520746865207472616e736665723fa86d6574616461746182a76368616e6e656ca5656d61696ca87072696f72697479c0a6726561736f6ead746f6f6c5f617070726f76616cae726573706f6e7365536368656d6182aa70726f7065727469657381a8617070726f76656481a474797065a7626f6f6c65616ea474797065a66f626a656374ad7375626167656e7452756e4964a27331aa746f6f6c43616c6c4964a26331a474797065a9696e74657272757074a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.outcome-interrupt",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/outcome-interrupt.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "outcome": {
+          "type": "interrupt",
+          "interrupts": [
+            {
+              "id": "i1",
+              "reason": "tool_approval",
+              "toolCallId": "c1",
+              "subagentRunId": "s1"
+            }
+          ]
+        }
+      },
+      "otJson": "{\"outcome\":{\"interrupts\":[{\"id\":\"i1\",\"reason\":\"tool_approval\",\"subagentRunId\":\"s1\",\"toolCallId\":\"c1\"}],\"type\":\"interrupt\"},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a76f7574636f6d6582aa696e74657272757074739184a26964a26931a6726561736f6ead746f6f6c5f617070726f76616cad7375626167656e7452756e4964a27331aa746f6f6c43616c6c4964a26331a474797065a9696e74657272757074a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.outcome-success-pending-tool-call-ids",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/outcome-success-pending-tool-call-ids.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "outcome": {
+          "type": "success",
+          "pendingToolCallIds": [
+            "call-1",
+            "call-2"
+          ]
+        }
+      },
+      "otJson": "{\"outcome\":{\"pendingToolCallIds\":[\"call-1\",\"call-2\"],\"type\":\"success\"},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a76f7574636f6d6582b270656e64696e67546f6f6c43616c6c49647392a663616c6c2d31a663616c6c2d32a474797065a773756363657373a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.outcome-success",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/outcome-success.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "outcome": {
+          "type": "success"
+        }
+      },
+      "otJson": "{\"outcome\":{\"type\":\"success\"},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a76f7574636f6d6581a474797065a773756363657373a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.result-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/result-array.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "result": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"result\":[1,2],\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a6726573756c74920102a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.result-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/result-number.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "result": 42
+      },
+      "otJson": "{\"result\":42,\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a6726573756c742aa572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.result-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/result-object.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "result": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"result\":{\"a\":1},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a6726573756c7481a16101a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.result-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/result-string.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "result": "text"
+      },
+      "otJson": "{\"result\":\"text\",\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\"}",
+      "otMsgPack": "84a6726573756c74a474657874a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.usage-cache-breakdown",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/usage-cache-breakdown.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "usage": [
+          {
+            "provider": "anthropic",
+            "model": "claude-x",
+            "inputTokens": 100,
+            "outputTokens": 50,
+            "totalTokens": 150,
+            "reasoningTokens": 10,
+            "cachedInputTokens": 60,
+            "cacheWriteInputTokens": 20
+          }
+        ]
+      },
+      "otJson": "{\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\",\"usage\":[{\"cacheWriteInputTokens\":20,\"cachedInputTokens\":60,\"inputTokens\":100,\"model\":\"claude-x\",\"outputTokens\":50,\"provider\":\"anthropic\",\"reasoningTokens\":10,\"totalTokens\":150}]}",
+      "otMsgPack": "84a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544a575736167659188b563616368655772697465496e707574546f6b656e7314b1636163686564496e707574546f6b656e733cab696e707574546f6b656e7364a56d6f64656ca8636c617564652d78ac6f7574707574546f6b656e7332a870726f7669646572a9616e7468726f706963af726561736f6e696e67546f6b656e730aab746f74616c546f6b656e73cc96"
+    },
+    {
+      "id": "fixture.RunFinishedEvent.usage",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunFinishedEvent/valid/usage.json",
+      "aguiJson": {
+        "type": "RUN_FINISHED",
+        "threadId": "t1",
+        "runId": "r1",
+        "usage": [
+          {
+            "provider": "openai",
+            "model": "gpt-x",
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "totalTokens": 15
+          }
+        ]
+      },
+      "otJson": "{\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_FINISHED\",\"usage\":[{\"inputTokens\":10,\"model\":\"gpt-x\",\"outputTokens\":5,\"provider\":\"openai\",\"totalTokens\":15}]}",
+      "otMsgPack": "84a572756e4964a27231a87468726561644964a27431a474797065ac52554e5f46494e4953484544a575736167659185ab696e707574546f6b656e730aa56d6f64656ca56770742d78ac6f7574707574546f6b656e7305a870726f7669646572a66f70656e6169ab746f74616c546f6b656e730f"
+    },
+    {
+      "id": "fixture.RunStartedEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunStartedEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "RUN_STARTED",
+        "threadId": "t1",
+        "runId": "r1"
+      },
+      "otJson": "{\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_STARTED\"}",
+      "otMsgPack": "83a572756e4964a27231a87468726561644964a27431a474797065ab52554e5f53544152544544"
+    },
+    {
+      "id": "fixture.RunStartedEvent.with-input",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/RunStartedEvent/valid/with-input.json",
+      "aguiJson": {
+        "type": "RUN_STARTED",
+        "threadId": "t1",
+        "runId": "r1",
+        "input": {
+          "threadId": "t1",
+          "runId": "r1",
+          "messages": []
+        }
+      },
+      "otJson": "{\"input\":{\"messages\":[],\"runId\":\"r1\",\"threadId\":\"t1\"},\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_STARTED\"}",
+      "otMsgPack": "84a5696e70757483a86d6573736167657390a572756e4964a27231a87468726561644964a27431a572756e4964a27231a87468726561644964a27431a474797065ab52554e5f53544152544544"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "replace",
+            "path": "/step",
+            "value": 2
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"replace\",\"path\":\"/step\",\"value\":2}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a77265706c616365a470617468a52f73746570a576616c756502a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-add-null-value",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-add-null-value.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "add",
+            "path": "/cleared",
+            "value": null
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"add\",\"path\":\"/cleared\",\"value\":null}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a3616464a470617468a82f636c6561726564a576616c7565c0a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-add",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-add.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "add",
+            "path": "/items/-",
+            "value": {
+              "id": 1
+            }
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"add\",\"path\":\"/items/-\",\"value\":{\"id\":1}}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a3616464a470617468a82f6974656d732f2da576616c756581a2696401a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-copy",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-copy.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "copy",
+            "from": "/template",
+            "path": "/instance"
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"from\":\"/template\",\"op\":\"copy\",\"path\":\"/instance\"}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a466726f6da92f74656d706c617465a26f70a4636f7079a470617468a92f696e7374616e6365a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-empty",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-empty.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": []
+      },
+      "otJson": "{\"delta\":[],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c746190a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-escaped-pointer",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-escaped-pointer.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "remove",
+            "path": "/a~1b/c~0d"
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"remove\",\"path\":\"/a~1b/c~0d\"}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619182a26f70a672656d6f7665a470617468aa2f617e31622f637e3064a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-move",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-move.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "move",
+            "from": "/draft",
+            "path": "/final"
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"from\":\"/draft\",\"op\":\"move\",\"path\":\"/final\"}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a466726f6da62f6472616674a26f70a46d6f7665a470617468a62f66696e616ca474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-remove-with-ignored-value",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-remove-with-ignored-value.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "remove",
+            "path": "/a",
+            "value": 1
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"remove\",\"path\":\"/a\",\"value\":1}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a672656d6f7665a470617468a22f61a576616c756501a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-remove",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-remove.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "remove",
+            "path": "/items/0"
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"remove\",\"path\":\"/items/0\"}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619182a26f70a672656d6f7665a470617468a82f6974656d732f30a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-replace",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-replace.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "replace",
+            "path": "/status",
+            "value": "done"
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"replace\",\"path\":\"/status\",\"value\":\"done\"}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a77265706c616365a470617468a72f737461747573a576616c7565a4646f6e65a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-test",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-test.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "test",
+            "path": "/version",
+            "value": 3
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"test\",\"path\":\"/version\",\"value\":3}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a474657374a470617468a82f76657273696f6ea576616c756503a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateDeltaEvent.patch-whole-document-pointer",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateDeltaEvent/valid/patch-whole-document-pointer.json",
+      "aguiJson": {
+        "type": "STATE_DELTA",
+        "delta": [
+          {
+            "op": "replace",
+            "path": "",
+            "value": {}
+          }
+        ]
+      },
+      "otJson": "{\"delta\":[{\"op\":\"replace\",\"path\":\"\",\"value\":{}}],\"type\":\"STATE_DELTA\"}",
+      "otMsgPack": "82a564656c74619183a26f70a77265706c616365a470617468a0a576616c756580a474797065ab53544154455f44454c5441"
+    },
+    {
+      "id": "fixture.StateSnapshotEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateSnapshotEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "STATE_SNAPSHOT",
+        "snapshot": {
+          "step": 1
+        }
+      },
+      "otJson": "{\"snapshot\":{\"step\":1},\"type\":\"STATE_SNAPSHOT\"}",
+      "otMsgPack": "82a8736e617073686f7481a47374657001a474797065ae53544154455f534e415053484f54"
+    },
+    {
+      "id": "fixture.StateSnapshotEvent.snapshot-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateSnapshotEvent/valid/snapshot-array.json",
+      "aguiJson": {
+        "type": "STATE_SNAPSHOT",
+        "snapshot": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"snapshot\":[1,2],\"type\":\"STATE_SNAPSHOT\"}",
+      "otMsgPack": "82a8736e617073686f74920102a474797065ae53544154455f534e415053484f54"
+    },
+    {
+      "id": "fixture.StateSnapshotEvent.snapshot-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateSnapshotEvent/valid/snapshot-number.json",
+      "aguiJson": {
+        "type": "STATE_SNAPSHOT",
+        "snapshot": 42
+      },
+      "otJson": "{\"snapshot\":42,\"type\":\"STATE_SNAPSHOT\"}",
+      "otMsgPack": "82a8736e617073686f742aa474797065ae53544154455f534e415053484f54"
+    },
+    {
+      "id": "fixture.StateSnapshotEvent.snapshot-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateSnapshotEvent/valid/snapshot-object.json",
+      "aguiJson": {
+        "type": "STATE_SNAPSHOT",
+        "snapshot": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"snapshot\":{\"a\":1},\"type\":\"STATE_SNAPSHOT\"}",
+      "otMsgPack": "82a8736e617073686f7481a16101a474797065ae53544154455f534e415053484f54"
+    },
+    {
+      "id": "fixture.StateSnapshotEvent.snapshot-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StateSnapshotEvent/valid/snapshot-string.json",
+      "aguiJson": {
+        "type": "STATE_SNAPSHOT",
+        "snapshot": "text"
+      },
+      "otJson": "{\"snapshot\":\"text\",\"type\":\"STATE_SNAPSHOT\"}",
+      "otMsgPack": "82a8736e617073686f74a474657874a474797065ae53544154455f534e415053484f54"
+    },
+    {
+      "id": "fixture.StepFinishedEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StepFinishedEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "STEP_FINISHED",
+        "stepName": "plan"
+      },
+      "otJson": "{\"stepName\":\"plan\",\"type\":\"STEP_FINISHED\"}",
+      "otMsgPack": "82a8737465704e616d65a4706c616ea474797065ad535445505f46494e4953484544"
+    },
+    {
+      "id": "fixture.StepStartedEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/StepStartedEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "STEP_STARTED",
+        "stepName": "plan"
+      },
+      "otJson": "{\"stepName\":\"plan\",\"type\":\"STEP_STARTED\"}",
+      "otMsgPack": "82a8737465704e616d65a4706c616ea474797065ac535445505f53544152544544"
+    },
+    {
+      "id": "fixture.SubagentErrorEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentErrorEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "SUBAGENT_ERROR",
+        "subagentRunId": "s1",
+        "message": "tool unavailable"
+      },
+      "otJson": "{\"message\":\"tool unavailable\",\"subagentRunId\":\"s1\",\"type\":\"SUBAGENT_ERROR\"}",
+      "otMsgPack": "83a76d657373616765b0746f6f6c20756e617661696c61626c65ad7375626167656e7452756e4964a27331a474797065ae5355424147454e545f4552524f52"
+    },
+    {
+      "id": "fixture.SubagentFinishedEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentFinishedEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "SUBAGENT_FINISHED",
+        "subagentRunId": "s1"
+      },
+      "otJson": "{\"subagentRunId\":\"s1\",\"type\":\"SUBAGENT_FINISHED\"}",
+      "otMsgPack": "82ad7375626167656e7452756e4964a27331a474797065b15355424147454e545f46494e4953484544"
+    },
+    {
+      "id": "fixture.SubagentFinishedEvent.outcome-success",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentFinishedEvent/valid/outcome-success.json",
+      "aguiJson": {
+        "type": "SUBAGENT_FINISHED",
+        "subagentRunId": "s1",
+        "outcome": {
+          "type": "success"
+        }
+      },
+      "otJson": "{\"outcome\":{\"type\":\"success\"},\"subagentRunId\":\"s1\",\"type\":\"SUBAGENT_FINISHED\"}",
+      "otMsgPack": "83a76f7574636f6d6581a474797065a773756363657373ad7375626167656e7452756e4964a27331a474797065b15355424147454e545f46494e4953484544"
+    },
+    {
+      "id": "fixture.SubagentFinishedEvent.outcome-suspended-with-interrupt-ids",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentFinishedEvent/valid/outcome-suspended-with-interrupt-ids.json",
+      "aguiJson": {
+        "type": "SUBAGENT_FINISHED",
+        "subagentRunId": "s1",
+        "outcome": {
+          "type": "suspended",
+          "interruptIds": [
+            "i1",
+            "i2"
+          ]
+        }
+      },
+      "otJson": "{\"outcome\":{\"interruptIds\":[\"i1\",\"i2\"],\"type\":\"suspended\"},\"subagentRunId\":\"s1\",\"type\":\"SUBAGENT_FINISHED\"}",
+      "otMsgPack": "83a76f7574636f6d6582ac696e7465727275707449647392a26931a26932a474797065a973757370656e646564ad7375626167656e7452756e4964a27331a474797065b15355424147454e545f46494e4953484544"
+    },
+    {
+      "id": "fixture.SubagentFinishedEvent.outcome-suspended",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentFinishedEvent/valid/outcome-suspended.json",
+      "aguiJson": {
+        "type": "SUBAGENT_FINISHED",
+        "subagentRunId": "s1",
+        "outcome": {
+          "type": "suspended"
+        }
+      },
+      "otJson": "{\"outcome\":{\"type\":\"suspended\"},\"subagentRunId\":\"s1\",\"type\":\"SUBAGENT_FINISHED\"}",
+      "otMsgPack": "83a76f7574636f6d6581a474797065a973757370656e646564ad7375626167656e7452756e4964a27331a474797065b15355424147454e545f46494e4953484544"
+    },
+    {
+      "id": "fixture.SubagentInfo.described",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentInfo/valid/described.json",
+      "aguiJson": {
+        "name": "researcher",
+        "description": "Gathers sources."
+      },
+      "otJson": "{\"description\":\"Gathers sources.\",\"name\":\"researcher\"}",
+      "otMsgPack": "82ab6465736372697074696f6eb04761746865727320736f75726365732ea46e616d65aa72657365617263686572"
+    },
+    {
+      "id": "fixture.SubagentInfo.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentInfo/valid/minimal.json",
+      "aguiJson": {
+        "name": "researcher"
+      },
+      "otJson": "{\"name\":\"researcher\"}",
+      "otMsgPack": "81a46e616d65aa72657365617263686572"
+    },
+    {
+      "id": "fixture.SubagentStartedEvent.full",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentStartedEvent/valid/full.json",
+      "aguiJson": {
+        "type": "SUBAGENT_STARTED",
+        "subagentRunId": "s2",
+        "name": "researcher",
+        "description": "Searches the corpus",
+        "parentSubagentRunId": "s1",
+        "parentToolCallId": "c1",
+        "parentMessageId": "m1"
+      },
+      "otJson": "{\"description\":\"Searches the corpus\",\"name\":\"researcher\",\"parentMessageId\":\"m1\",\"parentSubagentRunId\":\"s1\",\"parentToolCallId\":\"c1\",\"subagentRunId\":\"s2\",\"type\":\"SUBAGENT_STARTED\"}",
+      "otMsgPack": "87ab6465736372697074696f6eb353656172636865732074686520636f72707573a46e616d65aa72657365617263686572af706172656e744d6573736167654964a26d31b3706172656e745375626167656e7452756e4964a27331b0706172656e74546f6f6c43616c6c4964a26331ad7375626167656e7452756e4964a27332a474797065b05355424147454e545f53544152544544"
+    },
+    {
+      "id": "fixture.SubagentStartedEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/SubagentStartedEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "SUBAGENT_STARTED",
+        "subagentRunId": "s1",
+        "name": "researcher"
+      },
+      "otJson": "{\"name\":\"researcher\",\"subagentRunId\":\"s1\",\"type\":\"SUBAGENT_STARTED\"}",
+      "otMsgPack": "83a46e616d65aa72657365617263686572ad7375626167656e7452756e4964a27331a474797065b05355424147454e545f53544152544544"
+    },
+    {
+      "id": "fixture.TextMessageChunkEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageChunkEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CHUNK"
+      },
+      "otJson": "{\"type\":\"TEXT_MESSAGE_CHUNK\"}",
+      "otMsgPack": "81a474797065b2544558545f4d4553534147455f4348554e4b"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.attributed-to-a-subagent",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/attributed-to-a-subagent.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": "hi",
+        "subagentRunId": "s1"
+      },
+      "otJson": "{\"delta\":\"hi\",\"messageId\":\"m1\",\"subagentRunId\":\"s1\",\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "84a564656c7461a26869a96d6573736167654964a26d31ad7375626167656e7452756e4964a27331a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.empty-delta",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/empty-delta.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": ""
+      },
+      "otJson": "{\"delta\":\"\",\"messageId\":\"m1\",\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "83a564656c7461a0a96d6573736167654964a26d31a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.metadata-absent",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/metadata-absent.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": "hi"
+      },
+      "otJson": "{\"delta\":\"hi\",\"messageId\":\"m1\",\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "83a564656c7461a26869a96d6573736167654964a26d31a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.metadata-empty",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/metadata-empty.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": "hi",
+        "metadata": {}
+      },
+      "otJson": "{\"delta\":\"hi\",\"messageId\":\"m1\",\"metadata\":{},\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "84a564656c7461a26869a96d6573736167654964a26d31a86d6574616461746180a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.metadata-reserved-key",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/metadata-reserved-key.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": "hi",
+        "metadata": {
+          "ag-ui": {
+            "origin": "middleware"
+          }
+        }
+      },
+      "otJson": "{\"delta\":\"hi\",\"messageId\":\"m1\",\"metadata\":{\"ag-ui\":{\"origin\":\"middleware\"}},\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "84a564656c7461a26869a96d6573736167654964a26d31a86d6574616461746181a561672d756981a66f726967696eaa6d6964646c6577617265a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.metadata-value-null",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/metadata-value-null.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": "hi",
+        "metadata": {
+          "finishReason": null
+        }
+      },
+      "otJson": "{\"delta\":\"hi\",\"messageId\":\"m1\",\"metadata\":{\"finishReason\":null},\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "84a564656c7461a26869a96d6573736167654964a26d31a86d6574616461746181ac66696e697368526561736f6ec0a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageContentEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageContentEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m1",
+        "delta": "hello"
+      },
+      "otJson": "{\"delta\":\"hello\",\"messageId\":\"m1\",\"type\":\"TEXT_MESSAGE_CONTENT\"}",
+      "otMsgPack": "83a564656c7461a568656c6c6fa96d6573736167654964a26d31a474797065b4544558545f4d4553534147455f434f4e54454e54"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.metadata-prototype-named-key",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/metadata-prototype-named-key.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "msg_1",
+        "metadata": {
+          "constructor": 1
+        }
+      },
+      "otJson": "{\"messageId\":\"msg_1\",\"metadata\":{\"constructor\":1},\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a56d73675f31a86d6574616461746181ab636f6e7374727563746f7201a474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1"
+      },
+      "otJson": "{\"messageId\":\"m1\",\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "82a96d6573736167654964a26d31a474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.raw-event-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/raw-event-array.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1",
+        "rawEvent": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"messageId\":\"m1\",\"rawEvent\":[1,2],\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a26d31a87261774576656e74920102a474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.raw-event-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/raw-event-number.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1",
+        "rawEvent": 42
+      },
+      "otJson": "{\"messageId\":\"m1\",\"rawEvent\":42,\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a26d31a87261774576656e742aa474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.raw-event-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/raw-event-object.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1",
+        "rawEvent": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"messageId\":\"m1\",\"rawEvent\":{\"a\":1},\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a26d31a87261774576656e7481a16101a474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.raw-event-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/raw-event-string.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1",
+        "rawEvent": "text"
+      },
+      "otJson": "{\"messageId\":\"m1\",\"rawEvent\":\"text\",\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a26d31a87261774576656e74a474657874a474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.timestamp-at-safe-integer-maximum",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/timestamp-at-safe-integer-maximum.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1",
+        "timestamp": 9007199254740991
+      },
+      "otJson": "{\"messageId\":\"m1\",\"timestamp\":9007199254740991,\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a26d31a974696d657374616d70cf001fffffffffffffa474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageEndEvent.timestamp-at-safe-integer-minimum",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageEndEvent/valid/timestamp-at-safe-integer-minimum.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m1",
+        "timestamp": -9007199254740991
+      },
+      "otJson": "{\"messageId\":\"m1\",\"timestamp\":-9007199254740991,\"type\":\"TEXT_MESSAGE_END\"}",
+      "otMsgPack": "83a96d6573736167654964a26d31a974696d657374616d70d3ffe0000000000001a474797065b0544558545f4d4553534147455f454e44"
+    },
+    {
+      "id": "fixture.TextMessageStartEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/TextMessageStartEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_START",
+        "messageId": "m1"
+      },
+      "otJson": "{\"messageId\":\"m1\",\"type\":\"TEXT_MESSAGE_START\"}",
+      "otMsgPack": "82a96d6573736167654964a26d31a474797065b2544558545f4d4553534147455f5354415254"
+    },
+    {
+      "id": "fixture.Tool.parameters-absent",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Tool/valid/parameters-absent.json",
+      "aguiJson": {
+        "name": "search",
+        "description": "Searches"
+      },
+      "otJson": "{\"description\":\"Searches\",\"name\":\"search\"}",
+      "otMsgPack": "82ab6465736372697074696f6ea85365617263686573a46e616d65a6736561726368"
+    },
+    {
+      "id": "fixture.Tool.parameters-array",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Tool/valid/parameters-array.json",
+      "aguiJson": {
+        "name": "search",
+        "description": "Searches",
+        "parameters": [
+          1,
+          2
+        ]
+      },
+      "otJson": "{\"description\":\"Searches\",\"name\":\"search\",\"parameters\":[1,2]}",
+      "otMsgPack": "83ab6465736372697074696f6ea85365617263686573a46e616d65a6736561726368aa706172616d6574657273920102"
+    },
+    {
+      "id": "fixture.Tool.parameters-number",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Tool/valid/parameters-number.json",
+      "aguiJson": {
+        "name": "search",
+        "description": "Searches",
+        "parameters": 42
+      },
+      "otJson": "{\"description\":\"Searches\",\"name\":\"search\",\"parameters\":42}",
+      "otMsgPack": "83ab6465736372697074696f6ea85365617263686573a46e616d65a6736561726368aa706172616d65746572732a"
+    },
+    {
+      "id": "fixture.Tool.parameters-object",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Tool/valid/parameters-object.json",
+      "aguiJson": {
+        "name": "search",
+        "description": "Searches",
+        "parameters": {
+          "a": 1
+        }
+      },
+      "otJson": "{\"description\":\"Searches\",\"name\":\"search\",\"parameters\":{\"a\":1}}",
+      "otMsgPack": "83ab6465736372697074696f6ea85365617263686573a46e616d65a6736561726368aa706172616d657465727381a16101"
+    },
+    {
+      "id": "fixture.Tool.parameters-string",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/Tool/valid/parameters-string.json",
+      "aguiJson": {
+        "name": "search",
+        "description": "Searches",
+        "parameters": "text"
+      },
+      "otJson": "{\"description\":\"Searches\",\"name\":\"search\",\"parameters\":\"text\"}",
+      "otMsgPack": "83ab6465736372697074696f6ea85365617263686573a46e616d65a6736561726368aa706172616d6574657273a474657874"
+    },
+    {
+      "id": "fixture.ToolCallArgsEvent.empty-delta",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallArgsEvent/valid/empty-delta.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_ARGS",
+        "toolCallId": "c1",
+        "delta": ""
+      },
+      "otJson": "{\"delta\":\"\",\"toolCallId\":\"c1\",\"type\":\"TOOL_CALL_ARGS\"}",
+      "otMsgPack": "83a564656c7461a0aa746f6f6c43616c6c4964a26331a474797065ae544f4f4c5f43414c4c5f41524753"
+    },
+    {
+      "id": "fixture.ToolCallArgsEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallArgsEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_ARGS",
+        "toolCallId": "c1",
+        "delta": "{\"q\":"
+      },
+      "otJson": "{\"delta\":\"{\\\"q\\\":\",\"toolCallId\":\"c1\",\"type\":\"TOOL_CALL_ARGS\"}",
+      "otMsgPack": "83a564656c7461a57b2271223aaa746f6f6c43616c6c4964a26331a474797065ae544f4f4c5f43414c4c5f41524753"
+    },
+    {
+      "id": "fixture.ToolCallChunkEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallChunkEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_CHUNK"
+      },
+      "otJson": "{\"type\":\"TOOL_CALL_CHUNK\"}",
+      "otMsgPack": "81a474797065af544f4f4c5f43414c4c5f4348554e4b"
+    },
+    {
+      "id": "fixture.ToolCallEndEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallEndEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_END",
+        "toolCallId": "c1"
+      },
+      "otJson": "{\"toolCallId\":\"c1\",\"type\":\"TOOL_CALL_END\"}",
+      "otMsgPack": "82aa746f6f6c43616c6c4964a26331a474797065ad544f4f4c5f43414c4c5f454e44"
+    },
+    {
+      "id": "fixture.ToolCallResultEvent.file-source-part",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallResultEvent/valid/file-source-part.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_RESULT",
+        "messageId": "m1",
+        "toolCallId": "c1",
+        "content": [
+          {
+            "type": "document",
+            "source": {
+              "type": "file",
+              "value": "file-abc123",
+              "provider": "openai"
+            }
+          }
+        ]
+      },
+      "otJson": "{\"content\":[{\"source\":{\"provider\":\"openai\",\"type\":\"file\",\"value\":\"file-abc123\"},\"type\":\"document\"}],\"messageId\":\"m1\",\"toolCallId\":\"c1\",\"type\":\"TOOL_CALL_RESULT\"}",
+      "otMsgPack": "84a7636f6e74656e749182a6736f7572636583a870726f7669646572a66f70656e6169a474797065a466696c65a576616c7565ab66696c652d616263313233a474797065a8646f63756d656e74a96d6573736167654964a26d31aa746f6f6c43616c6c4964a26331a474797065b0544f4f4c5f43414c4c5f524553554c54"
+    },
+    {
+      "id": "fixture.ToolCallResultEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallResultEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_RESULT",
+        "messageId": "m2",
+        "toolCallId": "c1",
+        "content": "3 results"
+      },
+      "otJson": "{\"content\":\"3 results\",\"messageId\":\"m2\",\"toolCallId\":\"c1\",\"type\":\"TOOL_CALL_RESULT\"}",
+      "otMsgPack": "84a7636f6e74656e74a93320726573756c7473a96d6573736167654964a26d32aa746f6f6c43616c6c4964a26331a474797065b0544f4f4c5f43414c4c5f524553554c54"
+    },
+    {
+      "id": "fixture.ToolCallResultEvent.parts-content",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallResultEvent/valid/parts-content.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_RESULT",
+        "messageId": "m2",
+        "toolCallId": "c1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Invoice INV-2291 attached."
+          },
+          {
+            "type": "document",
+            "id": "inv-2291",
+            "source": {
+              "type": "url",
+              "value": "https://example.com/invoices/INV-2291.pdf",
+              "mimeType": "application/pdf"
+            },
+            "metadata": {
+              "title": "INV-2291"
+            }
+          }
+        ]
+      },
+      "otJson": "{\"content\":[{\"text\":\"Invoice INV-2291 attached.\",\"type\":\"text\"},{\"id\":\"inv-2291\",\"metadata\":{\"title\":\"INV-2291\"},\"source\":{\"mimeType\":\"application/pdf\",\"type\":\"url\",\"value\":\"https://example.com/invoices/INV-2291.pdf\"},\"type\":\"document\"}],\"messageId\":\"m2\",\"toolCallId\":\"c1\",\"type\":\"TOOL_CALL_RESULT\"}",
+      "otMsgPack": "84a7636f6e74656e749282a474657874ba496e766f69636520494e562d323239312061747461636865642ea474797065a47465787484a26964a8696e762d32323931a86d6574616461746181a57469746c65a8494e562d32323931a6736f7572636583a86d696d6554797065af6170706c69636174696f6e2f706466a474797065a375726ca576616c7565d92968747470733a2f2f6578616d706c652e636f6d2f696e766f696365732f494e562d323239312e706466a474797065a8646f63756d656e74a96d6573736167654964a26d32aa746f6f6c43616c6c4964a26331a474797065b0544f4f4c5f43414c4c5f524553554c54"
+    },
+    {
+      "id": "fixture.ToolCallStartEvent.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolCallStartEvent/valid/minimal.json",
+      "aguiJson": {
+        "type": "TOOL_CALL_START",
+        "toolCallId": "c1",
+        "toolCallName": "search"
+      },
+      "otJson": "{\"toolCallId\":\"c1\",\"toolCallName\":\"search\",\"type\":\"TOOL_CALL_START\"}",
+      "otMsgPack": "83aa746f6f6c43616c6c4964a26331ac746f6f6c43616c6c4e616d65a6736561726368a474797065af544f4f4c5f43414c4c5f5354415254"
+    },
+    {
+      "id": "fixture.ToolMessage.empty-parts-content",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolMessage/valid/empty-parts-content.json",
+      "aguiJson": {
+        "id": "1",
+        "role": "tool",
+        "toolCallId": "c1",
+        "content": []
+      },
+      "otJson": "{\"content\":[],\"id\":\"1\",\"role\":\"tool\",\"toolCallId\":\"c1\"}",
+      "otMsgPack": "84a7636f6e74656e7490a26964a131a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a26331"
+    },
+    {
+      "id": "fixture.ToolMessage.file-source-part",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolMessage/valid/file-source-part.json",
+      "aguiJson": {
+        "id": "1",
+        "role": "tool",
+        "toolCallId": "c1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Uploaded the report."
+          },
+          {
+            "type": "document",
+            "source": {
+              "type": "file",
+              "value": "file_011CNha8iCJcU1wXNR6q4V8w",
+              "provider": "anthropic"
+            },
+            "metadata": {
+              "title": "Q3 report"
+            }
+          }
+        ]
+      },
+      "otJson": "{\"content\":[{\"text\":\"Uploaded the report.\",\"type\":\"text\"},{\"metadata\":{\"title\":\"Q3 report\"},\"source\":{\"provider\":\"anthropic\",\"type\":\"file\",\"value\":\"file_011CNha8iCJcU1wXNR6q4V8w\"},\"type\":\"document\"}],\"id\":\"1\",\"role\":\"tool\",\"toolCallId\":\"c1\"}",
+      "otMsgPack": "84a7636f6e74656e749282a474657874b455706c6f6164656420746865207265706f72742ea474797065a47465787483a86d6574616461746181a57469746c65a95133207265706f7274a6736f7572636583a870726f7669646572a9616e7468726f706963a474797065a466696c65a576616c7565bd66696c655f303131434e68613869434a63553177584e52367134563877a474797065a8646f63756d656e74a26964a131a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a26331"
+    },
+    {
+      "id": "fixture.ToolMessage.minimal",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolMessage/valid/minimal.json",
+      "aguiJson": {
+        "id": "msg_1",
+        "role": "tool",
+        "content": "42",
+        "toolCallId": "call_1"
+      },
+      "otJson": "{\"content\":\"42\",\"id\":\"msg_1\",\"role\":\"tool\",\"toolCallId\":\"call_1\"}",
+      "otMsgPack": "84a7636f6e74656e74a23432a26964a56d73675f31a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a663616c6c5f31"
+    },
+    {
+      "id": "fixture.ToolMessage.parts-content",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/ToolMessage/valid/parts-content.json",
+      "aguiJson": {
+        "id": "1",
+        "role": "tool",
+        "toolCallId": "c1",
+        "content": [
+          {
+            "type": "text",
+            "id": "p1",
+            "text": "Proration rules: when a plan changes mid-cycle...",
+            "metadata": {
+              "source": "https://docs.internal/billing/proration",
+              "title": "Proration rules"
+            }
+          },
+          {
+            "type": "document",
+            "source": {
+              "type": "data",
+              "value": "JVBERi0x",
+              "mimeType": "application/pdf"
+            }
+          }
+        ]
+      },
+      "otJson": "{\"content\":[{\"id\":\"p1\",\"metadata\":{\"source\":\"https://docs.internal/billing/proration\",\"title\":\"Proration rules\"},\"text\":\"Proration rules: when a plan changes mid-cycle...\",\"type\":\"text\"},{\"source\":{\"mimeType\":\"application/pdf\",\"type\":\"data\",\"value\":\"JVBERi0x\"},\"type\":\"document\"}],\"id\":\"1\",\"role\":\"tool\",\"toolCallId\":\"c1\"}",
+      "otMsgPack": "84a7636f6e74656e749284a26964a27031a86d6574616461746182a6736f75726365d92768747470733a2f2f646f63732e696e7465726e616c2f62696c6c696e672f70726f726174696f6ea57469746c65af50726f726174696f6e2072756c6573a474657874d93150726f726174696f6e2072756c65733a207768656e206120706c616e206368616e676573206d69642d6379636c652e2e2ea474797065a47465787482a6736f7572636583a86d696d6554797065af6170706c69636174696f6e2f706466a474797065a464617461a576616c7565a84a56424552693078a474797065a8646f63756d656e74a26964a131a4726f6c65a4746f6f6caa746f6f6c43616c6c4964a26331"
+    },
+    {
+      "id": "fixture.UserMessage.file-source-content",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/UserMessage/valid/file-source-content.json",
+      "aguiJson": {
+        "id": "1",
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "summarise the attached invoice"
+          },
+          {
+            "type": "document",
+            "source": {
+              "type": "file",
+              "value": "file-abc123",
+              "provider": "openai",
+              "mimeType": "application/pdf"
+            }
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "file",
+              "value": "files/xyz789"
+            }
+          }
+        ]
+      },
+      "otJson": "{\"content\":[{\"text\":\"summarise the attached invoice\",\"type\":\"text\"},{\"source\":{\"mimeType\":\"application/pdf\",\"provider\":\"openai\",\"type\":\"file\",\"value\":\"file-abc123\"},\"type\":\"document\"},{\"source\":{\"type\":\"file\",\"value\":\"files/xyz789\"},\"type\":\"image\"}],\"id\":\"1\",\"role\":\"user\"}",
+      "otMsgPack": "83a7636f6e74656e749382a474657874be73756d6d61726973652074686520617474616368656420696e766f696365a474797065a47465787482a6736f7572636584a86d696d6554797065af6170706c69636174696f6e2f706466a870726f7669646572a66f70656e6169a474797065a466696c65a576616c7565ab66696c652d616263313233a474797065a8646f63756d656e7482a6736f7572636582a474797065a466696c65a576616c7565ac66696c65732f78797a373839a474797065a5696d616765a26964a131a4726f6c65a475736572"
+    },
+    {
+      "id": "fixture.UserMessage.multimodal-content",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/UserMessage/valid/multimodal-content.json",
+      "aguiJson": {
+        "id": "1",
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "look at this"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "data",
+              "value": "aGk=",
+              "mimeType": "image/png"
+            }
+          },
+          {
+            "type": "document",
+            "source": {
+              "type": "url",
+              "value": "https://example.com/a.pdf"
+            }
+          }
+        ]
+      },
+      "otJson": "{\"content\":[{\"text\":\"look at this\",\"type\":\"text\"},{\"source\":{\"mimeType\":\"image/png\",\"type\":\"data\",\"value\":\"aGk=\"},\"type\":\"image\"},{\"source\":{\"type\":\"url\",\"value\":\"https://example.com/a.pdf\"},\"type\":\"document\"}],\"id\":\"1\",\"role\":\"user\"}",
+      "otMsgPack": "83a7636f6e74656e749382a474657874ac6c6f6f6b2061742074686973a474797065a47465787482a6736f7572636583a86d696d6554797065a9696d6167652f706e67a474797065a464617461a576616c7565a461476b3da474797065a5696d61676582a6736f7572636582a474797065a375726ca576616c7565b968747470733a2f2f6578616d706c652e636f6d2f612e706466a474797065a8646f63756d656e74a26964a131a4726f6c65a475736572"
+    },
+    {
+      "id": "fixture.UserMessage.text-content",
+      "expect": "golden",
+      "source": "spec/1.0/fixtures/UserMessage/valid/text-content.json",
+      "aguiJson": {
+        "id": "1",
+        "role": "user",
+        "content": "hello"
+      },
+      "otJson": "{\"content\":\"hello\",\"id\":\"1\",\"role\":\"user\"}",
+      "otMsgPack": "83a7636f6e74656e74a568656c6c6fa26964a131a4726f6c65a475736572"
+    },
+    {
+      "id": "adapter.whole-float-above-2-pow-53",
+      "expect": "golden",
+      "source": "adapter",
+      "note": "A whole JSON number written with a fraction above 2^53 must parse exactly into int64, never through binary64 rounding (9007199254740993.0 is not 9007199254740992).",
+      "aguiJson": {
+        "n": 9007199254740993.0
+      },
+      "otJson": "{\"n\":9007199254740993}",
+      "otMsgPack": "81a16ecf0020000000000001"
+    },
+    {
+      "id": "adapter.TextMessageStartEvent.name",
+      "expect": "golden",
+      "source": "adapter",
+      "note": "Covers optional TEXT_MESSAGE_START.name (not present in the 135 upstream fixtures).",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_START",
+        "messageId": "m1",
+        "role": "assistant",
+        "name": "planner"
+      },
+      "otJson": "{\"messageId\":\"m1\",\"name\":\"planner\",\"role\":\"assistant\",\"type\":\"TEXT_MESSAGE_START\"}",
+      "otMsgPack": "84a96d6573736167654964a26d31a46e616d65a7706c616e6e6572a4726f6c65a9617373697374616e74a474797065b2544558545f4d4553534147455f5354415254"
+    },
+    {
+      "id": "adapter.TextMessageChunkEvent.name",
+      "expect": "golden",
+      "source": "adapter",
+      "note": "Covers optional TEXT_MESSAGE_CHUNK.name (not present in the 135 upstream fixtures).",
+      "aguiJson": {
+        "type": "TEXT_MESSAGE_CHUNK",
+        "messageId": "m1",
+        "role": "assistant",
+        "name": "planner",
+        "delta": "hi"
+      },
+      "otJson": "{\"delta\":\"hi\",\"messageId\":\"m1\",\"name\":\"planner\",\"role\":\"assistant\",\"type\":\"TEXT_MESSAGE_CHUNK\"}",
+      "otMsgPack": "85a564656c7461a26869a96d6573736167654964a26d31a46e616d65a7706c616e6e6572a4726f6c65a9617373697374616e74a474797065b2544558545f4d4553534147455f4348554e4b"
+    },
+    {
+      "id": "adapter.RunStartedEvent.protocolVersion",
+      "expect": "golden",
+      "source": "adapter",
+      "note": "Covers optional RUN_STARTED.protocolVersion (not present in the 135 upstream fixtures).",
+      "aguiJson": {
+        "type": "RUN_STARTED",
+        "threadId": "t1",
+        "runId": "r1",
+        "protocolVersion": "1.0"
+      },
+      "otJson": "{\"protocolVersion\":\"1.0\",\"runId\":\"r1\",\"threadId\":\"t1\",\"type\":\"RUN_STARTED\"}",
+      "otMsgPack": "84af70726f746f636f6c56657273696f6ea3312e30a572756e4964a27231a87468726561644964a27431a474797065ab52554e5f53544152544544"
+    },
+    {
+      "id": "adapter.SubagentFinishedEvent.result",
+      "expect": "golden",
+      "source": "adapter",
+      "note": "Covers optional SUBAGENT_FINISHED.result (not present in the 135 upstream fixtures).",
+      "aguiJson": {
+        "type": "SUBAGENT_FINISHED",
+        "subagentRunId": "sa1",
+        "result": {
+          "ok": true
+        }
+      },
+      "otJson": "{\"result\":{\"ok\":true},\"subagentRunId\":\"sa1\",\"type\":\"SUBAGENT_FINISHED\"}",
+      "otMsgPack": "83a6726573756c7481a26f6bc3ad7375626167656e7452756e4964a3736131a474797065b15355424147454e545f46494e4953484544"
+    },
+    {
+      "id": "adapter.SubagentErrorEvent.code",
+      "expect": "golden",
+      "source": "adapter",
+      "note": "Covers optional SUBAGENT_ERROR.code (not present in the 135 upstream fixtures).",
+      "aguiJson": {
+        "type": "SUBAGENT_ERROR",
+        "subagentRunId": "sa1",
+        "message": "failed",
+        "code": "TOOL_FAILED"
+      },
+      "otJson": "{\"code\":\"TOOL_FAILED\",\"message\":\"failed\",\"subagentRunId\":\"sa1\",\"type\":\"SUBAGENT_ERROR\"}",
+      "otMsgPack": "84a4636f6465ab544f4f4c5f4641494c4544a76d657373616765a66661696c6564ad7375626167656e7452756e4964a3736131a474797065ae5355424147454e545f4552524f52"
+    },
+    {
+      "id": "refuse.json-whole-1e-plus-21",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "1e+21",
+      "reason": "range",
+      "note": "Whole binary64 outside int64 range in canonical exponent form (OT-WIRE-542)."
+    },
+    {
+      "id": "refuse.json-whole-minus-1e-plus-21",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "-1e+21",
+      "reason": "range",
+      "note": "Negative whole binary64 outside int64 range (OT-WIRE-542)."
+    },
+    {
+      "id": "refuse.json-whole-largest-finite",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "1.7976931348623157e+308",
+      "reason": "range",
+      "note": "Largest finite binary64 is a whole number outside int64 (OT-WIRE-542)."
+    },
+    {
+      "id": "refuse.json-integer-above-int64",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "9223372036854775808",
+      "reason": "range",
+      "note": "One above int64 max (OT-WIRE-541)."
+    },
+    {
+      "id": "refuse.json-integer-below-int64",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "-9223372036854775809",
+      "reason": "range",
+      "note": "One below int64 min (OT-WIRE-541)."
+    },
+    {
+      "id": "refuse.json-integer-too-long",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "100000000000000000000",
+      "reason": "too-long",
+      "note": "Integer token longer than 20 bytes (OT-WIRE-541)."
+    },
+    {
+      "id": "refuse.json-non-canonical-1-dot-0",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "1.0",
+      "reason": "non-canonical-text",
+      "note": "Integral float text is refused; canonical form is integer 1 (OT-WIRE-203, OT-WIRE-541)."
+    },
+    {
+      "id": "refuse.json-duplicate-key",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "{\"type\":\"CUSTOM\",\"type\":\"RUN_STARTED\"}",
+      "reason": "duplicate-key",
+      "note": "Duplicate object key (OT-WIRE-021, OT-WIRE-540)."
+    },
+    {
+      "id": "refuse.json-unsorted-key",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "{\"value\":1,\"name\":\"a\",\"type\":\"CUSTOM\"}",
+      "reason": "unsorted-key",
+      "note": "Object keys not sorted by UTF-8 bytes (OT-WIRE-511, OT-WIRE-540)."
+    },
+    {
+      "id": "refuse.json-whitespace",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "{\"name\": \"a\", \"type\": \"CUSTOM\"}",
+      "reason": "syntax",
+      "note": "Whitespace outside strings is refused (D16)."
+    },
+    {
+      "id": "refuse.json-depth-65",
+      "expect": "refuse",
+      "wire": "json",
+      "input": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "reason": "depth",
+      "note": "Nesting beyond 64 levels is refused (OT-WIRE-600)."
+    },
+    {
+      "id": "refuse.msgpack-integral-double",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "cb3ff0000000000000",
+      "reason": "integral-double",
+      "note": "float64 holding integer 1 must be encoded as int64 (OT-WIRE-541)."
+    },
+    {
+      "id": "refuse.msgpack-whole-1e21",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "cb444b1ae4d6e2ef50",
+      "reason": "range",
+      "note": "float64 1e21 is a whole number outside int64 (OT-WIRE-542)."
+    },
+    {
+      "id": "refuse.msgpack-non-finite-nan",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "cb7ff8000000000000",
+      "reason": "non-finite",
+      "note": "NaN is refused in json trees (OT-WIRE-542)."
+    },
+    {
+      "id": "refuse.msgpack-duplicate-key",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "82a16101a16102",
+      "reason": "duplicate-key",
+      "note": "Duplicate map key (OT-WIRE-021, OT-WIRE-540)."
+    },
+    {
+      "id": "refuse.msgpack-unsorted-key",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "82a16201a16102",
+      "reason": "unsorted-key",
+      "note": "Map keys not sorted by UTF-8 bytes (OT-WIRE-511, OT-WIRE-540)."
+    },
+    {
+      "id": "refuse.msgpack-bin-wrong-type",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "c40100",
+      "reason": "wrong-type",
+      "note": "Binary token is refused in json trees (OT-WIRE-541)."
+    },
+    {
+      "id": "refuse.msgpack-depth-65",
+      "expect": "refuse",
+      "wire": "msgpack",
+      "input": "9191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919191919190",
+      "reason": "depth",
+      "note": "Nesting beyond 64 levels is refused (OT-WIRE-600)."
+    }
+  ]
+}

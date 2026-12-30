@@ -61,6 +61,14 @@ handler.
 It also holds `MESSAGE` frames of the protocol union `FilePart` (OT-SES-113): a case with `"payload": "filePart"` is
 judged as a frame and then its payload as a `FilePart`.
 
+`agui-wire-vectors.json` is an informative vector file for carrying AG-UI 1.0 messages as OpenTransport `json`
+values (see `docs/agui-mapping.md`). It is outside `manifest.json` and `vectors.schema.json`; it holds 141
+golden cases (135 valid fixtures copied from the AG-UI 1.0 specification, MIT licence, attributed in
+`THIRD-PARTY-NOTICES.md`, plus six adapter cases: one for an exact whole float above 2^53 and five for
+optional AG-UI 1.0 event members absent from the upstream fixtures) paired with their canonical
+OpenTransport JSON text and MessagePack bytes, and 18 refusal cases for values the `json` kind does not
+carry.
+
 `vectors.schema.json` (JSON Schema 2020-12) defines the vector-file format, `generator-diagnostics.schema.json`
 the diagnostics file. `status` is `seed` while a file holds only the first verified cases, and `complete` when
 it holds every case `manifest.json` plans (all of them now).

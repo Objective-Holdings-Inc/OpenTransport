@@ -35,6 +35,7 @@ internal sealed record SpecSet(
                     or "generator-diagnostics.schema.json"
                     or "session.json"
                     or "session.schema.json"
+                    or "agui-wire-vectors.json"
             )
             {
                 continue;
