@@ -278,6 +278,8 @@ internal sealed partial class OpenApiValidator
     {
         // the places are kept as what they are made of, and a pointer is built for a finding only
         var seen = new Dictionary<string, OperationAt>(StringComparer.Ordinal);
+        // the first place of an id as a message quotes it, built once however many operations repeat the id
+        var quoted = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (place, operation) in Operations(document))
         {
             if (MergedDocumentRules.StringOf(operation["operationId"]) is not { } id)
@@ -295,11 +297,16 @@ internal sealed partial class OpenApiValidator
                 return;
             }
 
+            if (!quoted.TryGetValue(id, out var first))
+            {
+                quoted[id] = first = CatalogSchema.Quoted(seen[id].Pointer() + "/operationId");
+            }
+
             findings.Add(
                 new Finding(
                     "duplicate-operation-id",
                     place.Pointer() + "/operationId",
-                    $"the operationId '{CatalogSchema.Quoted(id)}' is already used at {CatalogSchema.Quoted(seen[id].Pointer() + "/operationId")} (OT-OAS-002)"
+                    $"the operationId '{CatalogSchema.Quoted(id)}' is already used at {first} (OT-OAS-002)"
                 )
             );
         }

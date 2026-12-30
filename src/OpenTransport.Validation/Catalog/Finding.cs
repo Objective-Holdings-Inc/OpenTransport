@@ -31,30 +31,48 @@ public sealed class Finding : IEquatable<Finding>
 
     private const int KEPT_TAIL = 128;
 
+    private const int KEPT_HEAD = MAX_MESSAGE_LENGTH - KEPT_TAIL - 64;
+
     /// <summary>
-    /// The message as it is kept: whole up to <see cref="MAX_MESSAGE_LENGTH"/>, else its head, the whole length and its
-    /// tail, which holds the rule id (<see cref="RuleId"/>). Neither cut splits a surrogate pair.
+    /// The message that the parts make together, as it is kept: whole up to <see cref="MAX_MESSAGE_LENGTH"/>, else its
+    /// head, the whole length and its tail, which holds the rule id (<see cref="RuleId"/>). Neither cut splits a surrogate
+    /// pair. The whole text of a longer message is never built, so a rule that quotes the text of another element whole
+    /// gives the parts, and a finding costs what it keeps and not the length of that text.
     /// </summary>
-    private static string Capped(string message)
+    internal static string Capped(params ReadOnlySpan<string> parts)
     {
-        if (message.Length <= MAX_MESSAGE_LENGTH)
+        var length = 0L;
+        foreach (var part in parts)
         {
-            return message;
+            length += part.Length;
         }
 
-        var head = MAX_MESSAGE_LENGTH - KEPT_TAIL - 64;
-        if (char.IsHighSurrogate(message[head - 1]))
+        if (length <= MAX_MESSAGE_LENGTH)
         {
-            head--;
+            return string.Concat(parts);
         }
 
-        var tail = message.Length - KEPT_TAIL;
-        if (char.IsLowSurrogate(message[tail]))
+        Span<char> head = stackalloc char[KEPT_HEAD];
+        var filled = 0;
+        foreach (var part in parts)
         {
-            tail++;
+            var taken = Math.Min(part.Length, KEPT_HEAD - filled);
+            part.AsSpan(0, taken).CopyTo(head[filled..]);
+            filled += taken;
         }
 
-        return $"{message[..head]} ... ({message.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)} UTF-16 code units) ... {message[tail..]}";
+        Span<char> tail = stackalloc char[KEPT_TAIL];
+        var free = KEPT_TAIL;
+        for (var i = parts.Length - 1; i >= 0; i--)
+        {
+            var taken = Math.Min(parts[i].Length, free);
+            free -= taken;
+            parts[i].AsSpan(parts[i].Length - taken).CopyTo(tail[free..]);
+        }
+
+        ReadOnlySpan<char> first = char.IsHighSurrogate(head[^1]) ? head[..^1] : head;
+        ReadOnlySpan<char> last = char.IsLowSurrogate(tail[0]) ? tail[1..] : tail;
+        return $"{first} ... ({length.ToString(System.Globalization.CultureInfo.InvariantCulture)} UTF-16 code units) ... {last}";
     }
 
     /// <summary>The code, for example <c>invalid-position</c>.</summary>

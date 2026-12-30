@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -134,7 +133,7 @@ public static partial class MergedDocumentRules
 
                 if (!types.TryGetValue(name, out var previous))
                 {
-                    types.Add(name, new MergeEntry(i, type));
+                    types.Add(name, new MergeEntry(i, name, type));
                 }
                 else if (!previous.Digest().AsSpan().SequenceEqual(CanonicalDigest(type, [], stripText: false)))
                 {
@@ -154,7 +153,9 @@ public static partial class MergedDocumentRules
         CheckNamesAcrossFragments(parsed, findings, budget);
 
         Dictionary<string, MergeEntry> services = [with(StringComparer.Ordinal)];
-        var paths = new Dictionary<string, (int Index, string Service)>(StringComparer.Ordinal);
+        // the service that has each composed path first, compared without regard to case: by the node of the path in one trie
+        var routes = new RouteTrie();
+        var paths = new Dictionary<int, MergeEntry>();
         for (var i = 0; i < parsed.Count; i++)
         {
             if (parsed[i]["services"] is not JsonArray array)
@@ -173,7 +174,7 @@ public static partial class MergedDocumentRules
                     $"/{i.ToString(CultureInfo.InvariantCulture)}/services/{k.ToString(CultureInfo.InvariantCulture)}";
                 if (!services.TryGetValue(id, out var previous))
                 {
-                    services.Add(id, new MergeEntry(i, service));
+                    services.Add(id, new MergeEntry(i, id, service));
                 }
                 else if (!previous.Digest().AsSpan().SequenceEqual(CanonicalDigest(service, [], stripText: false)))
                 {
@@ -188,11 +189,11 @@ public static partial class MergedDocumentRules
                     );
                 }
 
-                foreach (var composed in ComposedPaths(service))
+                // one entry for each id, so an owner is compared by reference and never by a text that every operation has
+                var entry = services[id];
+                foreach (var (node, composed) in ComposedPaths(service, routes))
                 {
-                    // the key is the hash of the folded path: a path of 24,000 characters is not kept for each operation of each fragment
-                    var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(RouteKey.Fold(composed))));
-                    if (paths.TryGetValue(key, out var owner) && owner.Service != id)
+                    if (!paths.TryAdd(node, entry) && !ReferenceEquals(paths[node], entry))
                     {
                         AddWithin(
                             budget,
@@ -200,13 +201,9 @@ public static partial class MergedDocumentRules
                             new Finding(
                                 "merge-path-conflict",
                                 pointer,
-                                $"composed path '{CatalogSchema.Quoted(composed)}' of service '{CatalogSchema.Quoted(id)}' in fragment {i.ToString(CultureInfo.InvariantCulture)} is already used by '{CatalogSchema.Quoted(owner.Service)}' (OT-CAT-090)"
+                                $"composed path '{composed.Quoted}' of service '{CatalogSchema.Quoted(id)}' in fragment {i.ToString(CultureInfo.InvariantCulture)} is already used by '{CatalogSchema.Quoted(paths[node].Name)}' (OT-CAT-090)"
                             )
                         );
-                    }
-                    else
-                    {
-                        paths.TryAdd(key, (i, id));
                     }
                 }
             }
@@ -408,6 +405,8 @@ public static partial class MergedDocumentRules
 
         // the first schema of each DTO name: its pointer is built only for a finding
         var byName = new Dictionary<string, (string Name, byte[] Shape)>(StringComparer.Ordinal);
+        // that pointer as a message quotes it, built once however many schemas differ from the first
+        var quoted = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, schema) in schemas)
         {
             var shape = CanonicalDigest(schema, SchemaExcludedKeys, stripText: false);
@@ -429,12 +428,17 @@ public static partial class MergedDocumentRules
                 return;
             }
 
+            if (!quoted.TryGetValue(key, out var first))
+            {
+                quoted[key] = first = CatalogSchema.Quoted(PREFIX + CatalogChecker.Escape(previous.Name));
+            }
+
             var pointer = PREFIX + CatalogChecker.Escape(name);
             findings.Add(
                 new Finding(
                     "duplicate-dto-shape",
                     pointer,
-                    $"DTO '{CatalogSchema.Quoted(key)}' at {CatalogSchema.Quoted(pointer)} has a different shape than {CatalogSchema.Quoted(PREFIX + CatalogChecker.Escape(previous.Name))} (OT-OAS-020)"
+                    $"DTO '{CatalogSchema.Quoted(key)}' at {CatalogSchema.Quoted(pointer)} has a different shape than {first} (OT-OAS-020)"
                 )
             );
         }
@@ -678,48 +682,52 @@ public static partial class MergedDocumentRules
                 .ThenBy(f => f.Message, StringComparer.Ordinal),
         ];
 
-    private static IEnumerable<string> ComposedPaths(JsonObject service)
+    /// <summary>The composed path of every operation of a service: its node in the trie of the folded paths, and its text for a message.</summary>
+    private static IEnumerable<(int Node, TextHead Text)> ComposedPaths(JsonObject service, RouteTrie routes)
     {
         var servicePattern = StringOf(service["pattern"]);
-        if (service["operations"] is JsonArray operations)
+        var serviceRoute = Below(default, servicePattern);
+        var serviceText = TextHead.Empty.Append("/", servicePattern);
+        foreach (var path in Operations(service["operations"], serviceRoute, serviceText))
         {
-            foreach (var operation in operations)
+            yield return path;
+        }
+
+        foreach (var hub in service["hubs"] as JsonArray ?? [])
+        {
+            if (hub is not JsonObject h)
             {
-                if (operation is JsonObject op)
-                {
-                    yield return Join(servicePattern, StringOf(op["pattern"]));
-                }
+                continue;
+            }
+
+            var hubPattern = StringOf(h["pattern"]);
+            foreach (
+                var path in Operations(
+                    h["operations"],
+                    Below(serviceRoute, hubPattern),
+                    serviceText.Append("/", hubPattern)
+                )
+            )
+            {
+                yield return path;
             }
         }
 
-        if (service["hubs"] is JsonArray hubs)
+        RoutePoint Below(RoutePoint parent, string? pattern) =>
+            routes.Append(parent, RouteKey.Fold(pattern ?? string.Empty));
+
+        IEnumerable<(int Node, TextHead Text)> Operations(JsonNode? operations, RoutePoint parent, TextHead text)
         {
-            foreach (var hub in hubs)
+            foreach (var operation in operations as JsonArray ?? [])
             {
-                if (hub is not JsonObject h)
+                if (operation is JsonObject op)
                 {
-                    continue;
-                }
-
-                var hubPattern = Join(servicePattern, StringOf(h["pattern"]));
-                if (h["operations"] is not JsonArray hops)
-                {
-                    continue;
-                }
-
-                foreach (var operation in hops)
-                {
-                    if (operation is JsonObject op)
-                    {
-                        yield return Join(hubPattern, StringOf(op["pattern"]));
-                    }
+                    var pattern = StringOf(op["pattern"]);
+                    yield return (Below(parent, pattern).Node, text.Append("/", pattern));
                 }
             }
         }
     }
-
-    private static string Join(params string?[] segments) =>
-        string.Join('/', segments.Where(s => !string.IsNullOrEmpty(s)));
 
     private static string? Major(string? version)
     {
@@ -1213,11 +1221,13 @@ public static partial class MergedDocumentRules
         }
     }
 
-    private sealed class MergeEntry(int index, JsonObject entry)
+    private sealed class MergeEntry(int index, string name, JsonObject entry)
     {
         private byte[]? _digest;
 
         public int Index { get; } = index;
+
+        public string Name { get; } = name;
 
         public byte[] Digest() => _digest ??= CanonicalDigest(entry, [], stripText: false);
     }

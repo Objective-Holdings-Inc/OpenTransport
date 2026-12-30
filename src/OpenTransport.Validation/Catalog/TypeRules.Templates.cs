@@ -48,6 +48,7 @@ internal sealed partial class TypeRules
         for (var i = 0; i < templates.Count; i++)
         {
             var template = templates[i];
+            var parameters = string.Join(",", template.Parameters);
             foreach (var (path, use) in uses[i])
             {
                 if (component[index[use.Name]] != component[i] || NamesOwnParameters(template, use))
@@ -60,7 +61,11 @@ internal sealed partial class TypeRules
                     new Finding(
                         "non-regular-generic",
                         $"/types/{Ordinal(template.Index)}{path}",
-                        $"'{CatalogSchema.Quoted(template.Name)}' names '{TypeInterner.Describe(use)}' on a path back to itself with arguments other than its own parameters <{string.Join(",", template.Parameters)}>: closing it would never end (OT-CAT-022)"
+                        Finding.Capped(
+                            $"'{CatalogSchema.Quoted(template.Name)}' names '{TypeInterner.Describe(use)}' on a path back to itself with arguments other than its own parameters <",
+                            parameters,
+                            ">: closing it would never end (OT-CAT-022)"
+                        )
                     )
                 );
             }

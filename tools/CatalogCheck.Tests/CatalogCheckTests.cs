@@ -2231,7 +2231,7 @@ internal sealed partial class CatalogCheckTests
         GC.KeepAlive(rules);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 2,000 composed paths of 16,000 characters kept as template and folded text are 130 MB; the patterns, the owners and the hashes
+        // 2,000 composed paths of 16,000 characters kept as template and folded text are 130 MB; the patterns, the owners and the nodes
         // of 2,000 routes are a few MB: the line is 16 MB
         await Assert.That(retained).IsLessThan(16L * 1024 * 1024);
     }

@@ -300,15 +300,21 @@ internal sealed class CatalogSchema
     /// A value of the document as a message quotes it: at most <see cref="MAX_QUOTED_LENGTH"/> UTF-16 code units, never
     /// half a surrogate pair, and the length of the whole value after a cut, so a finding is never as long as the text.
     /// </summary>
-    internal static string Quoted(string value)
+    internal static string Quoted(string value) => Quoted(value, value.Length);
+
+    /// <summary>
+    /// The same for a value of which only the head is at hand: <paramref name="head"/> is the whole value, or at least its
+    /// first <see cref="MAX_QUOTED_LENGTH"/> code units, and <paramref name="length"/> the length of the whole value.
+    /// </summary>
+    internal static string Quoted(string head, int length)
     {
-        if (value.Length <= MAX_QUOTED_LENGTH)
+        if (length <= MAX_QUOTED_LENGTH)
         {
-            return value;
+            return head;
         }
 
-        var cut = char.IsHighSurrogate(value[MAX_QUOTED_LENGTH - 1]) ? MAX_QUOTED_LENGTH - 1 : MAX_QUOTED_LENGTH;
-        return $"{value[..cut]}... ({value.Length.ToString(CultureInfo.InvariantCulture)} UTF-16 code units)";
+        var cut = char.IsHighSurrogate(head[MAX_QUOTED_LENGTH - 1]) ? MAX_QUOTED_LENGTH - 1 : MAX_QUOTED_LENGTH;
+        return $"{head[..cut]}... ({length.ToString(CultureInfo.InvariantCulture)} UTF-16 code units)";
     }
 
     /// <summary>
