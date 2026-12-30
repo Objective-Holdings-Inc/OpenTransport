@@ -429,6 +429,25 @@
       ]
     },
     {
+      "id": "zero-role-principal-calls-anonymous-hub",
+      "summary": "An authenticated principal holding zero roles (outsider) may call an operation that inherits security.roles: null from its hub, and is 403 forbidden on an operation of the same hub with its own roles.",
+      "rules": ["OT-SES-316", "OT-SES-312", "OT-CAT-120", "OT-CAT-121", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "principal": "outsider",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/hello", "value": "hello" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/lounge/hello", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "hello" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/lounge/members", "parameters": {} } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" }
+      ]
+    },
+    {
       "id": "validation",
       "summary": "A request that fails validation is 422 validation with a member path per error.",
       "rules": ["OT-SES-315", "OT-SES-400"],

@@ -9296,6 +9296,9 @@
             "id": "main",
             "pattern": "api",
             "mount": "main/session",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -9353,6 +9356,9 @@
             "id": "main",
             "pattern": "api",
             "mount": "main/session",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -9374,6 +9380,259 @@
         ]
       },
       "expect": []
+    },
+    {
+      "id": "drift.format-moves-to-1-1-stating-deny-all",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-097"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.0",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "item",
+                "type": "Item",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "title",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Holder",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.1"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.Items",
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "item",
+                "type": "Contracts.Items.Item",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts.Items",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "title",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "security": {
+              "roles": []
+            },
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Contracts.Items.Holder",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "id": "drift.format-moves-to-1-1-from-omitted-to-null",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-097"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.0",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "item",
+                "type": "Item",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "title",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Holder",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.1"
+        },
+        "types": [
+          {
+            "namespace": "Contracts.Items",
+            "name": "Holder",
+            "entry": "object",
+            "members": [
+              {
+                "name": "item",
+                "type": "Contracts.Items.Item",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts.Items",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "title",
+                "type": "string",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "security": {
+              "roles": null
+            },
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Contracts.Items.Holder",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-service",
+          "path": "/services/0"
+        }
+      ]
     },
     {
       "id": "drift.format-moves-to-1-1-with-a-name-in-two-namespaces",
@@ -9882,6 +10141,9 @@
                   "problems": []
                 }
               ],
+              "security": {
+                "roles": []
+              },
               "hubs": []
             }
           ],
@@ -9946,6 +10208,9 @@
                   "problems": []
                 }
               ],
+              "security": {
+                "roles": []
+              },
               "hubs": [
                 {
                   "id": "notes",
@@ -10041,6 +10306,9 @@
                 "problems": []
               }
             ],
+            "security": {
+              "roles": []
+            },
             "hubs": [
               {
                 "id": "notes",
@@ -10084,6 +10352,9 @@
                 "problems": []
               }
             ],
+            "security": {
+              "roles": []
+            },
             "hubs": []
           }
         ],
@@ -10204,6 +10475,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -10242,6 +10516,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -10293,6 +10570,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -10331,6 +10611,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -10384,6 +10667,9 @@
             {
               "id": "files",
               "mount": "files/.well-known/files",
+              "security": {
+                "roles": []
+              },
               "hubs": [],
               "operations": [
                 {
@@ -10422,6 +10708,9 @@
             {
               "id": "files",
               "mount": "files/.well-known/files",
+              "security": {
+                "roles": []
+              },
               "hubs": [],
               "operations": [
                 {
@@ -10470,6 +10759,9 @@
             {
               "id": "files",
               "mount": "files/.well-known/files",
+              "security": {
+                "roles": []
+              },
               "hubs": [],
               "operations": [
                 {
@@ -10508,6 +10800,9 @@
             {
               "id": "files",
               "mount": "files/.well-known/files",
+              "security": {
+                "roles": []
+              },
               "hubs": [],
               "operations": [
                 {
@@ -10540,6 +10835,1230 @@
         {
           "code": "merge-service-conflict",
           "path": "/1/services/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.hub-roles-null-added",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "security": {
+              "roles": []
+            },
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "security": {
+              "roles": []
+            },
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-hub",
+          "path": "/services/0/hubs/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.hub-roles-null-to-a-role",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": [
+                    "User"
+                  ]
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-hub",
+          "path": "/services/0/hubs/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.a-minor-adds-an-operation-to-an-anonymous-hub",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "List",
+                    "pattern": "list",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "roles-missing",
+          "path": "/services/0/hubs/0/operations/1"
+        }
+      ]
+    },
+    {
+      "id": "drift.a-minor-adds-an-operation-to-an-anonymous-hub-with-its-own-roles",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "List",
+                    "pattern": "list",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": [],
+                    "security": {
+                      "roles": null
+                    }
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "id": "drift.a-minor-adds-operations-to-an-anonymous-service",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "List",
+                    "pattern": "list",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [
+              {
+                "name": "Head",
+                "pattern": "head",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Contracts.Item",
+                "problems": []
+              }
+            ],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "roles-missing",
+          "path": "/services/0/hubs/0/operations/1"
+        },
+        {
+          "code": "roles-missing",
+          "path": "/services/0/operations/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.a-minor-adds-a-hub-to-an-anonymous-service",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              },
+              {
+                "id": "others",
+                "pattern": "others",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "roles-missing",
+          "path": "/services/0/hubs/1/operations/0"
+        }
+      ]
+    },
+    {
+      "id": "drift.a-minor-adds-an-anonymous-service",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          },
+          {
+            "id": "open2",
+            "pattern": "open2",
+            "mount": "open2/session",
+            "security": {
+              "roles": null
+            },
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Contracts.Item",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "id": "drift.a-minor-adds-a-hub-that-states-null",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": [
+                "User"
+              ]
+            }
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              },
+              {
+                "id": "others",
+                "pattern": "others",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ],
+                "security": {
+                  "roles": null
+                }
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": [
+                "User"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "id": "drift.service-roles-empty-to-null",
+      "rules": [
+        "OT-CAT-100",
+        "OT-CAT-121"
+      ],
+      "kind": "drift",
+      "previous": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "security": {
+              "roles": []
+            },
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "current": {
+        "format": "1.1",
+        "info": {
+          "title": "Pair base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "security": {
+              "roles": null
+            },
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      },
+      "expect": [
+        {
+          "code": "changed-service",
+          "path": "/services/0"
         }
       ]
     }

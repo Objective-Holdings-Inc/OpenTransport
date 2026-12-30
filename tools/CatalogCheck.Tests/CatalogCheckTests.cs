@@ -135,7 +135,7 @@ internal sealed partial class CatalogCheckTests
         await Assert
             .That(string.Join(",", Repository.Catalogs.Keys))
             .IsEqualTo(
-                "anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,dart-escapes.catalog.json,duplex-hub.catalog.json,files.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,namespaces.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json,type-nesting-at-the-limit.catalog.json"
+                "anonymous-hub.catalog.json,anonymous.catalog.json,client-defaults.catalog.json,closed-uses-at-the-limit.catalog.json,dart-escapes.catalog.json,duplex-hub.catalog.json,files.catalog.json,finite-unions.catalog.json,generated-names.catalog.json,integer-limits.catalog.json,joiners.catalog.json,minimal.catalog.json,namespaces.catalog.json,objects.catalog.json,parent-chain-at-the-limit.catalog.json,pattern-limits.catalog.json,rich.catalog.json,session-only-hub.catalog.json,type-nesting-at-the-limit.catalog.json"
             );
 
     private static JsonObject SessionOnlyHub() =>
@@ -309,7 +309,7 @@ internal sealed partial class CatalogCheckTests
     }
 
     [Test]
-    public async Task RolesNullOnAServiceOrAHubIsRefusedAsASchemaFault()
+    public async Task RolesNullOnAServiceOrAHubOfFormat10IsRefusedAsASchemaFault()
     {
         var onService = Anonymous();
         ServiceOf(onService, "public")["security"] = new JsonObject { ["roles"] = null };
@@ -322,6 +322,19 @@ internal sealed partial class CatalogCheckTests
         await Assert
             .That(Pairs(Checker.Check(onHub.ToJsonString())))
             .IsEqualTo("schema@/services/1/hubs/0/security/roles");
+    }
+
+    [Test]
+    public async Task RolesNullOnAHubAndAServiceOfFormat11IsAccepted()
+    {
+        var catalog = JsonNode.Parse(Repository.Catalogs["anonymous-hub.catalog.json"])!.AsObject();
+        var lobby = HubOf(ServiceOf(catalog, "front"), "lobby");
+        await Assert.That(lobby["security"]!.AsObject().ContainsKey("roles")).IsTrue();
+        await Assert.That(lobby["security"]!["roles"]).IsNull();
+        await Assert.That(Pairs(Checker.Check(catalog.ToJsonString()))).IsEqualTo(string.Empty);
+
+        ServiceOf(catalog, "kiosk")["security"] = new JsonObject { ["roles"] = null };
+        await Assert.That(Pairs(Checker.Check(catalog.ToJsonString()))).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -448,7 +461,7 @@ internal sealed partial class CatalogCheckTests
             .ToHashSet(StringComparer.Ordinal);
         var rules = RepositoryCheck.SpecRules(Repository.SpecText);
 
-        await Assert.That(codes.Count).IsEqualTo(96);
+        await Assert.That(codes.Count).IsEqualTo(97);
         await Assert.That(Joined(codes.Except(covered).Order(StringComparer.Ordinal))).IsEqualTo(string.Empty);
         await Assert.That(rules.Count).IsEqualTo(48);
     }
@@ -1740,7 +1753,7 @@ internal sealed partial class CatalogCheckTests
                 var findings = new List<Finding>();
                 var types = new TypeRules(CatalogModel.Read(catalog), findings);
                 types.Run();
-                var rules = new ServiceRules(catalog, types, findings);
+                var rules = new ServiceRules(catalog, types, findings, 0);
                 var started = Stopwatch.GetTimestamp();
                 rules.Run();
                 fastest = TimeSpan.FromTicks(Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
@@ -2210,7 +2223,7 @@ internal sealed partial class CatalogCheckTests
         var findings = new List<Finding>();
         var types = new TypeRules(CatalogModel.Read(catalog), findings);
         types.Run();
-        var rules = new ServiceRules(catalog, types, findings);
+        var rules = new ServiceRules(catalog, types, findings, 0);
 
         var before = GC.GetTotalMemory(forceFullCollection: true);
         rules.Run();
@@ -2253,7 +2266,7 @@ internal sealed partial class CatalogCheckTests
                 var findings = new List<Finding>();
                 var types = new TypeRules(CatalogModel.Read(catalog), findings);
                 types.Run();
-                var rules = new ServiceRules(catalog, types, findings);
+                var rules = new ServiceRules(catalog, types, findings, 0);
                 var started = Stopwatch.GetTimestamp();
                 rules.Run();
                 fastest = TimeSpan.FromTicks(Math.Min(fastest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));

@@ -3,6 +3,8 @@
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System;
 using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -75,6 +77,7 @@ internal sealed partial class SecurityVariantTests
         "changed-hub",
         "removed-operation",
         "changed-operation",
+        "roles-missing",
         "merge-format",
         "merge-type-conflict",
         "merge-service-conflict",
@@ -165,6 +168,7 @@ internal sealed partial class SecurityVariantTests
                 if (
                     finding.Code.StartsWith("anonymous-", StringComparison.Ordinal)
                     && !finding.Path.EndsWith("/security/roles", StringComparison.Ordinal)
+                    && !IsHubWithoutSecurity(mutant.Text, finding.Path)
                 )
                 {
                     problems.Add($"{label} {name}: {finding} does not name the marker");
@@ -192,6 +196,22 @@ internal sealed partial class SecurityVariantTests
                 problems.Add($"{label}: {other} and Check(string) disagree");
             }
         }
+    }
+
+    /// <summary>OT-CAT-120: a hub that inherits its null roles is named itself, having no marker to name.</summary>
+    private static bool IsHubWithoutSecurity(string text, string path)
+    {
+        var parts = path.Split('/');
+        if (parts is not ["", "services", var service, "hubs", var hub])
+        {
+            return false;
+        }
+
+        using var document = JsonDocument.Parse(text);
+        return !document
+            .RootElement.GetProperty("services"u8)[int.Parse(service, CultureInfo.InvariantCulture)]
+            .GetProperty("hubs"u8)[int.Parse(hub, CultureInfo.InvariantCulture)]
+            .TryGetProperty("security"u8, out _);
     }
 
     private static string? Keys(Dictionary<string, List<Finding>> results, string name) =>
@@ -267,9 +287,7 @@ internal sealed partial class SecurityVariantTests
         var node = root;
         foreach (var segment in pointer[1..].Split('/'))
         {
-            node = node is JsonArray array
-                ? array[int.Parse(segment, System.Globalization.CultureInfo.InvariantCulture)]!
-                : node[segment]!;
+            node = node is JsonArray array ? array[int.Parse(segment, CultureInfo.InvariantCulture)]! : node[segment]!;
         }
 
         return node;
@@ -302,10 +320,7 @@ internal sealed partial class SecurityVariantTests
                 for (var i = 0; i < array.Count; i++)
                 {
                     foreach (
-                        var pointer in ObjectPointers(
-                            array[i],
-                            path + "/" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        )
+                        var pointer in ObjectPointers(array[i], path + "/" + i.ToString(CultureInfo.InvariantCulture))
                     )
                     {
                         yield return pointer;

@@ -218,6 +218,59 @@
       ]
     },
     {
+      "id": "rest-anonymous-service",
+      "summary": "An operation that inherits security.roles: null from its service is served without Authorization: 200 and the value.",
+      "rules": ["OT-SES-830", "OT-CAT-120", "OT-CAT-121"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "porch/hello", "value": "hello" },
+        { "actor": "client", "http": { "method": "GET", "target": "/porch/hello", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "hello" } } }
+      ]
+    },
+    {
+      "id": "rest-anonymous-hub",
+      "summary": "An operation that inherits security.roles: null from its hub is served without Authorization: 200 and the value. The same request to an operation of that hub with its own roles is 401.",
+      "rules": ["OT-SES-830", "OT-CAT-120", "OT-CAT-121"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/hello", "value": "hello" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/lounge/hello", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": "hello" } } },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/lounge/members", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
+      "id": "rest-anonymous-hub-server-stream",
+      "summary": "A server stream that inherits security.roles: null from its hub is served without Authorization: 200 and the frames.",
+      "rules": ["OT-SES-830", "OT-SES-811", "OT-CAT-120", "OT-CAT-121"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/feed", "values": [{ "count": 1 }] },
+        { "actor": "client", "http": { "method": "POST", "target": "/v1/lounge/feed", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "end" }] } } }
+      ]
+    },
+    {
+      "id": "rest-anonymous-hub-refused-token",
+      "summary": "A token that is sent is judged on an operation that inherits security.roles: null from its hub too: a refused token is 401 unauthenticated.",
+      "rules": ["OT-SES-830", "OT-CAT-121"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/lounge/hello", "principal": "refused", "headers": { "accept": "application/json" } } },
+        { "actor": "server", "httpResponse": { "status": 401, "headers": { "www-authenticate": "Bearer", "content-type": "application/problem+json" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } }
+      ]
+    },
+    {
       "id": "rest-anonymous-operation-refused-token",
       "summary": "A token that is sent is judged on an anonymous operation too: a refused token is 401 unauthenticated, the server does not ignore a credential it was given.",
       "rules": ["OT-SES-830"],

@@ -389,6 +389,7 @@ public static partial class MergedDocumentRules
         {
             newer = WithoutNamespaces(newer);
             older = WithoutAmbiguousNames(older, newer, findings);
+            StateDenyAll(older, newer);
         }
 
         var driftCache = new DriftCache();
@@ -754,7 +755,10 @@ public static partial class MergedDocumentRules
         JsonObject newer,
         List<Finding> findings,
         DriftCache cache
-    ) =>
+    )
+    {
+        // once for each newer service: an older catalog that repeats an id must not rescan it
+        var checkedForNullRoles = new HashSet<JsonObject>();
         Compare(
             "service",
             "id",
@@ -802,8 +806,129 @@ public static partial class MergedDocumentRules
                         ),
                     newPointer + "/hubs"
                 );
+                if (checkedForNullRoles.Add(after))
+                {
+                    CheckAddedUnderNullRoles(before, after, newPointer, findings);
+                }
             }
         );
+    }
+
+    /// <summary>
+    /// OT-CAT-100: format <c>1.0</c> reads an omitted <c>service.security</c> as <c>[]</c> and format <c>1.1</c> may
+    /// have to state it (OT-CAT-121), so in that move stating <c>[]</c> changes nothing.
+    /// </summary>
+    private static void StateDenyAll(JsonObject older, JsonObject newer)
+    {
+        var stated = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var service in (newer["services"] as JsonArray)?.OfType<JsonObject>() ?? [])
+        {
+            if (StringOf(service["id"]) is { } id && StatesDenyAll(service))
+            {
+                stated.Add(id);
+            }
+        }
+
+        foreach (var service in (older["services"] as JsonArray)?.OfType<JsonObject>() ?? [])
+        {
+            if (!service.ContainsKey("security") && StringOf(service["id"]) is { } id && stated.Contains(id))
+            {
+                service["security"] = new JsonObject { ["roles"] = new JsonArray() };
+            }
+        }
+    }
+
+    private static bool StatesDenyAll(JsonObject service) =>
+        service["security"] is JsonObject { Count: 1 } security && security["roles"] is JsonArray { Count: 0 };
+
+    /// <summary>
+    /// OT-CAT-100: an operation that a minor adds where it would inherit <c>roles: null</c>, from a hub the older
+    /// catalog has or from its service, states its own roles.
+    /// </summary>
+    private static void CheckAddedUnderNullRoles(
+        JsonObject oldService,
+        JsonObject newService,
+        string pointer,
+        List<Finding> findings
+    )
+    {
+        var nullService = ServiceRules.HasNullRoles(newService);
+        if (nullService)
+        {
+            CheckAddedOperations(
+                oldService["operations"] as JsonArray,
+                newService["operations"] as JsonArray,
+                pointer + "/operations",
+                findings
+            );
+        }
+
+        var oldHubs = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var hub in (oldService["hubs"] as JsonArray)?.OfType<JsonObject>() ?? [])
+        {
+            if (StringOf(hub["id"]) is { } id)
+            {
+                oldHubs.TryAdd(id, hub);
+            }
+        }
+
+        var newHubs = newService["hubs"] as JsonArray;
+        for (var h = 0; newHubs is not null && h < newHubs.Count; h++)
+        {
+            if (newHubs[h] is not JsonObject hub || StringOf(hub["id"]) is not { } id)
+            {
+                continue;
+            }
+
+            // a new hub that states null itself has its author's word for what it holds
+            var existed = oldHubs.TryGetValue(id, out var oldHub);
+            if (hub.ContainsKey("security") ? existed && ServiceRules.HasNullRoles(hub) : nullService)
+            {
+                CheckAddedOperations(
+                    oldHub?["operations"] as JsonArray,
+                    hub["operations"] as JsonArray,
+                    $"{pointer}/hubs/{h.ToString(CultureInfo.InvariantCulture)}/operations",
+                    findings
+                );
+            }
+        }
+    }
+
+    private static void CheckAddedOperations(
+        JsonArray? before,
+        JsonArray? after,
+        string pointer,
+        List<Finding> findings
+    )
+    {
+        var old = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var operation in before?.OfType<JsonObject>() ?? [])
+        {
+            if (StringOf(operation["name"]) is { } name)
+            {
+                old.Add(name);
+            }
+        }
+
+        for (var j = 0; after is not null && j < after.Count; j++)
+        {
+            if (
+                after[j] is JsonObject operation
+                && StringOf(operation["name"]) is { } name
+                && !old.Contains(name)
+                && !operation.ContainsKey("security")
+            )
+            {
+                findings.Add(
+                    new Finding(
+                        "roles-missing",
+                        $"{pointer}/{j.ToString(CultureInfo.InvariantCulture)}",
+                        $"operation '{CatalogSchema.Quoted(name)}' was added where it would be anonymous by inheritance: state its roles, an array or null (OT-CAT-100)"
+                    )
+                );
+            }
+        }
+    }
 
     /// <summary>
     /// OT-CAT-100: the elements of <paramref name="before"/> (found by <paramref name="key"/>) are all in

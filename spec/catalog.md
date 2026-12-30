@@ -3,7 +3,6 @@
   SPDX-License-Identifier: LicenseRef-Objective-Holdings-Spec-1.0
   OpenTransport Specification. Free to implement under SPEC-LICENSE.md; grants no right to our code.
 -->
-# OpenTransport catalog (OpenTransportApi 1.0)
 # OpenTransport catalog (OpenTransportApi 1.1)
 
 Status: normative text for section 13 of `protocol.md`. The machine-readable form is
@@ -814,7 +813,8 @@ option that selects another form.
 | `description`, `obsolete` | optional |
 
 A hub is `{ id, pattern, security?, operations, record?, description?, obsolete? }`: `id` a hub id unique in
-its service, `pattern` a required non-empty path pattern, `operations` a non-empty array.
+its service, `pattern` a required non-empty path pattern, `operations` a non-empty array, and `security` an optional
+`{ roles: [role...] | null }`, where `null` needs format `1.1`, as it does on a service (section 8.2).
 
 ### 8.1 Path patterns and the join
 
@@ -857,17 +857,20 @@ the session and no route on REST.
 ### 8.2 Security
 
 `security.roles` is the single three-state authorization field for services, hubs and operations: `null` means
-**anonymous** (allowed only on an operation), `[]` means **fail-closed deny-all**, and a non-empty array `[r1, ...]`
-means an authenticated caller holding at least one listed role. There is no "any authenticated caller without a role"
-state: omitting `security` on a service defaults to `[]` (deny-all) rather than opening the service. The catalog does
-not invent authentication flows (`protocol.md` section 10); enforcement belongs to the host.
+**anonymous** (allowed on an operation and, in format `1.1`, on a hub and a service), `[]` means **fail-closed deny-all**, and a
+non-empty array `[r1, ...]` means an authenticated caller holding at least one listed role. There is no "any authenticated caller without a role"
+state. In format `1.1` the roles of every operation MUST be stated somewhere, on the operation, its hub or its
+service (OT-CAT-121): nothing becomes public by omission. A `1.0` catalog keeps its rule, where omitting
+`security` on a service is `[]` (deny-all). The catalog does not invent authentication flows (`protocol.md` section
+10); enforcement belongs to the host.
 
-Every operation needs a principal (an authenticated session, or a REST request with a bearer token) unless it carries
-`"security": { "roles": null }`, in which case a session or a REST request without a principal can call it
-(`session.md` OT-SES-226, 316 and 830). `null` is allowed on an operation and nowhere else: a service and a hub only
-accept an array for `roles`, so an operation added to a service or hub later is never exposed anonymously by accident,
-and a hub's client channel can never be anonymous. Setting `"security": { "roles": null }` on an operation overrides
-any `security` on its hub or service.
+Every operation needs a principal (an authenticated session, or a REST request with a bearer token) unless its
+effective `security.roles` is `null`, in which case a session or a REST request without a principal can call it
+(`session.md` OT-SES-226, 316 and 830). An operation is anonymous when it carries `"security": { "roles": null }`, or
+when it has no `security` and the nearest of its hub and its service that has one carries it. An operation that a
+minor version adds where it would inherit `null` from an already released hub or service states its own `security`
+(OT-CAT-100). An absent `security` is not
+`null`: it inherits. A hub's client channel is never anonymous.
 
 ```json
 { "name": "Hello", "pattern": "hello", "shape": "unary", "method": "GET",
@@ -875,9 +878,10 @@ any `security` on its hub or service.
   "problems": [], "security": { "roles": null } }
 ```
 
-- **OT-CAT-120 (anonymous operation).** There is one form of the anonymous marker: the `security` of an operation holds
-  the one key `roles`, and its value is `null` (`{ "roles": null }`). Any other value for an anonymous marker, `roles`
-  set to `null` on a service or a hub, a `roles` value that is neither an array of unique strings nor `null`, a `null`
+- **OT-CAT-120 (anonymous operation, hub and service).** There is one form of the anonymous marker: the `security` of an
+  operation, or in format `1.1` of a hub or a service, holds the one key `roles`, and its value is `null` (`{ "roles": null }`).
+  Any other value for an anonymous marker, `roles` set to `null` on a service or a hub of format `1.0`, a `roles`
+  value that is neither an array of unique strings nor `null`, a `null`
   or empty `security`, a legacy `anonymous` key on any catalog schema object (including `security`), and any other key
   inside `security` are refused (`schema`); a role string failing the role pattern (`^[A-Za-z][A-Za-z0-9._-]*$`) is
   refused as `invalid-name` (OT-CAT-010), and object-valued `clientDefault` entries are refused under OT-CAT-110. An anonymous operation MUST NOT be a `push` (`anonymous-on-push`, at `<operation>/security/roles`):
@@ -886,28 +890,43 @@ any `security` on its hub or service.
   `<operation>/security/roles`): the read and write checks of a record judge the principal of the session
   (`session.md` OT-SES-700 to 702), which an anonymous caller has none of. Every other shape, the two file shapes of
   format `1.1` included, may be anonymous, in a
-  service or in a hub, on REST, on the session pair or on both. A route that is not a catalog operation, which the REST projection does not serve (`session.md` OT-SES-800), is outside this rule.
+  service or in a hub, on REST, on the session pair or on both. The two refusals hold for a hub whose effective `roles` is
+  `null` too, its own or its service's, each once, at `<hub>/security/roles` where the hub states it and at `<hub>` where
+  it inherits it: the hub MUST NOT declare a `push` operation (`anonymous-on-push`),
+  whatever the `security` of that operation, because the client channel takes the roles of the hub, and MUST NOT be a
+  record hub (`anonymous-on-record`). A route that is not a catalog operation, which the REST projection does not serve (`session.md` OT-SES-800), is outside this rule.
 - **OT-CAT-121 (roles states and inheritance).** The effective `security.roles` of an operation MUST be resolved
   nearest-wins: the operation's own `security.roles` when `operation.security` is present, else its hub's
   `security.roles` when `hub.security` is present, else its service's `security.roles` when `service.security` is
-  present, else `[]` (deny-all). The effective `security.roles` of a hub (used for its client channel, `session.md`
-  OT-SES-612) is its own `security.roles` when present, else its service's, else `[]`, and is never `null`. Each of the
-  three states has one meaning:
-  - `null` (operation only): anonymous. It overrides any parent `security`, so the former `anonymous-with-roles` refusal
+  present, else `[]` (deny-all), which only a `1.0` catalog reaches. The effective `security.roles` of a hub (used for its client channel, `session.md`
+  OT-SES-612) is its own `security.roles` when present, else its service's, else `[]`; it is never `null` where there is
+  a client channel, because a hub whose effective `roles` is `null` declares no `push` (OT-CAT-120). Each of the three states has
+  one meaning:
+  - `null` (an operation, or a hub or a service of format `1.1`): anonymous. It overrides any parent `security`, so the former
+    `anonymous-with-roles` refusal
     is removed. The operation is callable without a principal (when the host allows anonymous sessions, or on REST with
     no `Authorization` header) and callable by any authenticated principal (even one holding no roles); `session.md`
     OT-SES-312 does not apply, and any `Authorization` header present on REST is still judged (OT-SES-830).
   - `[r1, ...]` (one or more roles): authenticated caller holding at least one listed role, matched ordinally by exact
     UTF-8 bytes. Missing credentials are 401 `unauthenticated`; lacking every listed role is 403 `forbidden`.
-  - `[]` (empty array, or omitted `service.security`): fail-closed deny-all. An unauthenticated caller is refused 401
+  - `[]` (empty array, or omitted `service.security` in `1.0`): fail-closed deny-all. An unauthenticated caller is refused 401
     `unauthenticated` before OT-SES-312 runs (`session.md` OT-SES-316 and OT-SES-803 step 4); an authenticated caller is
     refused 403 `forbidden` by OT-SES-312 because no principal holds a role in an empty set.
+
+  In format `1.1`, an operation that has no `security` and whose hub and service have none is refused
+  (`roles-missing`, at `<operation>`), and so is a hub that declares a `push` and has no `security` under a service that
+  has none, whatever its operations state, because its client channel would have no stated roles (`roles-missing`, at
+  `<hub>`). `[]` and `null` are stated roles. A `1.0` catalog has no such finding (OT-CAT-002).
 - **OT-CAT-122 (roles order).** Whenever `security.roles` is an array — on a service, a hub or an operation — the
   names are a set and have one form: they MUST be in ascending order of their UTF-8 bytes (`roles-order`, at the
   `roles` array), so two producers of one API write one catalog (OT-CAT-004 does the same for `closedUses`; point P122).
 
-A generator writes `security: { "roles": null }` only where the contract marks the operation anonymous and never infers
-it from a missing role, a route or a name. In an OpenAPI document (`session.md` section 10.7), effective `roles: null`
+A generator writes `security: { "roles": null }` on a service, a hub or an operation exactly where the contract states that its
+roles are null: null roles are the anonymous mark and there is no second one. It never infers it from a contract that
+states no roles (it writes no `security`, which inherits), from a route or from a name. Where a contract states roles
+nowhere for an operation or a client channel, a generator MUST report a build error, whatever format it writes.
+
+In an OpenAPI document (`session.md` section 10.7), effective `roles: null`
 projects to `security: []` with no `x-roles`, non-empty `roles: ["..."]` projects to `security: [{"bearer": []}]` with
 `x-roles: ["..."]`, and empty `roles: []` (deny-all) projects to `security: [{"bearer": []}]` with `x-roles: []`. A
 generated client calls an anonymous operation as it calls any other; a session that was opened anonymously is refused
@@ -1146,14 +1165,22 @@ letter lowered: that is the id a C# generator derives from the type (OT-CAT-040)
   namespace and name, so a type that moves to another namespace is removed, and every element that names it is
   changed. A release that moves `format` from `1.0` to `1.1` is no change of the catalog's content: it is compared
   without the namespaces, a type of the older catalog matched to the one entry of the newer with its name, and when
-  several entries of the newer have that name, each of them is `changed-type`. Of an object type its `abstract`, `parent`, `parameters` and its
+  several entries of the newer have that name, each of them is `changed-type`. In that move alone, a service of the older
+  catalog that omits `security` is the same as one of the newer that states `{"roles": []}` on it, because both mean
+  deny-all and `1.1` has roles stated (OT-CAT-121). Of an object type its `abstract`, `parent`, `parameters` and its
   members (their positions, names, types, `order` and `clientDefault`, OT-WIRE-528); of an enum or flags type its
   `underlying`, `flags` and members; of a union its cases and their types; of a service its `id`, `pattern`, `mount` and
   `security`; of a hub its `id`, `pattern`, `security` and `record`; of an operation its `name`, `shape`, `method`,
   `pattern`, `transports`, `parameters`, `request`, `response`, `file`, `problems` and `security` (`file` is compared as
   written, so an explicit `disposition` or file count and an omitted one differ; for each of service, hub and
   operation, `security` is compared as a JSON value as written, not as resolved effective roles, so omitted `security`,
-  `{"roles": []}` and `{"roles": null}` are three distinct values). Adding a member to an object, a
+  `{"roles": []}` and `{"roles": null}` are three distinct values, on a hub too: a hub or an operation that becomes
+  public, or stops being public, is a change that needs a new major). An operation that a minor adds where it would
+  inherit `roles: null` from a hub or a service that the last released catalog of the major has MUST carry its own
+  `security`, `null` or an array: added without one to such a hub with `null` roles of its own, or under such a service
+  with `null` roles, directly, in a hub that states none or in a new hub that states none, the drift guard reports
+  `roles-missing` at the operation in the new catalog. A service or a hub that the minor adds and that states `null`
+  itself is its author's statement for its operations. Adding a member to an object, a
   case to a union or a value to an enum is a new major, because an older reader would refuse the new value
   (`protocol.md` 4.12, design lock D19). `closedUses` is not compared: what it names is reached again by what
   stays. The drift guard reports `removed-type`, `removed-service`, `removed-hub` and `removed-operation` at the
@@ -1193,7 +1220,7 @@ file assigns them.
 `generic-argument-is-collection`, `nullable-type-parameter`, `client-default-ineligible`,
 `client-default-not-constant`, `client-default-missing`, `client-default-kind`, `client-default-range`,
 `client-default-undeclared`, `client-default-on-read`, `client-default-not-request`, `anonymous-on-push`,
-`anonymous-on-record`, `media-types-order`, `active-media-type`, `file-limit-range`, `file-count-range`.
+`anonymous-on-record`, `roles-missing`, `media-types-order`, `active-media-type`, `file-limit-range`, `file-count-range`.
 
 The codes `duplicate-order`, `invalid-member-name`, `invalid-case-id`, `duplicate-member-name`,
 `invalid-position` and `invalid-map-key` are the generator diagnostics of
@@ -1226,6 +1253,8 @@ emits as an escaped literal. `duplex-hub.catalog.json` is a valid catalog of one
 `dart-escapes.catalog.json` are valid catalogs of format `1.1`: the first declares one simple name in several
 namespaces, with a parent, a union, a record and a generic across namespaces (OT-CAT-097), the second holds every
 name of the table of OT-CAT-098 at every position it applies to.
+`anonymous-hub.catalog.json` is a valid catalog of format `1.1` with a hub whose `roles` is `null` in a role-gated
+service, one in a service that omits `security` and a service whose `roles` is `null` (OT-CAT-120, 121).
 `files.catalog.json` is a valid catalog of format `1.1` of `file-download` and `file-upload` operations
 (OT-CAT-065 to 069). `anonymous.catalog.json` is a valid catalog of two
 services whose anonymous operations (`security: { "roles": null }`, OT-CAT-120, 121) are of every callable shape,

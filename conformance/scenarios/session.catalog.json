@@ -181,6 +181,18 @@
           ]
         },
         {
+          "id": "lounge",
+          "pattern": "lounge",
+          "security": { "roles": null },
+          "description": "An anonymous hub (roles: null) under the service's role gate: Feed (server-stream), Hello and Talk (duplex) inherit null and are anonymous, Members overrides with a role. It declares no push, so it has no client channel.",
+          "operations": [
+            { "name": "Feed", "pattern": "feed", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Empty", "response": "Contracts.Desk.Tick", "problems": [] },
+            { "name": "Hello", "pattern": "hello", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [] },
+            { "name": "Members", "pattern": "members", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "string", "problems": [401, 403], "security": { "roles": ["member"] } },
+            { "name": "Talk", "pattern": "talk", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Contracts.Desk.Tick", "response": "Contracts.Desk.Tick", "problems": [] }
+          ]
+        },
+        {
           "id": "public",
           "pattern": "public",
           "security": { "roles": [] },
@@ -198,6 +210,7 @@
         { "name": "Echo", "pattern": "echo", "shape": "unary", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "json", "response": "json", "problems": [400] },
         { "name": "Ping", "pattern": "ping", "shape": "unary", "method": "GET", "transports": ["rest"], "parameters": [], "response": "string", "problems": [] }
       ]
-    }
+    },
+    { "id": "porch", "pattern": "porch", "security": { "roles": null }, "hubs": [], "operations": [{"name": "Hello", "pattern": "hello", "shape": "unary", "method": "GET", "transports": ["rest"], "parameters": [], "response": "string", "problems": []}] }
   ]
 }

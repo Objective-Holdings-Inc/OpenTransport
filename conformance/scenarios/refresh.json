@@ -288,6 +288,30 @@
       ]
     },
     {
+      "id": "refresh-demotes-keeps-inherited-null-roles-stream",
+      "summary": "An open server stream that inherits security.roles: null from its hub bypasses OT-SES-312 on refresh and stays open after demotion to zero roles, while a role-gated client channel ends with 403 forbidden (and no stopSending after the client's END).",
+      "rules": ["OT-SES-253", "OT-SES-312", "OT-SES-612", "OT-CAT-121"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/lounge/feed" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/lounge/feed", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/feed", "values": [{ "count": 1 }] },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "clock", "advanceMs": 150000 },
+        { "actor": "client", "stream": 0, "frame": { "type": "refresh", "principal": "member-demoted" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
+        { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/feed", "values": [{ "count": 2 }] },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 2 } } }
+      ]
+    },
+    {
       "id": "refresh-too-soon",
       "summary": "A refresh less than five seconds after the last accepted one is refused with 429; the session stays, and a later one is accepted.",
       "rules": ["OT-SES-252", "OT-SES-255"],

@@ -46,6 +46,7 @@ internal sealed partial class ServiceRules
     private readonly JsonObject _catalog;
     private readonly TypeRules _types;
     private readonly List<Finding> _findings;
+    private readonly bool _requiresStatedRoles;
     private readonly RouteTable _composedPaths = new(r => RouteKey.Normalize(Compose(r)));
     private readonly RouteTable _foldedPaths = new(r => RouteKey.Fold(Compose(r)));
     private readonly HashSet<string> _noParameters = [with(StringComparer.Ordinal)];
@@ -56,8 +57,9 @@ internal sealed partial class ServiceRules
     private readonly RouteTable _hubRoots = new(r => RouteKey.Fold(Join(r.Service, r.Hub)));
 
     /// <summary>Creates the rules over the services of a catalog.</summary>
-    public ServiceRules(JsonObject catalog, TypeRules types, List<Finding> findings)
+    public ServiceRules(JsonObject catalog, TypeRules types, List<Finding> findings, int minor)
     {
+        _requiresStatedRoles = minor >= 1;
         _catalog = catalog;
         _types = types;
         _findings = findings;
@@ -228,6 +230,7 @@ internal sealed partial class ServiceRules
         var operations = service["operations"]!.AsArray();
         for (var j = 0; j < operations.Count; j++)
         {
+            CheckStatedRoles(operations[j]!.AsObject(), $"{path}/operations/{Ordinal(j)}", service);
             sessionOperations += CheckOperation(
                 operations[j]!.AsObject(),
                 $"{path}/operations/{Ordinal(j)}",
@@ -294,10 +297,17 @@ internal sealed partial class ServiceRules
             }
 
             CheckRolesOrder(hub, hubPath);
+            CheckAnonymousHub(hub, service, hubPath, hubId);
+            CheckStatedChannelRoles(hub, service, hubPath, hubId);
             var hubNames = new Dictionary<string, string>(StringComparer.Ordinal);
             var hubOperations = hub["operations"]!.AsArray();
             for (var j = 0; j < hubOperations.Count; j++)
             {
+                if (hub["security"] is null)
+                {
+                    CheckStatedRoles(hubOperations[j]!.AsObject(), $"{hubPath}/operations/{Ordinal(j)}", service);
+                }
+
                 sessionOperations += CheckOperation(
                     hubOperations[j]!.AsObject(),
                     $"{hubPath}/operations/{Ordinal(j)}",
@@ -427,14 +437,79 @@ internal sealed partial class ServiceRules
         }
     }
 
+    /// <summary>True when the element carries <c>security: { "roles": null }</c>; an absent <c>security</c> is not null, it inherits.</summary>
+    internal static bool HasNullRoles(JsonObject element) =>
+        element["security"] is JsonObject security
+        && security.TryGetPropertyValue("roles", out var roles)
+        && roles is null;
+
+    /// <summary>OT-CAT-121: in format 1.1, an operation with no <c>security</c> needs one on its hub or service.</summary>
+    private void CheckStatedRoles(JsonObject operation, string path, JsonObject service)
+    {
+        if (_requiresStatedRoles && operation["security"] is null && service["security"] is null)
+        {
+            Add(
+                "roles-missing",
+                path,
+                "no roles are stated on the operation, its hub or its service: state an array, or null for anonymous (OT-CAT-121)"
+            );
+        }
+    }
+
+    /// <summary>OT-CAT-121: in format 1.1, the client channel of a hub needs roles stated on the hub or its service.</summary>
+    private void CheckStatedChannelRoles(JsonObject hub, JsonObject service, string path, string id)
+    {
+        if (
+            _requiresStatedRoles
+            && hub["security"] is null
+            && service["security"] is null
+            && hub["operations"]!.AsArray().Any(o => (string)o!["shape"]! == "push")
+        )
+        {
+            Add(
+                "roles-missing",
+                path,
+                $"the hub '{CatalogSchema.Quoted(id)}' declares a push operation and states no roles for its client channel, and neither does its service (OT-CAT-121)"
+            );
+        }
+    }
+
+    /// <summary>
+    /// OT-CAT-120: a hub whose effective <c>security.roles</c> is <c>null</c>, its own or its service's (format 1.1, the
+    /// schema refuses both in 1.0), makes the operations that inherit it anonymous, so it holds no push and is no record hub.
+    /// </summary>
+    private void CheckAnonymousHub(JsonObject hub, JsonObject service, string path, string id)
+    {
+        var own = HasNullRoles(hub);
+        if (!own && !(hub["security"] is null && HasNullRoles(service)))
+        {
+            return;
+        }
+
+        var marker = own ? path + "/security/roles" : path;
+        if (hub["operations"]!.AsArray().Any(o => (string)o!["shape"]! == "push"))
+        {
+            Add(
+                "anonymous-on-push",
+                marker,
+                $"the hub '{CatalogSchema.Quoted(id)}' declares a push operation: its client channel takes the roles of the hub and is never anonymous (OT-CAT-120)"
+            );
+        }
+
+        if (hub["record"] is not null)
+        {
+            Add(
+                "anonymous-on-record",
+                marker,
+                $"the hub '{CatalogSchema.Quoted(id)}' is a record hub: every read and write of a record is judged against the principal of the session, which an anonymous caller has none of (OT-CAT-120)"
+            );
+        }
+    }
+
     /// <summary>OT-CAT-120: an operation with <c>security.roles</c> set to <c>null</c> is anonymous.</summary>
     private void CheckAnonymous(JsonObject operation, string path, string name, bool inRecordHub)
     {
-        if (
-            operation["security"] is not JsonObject sec
-            || !sec.TryGetPropertyValue("roles", out var rolesNode)
-            || rolesNode is not null
-        )
+        if (!HasNullRoles(operation))
         {
             return;
         }

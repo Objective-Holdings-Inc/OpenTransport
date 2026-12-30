@@ -193,17 +193,20 @@ that is given a frame without the member still refuses it: the `missing-member` 
 ## Security and anonymous operations (OT-CAT-120 to OT-CAT-122)
 
 Catalog `security.roles` has three states (`spec/catalog.md` section 8.2, `DESIGN-LOCK.md` C32): `null` (anonymous,
-operations only, overriding any parent `security`), `[]` (fail-closed deny-all; also the default when `service.security`
+on an operation and in format `1.1` on a hub or a service, overriding any parent `security`), `[]` (fail-closed deny-all; in a `1.0` catalog also the default when `service.security`
 is omitted), and a non-empty array of unique roles ascending by UTF-8 bytes (authenticated caller holding at least one
 listed role). Effective roles are resolved nearest-wins (operation, else hub, else service, else `[]`).
 
-A generator that writes a catalog writes `security: { "roles": null }` on an operation only where the contract marks
-that operation anonymous, and never infers it from a missing role, a public route or a name; it writes `roles` arrays in
+A generator that writes a catalog writes `security: { "roles": null }` on a service, a hub or an operation exactly where the
+contract states that its roles are null, and needs no second mark (point P141). It never infers it from a contract that
+states no roles, a public route or a name. Where the contract states roles nowhere for an operation or a client
+channel, it reports a build error, whatever format it writes. It writes `roles` arrays in
 ascending UTF-8 byte order on services, hubs and operations. A generator that reads a catalog reports
-`anonymous-on-push` and `anonymous-on-record` at `<operation>/security/roles` (the former `anonymous-with-roles` code is
+`anonymous-on-push` and `anonymous-on-record` at `<operation>/security/roles` and at `<hub>/security/roles` (or at `<hub>` where the hub inherits `null` from its service) (the former `anonymous-with-roles` code is
 removed), reports `roles-order` for unsorted `roles` arrays on services, hubs and operations, refuses `roles: null` on a
-service or hub and any legacy `anonymous` key as `schema` (`conformance/catalog/refusals.json`), and accepts
-`conformance/catalog/anonymous.catalog.json`.
+service or a hub of format `1.0` and any legacy `anonymous` key as `schema` (`conformance/catalog/refusals.json`), reports `roles-missing` in format `1.1` (and, comparing two releases, for an added operation that would inherit, from an already released hub or service,
+`null`, OT-CAT-100), and accepts
+`conformance/catalog/anonymous.catalog.json` and `anonymous-hub.catalog.json`.
 
 An OpenAPI emitter projects effective `security.roles` in three states (`spec/session.md` section 10.7):
 

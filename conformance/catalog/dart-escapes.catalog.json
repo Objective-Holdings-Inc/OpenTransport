@@ -626,6 +626,7 @@
     {
       "id": "words",
       "mount": "words/session",
+      "security": { "roles": [] },
       "hubs": [],
       "operations": [
         {

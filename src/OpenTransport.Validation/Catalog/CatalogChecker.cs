@@ -157,7 +157,7 @@ public sealed partial class CatalogChecker
         var findings = new List<Finding>();
         var types = new TypeRules(CatalogModel.Read(catalog), findings, minor);
         types.Run();
-        new ServiceRules(catalog, types, findings).Run();
+        new ServiceRules(catalog, types, findings, minor).Run();
         types.CheckClosedUses(
             [.. (catalog["closedUses"]?.AsArray() ?? []).Select(u => (string)u!)],
             ServiceExpressions(catalog)

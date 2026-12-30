@@ -136,7 +136,7 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   its handshake timeout of 10 s, EI transport limits, lines 104-108); a token in a URL is 400 (EI session authentication, lines 52-56).
   Under the unified `security.roles` model (`catalog.md` 8.2, C32, P135), empty `roles: []` and omitted
   `service.security` are fail-closed deny-all (401 without credentials, 403 when authenticated), and an anonymous
-  session (null token) can call only operations with `security: { "roles": null }` (`catalog.md` OT-CAT-120).
+  session (null token) can call only operations whose effective `security.roles` is `null` (`catalog.md` OT-CAT-120).
 - **Alternatives.** The CONNECT `Authorization` header for native clients beside the in-band path (EI does both: two
   carriers, and the native path differs from the browser path that every browser test covers; P57); cookies (cross-site
   WebSocket hijacking, and WebTransport omits them); a token in the query (it lands in logs and proxies; refused
@@ -244,9 +244,9 @@ later, and proxies must forward `/refresh`.
 - **Mandatory.** Every server implements `REFRESH`; a client that does not refresh gets today's behaviour, a close at
   expiry. There is no switch to turn refresh off (D10 spirit: one behaviour, nothing to disagree on) (P72).
 - **Anonymous sessions and roles** (owner decisions, P58 superseded by P135 / C32): `AUTHENTICATE` with a null token
-  opens a session that may call only operations with `security: { "roles": null }` on the operation (`catalog.md`
+  opens a session that may call only operations whose effective `security.roles` is `null` (`catalog.md`
   OT-CAT-120); it has the cap as its lifetime and cannot be refreshed, and `allowAnonymous` gates only null-token
-  `AUTHENTICATE`. `security.roles: null` is operation-only, overrides any parent `security` (no `anonymous-with-roles`
+  `AUTHENTICATE`. `security.roles: null` is on an operation or, in format `1.1`, on a hub or a service (P141), overrides any parent `security` (no `anonymous-with-roles`
   refusal), and bypasses OT-SES-312; `security.roles: []` (or omitted `service.security`) is fail-closed deny-all (401
   when unauthenticated, 403 when authenticated).
 - **Catalog.** Nothing: refresh is a property of the session, which serves one service; no hub or operation needs a
@@ -410,7 +410,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   `push` operation by its composed path and carrying a value of its `response` type, in the order the server sent them.
   An open while one is open is 409 `client-already-open`, and a channel that has fully ended may be opened again on the
   same session (owner decision, round 2: a whole reconnect would end a voice stream); the hub's effective roles apply
-  (never `null`; empty `[]` denies all authenticated callers with 403, while an anonymous session is 401
+  (never `null`, because a hub whose effective `roles` is `null` declares no `push`; empty `[]` denies all authenticated callers with 403, while an anonymous session is 401
   `unauthenticated` at OT-SES-316); a
   client that cannot keep up (1,024 calls or 4 MiB queued, a call counted as queued until the transport has sent it,
   never handed to the transport beyond the stream's credit) is cut off with 503 `client-too-slow` and reopens the

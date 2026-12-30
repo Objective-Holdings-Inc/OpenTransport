@@ -19,8 +19,9 @@
             "description": "The type expressions of the services, judged by the rules of format 1.0.",
             "items": {
               "properties": {
+                "security": {"$ref": "#/$defs/security"},
                 "operations": { "description": "The operations of the service.", "items": {"$ref": "#/$defs/operation10"} },
-                "hubs": { "description": "The hubs of the service.", "items": {"properties": {"record": {"description": "The types of a record hub.", "properties": {"type": {"$ref": "#/$defs/reference10"}, "patch": {"$ref": "#/$defs/reference10"}}}, "operations": {"description": "The operations of the hub.", "items": {"$ref": "#/$defs/operation10"}}}} }
+                "hubs": { "description": "The hubs of the service.", "items": {"properties": {"security": {"$ref": "#/$defs/security"}, "record": {"description": "The types of a record hub.", "properties": {"type": {"$ref": "#/$defs/reference10"}, "patch": {"$ref": "#/$defs/reference10"}}}, "operations": {"description": "The operations of the hub.", "items": {"$ref": "#/$defs/operation10"}}}} }
               }
             }
           },
@@ -43,8 +44,9 @@
             "description": "The type expressions of the services, judged by the rules of format 1.1.",
             "items": {
               "properties": {
+                "security": {"$ref": "#/$defs/operationSecurity"},
                 "operations": { "description": "The operations of the service.", "items": {"$ref": "#/$defs/operation11"} },
-                "hubs": { "description": "The hubs of the service.", "items": {"properties": {"record": {"description": "The types of a record hub.", "properties": {"type": {"$ref": "#/$defs/reference11"}, "patch": {"$ref": "#/$defs/reference11"}}}, "operations": {"description": "The operations of the hub.", "items": {"$ref": "#/$defs/operation11"}}}} }
+                "hubs": { "description": "The hubs of the service.", "items": {"properties": {"security": {"$ref": "#/$defs/operationSecurity"}, "record": {"description": "The types of a record hub.", "properties": {"type": {"$ref": "#/$defs/reference11"}, "patch": {"$ref": "#/$defs/reference11"}}}, "operations": {"description": "The operations of the hub.", "items": {"$ref": "#/$defs/operation11"}}}} }
               }
             }
           },
@@ -206,7 +208,7 @@
         "id": { "$ref": "#/$defs/id" },
         "pattern": { "description": "Path prefix of every operation; absent means none (OT-CAT-071).", "type": "string", "minLength": 1, "maxLength": 8192 },
         "mount": { "description": "Relative path of the WebTransport session; WebSocket adds -ws. Not joined into paths.", "type": "string", "minLength": 1 },
-        "security": { "$ref": "#/$defs/security" },
+        "security": { "description": "The service's roles, judged per format at the root (OT-CAT-120, 121)." },
         "hubs": { "description": "The hubs of the service, ascending by id.", "type": "array", "items": {"$ref": "#/$defs/hub"} },
         "operations": { "description": "The service's own operations, which are not part of a hub.", "type": "array", "items": {"$ref": "#/$defs/operation"} },
         "description": { "$ref": "#/$defs/description" },
@@ -214,7 +216,7 @@
       }
     },
     "security": {
-      "description": "The allowed roles (OT-CAT-121, 122): empty is deny-all; absent inherits, and on a service is empty; never null.",
+      "description": "The allowed roles (OT-CAT-121, 122): empty is deny-all; absent inherits, and on a service is empty; never null: a service and a hub of format 1.0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["roles"],
@@ -228,7 +230,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "pattern": { "description": "The hub's path segment (OT-CAT-071: at most 8,192 characters).", "type": "string", "minLength": 1, "maxLength": 8192 },
-        "security": { "$ref": "#/$defs/security" },
+        "security": { "description": "The hub's roles, judged per format at the root (OT-CAT-120, 121)." },
         "record": { "$ref": "#/$defs/record" },
         "operations": { "description": "The hub's operations.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/operation"} },
         "description": { "$ref": "#/$defs/description" },
@@ -291,7 +293,7 @@
       "properties": { "mediaTypes": {"$ref": "#/$defs/mediaTypes"}, "maxFileBytes": {"$ref": "#/$defs/byteLimit"}, "maxTotalBytes": {"$ref": "#/$defs/byteLimit"}, "minFiles": {"$ref": "#/$defs/fileCount"}, "maxFiles": {"$ref": "#/$defs/fileCount"} }
     },
     "operationSecurity": {
-      "description": "Operation override (OT-CAT-120 to 122): absent inherits hub, then service, then deny-all.",
+      "description": "Roles of an operation, and of a hub or a service of format 1.1 (OT-CAT-120 to 122): absent inherits hub, then service; format 1.1 refuses roles stated nowhere.",
       "type": "object",
       "additionalProperties": false,
       "required": ["roles"],

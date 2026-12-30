@@ -106923,6 +106923,9 @@
             "id": "main",
             "pattern": "api",
             "mount": "main/session",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -107695,6 +107698,9 @@
         "services": [
           {
             "id": "notes",
+            "security": {
+              "roles": []
+            },
             "hubs": [
               {
                 "id": "notes",
@@ -107752,6 +107758,9 @@
         "services": [
           {
             "id": "notes",
+            "security": {
+              "roles": []
+            },
             "hubs": [
               {
                 "id": "notes",
@@ -108122,6 +108131,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108173,6 +108185,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108217,6 +108232,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108262,6 +108280,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108314,6 +108335,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108365,6 +108389,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108417,6 +108444,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108470,6 +108500,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108520,6 +108553,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108570,6 +108606,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108620,6 +108659,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108668,6 +108710,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108719,6 +108764,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108769,6 +108817,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108819,6 +108870,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108872,6 +108926,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108925,6 +108982,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -108976,6 +109036,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109027,6 +109090,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109077,6 +109143,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109127,6 +109196,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109177,6 +109249,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109227,6 +109302,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109278,6 +109356,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109328,6 +109409,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109378,6 +109462,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109428,6 +109515,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109480,6 +109570,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109532,6 +109625,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109586,6 +109682,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109639,6 +109738,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109690,6 +109792,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109740,6 +109845,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109790,6 +109898,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109841,6 +109952,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109893,6 +110007,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109945,6 +110062,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -109993,6 +110113,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110050,6 +110173,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110107,6 +110233,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110157,6 +110286,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110207,6 +110339,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110257,6 +110392,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110307,6 +110445,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110357,6 +110498,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110407,6 +110551,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110457,6 +110604,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110507,6 +110657,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110557,6 +110710,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110607,6 +110763,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110657,6 +110816,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110707,6 +110869,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110757,6 +110922,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110807,6 +110975,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110857,6 +111028,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110907,6 +111081,9 @@
           {
             "id": "files",
             "mount": "files/.well-known/files",
+            "security": {
+              "roles": []
+            },
             "hubs": [],
             "operations": [
               {
@@ -110933,6 +111110,1239 @@
                 }
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-push.hub",
+      "rules": [
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-push.hub-of-a-gated-push",
+      "rules": [
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": [],
+                    "security": {
+                      "roles": [
+                        "User"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-record.hub",
+      "rules": [
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-record",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts",
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "note",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "record": {
+                  "type": "Contracts.Item",
+                  "patch": "Contracts.ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "Contracts.ItemPatch",
+                    "response": "Contracts.Item",
+                    "problems": [
+                      401
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-malformed.hub-roles-false-in-1-1",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": false
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-malformed.hub-null-in-1-1",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/hubs/0/security"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": null,
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-malformed.hub-empty-in-1-1",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/hubs/0/security"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {},
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-hub-without-roles-in-1-1",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/hubs/0/security"
+        },
+        {
+          "code": "schema",
+          "path": "/services/0/hubs/0/security/anonymous"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "anonymous": true
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-malformed.hub-roles-null-and-an-unknown-key-in-1-1",
+      "rules": [
+        "OT-CAT-001",
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "schema",
+          "path": "/services/0/hubs/0/security/x"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null,
+                  "x": 1
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-push.record-hub",
+      "rules": [
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0/security/roles"
+        },
+        {
+          "code": "anonymous-on-record",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts",
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "note",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "record": {
+                  "type": "Contracts.Item",
+                  "patch": "Contracts.ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "Contracts.ItemPatch",
+                    "response": "Contracts.Item",
+                    "problems": [
+                      401
+                    ]
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-push.hub-with-two-pushes",
+      "rules": [
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "Warn",
+                    "pattern": "warn",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-push.hub-and-its-push",
+      "rules": [
+        "OT-CAT-120"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0/operations/1/security/roles"
+        },
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0/security/roles"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "security": {
+                  "roles": null
+                },
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": [],
+                    "security": {
+                      "roles": null
+                    }
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-push.service",
+      "rules": [
+        "OT-CAT-120",
+        "OT-CAT-121"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-push",
+          "path": "/services/0/hubs/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anonymous-on-record.service",
+      "rules": [
+        "OT-CAT-120",
+        "OT-CAT-121"
+      ],
+      "expect": [
+        {
+          "code": "anonymous-on-record",
+          "path": "/services/0/hubs/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          },
+          {
+            "namespace": "Contracts",
+            "name": "ItemPatch",
+            "entry": "object",
+            "members": [
+              {
+                "name": "note",
+                "type": "nullable<string>",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "record": {
+                  "type": "Contracts.Item",
+                  "patch": "Contracts.ItemPatch"
+                },
+                "operations": [
+                  {
+                    "name": "Open",
+                    "pattern": "open/{id}",
+                    "shape": "duplex",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": "uuid"
+                      }
+                    ],
+                    "request": "Contracts.ItemPatch",
+                    "response": "Contracts.Item",
+                    "problems": [
+                      401
+                    ]
+                  }
+                ]
+              }
+            ],
+            "operations": [],
+            "security": {
+              "roles": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "roles-missing.service-operation",
+      "rules": [
+        "OT-CAT-121"
+      ],
+      "expect": [
+        {
+          "code": "roles-missing",
+          "path": "/services/0/operations/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [],
+            "operations": [
+              {
+                "name": "Get",
+                "pattern": "get",
+                "shape": "unary",
+                "method": "GET",
+                "transports": [
+                  "rest",
+                  "websocket",
+                  "webtransport"
+                ],
+                "parameters": [],
+                "response": "Contracts.Item",
+                "problems": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "roles-missing.hub-operation",
+      "rules": [
+        "OT-CAT-121"
+      ],
+      "expect": [
+        {
+          "code": "roles-missing",
+          "path": "/services/0/hubs/0/operations/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": []
+                  }
+                ]
+              }
+            ],
+            "operations": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "roles-missing.client-channel",
+      "rules": [
+        "OT-CAT-121"
+      ],
+      "expect": [
+        {
+          "code": "roles-missing",
+          "path": "/services/0/hubs/0"
+        }
+      ],
+      "catalog": {
+        "format": "1.1",
+        "info": {
+          "title": "Refusal base",
+          "version": "1.0"
+        },
+        "types": [
+          {
+            "namespace": "Contracts",
+            "name": "Item",
+            "entry": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": "uuid",
+                "position": 0
+              }
+            ]
+          }
+        ],
+        "services": [
+          {
+            "id": "main",
+            "pattern": "api",
+            "mount": "main/session",
+            "hubs": [
+              {
+                "id": "items",
+                "pattern": "items",
+                "operations": [
+                  {
+                    "name": "Get",
+                    "pattern": "get",
+                    "shape": "unary",
+                    "method": "GET",
+                    "transports": [
+                      "rest",
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": [],
+                    "security": {
+                      "roles": []
+                    }
+                  },
+                  {
+                    "name": "Tell",
+                    "pattern": "tell",
+                    "shape": "push",
+                    "transports": [
+                      "websocket",
+                      "webtransport"
+                    ],
+                    "parameters": [],
+                    "response": "Contracts.Item",
+                    "problems": [],
+                    "security": {
+                      "roles": []
+                    }
+                  }
+                ]
+              }
+            ],
+            "operations": []
           }
         ]
       }

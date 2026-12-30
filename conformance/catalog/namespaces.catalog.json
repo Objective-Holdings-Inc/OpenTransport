@@ -149,6 +149,7 @@
       "id": "main",
       "pattern": "api",
       "mount": "main/session",
+      "security": { "roles": [] },
       "hubs": [
         {
           "id": "items",

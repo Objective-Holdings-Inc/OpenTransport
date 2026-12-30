@@ -1410,6 +1410,7 @@ the rules and vectors, and a different answer is a known edit.
 - **P81, a C# `System.Decimal` in a `decimal128` slot (confirmed by the owner decision of 2026-12-06).** The C# column note of `decimal128` in `spec/slots.json` maps `System.Decimal` under the `fixed96` convert: exact write, scale kept, `range` refusal on read; no new kind, no wire change, no rule text, no lockVersion. Reversible as the section of its number says.
 - **P82, a `uri` kind (adopted by the owner decision of 2026-12-07; the narrowing is an Orchestrator decision, owner-acknowledged 2026-12-08).** Is a `uri` an absolute URI with an authority only, narrowed to what `System.Uri`, `java.net.URI` and Dart `Uri` all hold (default; scheme-only forms such as `mailto:` and `urn:` are a `string`), or the whole RFC 3986 grammar with a wrapper type or a reason code for the texts a platform type cannot hold? If flipped: OT-WIRE-420 to 422, number-text.md section 9, the `uri` row of `spec/slots.json` and the goldens and refusals of the narrowing change; no other kind is touched.
 - **P137, how a REST call ends on its credential.** Confirmed by the owner, 2026-12-28. Nothing waits.
+- **P141, null roles on a hub.** Decided by the owner, 2026-12-29.
 
 ## P83 to P89. Lock 15: wire rules, uri text, key kind, guards, fixtures
 
@@ -1933,6 +1934,7 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   state, introduce a distinct explicit marker rather than overloading `[]`.
   Confirmed 2026-12-26 (owner ruling, issue 126): `roles: null` is the only anonymous marker on every shape, an
   anonymous `file-download` or `file-upload` included.
+  Choice (a) is replaced for hubs and services of format `1.1` by point P141 (owner decision 2026-12-29).
 - **P136, anonymous download links gated by a token (issue 126; owner decision 2026-12-26, design lock C34,
   `lockVersion` 17).** A link that downloads a file without a session or an `Authorization` header carries its token as
   a path parameter of a `file-download` operation whose `security.roles` is `null`, rate limited as every anonymous
@@ -2031,3 +2033,18 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   `heldInputDeadline`.
 
   REST has no session and is not touched.
+- **P141, null roles on a hub or a service (OT-CAT-120, OT-CAT-121; design lock C35).** Status: **decided by the
+  owner, 2026-12-29** (relayed). The words: "hubs/hub operations with null roles are
+  anonymous, 'like everywhere else' (spec OT-CAT-120 changes; drop the explicit IsAnonymous)."
+  - *Hubs.* A hub whose `security.roles` is `null` is anonymous, and so is an operation of it that has no `security`.
+    Choice (a) of P135 is replaced for hubs and services. There is no second mark.
+  - *Services (was Q2).* A service may have `roles: null`: "yes. But it's an affirmative set. you MUST fill in a value,
+    including null, it isn't \"default null\"."
+  - *Absent roles (was Q1).* They inherit. Where nothing states roles, it is a build error: in format `1.1`,
+    `roles-missing`.
+  - *Push and record hubs (was Q3 and Q4).* Refused where the effective roles of the hub are `null`.
+  - *Format.* OT-CAT-002 says a `1.0` catalog keeps the findings it had, so `null` on a hub or a service, and
+    `roles-missing`, belong to format `1.1`.
+  - *Operations a minor adds (was Q6).* One that would inherit `null`, from a hub or service that is already public,
+    states its own roles, `null` or an array: otherwise the drift guard reports `roles-missing` (OT-CAT-100). A hub or
+    service that becomes anonymous or stops being so is `changed-hub` or `changed-service`.

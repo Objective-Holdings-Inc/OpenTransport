@@ -462,6 +462,58 @@
       ]
     },
     {
+      "id": "anonymous-hub",
+      "summary": "On an anonymous session an operation that inherits security.roles: null from its hub (Hello in hub lounge, under a role-gated service) is served with no principal. An operation of the same hub with its own roles is 401 unauthenticated. The hub declares no push, so its client channel is 404 unknown-operation.",
+      "rules": ["OT-SES-226", "OT-SES-310", "OT-SES-316", "OT-CAT-120", "OT-CAT-121", "OT-SES-332"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/hello", "value": "hello" },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/lounge/hello", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "hello" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/lounge/members", "parameters": {} } },
+        { "actor": "server", "stream": 2, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "stream": 2, "stopSending": "cancel" },
+        { "actor": "client", "stream": 3, "frame": { "type": "open", "operation": "v1/lounge/client", "parameters": {} } },
+        { "actor": "server", "stream": 3, "frame": { "type": "problem", "problem": { "status": 404, "title": "unknown-operation" } } },
+        { "actor": "server", "stream": 3, "stopSending": "cancel" }
+      ]
+    },
+    {
+      "id": "anonymous-hub-streams",
+      "summary": "On an anonymous session a server stream and a duplex that inherit security.roles: null from their hub are served with no principal: the effective roles decide, for every shape, not the operation's own security.",
+      "rules": ["OT-SES-226", "OT-SES-316", "OT-CAT-120", "OT-CAT-121"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/feed", "values": [{ "count": 1 }] },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/lounge/feed", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "message", "value": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/lounge/talk" },
+        { "actor": "client", "stream": 2, "frame": { "type": "open", "operation": "v1/lounge/talk", "parameters": {} } },
+        { "actor": "client", "stream": 2, "frame": { "type": "message", "value": { "count": 1 } } },
+        { "actor": "client", "stream": 2, "frame": { "type": "end" } },
+        { "actor": "app", "side": "server", "do": "return", "operation": "v1/lounge/talk", "values": [{ "count": 2 }] },
+        { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 2 } } },
+        { "actor": "server", "stream": 2, "frame": { "type": "end" } }
+      ]
+    },
+    {
       "id": "anonymous-session",
       "summary": "AUTHENTICATE with a null token opens an anonymous session: it lasts the credential cap, can open only operations with security.roles: null (any other: 401), and cannot be refreshed.",
       "rules": ["OT-SES-226", "OT-SES-316", "OT-SES-250", "OT-SES-332"],

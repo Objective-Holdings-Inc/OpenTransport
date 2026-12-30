@@ -324,9 +324,11 @@ positions are the order of D17 (no `Order`, so ascending by name).
   and the session's expiry is that lifetime after the send (OT-SES-224). The session is anonymous: it can call only the
   operations whose effective `security.roles` is `null` (`catalog.md` OT-CAT-120), and every other `OPEN` (including an
   operation whose effective `security.roles` is `[]`) is a `PROBLEM` 401 `unauthenticated` (OT-SES-316). The client
-  channel of a hub is no operation of the catalog and is never anonymous: an `OPEN` of it on an anonymous session is the
-  same 401. An anonymous session has no principal, so it holds no role; OT-SES-312 does not apply when effective
-  `security.roles` is `null` (`catalog.md` OT-CAT-121), so OT-SES-312 never refuses an anonymous call. Every limit of
+  channel of a hub is no operation of the catalog and is never anonymous: on an anonymous session an `OPEN` of the
+  channel of a hub that declares a `push` is the same 401, and a hub that declares none has no channel, so that `OPEN` is
+  404 `unknown-operation` as on any session (OT-SES-310). An anonymous session has no principal, so it holds no role; OT-SES-312 does not apply when effective
+  `security.roles` is `null`, the operation's own or inherited from its hub or service (`catalog.md` OT-CAT-121), so OT-SES-312
+  never refuses an anonymous call. Every limit of
   section 12 applies to an anonymous session and to an anonymous operation exactly as it does to an authenticated one.
   An anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`); it ends at its
   expiry, and a client that obtains a token opens a new session. A server that refuses anonymous sessions (for example
@@ -673,7 +675,7 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 1. **OT-SES-310.** The key names an operation of this session's service that lists the session transports, or the client
    channel of one of its hubs that declares a `push` operation; otherwise 404 `unknown-operation`. A key that names a `push` operation is 405 `not-allowed`.
 2. **OT-SES-311.** The parameters object reads (OT-SES-110); otherwise 400 `invalid-data`.
-3. **OT-SES-316.** The session is authenticated, or the operation is anonymous (its `security.roles` is `null`,
+3. **OT-SES-316.** The session is authenticated, or the operation is anonymous (its effective `security.roles` is `null`,
    OT-SES-226, `catalog.md` OT-CAT-120); otherwise 401 `unauthenticated`. An operation whose effective `security.roles`
    is `[]` is not anonymous and fails here with 401 `unauthenticated` on an anonymous session before OT-SES-312 runs. An
    authenticated session (even one holding no roles) may call an operation whose `security.roles` is `null` like any
@@ -1057,7 +1059,9 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
   `client-already-open`. Once a channel has fully ended (a terminal frame and FIN both ways, or a reset), the client MAY
   open it again on the same session; the new channel carries only the calls sent after it opened, and the client
   reloads what it shows, as after a reconnect. An `OPEN` refused with 403 or 404 opened nothing. The hub's effective
-  `security.roles` (its own, else its service's, else `[]`; never `null`) apply: an empty `[]` denies all authenticated
+  `security.roles` (its own, else its service's, else `[]`; never `null`, because a hub whose effective `roles` is `null`
+  declares no `push` and so has no client channel: 404 `unknown-operation`, OT-SES-310, `catalog.md` OT-CAT-120) apply:
+  an empty `[]` denies all authenticated
   callers with 403 `forbidden` (an anonymous session is 401 `unauthenticated` at OT-SES-316 before OT-SES-312 runs).
 - **OT-SES-613.** A server MUST NOT drop a call from a client channel that stays open. A channel takes calls only from the
   moment the server has read its `END` (OT-SES-610): a call the hub sends before that moment is not a call of the channel: it is not queued and never sent,
@@ -1313,7 +1317,7 @@ the frames media types of a stream with the item schema in an `x-opentransport-f
 `problems` plus 400, 401, 403, 404, 413, 429 and 500 with the `Problem` schema, the bearer security scheme projected
 from the operation's effective `security.roles` (`catalog.md` section 8.2) — `roles: null` emits `security: []` with no
 `x-roles`; non-empty `roles: ["..."]` emits `security: [{"bearer": []}]` with `x-roles: ["..."]`; and empty `roles: []`
-(deny-all, including omitted `service.security`) emits `security: [{"bearer": []}]` with `x-roles: []` (do not confuse
+(deny-all, including omitted `service.security` of `1.0`) emits `security: [{"bearer": []}]` with `x-roles: []` (do not confuse
 catalog `roles: []`, which denies all callers, with OpenAPI `security: []`, which allows anonymous calls) — and for a
 duplex or a `push` operation (not projected) an `x-opentransport` extension naming the session key, so that a reader of
 the document sees every operation of those two shapes. An operation of a hub that is a `unary`, a `server-stream`, a
@@ -1534,8 +1538,9 @@ refusal is not a session close code.
 
 ## 14. Security considerations
 
-- **Anonymous operations.** An operation with `security.roles` set to `null` (`{ "roles": null }`, `catalog.md`
-  OT-CAT-120) is reachable by anyone who can reach the server, with no credential to revoke or to rate by. Every limit
+- **Anonymous operations.** An operation whose effective `security.roles` is `null` (its own, its hub's or its service's, `catalog.md`
+  OT-CAT-120 and 121) is reachable by anyone who can reach the server, with no credential to revoke or to rate by.
+  Every limit
   of section 12 applies to it unchanged (OT-SES-226): the sizes, the deadlines, the message and stream caps and the rate
   limit. A server that serves anonymous operations SHOULD limit them by something other than a principal (the session
   for an anonymous session, the client address or another key of its choosing for a REST call), and SHOULD NOT let a
@@ -1544,12 +1549,13 @@ refusal is not a session close code.
   does not block unauthenticated REST requests (no `Authorization` header) to `roles: null` operations (OT-SES-830). The order of judging is not changed by the marker: an `OPEN` is still resolved (OT-SES-310) and its parameters
   read (OT-SES-311) before the session is judged (OT-SES-316), so an anonymous caller learns of a path or an operation
   that is unknown or not allowed the same way an authenticated one does.
-- **Fail-closed default (`roles: []`).** Omitting `service.security` defaults to `roles: []`, and `roles: []` denies
+- **Fail-closed default (`roles: []`).** In a `1.0` catalog, omitting `service.security` defaults to `roles: []`, and `roles: []` denies
   every caller: an unauthenticated caller receives 401 `unauthenticated` (OT-SES-316, OT-SES-830) and an authenticated
   caller receives 403 `forbidden` (OT-SES-312), even if the principal holds other roles. There is no "any authenticated
-  user without roles" state, so a forgotten role declaration fails closed rather than opening an operation. Because
-  `roles: null` is allowed only on an operation, adding a new operation under a service or hub can never accidentally
-  expose it anonymously.
+  user without roles" state, so a forgotten role declaration fails closed rather than opening an operation. A hub and a
+  service may have `roles: null` (`catalog.md` OT-CAT-120), and an operation that a minor version adds where it
+  would inherit it from a released hub or service states its own roles (`catalog.md` OT-CAT-100). In a catalog of format `1.1` an operation with roles stated nowhere is
+  refused (`roles-missing`, OT-CAT-121).
 - **Operations without a REST route.** A REST request for an operation that does not list `rest` is 405 before the
   credentials are judged (OT-SES-803), so any caller who can reach the server learns that such an operation exists. Leaving a
   session-only operation out of the OpenAPI document (10.7) hides nothing and is no access control: its key is in every client

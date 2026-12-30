@@ -1,0 +1,59 @@
+{
+  "format": "1.1",
+  "info": { "title": "Anonymous hubs", "version": "1.0" },
+  "types": [
+    {
+      "namespace": "Contracts.Front",
+      "name": "Tick",
+      "entry": "object",
+      "members": [{ "name": "count", "type": "int64", "position": 0 }]
+    }
+  ],
+  "services": [
+    {
+      "id": "front",
+      "pattern": "front",
+      "mount": "front/.well-known/front",
+      "security": { "roles": ["User"] },
+      "hubs": [
+        {
+          "id": "desk",
+          "pattern": "desk",
+          "operations": [
+            { "name": "Profile", "pattern": "profile", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": [] }
+          ]
+        },
+        {
+          "id": "lobby",
+          "pattern": "lobby",
+          "security": { "roles": null },
+          "operations": [
+            { "name": "Chat", "pattern": "chat", "shape": "duplex", "transports": ["websocket", "webtransport"], "parameters": [], "request": "Contracts.Front.Tick", "response": "Contracts.Front.Tick", "problems": [] },
+            { "name": "Greet", "pattern": "greet", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": [] },
+            { "name": "Report", "pattern": "report", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": [], "security": { "roles": ["Admin"] } },
+            { "name": "Retired", "pattern": "retired", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": [], "security": { "roles": [] } },
+            { "name": "Watch", "pattern": "watch", "shape": "server-stream", "method": "POST", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "request": "Contracts.Front.Tick", "response": "Contracts.Front.Tick", "problems": [] }
+          ]
+        }
+      ],
+      "operations": []
+    },
+    {
+      "id": "kiosk",
+      "pattern": "kiosk",
+      "mount": "kiosk/.well-known/kiosk",
+      "hubs": [
+        {
+          "id": "counter",
+          "pattern": "counter",
+          "security": { "roles": null },
+          "operations": [
+            { "name": "Next", "pattern": "next", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": [] }
+          ]
+        }
+      ],
+      "operations": []
+    },
+    { "id": "open", "pattern": "open", "mount": "open/.well-known/open", "security": { "roles": null }, "hubs": [{"id": "board", "pattern": "board", "operations": [{"name": "Show", "pattern": "show", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": []}]}], "operations": [{"name": "About", "pattern": "about", "shape": "unary", "method": "GET", "transports": ["rest", "websocket", "webtransport"], "parameters": [], "response": "Contracts.Front.Tick", "problems": []}] }
+  ]
+}
