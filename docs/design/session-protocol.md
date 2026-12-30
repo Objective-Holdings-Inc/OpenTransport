@@ -247,9 +247,10 @@ later, and proxies must forward `/refresh`.
 - **Mandatory.** Every server implements `REFRESH`; a client that does not refresh gets today's behaviour, a close at
   expiry. There is no switch to turn refresh off (D10 spirit: one behaviour, nothing to disagree on) (P72).
 - **Anonymous sessions and roles** (owner decisions, P58 superseded by P135 / C32): `AUTHENTICATE` with a null token
-  opens a session that may call only operations whose effective `security.roles` is `null` (`catalog.md`
-  OT-CAT-120); it has the cap as its lifetime and cannot be refreshed, and `allowAnonymous` gates only null-token
-  `AUTHENTICATE`. `security.roles: null` is on an operation or, in format `1.1`, on a hub or a service (P141), overrides any parent `security` (no `anonymous-with-roles`
+  (from a client that has no token provider, or whose provider returns null, P139) opens a session that may call only
+  operations whose effective `security.roles` is `null` (`catalog.md` OT-CAT-120); it has the cap as its lifetime and
+  cannot be refreshed, and `allowAnonymous` gates only null-token `AUTHENTICATE`. `security.roles: null` is on an
+  operation or, in format `1.1`, on a hub or a service (P141), overrides any parent `security` (no `anonymous-with-roles`
   refusal), and bypasses OT-SES-312; `security.roles: []` (or omitted `service.security`) is fail-closed deny-all (401
   when unauthenticated, 403 when authenticated).
 - **Catalog.** Nothing: refresh is a property of the session, which serves one service; no hub or operation needs a
@@ -386,7 +387,9 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 - **Decision.** No deadline travels on the wire. A client that gives up resets the stream with `cancel` and reports a
   timeout itself. A server resets a stream with `timeout` when `OPEN` has not arrived 10 s after the stream opened, or a
   frame it started reading has not completed within 30 s; a session whose `HELLO` and `AUTHENTICATE` have not arrived
-  within 10 s is closed (`handshake-timeout`).
+  within 10 s is closed (`handshake-timeout`), and a client bounds its whole handshake from session establishment by
+  one configurable budget (`handshakeTimeout`, default 10 s, at most 30 s, `handshake-timeout`, `OT-SES-228`). A
+  token provider that fails during the handshake closes the session `internal-error`.
 - **Evidence.** EI's deadline wrapper closes the stream on the client and sends nothing (EI-Dart service client, lines 191-203);
   first-frame timeout 10 s, frame-read timeout 30 s, handshake timeout 10 s (EI transport limits, lines 104-132).
 - **Alternatives.** A deadline field in `OPEN` (no evidence; clock skew between peers makes an absolute one wrong and a

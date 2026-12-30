@@ -219,6 +219,324 @@
       ]
     },
     {
+      "id": "client-handshake-timeout-no-hello",
+      "summary": "The server sends no HELLO 10 s after the session was established: the client closes handshake-timeout and reports the failed handshake without waiting for the peer to answer the close (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-no-authenticated",
+      "summary": "The server sends HELLO after 4 s and then never answers AUTHENTICATE: the single 10 s handshake budget counts from establishment (not HELLO), so the client fails the handshake and closes handshake-timeout after 5999 + 1 more milliseconds without waiting for the peer to answer the close (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 4000 },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 5999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-write-blocked-webtransport",
+      "summary": "On WebTransport, the control stream takes no byte of HELLO while the server sends HELLO after the client opens stream 0. The single 10 s handshake budget from establishment includes every wait for the transport to take HELLO or AUTHENTICATE, so after 9999 + 1 ms the client fails the handshake and closes handshake-timeout (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "hold-writes" },
+        { "actor": "app", "side": "client", "do": "expect-write-held" },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-write-blocked-websocket",
+      "summary": "On the WebSocket, the transport takes no byte of HELLO while the server sends HELLO after the client starts writing. At 10 s from establishment the client reports the handshake failed with handshake-timeout without waiting for its close, and because a frame write is held no close frame can follow it: within 2 s the connection ends without a close frame (OT-SES-228, OT-SES-942).",
+      "rules": ["OT-SES-228", "OT-SES-942"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "hold-writes" },
+        { "actor": "app", "side": "client", "do": "expect-write-held" },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "clock", "advanceMs": 2000 },
+        { "actor": "network", "do": "expect-ended" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-no-close-after-problem",
+      "summary": "The server sends HELLO, then 4 s after establishment sends a refusing PROBLEM 401 unauthenticated and never closes: the single 10 s handshake budget counts from establishment, so after 5999 + 1 more milliseconds the client fails the handshake with the refusing PROBLEM (not handshake-timeout) without waiting for the peer to answer, and closes handshake-timeout (OT-SES-228, OT-SES-221).",
+      "rules": ["OT-SES-228", "OT-SES-221"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 4000 },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "clock", "advanceMs": 5999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "problem": { "status": 401, "title": "unauthenticated" } },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-configured",
+      "summary": "A client configured with handshakeTimeout of 4 s closes handshake-timeout after 3999 + 1 ms when the server does not answer, proving the configured value is enforced (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "harness": { "handshakeTimeoutMs": 4000 },
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "clock", "advanceMs": 3999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-handshake-problem-before-hello-closes-protocol-violation",
+      "summary": "The server sends a PROBLEM 401 unauthenticated before its HELLO: any frame before HELLO is a protocol violation at once (OT-SES-228, OT-SES-202).",
+      "rules": ["OT-SES-228", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "protocol-violation" },
+        { "actor": "client", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "client-handshake-problem-with-detail-closes-protocol-violation",
+      "summary": "The server sends HELLO and then a PROBLEM 401 unauthenticated carrying a non-null detail, violating OT-SES-221: the client closes protocol-violation at once (OT-SES-228, OT-SES-221, OT-SES-202).",
+      "rules": ["OT-SES-228", "OT-SES-221", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated", "detail": "token expired" } } },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "protocol-violation" },
+        { "actor": "client", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "client-handshake-authenticated-after-problem-closes-protocol-violation",
+      "summary": "The server sends HELLO, the refusing PROBLEM 401 unauthenticated, and then AUTHENTICATED: any frame on the control stream after the refusing PROBLEM is a protocol violation at once, and the handshake still fails with that 401 PROBLEM (OT-SES-228, OT-SES-202).",
+      "rules": ["OT-SES-228", "OT-SES-202"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 300000000 } },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "problem": { "status": 401, "title": "unauthenticated" } },
+        { "actor": "client", "close": "protocol-violation" }
+      ]
+    },
+    {
+      "id": "client-handshake-version-mismatch-fails-at-once",
+      "summary": "The server sends HELLO with another major version (3.0) and never answers the client's close: the client fails the handshake with version-mismatch at once without waiting for the peer to answer the close (OT-SES-210, OT-SES-228).",
+      "rules": ["OT-SES-210", "OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "3.0" } },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "version-mismatch" },
+        { "actor": "client", "close": "version-mismatch" }
+      ]
+    },
+    {
+      "id": "client-handshake-refused-reports-problem",
+      "summary": "The server refuses AUTHENTICATE with the refusing PROBLEM 401 unauthenticated and then closes unauthenticated: the client reports the handshake failed with that 401 PROBLEM, not unauthenticated (OT-SES-221, OT-SES-228).",
+      "rules": ["OT-SES-221", "OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "refused" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "close": "unauthenticated" },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "problem": { "status": 401, "title": "unauthenticated" } }
+      ]
+    },
+    {
+      "id": "client-handshake-budget-ends-on-authenticated-despite-pending-write-completion",
+      "summary": "The transport delivers the client's AUTHENTICATE but delays reporting its write completion until released. AUTHENTICATED arrives whole, ending the handshake budget: advancing the clock 10 s leaves the session open and usable for a follow-up call (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "delay-write-completion" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 300000000 } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "network", "do": "expect-open" },
+        { "actor": "app", "side": "client", "do": "release-write-completion" },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-token-provider-stalled",
+      "summary": "The token provider never answers a request made after session establishment (and if the client asked before connecting, the server stays silent): the single 10 s handshake budget fires after 9999 + 1 ms, failing the handshake and closing handshake-timeout (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "hold-token-provider" },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-handshake-token-provider-throws-fails-at-once",
+      "summary": "The token provider throws for the first token: the client fails the handshake at once with that failure without waiting for the handshake budget, and closes any session it opened internal-error (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "throw-initial-token-provider" },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "reason": "token-provider-failed" },
+        { "actor": "client", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "client-handshake-token-provider-null-connects-anonymous",
+      "summary": "The token provider returns null for the first token: the client sends AUTHENTICATE with a null token, as a client without a provider does, and the server accepts it. The session is anonymous: at 2880 s, when a client with a credential of that lifetime refreshes (OT-SES-258), it sends no REFRESH, and it still calls an operation with security.roles: null (OT-SES-226, OT-SES-228).",
+      "rules": ["OT-SES-226", "OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "null-initial-token-provider" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "clock", "advanceMs": 2880000 },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/public/welcome", "parameters": {} },
+        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/public/welcome", "parameters": {} } },
+        { "actor": "client", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "message", "value": "welcome" } },
+        { "actor": "server", "stream": 1, "frame": { "type": "end" } },
+        { "actor": "app", "side": "client", "do": "expect-result", "value": "welcome" }
+      ]
+    },
+    {
+      "id": "client-handshake-token-provider-null-refused-by-server",
+      "summary": "The token provider returns null for the first token and the server refuses anonymous sessions: it refuses the null AUTHENTICATE like a bad token, and the client reports the handshake failed with that 401 PROBLEM, not with a failure of its provider (OT-SES-226, OT-SES-221, OT-SES-228).",
+      "rules": ["OT-SES-226", "OT-SES-221", "OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "null-initial-token-provider" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "anonymous" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "problem", "problem": { "status": 401, "title": "unauthenticated" } } },
+        { "actor": "server", "close": "unauthenticated" },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "problem": { "status": 401, "title": "unauthenticated" } }
+      ]
+    },
+    {
+      "id": "client-handshake-token-provider-empty-fails-at-once",
+      "summary": "The token provider returns the empty string for the first token: empty is not \"no token\" and not a usable token, so the client treats it as a provider failure, fails the handshake at once without waiting for the handshake budget, and closes any session it opened internal-error (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "empty-initial-token-provider" },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "reason": "token-provider-failed" },
+        { "actor": "client", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-zero-refused",
+      "summary": "A client configured with handshakeTimeout of 0 is refused before opening a session (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "client", "option": "handshakeTimeout", "valueMs": 0, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-above-max-refused",
+      "summary": "A client configured with handshakeTimeout above 30 s is refused before opening a session (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "client", "option": "handshakeTimeout", "valueMs": 30001, "expect": "refused" }
+      ]
+    },
+    {
+      "id": "client-handshake-timeout-at-max-accepted",
+      "summary": "A client configured with handshakeTimeout at the 30 s ceiling is accepted (OT-SES-228).",
+      "rules": ["OT-SES-228"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "client", "option": "handshakeTimeout", "valueMs": 30000, "expect": "accepted" }
+      ]
+    },
+    {
       "id": "handshake-validation-deadline-expires",
       "summary": "AUTHENTICATE arrives at once, and the credential validator does not return, and does not observe cancellation. The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, not handshake-timeout, and no PROBLEM and no AUTHENTICATED. Completing the validator after the close sets no principal. Both language runtimes, both transports.",
       "rules": ["OT-SES-227", "OT-SES-222", "OT-SES-240"],
@@ -803,8 +1121,8 @@
     },
     {
       "id": "authenticated-expires-in-zero-closes",
-      "summary": "The server answers AUTHENTICATED with an expiresIn of zero, which OT-SES-111 refuses (it MUST be greater than zero): the client refuses the frame and closes the session protocol-violation (OT-SES-111, OT-SES-202).",
-      "rules": ["OT-SES-111", "OT-SES-202"],
+      "summary": "The server answers AUTHENTICATED with an expiresIn of zero, which OT-SES-111 refuses (it MUST be greater than zero): the refused AUTHENTICATED does not complete the handshake, so the client fails the handshake with protocol-violation at once without waiting for the peer to answer its close (OT-SES-111, OT-SES-202, OT-SES-228).",
+      "rules": ["OT-SES-111", "OT-SES-202", "OT-SES-228"],
       "transports": ["webtransport", "websocket"],
       "subject": "client",
       "start": "connected",
@@ -813,6 +1131,7 @@
         {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
         {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
         {"actor": "server", "stream": 0, "frame": {"type": "authenticated", "expiresIn": 0}},
+        {"actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "protocol-violation"},
         {"actor": "client", "close": "protocol-violation"}
       ]
     },

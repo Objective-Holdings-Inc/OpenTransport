@@ -2056,6 +2056,46 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   `heldInputDeadline`.
 
   REST has no session and is not touched.
+- **P139, client-side handshake budget (OT-SES-228; issue 139).** Status: **confirmed by the owner, 2026-12-29,
+  except the open question at the end** (relayed; only the words in quotation marks are the owner's).
+  - **The budget.** `"One 10 s budget, configurable"` for the whole handshake, like OT-SES-227, with close reason
+    `handshake-timeout`. One client budget counted from session establishment covers every wait of the handshake (token
+    acquisition and writing `HELLO`/`AUTHENTICATE`, reading `HELLO`, reading `AUTHENTICATED`/`PROBLEM`, and waiting for
+    the server's `unauthenticated` close after a refusing `PROBLEM`). When the budget passes, the client closes
+    `handshake-timeout` and fails the handshake immediately without waiting for the peer's close answer (keeping a
+    refusing `PROBLEM` 401 if already read). The option name is `handshakeTimeout`.
+  - **The bound.** "cap handshakeTimeout at 30 s like the other deadlines (default stays 10 s)."
+  - **A provider that returns no token.** "Spec PR #145: when the token provider returns no token, connect without a
+    credential like SignalR does (server decides). Align spec and .NET/Dart clients." Clarified by the owner
+    (2026-12-29, relayed): `"Return null and fix the bugs. \"no token\" is by definition null, not an empty string."`
+    So only null is "no token": the client sends `AUTHENTICATE` with a null token (OT-SES-226). `OpenTransport.NET`'s
+    `AccessTokenProvider` returns `ValueTask<string?>`, and `OpenTransport.Dart`'s returns `Future<String?>`. (By
+    contrast, SignalR's `AccessTokenHttpMessageHandler.SetAccessToken` at `d2747c28` omits `Authorization` for either
+    null or empty.) `OpenTransport.NET` (`SessionClient.cs:1076-1090` at `03a0b218`) and `OpenTransport.Dart`
+    (`_encodeTokenFrame`, `session_client.dart:654-661` at `bce0ad69`) failed the handshake for null as well and
+    change.
+  - **A provider that fails.** "When the token provider fails mid-handshake, close the session with an error code, not
+    `done`; pick the code that marks a client-side failure per the RFCs/spec, and tell me which you picked." Picked:
+    `internal-error` (8; 4008 on the WebSocket).
+    - RFC 6455 section 7.4.1 has one code for an endpoint that ends the connection for a fault of its own, 1011, "an
+      unexpected condition that prevented it from fulfilling the request". The text says "a server"; erratum 3227 (held
+      for document update) and the IANA registry entry that cites it extend it to clients. RFC 9000 section 20.1
+      `INTERNAL_ERROR` ("The endpoint encountered an internal error and cannot continue with the connection") names
+      either endpoint too. (from-IETF-text)
+    - `internal-error` is the code of the table with that meaning. Its row spoke of the server only and now names both
+      sides; no code is added and no wire value changes.
+    - The other codes blame the peer (`protocol-violation`, `version-mismatch`), state what the server decided about a
+      credential (`unauthenticated`, `auth-expired`, `subject-changed`) or name another cause (`going-away`,
+      `handshake-timeout`, `overloaded`).
+    - That the handshake fails at once with the provider's failure is what SignalR (`HttpConnection.cs` at `d2747c28`),
+      `OpenTransport.NET` (`SessionClient.cs:230-232` at `03a0b218`) and `OpenTransport.Dart` (`session_client.dart:185`
+      at `bce0ad69`) do. SignalR gets the token before it opens the WebSocket, so it has no session to close.
+  - **An empty string from the token provider on initial connect (owner decision N9, 2026-12-29, relayed).** Option A:
+    a provider returning an empty string is a provider failure; the handshake fails and closes `internal-error`
+    (OT-SES-228), matching the pre-existing behaviour for the empty string.
+  - **Open question (awaiting the owner): a provider that returns `null` or the empty string for a `REFRESH`.** The
+    answers above are about connecting and do not settle it. OT-SES-263 (P114) makes either a failed refresh with a
+    retry; this change leaves that text as it was, and the owner has not confirmed it for this case.
 - **P141, null roles on a hub or a service (OT-CAT-120, OT-CAT-121; design lock C35).** Status: **decided by the
   owner, 2026-12-29** (relayed). The words: "hubs/hub operations with null roles are
   anonymous, 'like everywhere else' (spec OT-CAT-120 changes; drop the explicit IsAnonymous)."

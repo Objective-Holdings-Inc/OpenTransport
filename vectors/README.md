@@ -36,7 +36,7 @@ when it drifts.
 `session.json` holds the frames of the session protocol (`spec/session.md`): goldens of every frame type in both codecs,
 the varint length boundaries and the WebSocket message, and refusals with the frame reasons of OT-SES-106; its format is
 `session.schema.json`, and `tools/VectorGen` writes it from the reference frame codec (`SessionCodec.cs`). OT-SES-227,
-OT-SES-259, OT-SES-260, OT-SES-261, OT-SES-824 and OT-SES-835 are not cases of that file: a deadline, an application callback, a
+OT-SES-228, OT-SES-259, OT-SES-260, OT-SES-261, OT-SES-824 and OT-SES-835 are not cases of that file: a deadline, an application callback, a
 validator that does not return or throws and the end of a REST call on its credential are not bytes a writer produces.
 Neither is OT-SES-262: an unsolicited `REFRESHED` or
 control `PROBLEM` has the bytes of an answered one, and a refusal that depends on whether a `REFRESH` awaits is a state
@@ -55,7 +55,21 @@ reset code `internal-error` and the close code `internal-error` are already in t
 `refresh-validation-deadline-expires`, `refresh-validation-refusal-keeps-session`) and
 `conformance/scenarios/session.json` (`handshake-validation-deadline-expires`,
 `handshake-validation-deadline-is-the-handshake-budget`, `handshake-validation-throw-closes`, with
-`authenticate-refused` for the refusal). The re-judge deadline
+`authenticate-refused` for the refusal, and `client-handshake-timeout-no-hello`,
+`client-handshake-timeout-no-authenticated`, `client-handshake-timeout-write-blocked-webtransport`,
+`client-handshake-timeout-write-blocked-websocket`, `client-handshake-timeout-no-close-after-problem`,
+`client-handshake-timeout-configured`, `client-handshake-timeout-token-provider-stalled`,
+`client-handshake-token-provider-throws-fails-at-once`,
+`client-handshake-token-provider-null-connects-anonymous`,
+`client-handshake-token-provider-null-refused-by-server`,
+`client-handshake-token-provider-empty-fails-at-once`,
+`client-handshake-budget-ends-on-authenticated-despite-pending-write-completion`,
+`client-handshake-problem-before-hello-closes-protocol-violation`,
+`client-handshake-problem-with-detail-closes-protocol-violation`,
+`client-handshake-authenticated-after-problem-closes-protocol-violation`,
+`client-handshake-version-mismatch-fails-at-once`, `client-handshake-refused-reports-problem`,
+`client-handshake-timeout-zero-refused`,
+`client-handshake-timeout-above-max-refused` and `client-handshake-timeout-at-max-accepted` for OT-SES-228). The re-judge deadline
 scenario also orders the `PROBLEM`: it follows the handler's return, and it is absent when the deadline abandons the
 handler.
 It also holds `MESSAGE` frames of the protocol union `FilePart` (OT-SES-113): a case with `"payload": "filePart"` is

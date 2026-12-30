@@ -205,8 +205,11 @@ payload = length bytes
   `OPEN` that is not the first frame of the client direction of an operation stream, a second `OPEN`, `HELLO` on an
   operation stream, `MESSAGE` on the control stream, `PUSH` on a stream that is not a client channel, `PROBLEM` or `PUSH`
   from the client, `AUTHENTICATE` or `REFRESH` from the server, `AUTHENTICATED` or `REFRESHED` from the client, a
-  `REFRESH` before readiness, a `REFRESHED` or a control `PROBLEM` that answers no `REFRESH` (OT-SES-262), any frame
-  other than a `RESET` (OT-SES-920) after the terminal frame of its direction, and `RESET` on WebTransport.
+  `REFRESH` before readiness, a `REFRESHED` that answers no `REFRESH`, an `AUTHENTICATED` or a `PROBLEM` that refuses an
+  `AUTHENTICATE` when the client reads it before it has started to write its `AUTHENTICATE`, a control `PROBLEM` that
+  answers neither a `REFRESH` (OT-SES-262) nor an `AUTHENTICATE` as OT-SES-221 writes it, any frame on the control
+  stream after the `PROBLEM` that refuses an `AUTHENTICATE`, any frame other than a `RESET` (OT-SES-920) after the
+  terminal frame of its direction, and `RESET` on WebTransport.
 
 ### 3.3 Protocol objects
 
@@ -283,7 +286,8 @@ positions are the order of D17 (no `Order`, so ascending by name).
   `HELLO`), with the bearer token of its principal, or with a null token for an anonymous session (OT-SES-226).
 - **OT-SES-221.** A server MUST answer a valid token with `AUTHENTICATED`, whose `expiresIn` is the remaining lifetime of
   the session's credential (OT-SES-224), and a refused token with a `PROBLEM` on the control stream (401
-  `unauthenticated`, `detail` null) followed by a session close (`unauthenticated`). A server MUST NOT echo the token, or
+  `unauthenticated`, `detail` null) followed by a session close (`unauthenticated`). After that `PROBLEM` the server
+  MUST NOT write another frame on the control stream. A server MUST NOT echo the token, or
   say why it was refused, in any field.
 - **OT-SES-222.** A server MUST close a session (`handshake-timeout`) whose `HELLO` or `AUTHENTICATE` has not arrived 10 s
   after the session was established. A second `AUTHENTICATE` is `frame-order` (`protocol-violation`): a session has one
@@ -318,7 +322,9 @@ positions are the order of D17 (no `Order`, so ascending by name).
   (five seconds by default, at most 30 s) has passed without an accepted `REFRESH`, and MUST close it at once
   (`auth-expired`) when it learns the credential was revoked. A server MUST NOT keep a session open past that point.
   During the grace the session works as before: new calls are served, because every extension still needs a valid token.
-- **OT-SES-226 (anonymous session).** A client that has no token sends `AUTHENTICATE` with a null token. The server answers
+- **OT-SES-226 (anonymous session).** A client that has no token sends `AUTHENTICATE` with a null token, and the server
+  decides whether to accept it. A client has no token when it has no token provider, and when its provider returns null
+  for `AUTHENTICATE`: the two clients behave the same from there on. A server that accepts answers
   `AUTHENTICATED` with the maximum credential lifetime as `expiresIn`, measured from the moment the server sends
   `AUTHENTICATED` and not from the moment it accepted `AUTHENTICATE`, so that `expiresIn` equals that lifetime exactly
   and the session's expiry is that lifetime after the send (OT-SES-224). The session is anonymous: it can call only the
@@ -330,7 +336,8 @@ positions are the order of D17 (no `Order`, so ascending by name).
   `security.roles` is `null`, the operation's own or inherited from its hub or service (`catalog.md` OT-CAT-121), so OT-SES-312
   never refuses an anonymous call. Every limit of
   section 12 applies to an anonymous session and to an anonymous operation exactly as it does to an authenticated one.
-  An anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`); it ends at its
+  An anonymous session cannot be refreshed (a `REFRESH` on it is `frame-order`, `protocol-violation`), so a client that
+  has a token provider sends no `REFRESH` on it either; it ends at its
   expiry, and a client that obtains a token opens a new session. A server that refuses anonymous sessions (for example
   when `allowAnonymous` is disabled, as for a server serving no anonymous operation) MAY refuse an anonymous
   `AUTHENTICATE` as it refuses a bad token (OT-SES-221); `allowAnonymous` gates only `AUTHENTICATE` with a null token
@@ -359,6 +366,42 @@ positions are the order of D17 (no `Order`, so ascending by name).
   client tells a refusal (a `PROBLEM`, then `unauthenticated`) from a server fault (`internal-error` and nothing before
   it). A validator SHOULD return a refusal, not throw, for a token it cannot read: a throw is an application fault and
   is `internal-error` by this rule.
+- **OT-SES-228 (client-side handshake budget).** Starting at session establishment (the connect or upgrade itself is not
+  covered by this rule), a client MUST bound the whole handshake by one budget, the client option `handshakeTimeout`,
+  counted from the moment the session was established on the session clock (as OT-SES-227 bounds the server's
+  handshake), so that a silent server cannot hold the client open while keep-alives keep the connection alive. When the
+  option is unset it MUST be 10 seconds (the handshake budget of OT-SES-222); a configured value MUST be greater than
+  zero and at most 30 seconds, like the other configurable deadlines of section 12, and a client MUST refuse any
+  other value before it opens a session. The single budget covers every wait of the handshake:
+  1. obtaining the token to send and waiting for the transport to take the client's `HELLO` and `AUTHENTICATE`;
+  2. waiting for the server's `HELLO` to arrive whole;
+  3. waiting for the server's `AUTHENTICATED` or refusing `PROBLEM` (401 `unauthenticated` with `detail` null,
+     OT-SES-221) to arrive whole;
+  4. waiting for the server's `unauthenticated` close after reading that refusing `PROBLEM`.
+
+  The budget ends, and the handshake completes, when the client has read whole an `AUTHENTICATED` that answers its
+  `AUTHENTICATE` and that no rule of sections 3 and 4 refuses, whether or not the transport has reported the client's
+  writes complete. A frame or close that arrives at the instant the budget passes may be judged either way, and a
+  session that another rule (such as OT-SES-940 or OT-SES-943) has already ended keeps the code of that rule. If the
+  budget passes before the handshake completes, the client MUST close the session (`handshake-timeout`, OT-SES-240). A
+  token provider that fails (it throws, its asynchronous answer is an error, or it returns the empty string) fails the
+  handshake at that moment with that failure, and the client MUST close the session (`internal-error`), when it has
+  opened one: nothing of the failure
+  is on the wire (OT-SES-240). A provider that returns null has not failed: the client sends `AUTHENTICATE` with a null
+  token (OT-SES-226). After a client has read the refusing `PROBLEM`, the client MAY report the
+  failure as soon as it has read the `PROBLEM`, and MUST NOT close the session because of that refusal before the
+  server's close has arrived or the budget has passed. A close that another rule requires (such as OT-SES-201,
+  OT-SES-202 or OT-SES-940) and a close that the application asks for are not delayed. Any frame before the server's
+  `HELLO` (a 401 `unauthenticated` `PROBLEM` included, OT-SES-211), an `AUTHENTICATED` or a refusing `PROBLEM` read
+  before the client has started to write its `AUTHENTICATE`, any other `PROBLEM` on the control stream during the
+  handshake (any `PROBLEM` other than the refusing `PROBLEM` 401 `unauthenticated` with `detail` null of OT-SES-221) and
+  any frame on the control stream after the refusing `PROBLEM` is a protocol violation (`frame-order`, OT-SES-105): the
+  client MUST close the session (`protocol-violation`) at once unless the server has already closed it. Whenever the
+  session ends before the handshake completes, whichever side or rule ends it, the handshake fails at the moment the
+  client decides to close or learns of the end, without waiting for the peer to answer the close or for its own close to
+  be taken. It fails with the refusing `PROBLEM` when the client has read one that no rule of sections 3 and 4 refuses,
+  with the provider's failure when that is why the client closes, and otherwise with the name with which the session is
+  reported closed. The client session ends with that close. (Point P139.)
 
 ### 4.4 Readiness
 
@@ -522,7 +565,8 @@ server keeps for it (hub instances, group membership, client channels, record st
 The client surface mirrors the authentication refresh of SignalR, so that a developer who knows one knows the other
 (informative): an option `enableAutoRefresh` (default true) and `refreshBeforeExpiration` (default five minutes); a
 token provider called for each refresh, with a flag that forces a new token (after a 409); a method `refreshAuthentication()` that answers the new lifetime; events
-`authenticationRefreshed` and `authenticationRefreshFailed`. The server surface: `maximumCredentialLifetime` (default one
+`authenticationRefreshed` and `authenticationRefreshFailed`. The client also has the option `handshakeTimeout` (default
+10 seconds, at most 30 s, OT-SES-228). The server surface: `maximumCredentialLifetime` (default one
 hour, at most 24 hours, OT-SES-224), `expiryGrace` (default five seconds, at most 30 s), `heldInputDeadline` (default
 five seconds, at most 30 s, OT-SES-266), `rejudgeDeadline` (default five seconds, at most 30 s,
 OT-SES-259), `terminalWriteDeadline` (default five seconds, at most 30 s, OT-SES-944, OT-SES-824), `refreshValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-261), `credentialValidationDeadline` (default 10 seconds, at most 30 s, OT-SES-835), a refresh policy hook given
@@ -548,9 +592,9 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
 | 3 | `unauthenticated` | 4003 | the token was refused (OT-SES-221) |
 | 4 | `auth-expired` | 4004 | the credential expired without a refresh, or was revoked (OT-SES-225) |
 | 5 | `going-away` | 4005 | the server drains or stops (section 4.6) |
-| 6 | `handshake-timeout` | 4006 | `HELLO` or `AUTHENTICATE` did not arrive in time (OT-SES-222) |
+| 6 | `handshake-timeout` | 4006 | `HELLO` or `AUTHENTICATE` did not arrive in time (OT-SES-222), or the client's handshake budget expired (OT-SES-228) |
 | 7 | `overloaded` | 4007 | the session exceeded a resource cap of section 12, or sent too many `REFRESH` frames (OT-SES-256) |
-| 8 | `internal-error` | 4008 | the server cannot go on, including a throwing application callback after `REFRESHED` (OT-SES-260), a validation of `AUTHENTICATE` that misses its deadline or throws (OT-SES-227) and a refresh validation or policy hook that misses its deadline or throws (OT-SES-261) |
+| 8 | `internal-error` | 4008 | the side that closes cannot go on for a fault of its own: a client whose token provider failed during the handshake (OT-SES-228), or a server, including a throwing application callback after `REFRESHED` (OT-SES-260), a validation of `AUTHENTICATE` that misses its deadline or throws (OT-SES-227) and a refresh validation or policy hook that misses its deadline or throws (OT-SES-261) |
 | 9 | `subject-changed` | 4009 | a `REFRESH` named another subject (OT-SES-254) |
 
 - **OT-SES-240.** A side closes a session with one code of the table: on WebTransport as the application error code of the
@@ -1507,7 +1551,8 @@ A server MAY set a limit lower than its default, never higher than the ceiling. 
 protocol 1 in both directions: a server may lower it for an operation, never raise it, so a client knows the largest
 message it can meet without reading anything (a catalog field may carry per-operation limits later). The keep-alive
 rows and the file message limit row also name a floor. A configured value below that floor, or above the row's ceiling,
-is refused before serving: option validation fails at construction with an error, and the server does not serve. That
+is refused before serving (for the client's `handshakeTimeout` row, before opening a session): option validation fails
+at construction with an error, and the server does not serve (or the client opens no session). That
 refusal is not a session close code.
 
 | Limit | Default | Ceiling | At the limit |
@@ -1528,6 +1573,7 @@ refusal is not a session close code.
 | calls queued in a client channel | 1,024 calls or 4 MiB | | `PROBLEM` 503 `client-too-slow` (OT-SES-613) |
 | `HELLO` and `AUTHENTICATE` after the session is established | 10 s | | close `handshake-timeout` |
 | validation of `AUTHENTICATE`, counted from establishment, as the row above | 10 s | | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-227) |
+| client handshake budget from session establishment (`handshakeTimeout`, OT-SES-228) | 10 s | 30 s | close `handshake-timeout` and fail immediately (keeping a refusing `PROBLEM` 401 if already read); zero or less, or above 30 s: refused before opening a session |
 | `OPEN` after a stream opened | 10 s | | reset `timeout` |
 | a started frame | 30 s | | reset `timeout` |
 | credential lifetime (from the moment the server accepted the token; for an anonymous session, from the send of `AUTHENTICATED`, OT-SES-226) | 1 h | 24 h | the expiry of OT-SES-224; below 30 s or above 24 h: refused before serving |
@@ -1550,8 +1596,9 @@ refusal is not a session close code.
 | an anonymous `file-download` on REST that the client does not read | none | | the download is aborted when the server sets a deadline (OT-SES-823) |
 | nesting of a value | 64 | 64 | `protocol.md` OT-WIRE-600 |
 
-- **OT-SES-950.** A server MUST enforce every limit of the table at the stated point and with the stated refusal, before
-  it allocates for the thing it refuses.
+- **OT-SES-950.** A server MUST enforce every limit of the table except the `handshakeTimeout` row at the stated point
+  and with the stated refusal, before it allocates for the thing it refuses; a client MUST enforce the
+  `handshakeTimeout` row (OT-SES-228) and refuse an out-of-bounds value before opening a session.
 - **OT-SES-951.** The protocol layer, not the transport, refuses an operation stream over the cap, with `refused`. The
   transport's stream allowance per session MUST therefore be at least the operation cap plus two (the control stream,
   and the stream the protocol layer refuses): with the WebTransport layer's default of 100 streams per session, which
@@ -1607,7 +1654,9 @@ refusal is not a session close code.
   session request or a cookie (OT-SES-013; a token that an anonymous link carries as a path parameter is the subject of
   OT-SES-970): a URL is logged by proxies and servers, and a cookie of a WebSocket upgrade is sent by the browser to any
   page that opens one (cross-site WebSocket hijacking). A session authenticates inside TLS before any call; a refused
-  or late authentication closes it (OT-SES-221, 222); a validator that does not return, or that throws, closes it
+  or late authentication closes it (OT-SES-221, 222); a server that is silent during the handshake cannot hold a client
+  past its budget (OT-SES-228); a client whose token provider returns null sends a null token, never an empty one,
+  and the server decides whether to serve it as anonymous (OT-SES-226); a validator that does not return, or that throws, closes it
   `internal-error` with the code name only and no `PROBLEM`, and its late result is discarded (OT-SES-227); it ends at
   its credential's expiry or revocation unless renewed (OT-SES-225), and an authenticated REST call ends at its token's
   expiry or revocation too (OT-SES-823, OT-SES-824), except that a response already being written that OT-SES-824 lets
