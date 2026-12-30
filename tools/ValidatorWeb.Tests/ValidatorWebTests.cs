@@ -1,19 +1,23 @@
 // Copyright (c) 2026 Objective Holdings Inc.
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
-using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Playwright;
 
 namespace ValidatorWeb.Tests;
 
+[NotInParallel(nameof(ValidatorWebTests))]
 internal sealed class ValidatorWebTests
 {
     private static readonly string Site = Path.Combine(AppContext.BaseDirectory, "site", "wwwroot");
 
-    [Test]
-    public async Task AGoodCatalogShowsValidAndABadCatalogShowsFindings()
+    private static StaticSite? _site;
+    private static IPlaywright? _playwright;
+    private static IBrowser? _browser;
+
+    [Before(Class)]
+    public static async Task StartSharedBrowserAsync()
     {
         if (!Directory.Exists(Site))
         {
@@ -22,41 +26,104 @@ internal sealed class ValidatorWebTests
             );
         }
 
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await playwright
-            .Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true })
-            .ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await browser.NewPageAsync().ConfigureAwait(false);
-        page.SetDefaultTimeout(120_000);
-        var console = new List<string>();
-        page.Console += (_, msg) => console.Add(msg.Type + ": " + msg.Text);
-        page.PageError += (_, err) => console.Add("pageerror: " + err);
-        await page.GotoAsync(site.Origin + "/", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
-            .ConfigureAwait(false);
         try
         {
-            await page.WaitForSelectorAsync("#validate").ConfigureAwait(false);
+            _site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
+            _playwright = await Playwright.CreateAsync().ConfigureAwait(false);
+            _browser = await _playwright
+                .Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true })
+                .ConfigureAwait(false);
         }
-        catch (TimeoutException)
+        catch (Exception startupException)
         {
-            throw new TimeoutException(
-                "Blazor did not render #validate. page="
-                    + await page.ContentAsync().ConfigureAwait(false)
-                    + " console="
-                    + string.Join(" | ", console)
-            );
+            try
+            {
+                await StopSharedBrowserAsync().ConfigureAwait(false);
+            }
+            catch (Exception cleanupException)
+            {
+                throw new AggregateException(startupException, cleanupException);
+            }
+
+            throw;
+        }
+    }
+
+    [After(Class)]
+    public static async Task StopSharedBrowserAsync()
+    {
+        var browser = Interlocked.Exchange(ref _browser, null);
+        var playwright = Interlocked.Exchange(ref _playwright, null);
+        var site = Interlocked.Exchange(ref _site, null);
+
+        if (browser is not null)
+        {
+            try
+            {
+                await browser.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception browserException)
+            {
+                try
+                {
+                    await DisposePlaywrightAndSiteAsync(playwright, site).ConfigureAwait(false);
+                }
+                catch (Exception cleanupException)
+                {
+                    throw new AggregateException(browserException, cleanupException);
+                }
+
+                throw;
+            }
         }
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
+        await DisposePlaywrightAndSiteAsync(playwright, site).ConfigureAwait(false);
+    }
+
+    private static async Task DisposePlaywrightAndSiteAsync(IPlaywright? playwright, StaticSite? site)
+    {
+        try
+        {
+            playwright?.Dispose();
+        }
+        catch (Exception playwrightException)
+        {
+            try
+            {
+                if (site is not null)
+                {
+                    await site.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            catch (Exception siteException)
+            {
+                throw new AggregateException(playwrightException, siteException);
+            }
+
+            throw;
+        }
+
+        if (site is not null)
+        {
+            await site.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [Test]
+    public async Task AGoodCatalogShowsValidAndABadCatalogShowsFindings()
+    {
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
+
+        await page.Locator("#url").FillAsync(origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
         var goodKind = await page.Locator("#status").GetAttributeAsync("data-kind").ConfigureAwait(false);
         await Assert.That(goodKind).IsEqualTo("Catalog");
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/bad.catalog.json").ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/bad.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
         var count = await page.Locator("#status").GetAttributeAsync("data-count").ConfigureAwait(false);
@@ -72,14 +139,12 @@ internal sealed class ValidatorWebTests
     {
         var oversize = await OversizeSample.CreateAsync(Site).ConfigureAwait(false);
         await using var oversizeScope = oversize.ConfigureAwait(false);
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + oversize.Name).ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/" + oversize.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
         await Assert
@@ -104,12 +169,10 @@ internal sealed class ValidatorWebTests
     {
         var oversize = await OversizeSample.CreateAsync(Site).ConfigureAwait(false);
         await using var oversizeScope = oversize.ConfigureAwait(false);
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
         IResponse? chunked = null;
         page.Response += (_, response) =>
         {
@@ -119,7 +182,7 @@ internal sealed class ValidatorWebTests
             }
         };
 
-        await page.Locator("#url").FillAsync(site.Origin + "/chunked/samples/" + oversize.Name).ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/chunked/samples/" + oversize.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
 
@@ -137,24 +200,22 @@ internal sealed class ValidatorWebTests
     {
         var oversize = await OversizeSample.CreateAsync(Site).ConfigureAwait(false);
         await using var oversizeScope = oversize.ConfigureAwait(false);
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + oversize.Name).ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/" + oversize.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#error").ConfigureAwait(false);
         await Assert.That(await page.Locator("#status").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
         await Assert.That(await page.Locator("#download").CountAsync().ConfigureAwait(false)).IsEqualTo(0);
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
@@ -176,14 +237,12 @@ internal sealed class ValidatorWebTests
     [Test]
     public async Task AnEmptyUrlRefusalClearsThePreviousValidResult()
     {
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
@@ -199,13 +258,12 @@ internal sealed class ValidatorWebTests
     [Test]
     public async Task ALoneSurrogateInTheTextBoxIsAFindingAndTheOldResultIsNotLeftBesideIt()
     {
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/good.catalog.json").ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
+
+        await page.Locator("#url").FillAsync(origin + "/samples/good.catalog.json").ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='true']").ConfigureAwait(false);
 
@@ -235,14 +293,12 @@ internal sealed class ValidatorWebTests
             .CreateBytesAsync(Site, [.. "{\"a\":\""u8, 0xED, 0xA0, 0x80, .. "\"}"u8])
             .ConfigureAwait(false);
         await using var badScope = bad.ConfigureAwait(false);
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
+        var origin = session.Origin;
 
-        await page.Locator("#url").FillAsync(site.Origin + "/samples/" + bad.Name).ConfigureAwait(false);
+        await page.Locator("#url").FillAsync(origin + "/samples/" + bad.Name).ConfigureAwait(false);
         await page.Locator("#load-url").ClickAsync().ConfigureAwait(false);
         await page.WaitForSelectorAsync("#status[data-valid='false']").ConfigureAwait(false);
 
@@ -265,12 +321,9 @@ internal sealed class ValidatorWebTests
     [Arguments(256)]
     public async Task ACatalogNestedWithinTheDepthLimitIsAFindingNotAFaultOfTheHost(int depth)
     {
-        var site = await StaticSite.StartAsync(Site).ConfigureAwait(false);
-        await using var siteScope = site.ConfigureAwait(false);
-        using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
-        var browser = await LaunchAsync(playwright).ConfigureAwait(false);
-        await using var browserScope = browser.ConfigureAwait(false);
-        var page = await OpenValidatorAsync(browser, site).ConfigureAwait(false);
+        var session = await OpenValidatorAsync().ConfigureAwait(false);
+        await using var sessionScope = session.ConfigureAwait(false);
+        var page = session.Page;
         var faults = new List<string>();
         page.PageError += (_, error) => faults.Add(error);
 
@@ -294,17 +347,60 @@ internal sealed class ValidatorWebTests
         await Assert.That(string.Join(" | ", faults)).IsEqualTo(string.Empty);
     }
 
-    private static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
-        playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome", Headless = true });
-
-    private static async Task<IPage> OpenValidatorAsync(IBrowser browser, StaticSite site)
+    private static async Task<ValidatorPage> OpenValidatorAsync()
     {
-        var page = await browser.NewPageAsync().ConfigureAwait(false);
-        page.SetDefaultTimeout(120_000);
-        await page.GotoAsync(site.Origin + "/", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
-            .ConfigureAwait(false);
-        await page.WaitForSelectorAsync("#validate").ConfigureAwait(false);
-        return page;
+        var browser = _browser ?? throw new InvalidOperationException("Shared browser was not started.");
+        var site = _site ?? throw new InvalidOperationException("Shared site was not started.");
+        var context = await browser.NewContextAsync().ConfigureAwait(false);
+        try
+        {
+            var page = await context.NewPageAsync().ConfigureAwait(false);
+            page.SetDefaultTimeout(120_000);
+            var console = new ConcurrentQueue<string>();
+            void OnConsole(object? _, IConsoleMessage msg) => console.Enqueue(msg.Type + ": " + msg.Text);
+            void OnPageError(object? _, string err) => console.Enqueue("pageerror: " + err);
+            page.Console += OnConsole;
+            page.PageError += OnPageError;
+            try
+            {
+                await page.GotoAsync(
+                        site.Origin + "/",
+                        new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded }
+                    )
+                    .ConfigureAwait(false);
+                await page.WaitForSelectorAsync("#validate").ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException(
+                    "Blazor did not render #validate. page="
+                        + await page.ContentAsync().ConfigureAwait(false)
+                        + " console="
+                        + string.Join(" | ", console)
+                );
+            }
+            finally
+            {
+                page.Console -= OnConsole;
+                page.PageError -= OnPageError;
+            }
+
+            return new ValidatorPage(context, page, site.Origin);
+        }
+        catch
+        {
+            await context.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private sealed class ValidatorPage(IBrowserContext context, IPage page, string origin) : IAsyncDisposable
+    {
+        public IPage Page { get; } = page;
+
+        public string Origin { get; } = origin;
+
+        public ValueTask DisposeAsync() => context.DisposeAsync();
     }
 
     /// <summary>A published sample one byte over the 16 MiB cap, removed again on dispose.</summary>
@@ -320,7 +416,7 @@ internal sealed class ValidatorWebTests
             _path = path;
         }
 
-        /// <summary>The file name under <c>samples/</c>; unique, because the tests run in parallel.</summary>
+        /// <summary>The file name under <c>samples/</c>; unique per test.</summary>
         public string Name { get; }
 
         public static async Task<OversizeSample> CreateBytesAsync(string site, byte[] content)

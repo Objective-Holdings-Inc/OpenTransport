@@ -149,14 +149,10 @@ internal sealed class ConsumerBuildTests
             await Assert.That(string.Join(", ", missing)).IsEqualTo(string.Empty);
 
             var nuspecEntry = package.Entries.Single(e => e.FullName == project + ".nuspec");
-            using var reader = new StreamReader(
-                await nuspecEntry.OpenAsync().ConfigureAwait(false)
-            );
+            using var reader = new StreamReader(await nuspecEntry.OpenAsync().ConfigureAwait(false));
             var nuspec = await reader.ReadToEndAsync().ConfigureAwait(false);
             await Assert.That(nuspec).Contains("<license type=\"file\">LICENSE.md</license>");
-            await Assert
-                .That(nuspec)
-                .Contains("<requireLicenseAcceptance>true</requireLicenseAcceptance>");
+            await Assert.That(nuspec).Contains("<requireLicenseAcceptance>true</requireLicenseAcceptance>");
         }
         finally
         {
