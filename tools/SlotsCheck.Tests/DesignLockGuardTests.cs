@@ -309,7 +309,7 @@ jobs:
         await Assert.That(bytes.SequenceEqual(Encoding.ASCII.GetBytes(expected + "\n"))).IsTrue();
     }
 
-    private static readonly string[] GithubRoot = ["CODEOWNERS"];
+    private static readonly string[] GithubRoot = ["CODEOWNERS", "pull_request_template.md"];
 
     public static IEnumerable<string> WorkflowCases() => Workflows.Select(w => w.File);
 
