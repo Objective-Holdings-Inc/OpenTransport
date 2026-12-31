@@ -1616,10 +1616,12 @@ internal sealed partial class CatalogCheckTests
         await Assert.That(fullBytes).IsLessThan(halfBytes * 5 / 2);
     }
 
-    // The time of the rules on a chain of 40,000 levels against one of 10,000: a cost linear in the chain is 4 times, a scan of the
-    // levels above each level is 16 times. The least of three runs of each is compared, so one run that lost its core to another
-    // test does not decide, and the line is at 8 times, twice the linear cost and half the quadratic one.
+    // The time of the rules on a chain of 20,000 levels against one of 2,500: a cost linear in the chain is 8 times, a
+    // scan of the levels above each level is 64 times, and the line is 8 to the power of 1.5, halfway between them on a
+    // log scale. The least of three runs of each is compared, and the test does not run beside other tests of its test
+    // process (NotInParallel).
     [Test]
+    [NotInParallel]
     [Timeout(120_000)]
     public async Task TheTimeOfAParentChainGrowsWithItsLengthAndNotWithItsSquare(CancellationToken cancellationToken)
     {
@@ -1638,15 +1640,15 @@ internal sealed partial class CatalogCheckTests
             return fastest;
         }
 
-        var shorter = ParentChain(10_000);
-        var longer = ParentChain(40_000);
+        var shorter = ParentChain(2_500);
+        var longer = ParentChain(20_000);
         _ = RulesOf(ParentChain(1_000));
 
         var shortTime = Fastest(shorter);
         var longTime = Fastest(longer);
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert.That(longTime.TotalMilliseconds).IsLessThan(shortTime.TotalMilliseconds * 8);
+        await Assert.That(longTime.TotalMilliseconds).IsLessThan(shortTime.TotalMilliseconds * Math.Pow(8, 1.5));
     }
 
     // every level declares the member `m`: each level but the root hides the member of the root, and a level reports that once;
@@ -1736,9 +1738,12 @@ internal sealed partial class CatalogCheckTests
         return $$"""{"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{{root}},{"name":"Patch","entry":"object","members":[]}],"services":[{"id":"s","mount":"s/session","hubs":[{{string.Join(",", records)}}],"operations":[]}]}""";
     }
 
-    // Four times the hubs and four times the members of their type is 4 times the work when the type is read once and 16 times
-    // when each hub reads its members: the least of three times of each size is compared, and the line is at 8 times.
+    // Eight times the hubs and eight times the members of their type is 8 times the work when the type is read once and
+    // 64 times when each hub reads its members, and the line is 8 to the power of 1.5, halfway between them on a log
+    // scale. The least of three runs of each is compared, and the test does not run beside other tests of its test
+    // process (NotInParallel).
     [Test]
+    [NotInParallel]
     [Timeout(120_000)]
     public async Task TheTimeOfTheRulesOfRecordHubsGrowsWithTheirNumberAndNotWithTheirNumberTimesTheMembers(
         CancellationToken cancellationToken
@@ -1762,7 +1767,7 @@ internal sealed partial class CatalogCheckTests
             return fastest;
         }
 
-        var smaller = RecordHubs(20_000, 2_000);
+        var smaller = RecordHubs(10_000, 1_000);
         var larger = RecordHubs(80_000, 8_000);
         _ = Fastest(RecordHubs(200, 20));
 
@@ -1770,7 +1775,7 @@ internal sealed partial class CatalogCheckTests
         var largeTime = Fastest(larger);
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert.That(largeTime.TotalMilliseconds).IsLessThan(smallTime.TotalMilliseconds * 8);
+        await Assert.That(largeTime.TotalMilliseconds).IsLessThan(smallTime.TotalMilliseconds * Math.Pow(8, 1.5));
     }
 
     // A loop that no root reaches records no chain, so the rules report it as a loop of parents, once for each type of it, and
@@ -2236,11 +2241,14 @@ internal sealed partial class CatalogCheckTests
         await Assert.That(retained).IsLessThan(16L * 1024 * 1024);
     }
 
-    // The reserved routes (the client channel of each hub) are looked for in every composed path: a service and a hub whose patterns
-    // are made of `client` segments have as many candidates as the path has characters over 7, and a lookup of each prefix of the
-    // path is quadratic in its length. Twice the length is twice the time when the path is read once, four times when it is not:
-    // the least of three times of each is compared, and the line is at 3 times.
+    // The reserved routes (the client channel of each hub) are looked for in every composed path: a service and a hub
+    // whose patterns are made of `client` segments have as many candidates as the path has characters over 7, and a
+    // lookup of each prefix of the path is quadratic in its length. The time of the rules on a path of 2,000 segments
+    // against one of 250: a cost linear in the length is 8 times, a lookup of each prefix is 64 times, and the line is
+    // 8 to the power of 1.5, halfway between them on a log scale. The least of three runs of each is compared, and the
+    // test does not run beside other tests of its test process (NotInParallel).
     [Test]
+    [NotInParallel]
     [Timeout(120_000)]
     public async Task TheTimeOfTheReservedRouteSearchGrowsWithTheLengthOfAPathAndNotWithItsSquare(
         CancellationToken cancellationToken
@@ -2276,18 +2284,21 @@ internal sealed partial class CatalogCheckTests
         }
 
         _ = Fastest(100);
-        var shorter = Fastest(500);
-        var longer = Fastest(1_000);
+        var shorter = Fastest(250);
+        var longer = Fastest(2_000);
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert.That(longer.TotalMilliseconds).IsLessThan(shorter.TotalMilliseconds * 3);
+        await Assert.That(longer.TotalMilliseconds).IsLessThan(shorter.TotalMilliseconds * Math.Pow(8, 1.5));
     }
 
-    // Every type of a catalog whose name is invalid has a finding that quotes the name, found by its place in the array of types: an
-    // element of an array is found by counting from the start of the array, so a finding for each of N types would cost N times N
-    // unless the array is read once. Four times the types is 4 times the time, or 16 times when each finding counts again: the least
-    // of three times of each is compared, and the line is at 8 times.
+    // Every type of a catalog whose name is invalid has a finding that quotes the name, found by its place in the array
+    // of types: an element of an array is found by counting from the start of the array, so a finding for each of N
+    // types would cost N times N unless the array is read once. Eight times the types is 8 times the time, or 64 times
+    // when each finding counts again, and the line is 8 to the power of 1.5, halfway between them on a log scale. The
+    // least of three runs of each is compared, and the test does not run beside other tests of its test process
+    // (NotInParallel).
     [Test]
+    [NotInParallel]
     [Timeout(120_000)]
     public async Task TheTimeOfTheFindingsOfManyTypesGrowsWithTheirNumberAndNotWithItsSquare(
         CancellationToken cancellationToken
@@ -2310,11 +2321,11 @@ internal sealed partial class CatalogCheckTests
         }
 
         _ = Fastest(1_000);
-        var fewer = Fastest(25_000);
+        var fewer = Fastest(12_500);
         var more = Fastest(100_000);
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Assert.That(more.TotalMilliseconds).IsLessThan(fewer.TotalMilliseconds * 8);
+        await Assert.That(more.TotalMilliseconds).IsLessThan(fewer.TotalMilliseconds * Math.Pow(8, 1.5));
     }
 
     [Test]

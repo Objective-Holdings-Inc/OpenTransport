@@ -287,6 +287,10 @@ internal sealed class NamespaceRuleTests
         await AssertLinearDriftScalingAsync(Build, "changed-hub", "/services/0/hubs/0").ConfigureAwait(false);
     }
 
+    // Eight times the entries and eight times the escaped text: a cost linear in them is 8 times, and a rescan of the
+    // escaped text for each entry is 64 times. The line is 8 to the power of 1.5, halfway between them on a log scale;
+    // the least of three runs of each is compared, and the test does not run beside other tests of its test process
+    // (NotInParallel).
     [Test]
     [NotInParallel]
     [Timeout(120_000)]
@@ -310,10 +314,10 @@ internal sealed class NamespaceRuleTests
             return (previous, current);
         }
 
-        const int SMALL_COUNT = 2000;
-        const int SMALL_ESCAPES = 100_000;
-        const int LARGE_COUNT = 4000;
-        const int LARGE_ESCAPES = 200_000;
+        const int SMALL_COUNT = 250;
+        const int SMALL_ESCAPES = 12_500;
+        const int LARGE_COUNT = 2_000;
+        const int LARGE_ESCAPES = 100_000;
         var (warmPrevious, warmCurrent) = Build(10, 10);
         _ = MergedDocumentRules.CheckCatalogDrift(warmPrevious, warmCurrent);
 
@@ -331,9 +335,12 @@ internal sealed class NamespaceRuleTests
         await Assert.That(largeFindings.Count).IsEqualTo(LARGE_COUNT);
         await Assert.That(largeFindings.All(f => f.Code == "changed-type")).IsTrue();
         await Assert.That(largeFindings.All(f => f.Path == "/types/0")).IsTrue();
-        await Assert.That(largeElapsed.TotalMilliseconds).IsLessThan(smallElapsed.TotalMilliseconds * 3);
+        await Assert.That(largeElapsed.TotalMilliseconds).IsLessThan(smallElapsed.TotalMilliseconds * Math.Pow(8, 1.5));
     }
 
+    // Eight times the entries and eight times the escaped text, as in the drift test: a cost linear in them is 8 times
+    // and a rescan of the escaped text for each entry is 64 times. The line is 8 to the power of 1.5, and the test does
+    // not run beside other tests of its test process (NotInParallel).
     [Test]
     [NotInParallel]
     [Timeout(120_000)]
@@ -367,10 +374,11 @@ internal sealed class NamespaceRuleTests
             return (first, second);
         }
 
-        const int SMALL_COUNT = 2000;
-        const int SMALL_ESCAPES = 100_000;
-        const int LARGE_COUNT = 4000;
-        const int LARGE_ESCAPES = 200_000;
+        // the small merge must reach MaxFindings (1,000) conflicts, so it has at least 1,000 entries
+        const int SMALL_COUNT = 1_000;
+        const int SMALL_ESCAPES = 12_500;
+        const int LARGE_COUNT = 8_000;
+        const int LARGE_ESCAPES = 100_000;
         var (warmTypeFirst, warmTypeSecond) = BuildTypes(10, 10);
         var (warmServiceFirst, warmServiceSecond) = BuildServices(10, 10);
         _ = MergedDocumentRules.CheckCatalogMerge([warmTypeFirst, warmTypeSecond]);
@@ -401,14 +409,18 @@ internal sealed class NamespaceRuleTests
         await Assert
             .That(largeTypeFindings.Count(f => f.Code == "merge-type-conflict"))
             .IsEqualTo(ValidationOptions.Default.MaxFindings);
-        await Assert.That(largeTypeElapsed.TotalMilliseconds).IsLessThan(smallTypeElapsed.TotalMilliseconds * 3);
+        await Assert
+            .That(largeTypeElapsed.TotalMilliseconds)
+            .IsLessThan(smallTypeElapsed.TotalMilliseconds * Math.Pow(8, 1.5));
         await Assert
             .That(smallServiceFindings.Count(f => f.Code == "merge-service-conflict"))
             .IsEqualTo(ValidationOptions.Default.MaxFindings);
         await Assert
             .That(largeServiceFindings.Count(f => f.Code == "merge-service-conflict"))
             .IsEqualTo(ValidationOptions.Default.MaxFindings);
-        await Assert.That(largeServiceElapsed.TotalMilliseconds).IsLessThan(smallServiceElapsed.TotalMilliseconds * 3);
+        await Assert
+            .That(largeServiceElapsed.TotalMilliseconds)
+            .IsLessThan(smallServiceElapsed.TotalMilliseconds * Math.Pow(8, 1.5));
     }
 
     [Test]
