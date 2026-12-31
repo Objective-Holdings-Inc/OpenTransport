@@ -1217,6 +1217,23 @@
       ]
     },
     {
+      "id": "rest-file-download-revoked-body-in-send-buffer-is-aborted",
+      "summary": "On REST, the server's host takes the whole file download into its buffer while the client takes nothing, and the handler keeps running. When the token is revoked the buffered body is not taken (OT-SES-824), so the server aborts the response at once (OT-SES-823, P137 point 8).",
+      "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
+        { "actor": "app", "side": "server", "do": "buffer-writes" },
+        { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
+        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}" },
+        { "actor": "app", "side": "server", "do": "revoke" },
+        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/pdf" }, "aborted": true } },
+        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}" }
+      ]
+    },
+    {
       "id": "rest-server-stream-expires-before-the-status",
       "summary": "A server stream that has no frame ready when its token expiry plus the grace passes is answered 401, never 200.",
       "rules": ["OT-SES-824", "OT-SES-820"],

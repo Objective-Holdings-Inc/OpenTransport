@@ -1746,6 +1746,113 @@
         { "actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "allow" },
         { "actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}" }
       ]
+    },
+    {
+      "id": "ws-stalled-refreshed-write-ends-the-session",
+      "summary": "OT-SES-943 coverage for a control frame: on the WebSocket, the transport of the server takes no byte of REFRESHED after an accepted REFRESH. The client sends a ping at 15 s so the silence timer of OT-SES-940 cannot run out before 45 s. At 29,999 ms the connection is open; at 30,000 ms the server aborts the transport with no close frame and reports the session closed overloaded (OT-SES-943, OT-SES-940).",
+      "rules": ["OT-SES-943", "OT-SES-940"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "client", "stream": 0, "frame": {"type": "refresh", "principal": "member-renewed"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "network", "do": "expect-ended"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "ws-client-stalled-refresh-write-ends-the-session",
+      "summary": "OT-SES-943 coverage for a control frame: on the WebSocket, the transport of the client takes no byte of REFRESH when the application asks for a refresh. The server sends a ping at 15 s so the silence timer of OT-SES-940 cannot run out before 45 s. At 29,999 ms the connection is open; at 30,000 ms the client aborts the transport with no close frame, fails the pending refresh with overloaded, and reports the session closed overloaded (OT-SES-943, OT-SES-940).",
+      "rules": ["OT-SES-943", "OT-SES-940"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "hold-writes"},
+        {"actor": "app", "side": "client", "do": "refresh", "principal": "member-renewed"},
+        {"actor": "app", "side": "client", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "server", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "network", "do": "expect-ended"},
+        {"actor": "app", "side": "client", "do": "expect-refresh-failed", "close": "overloaded"},
+        {"actor": "app", "side": "client", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "ws-control-frame-writes-ahead-of-queued-operation-data",
+      "summary": "On the WebSocket, at 1 s stream 1's response frame is held on the wire, stream 2's response frame is queued behind it, and then REFRESHED is queued in response to a REFRESH. At 5 s (before terminalWriteDeadline of OT-SES-944 would discard the queued operation data at 6 s), release-one-frame takes stream 1's held frame: REFRESHED MUST be the next frame written, ahead of stream 2's queued operation data. Its 30 s bound counts from when its write starts at 5 s (not when it was queued at 1 s): with a client ping at 20 s (silence timer pushed to 50 s), the connection is still open at 34,999 ms (33,999 ms queued, 29,999 ms writing) and aborted with no close frame at 35,000 ms (30,000 ms writing), reporting overloaded (OT-SES-945, OT-SES-943, OT-SES-940).",
+      "rules": ["OT-SES-945", "OT-SES-943", "OT-SES-940"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/remove/{id}", "value": {}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 1},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/items/remove/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-write-queued", "stream": 2},
+        {"actor": "client", "stream": 0, "frame": {"type": "refresh", "principal": "member-renewed"}},
+        {"actor": "app", "side": "server", "do": "expect-write-queued", "stream": 0},
+        {"actor": "clock", "advanceMs": 4000},
+        {"actor": "app", "side": "server", "do": "release-one-frame"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 0},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "network", "do": "expect-ended"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "ws-stalled-refreshed-write-hook-throw-ends-the-session",
+      "summary": "On the WebSocket, onCredentialRefreshed throws while the transport holds REFRESHED. The server decides to close internal-error at once (before terminalWriteDeadline at 5 s and OT-SES-943 at 30 s, and before the 15 s ping interval and 30 s silence timer of OT-SES-940). Because REFRESHED has started on the wire, OT-SES-942 bounds sending the close frame to 2 s: at 2,000 ms the server closes the connection without a close frame and reports the session closed internal-error (OT-SES-945, OT-SES-260, OT-SES-942).",
+      "rules": ["OT-SES-945", "OT-SES-260", "OT-SES-942"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "throw-on-refreshed"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "client", "stream": 0, "frame": {"type": "refresh", "principal": "member-renewed"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 0},
+        {"actor": "clock", "advanceMs": 2000},
+        {"actor": "network", "do": "expect-ended"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "internal-error"}
+      ]
+    },
+    {
+      "id": "ws-browser-buffered-amount-over-budget-closes-overloaded",
+      "summary": "On a browser WebSocket (bufferedAmount only), the client is the side under test. With bufferedAmount already 16,777,216 (the default per-session byte budget), an app call that would hand one more OPEN makes that count plus the frame exceed the budget: the client closes overloaded at once without polling and without handing the OPEN over (OT-SES-930, P142).",
+      "rules": ["OT-SES-930"],
+      "transports": ["websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        { "actor": "app", "side": "client", "do": "set-buffered-amount", "value": 16777216 },
+        { "actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } },
+        { "actor": "client", "close": "overloaded" },
+        { "actor": "app", "side": "client", "do": "expect-session-closed", "close": "overloaded" }
+      ]
     }
   ]
 }

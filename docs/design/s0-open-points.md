@@ -2138,3 +2138,73 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     OT-SES-253 (which re-judges running streams) and OT-SES-317, a stream whose `OPEN` the rate-limit check still holds
     is not re-judged at the `REFRESH` itself and is instead judged against the new principal by OT-SES-317 when the call
     is let through.
+- **P142, a control-stream write that the transport does not take (OT-SES-945; owner decisions N11 = A and N16–N20).**
+  Status: **decided by the owner (N11 = A, N16–N20 and the two follow-ups of the second review, relayed)**. A write on the control stream gets 30 s, like
+  OT-SES-943, then the session closes `overloaded`. The 30 s has no option.
+  - **Send buffering (owner).** The owner's words: "Buffering should be an option both default and per endpoint. It
+    should be on by default." With it on, a write counts as taken when the local stack has buffered it, so a bound of
+    OT-SES-945, OT-SES-613 or OT-SES-944 fires only once the send buffer is full; with it off, when the peer has
+    acknowledged it. Option names are each language's own. The 2 s close-capsule bound of OT-SES-240 is always peer
+    acknowledgement of the capsule and the peer's end of its CONNECT direction (FIN or reset), whatever the buffering
+    setting: local buffer accept does not satisfy it. When the 2 s pass without both, the side resets its sending
+    direction if needed and sends `STOP_SENDING` `WT_SESSION_GONE` if the peer's direction is open; the session slot
+    of OT-SES-005 is free then, and if the connection holds no other session the server closes it (PINGs and ACKs of
+    the server's PINGs do not hold the slot). The same 2 s slot bound applies when the peer starts the close (capsule,
+    FIN or reset): the side that learns of it ends its sending direction and sends `STOP_SENDING` if needed; the slot
+    is free at the latest 2 s after it learned of the close (security review of OT-SES-240; WebTransport draft
+    section 6). Bytes still in the stack's send buffer after a write is taken are outside
+    `sessionBufferBytes` and outside the client-channel queue of OT-SES-613 (section 12 row); OT-SES-351 applies with
+    send buffering on or off, and a stack whose send buffer has no bound of its own does not meet it. Owner ruling
+    **A** (2026-12-30): OT-SES-823, OT-SES-824 and OT-SES-835 keep P137 point 8 — bytes still in the server's own
+    buffer (including the local QUIC send buffer under this setting) are **not** taken, and are aborted as P137 point 8
+    and OT-SES-824 say; send buffering does not weaken revocation. Scenario
+    `rest-file-download-revoked-body-in-send-buffer-is-aborted` proves the abort for a body that the server's own buffer has accepted.
+  - **Browser WebSocket (owner).** The owner chose "Close at 16 MiB": the session closes `overloaded` when the count
+    of queued bytes plus the frame being handed would exceed the per-session byte budget, with no polling; that frame
+    is not handed over (OT-SES-930). On that transport OT-SES-942, OT-SES-943 and the WebSocket control-frame ordering
+    of OT-SES-945 (**N16**) do not apply: nothing more is handed over, `overloaded` is reported at once, and the queued
+    bytes stay until the browser ends the connection.
+  - **Both peers, both transports.** Every control-stream frame on both sides (`HELLO`, `AUTHENTICATE`, `AUTHENTICATED`,
+    `REFRESH`, `REFRESHED`, control `PROBLEM`, `DRAIN`) is bounded by 30 s counted from when writing that frame to the
+    transport starts (until the transport has taken the whole frame, as OT-SES-945 defines it). On WebTransport, the
+    session close travels on the CONNECT stream rather than behind stream 0, so the side closes `overloaded` (code 7,
+    reason `overloaded`, OT-SES-240), abandoning the control-stream write only by the `WT_SESSION_GONE` reset. Sending
+    the close capsule on the CONNECT stream is bounded to 2 s by peer acknowledgement and the peer's end of CONNECT (as
+    OT-SES-942 on the WebSocket), after which the side resets its sending direction if needed and sends `STOP_SENDING`
+    `WT_SESSION_GONE` if the peer's direction is open; the local report does not wait (**N19**). That bound applies to
+    every WebTransport session close, not only this one (follow-up: owner chose every close; OT-SES-240). On the
+    WebSocket, a control-stream frame is the next frame written after the one currently on the wire, ahead of queued
+    operation data, and once its write starts it is governed by OT-SES-943 (abort with no close frame and report
+    `overloaded`); because OT-SES-943 ends a stuck frame ahead of it within 30 s, there is no separate "waited without
+    starting" branch (**N16**), except on a browser `bufferedAmount` transport where that ordering does not apply (see
+    Browser WebSocket above).
+  - **`WT_SESSION_GONE` on stream 0 (N20).** In OT-SES-201, a `WT_SESSION_GONE` reset of the control stream waits for
+    the session's end for the same fixed five seconds as OT-SES-266, closing `protocol-violation` if the session has not
+    ended by then and keeping the session close if it arrives first (OT-SES-241).
+  - **Re-judge and throwing refresh callback (N17, N18).** After an accepted `REFRESH`, the re-judge of OT-SES-253
+    starts when the credential is replaced and never waits for `REFRESHED` to be taken by the transport (**N17**). If
+    the application's refresh callback (`onCredentialRefreshed`, OT-SES-260) throws while the `REFRESHED` write is still
+    not taken, the server closes `internal-error` at once, without waiting for `REFRESHED` to be taken, for
+    `terminalWriteDeadline`, or for the 30 s of OT-SES-945 (**N18**). It does not wait for the re-judge either: the
+    close cancels every call (follow-up: owner chose to close now). With send buffering on (the default), a small
+    `REFRESHED` is usually taken as soon as it is buffered, so the throwing callback more often follows the older path:
+    re-judge first, then close `internal-error`, with up to `rejudgeDeadline` for a stream; "closes at once" is the
+    path when `REFRESHED` is still untaken (for example under `hold-writes` or with send buffering off).
+  - **Distinction from OT-SES-264.** A client control-stream write that *fails* (transport error or lost stream) stays
+    OT-SES-264 (`going-away`); a write that is *not taken* for 30 s closes `overloaded` (OT-SES-945).
+  - **Interaction with `terminalWriteDeadline` (OT-SES-944), `OT-SES-942`, and related work.**
+    - `terminalWriteDeadline` (default 5 s, ceiling 30 s, reset `internal-error`) covers operation streams only; the
+      control stream is never reset alone (OT-SES-202).
+    - `OT-SES-942` (2 s WebSocket close-frame bound) is unchanged.
+    - OpenTransport.NET#343 and OpenTransport.Dart#179 track the language gaps for OT-SES-945 (including WebSocket
+      priority under **N16**, WebTransport close-capsule peer-ACK-and-CONNECT-end bound under **N19**, stream-0
+      `WT_SESSION_GONE` under **N20**, and closing `internal-error` at once under **N18**).
+    - OT-SES-228 (client handshake budget, default 10 s, ceiling 30 s, close `handshake-timeout`, on `main` via
+      OpenTransport#145) fires before OT-SES-945 whenever configured below 30 s; at 30 s whichever fires first keeps
+      its code (OT-SES-241).
+    - `OT-SES-021` (QUIC idle timeout) and `OT-SES-940` (WebSocket silence timer) keep counting; whichever fires first
+      keeps its code (OT-SES-241).
+    - `OT-SES-266`: closing `overloaded` is a close by the side itself, so it delivers nothing further.
+  - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#343](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/343).
+    OpenTransport.Dart: gap — [OpenTransport.Dart#179](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/179)
+    (the browser `bufferedAmount` close is part of that gap; OpenTransport.Dart#181 does not close it alone).

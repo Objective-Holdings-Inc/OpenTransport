@@ -1252,6 +1252,198 @@
       "steps": [
         { "actor": "app", "side": "server", "option": "rateLimitTimeout", "valueMs": 60000, "expect": "accepted" }
       ]
+    },
+    {
+      "id": "server-stalled-authenticated-write-closes-overloaded",
+      "summary": "On WebTransport, after HELLO and AUTHENTICATE have arrived, the transport of the server takes no byte of AUTHENTICATED. The client sends a QUIC keep-alive at 15 s so the idle timeout of OT-SES-021 cannot fire before 45 s. At 29,999 ms the session is open (neither handshake-timeout nor terminalWriteDeadline closes it); at 30,000 ms the server closes the session overloaded with code 7 and reason overloaded and reports it closed overloaded (OT-SES-945, OT-SES-240, OT-SES-266).",
+      "rules": ["OT-SES-945", "OT-SES-240", "OT-SES-266", "OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "overloaded"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "server-stalled-hello-write-closes-overloaded",
+      "summary": "On WebTransport, the transport of the server takes no byte of HELLO. The client still sends AUTHENTICATE so handshake-timeout does not fire (AUTHENTICATE has arrived at the transport; answering HELLO is handing it over, OT-SES-211 and OT-SES-223). The client sends a QUIC keep-alive at 15 s so the idle timeout of OT-SES-021 cannot fire before 45 s. At 29,999 ms the session is open; at 30,000 ms the server closes the session overloaded with code 7 and reason overloaded and reports it closed overloaded (OT-SES-945, OT-SES-240, OT-SES-266).",
+      "rules": ["OT-SES-945", "OT-SES-211", "OT-SES-222", "OT-SES-223", "OT-SES-240", "OT-SES-266", "OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "overloaded"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "server-stalled-refusing-problem-write-closes-overloaded",
+      "summary": "On WebTransport, after HELLO both ways, the transport of the server takes no byte of the refusing PROBLEM 401 for a refused AUTHENTICATE. The client sends a QUIC keep-alive at 15 s so the idle timeout of OT-SES-021 cannot fire before 45 s. At 29,999 ms the session is open (not closed unauthenticated); at 30,000 ms the server closes the session overloaded with code 7 and reason overloaded and reports it closed overloaded (OT-SES-945, OT-SES-221, OT-SES-240, OT-SES-266).",
+      "rules": ["OT-SES-945", "OT-SES-221", "OT-SES-240", "OT-SES-266", "OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "refused"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "overloaded"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "server-stalled-drain-write-closes-overloaded",
+      "summary": "On WebTransport, with an open call held so the drain does not reach going-away, the transport of the server takes no byte of DRAIN. The client sends a QUIC keep-alive at 15 s so the idle timeout of OT-SES-021 cannot fire before 45 s. At 29,999 ms the session is open; at 30,000 ms the server closes the session overloaded with code 7 and reason overloaded and reports it closed overloaded (OT-SES-945, OT-SES-230, OT-SES-240, OT-SES-266).",
+      "rules": ["OT-SES-945", "OT-SES-230", "OT-SES-240", "OT-SES-266", "OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "drain"},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "overloaded"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "wt-session-gone-on-control-stream-with-session-open-closes-protocol-violation",
+      "summary": "On WebTransport, the server resets stream 0 (the control stream) with WT_SESSION_GONE and leaves the session open. The client waits the same five seconds as OT-SES-266: at 4,999 ms after reading the reset the session is still open; at 5,000 ms the client closes protocol-violation and reports it closed protocol-violation (OT-SES-201, OT-SES-240, OT-SES-266).",
+      "rules": ["OT-SES-201", "OT-SES-240", "OT-SES-266"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "server", "stream": 0, "sessionGone": true},
+        {"actor": "app", "side": "client", "do": "expect-session-gone-read"},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "client", "close": "protocol-violation"},
+        {"actor": "app", "side": "client", "do": "expect-session-closed", "close": "protocol-violation"}
+      ]
+    },
+    {
+      "id": "wt-session-gone-on-control-stream-then-close-keeps-the-close",
+      "summary": "On WebTransport, the server resets stream 0 (the control stream) with WT_SESSION_GONE and closes the session overloaded 4,999 ms after the client read the reset. At 4,999 ms the session is still open (not closed protocol-violation); the client then reports the session closed overloaded (OT-SES-201, OT-SES-241, OT-SES-266, OT-SES-945).",
+      "rules": ["OT-SES-201", "OT-SES-241", "OT-SES-266", "OT-SES-945"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "server", "stream": 0, "sessionGone": true},
+        {"actor": "app", "side": "client", "do": "expect-session-gone-read"},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "server", "close": "overloaded"},
+        {"actor": "app", "side": "client", "do": "expect-session-closed", "close": "overloaded"}
+      ]
+    },
+    {
+      "id": "server-close-capsule-unacked-with-send-buffering-resets-connect-frees-slot",
+      "summary": "On WebTransport with send buffering on (the default), the peer withholds CONNECT-stream credit so the handshake-timeout close capsule sits in the send buffer unacknowledged. OT-SES-240 judges that capsule by peer acknowledgement and the peer ending CONNECT: at 2 s the server resets the CONNECT stream (and sends STOP_SENDING WT_SESSION_GONE if the peer direction is open). With maxSessions 1 the slot is then free and a second CONNECT is accepted (OT-SES-005, OT-SES-240, OT-SES-945).",
+      "rules": ["OT-SES-240", "OT-SES-005", "OT-SES-945", "OT-SES-222"],
+      "transports": ["webtransport"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "connected",
+      "harness": {"maxSessions": 1, "sendBuffering": true},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "withhold-connect-credit"},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "server", "close": "handshake-timeout"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "handshake-timeout"},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 2000},
+        {"actor": "network", "do": "expect-connect-reset"},
+        { "actor": "network", "do": "expect-ended" },
+        {"actor": "client", "session": 2, "connect": {"transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "server", "session": 2, "connectResponse": {"status": 200, "protocol": "opentransport.1.msgpack"}}
+      ]
+    },
+    {
+      "id": "server-close-capsule-acked-connect-left-open-with-keepalives-frees-slot",
+      "summary": "On WebTransport, the peer acknowledges the handshake-timeout close capsule and FIN but leaves its side of the CONNECT stream open and keeps sending keep-alives. OT-SES-240 requires both acknowledgement and the peer ending CONNECT within 2 s: at 2 s the server sends STOP_SENDING WT_SESSION_GONE and closes the connection (no other session); expect-connect-reset and expect-ended both pass, the session slot of OT-SES-005 is free (keep-alives do not hold it), and with maxSessions 1 a second CONNECT is accepted (OT-SES-240, OT-SES-005).",
+      "rules": ["OT-SES-240", "OT-SES-005", "OT-SES-222"],
+      "transports": ["webtransport"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "connected",
+      "harness": { "maxSessions": 1 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "leave-connect-open" },
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "clock", "advanceMs": 10000 },
+        { "actor": "server", "close": "handshake-timeout" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "handshake-timeout" },
+        { "actor": "client", "send": "keep-alive" },
+        { "actor": "clock", "advanceMs": 2000 },
+        { "actor": "network", "do": "expect-connect-reset" },
+        { "actor": "network", "do": "expect-ended" },
+        { "actor": "client", "session": 2, "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "session": 2, "connectResponse": { "status": 200, "protocol": "opentransport.1.msgpack" } }
+      ]
+    },
+    {
+      "id": "server-peer-close-capsule-without-fin-with-keepalives-frees-slot",
+      "summary": "On WebTransport with maxSessions 1, the peer sends a session close capsule without ending its CONNECT direction and keeps sending keep-alives. OT-SES-240 bounds the slot from when the server learns of that close: within 2 s it ends its sending direction and sends STOP_SENDING WT_SESSION_GONE if needed; the slot is free and a second CONNECT is accepted (OT-SES-005, OT-SES-240).",
+      "rules": ["OT-SES-240", "OT-SES-005"],
+      "transports": ["webtransport"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "start": "ready",
+      "harness": { "maxSessions": 1 },
+      "steps": [
+        { "actor": "app", "side": "server", "do": "leave-connect-open" },
+        { "actor": "client", "close": "done" },
+        { "actor": "app", "side": "server", "do": "expect-session-closed", "close": "done" },
+        { "actor": "client", "send": "keep-alive" },
+        { "actor": "clock", "advanceMs": 2000 },
+        { "actor": "network", "do": "expect-connect-reset" },
+        { "actor": "network", "do": "expect-ended" },
+        { "actor": "client", "session": 2, "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
+        { "actor": "server", "session": 2, "connectResponse": { "status": 200, "protocol": "opentransport.1.msgpack" } }
+      ]
     }
   ]
 }
