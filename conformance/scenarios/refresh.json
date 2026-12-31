@@ -893,6 +893,7 @@
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/get/{id}": 7200000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
@@ -919,6 +920,7 @@
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/shared/{token}": 7200000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="] } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/client", "parameters": {} } },
@@ -942,6 +944,7 @@
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/get/{id}": 7200000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
@@ -959,6 +962,7 @@
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/get/{id}": 7200000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
@@ -989,6 +993,7 @@
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/shared/{token}": 7200000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/shared/{token}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/shared/abc123", "principal": "member" } },
@@ -1004,6 +1009,7 @@
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/get/{id}": 7200000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member-no-expiry" } },

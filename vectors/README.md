@@ -36,8 +36,8 @@ when it drifts.
 `session.json` holds the frames of the session protocol (`spec/session.md`): goldens of every frame type in both codecs,
 the varint length boundaries and the WebSocket message, and refusals with the frame reasons of OT-SES-106; its format is
 `session.schema.json`, and `tools/VectorGen` writes it from the reference frame codec (`SessionCodec.cs`). OT-SES-227,
-OT-SES-228, OT-SES-259, OT-SES-260, OT-SES-261, OT-SES-824, OT-SES-835 and OT-SES-945 are not cases of that file: a deadline, an application callback, a
-validator that does not return or throws, a write the transport does not take and the end of a REST call on its credential are not bytes a writer produces.
+OT-SES-228, OT-SES-259, OT-SES-260, OT-SES-261, OT-SES-329, OT-SES-824, OT-SES-835, OT-SES-931, OT-SES-932 and OT-SES-945 are not cases of that file: a deadline, an application callback, a
+validator that does not return or throws, a write the transport does not take, a receiver that pauses, a file transfer without progress and the end of a REST call on its credential are not bytes a writer produces.
 Neither is OT-SES-262: an unsolicited `REFRESHED` or
 control `PROBLEM` has the bytes of an answered one, and a refusal that depends on whether a `REFRESH` awaits is a state
 of the session, not a property of the bytes (its scenarios: `client-unsolicited-refreshed`,

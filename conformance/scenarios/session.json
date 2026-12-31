@@ -893,7 +893,7 @@
     },
     {
       "id": "keep-alive-interval-above-maximum-refused",
-      "summary": "A WebTransport keep-alive interval above the 10 s maximum is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
+      "summary": "A WebTransport keep-alive interval above one third of the idle timeout, 10 s at the default idle timeout of 30 s, is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
       "rules": ["OT-SES-021"],
       "transports": ["webtransport"],
       "subject": "server",
@@ -1443,6 +1443,127 @@
         { "actor": "network", "do": "expect-ended" },
         { "actor": "client", "session": 2, "connect": { "transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"] } },
         { "actor": "server", "session": 2, "connectResponse": { "status": 200, "protocol": "opentransport.1.msgpack" } }
+      ]
+    },
+    {
+      "id": "keep-alive-interval-at-a-third-of-the-idle-timeout-accepted",
+      "summary": "A server built with a WebTransport idle timeout of 90 s accepts a keep-alive interval of 30 s, one third of it (OT-SES-021).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"idleTimeoutMs": 90000},
+      "steps": [
+        {"actor": "app", "side": "server", "option": "keepAliveInterval", "valueMs": 30000, "expect": "accepted"}
+      ]
+    },
+    {
+      "id": "keep-alive-interval-above-a-third-of-the-idle-timeout-refused",
+      "summary": "A server built with a WebTransport idle timeout of 90 s refuses a keep-alive interval of 30,001 ms, more than one third of it, before serving (OT-SES-021).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"idleTimeoutMs": 90000},
+      "steps": [
+        {"actor": "app", "side": "server", "option": "keepAliveInterval", "valueMs": 30001, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "keep-alive-interval-default-stays-with-a-raised-idle-timeout",
+      "summary": "A server built with a WebTransport idle timeout of 90 s and no keep-alive interval keeps the default of 10 s: it has sent a QUIC PING by then, not first at one third of the idle timeout (OT-SES-021).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"idleTimeoutMs": 90000},
+      "steps": [
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "server", "send": "keep-alive"}
+      ]
+    },
+    {
+      "id": "keep-alive-interval-is-capped-by-the-idle-timeout-of-the-client",
+      "summary": "The client advertises a QUIC idle timeout of 15 s and the server keeps its keep-alive interval of 10 s. Where the QUIC stack exposes the value, the interval in use is one third of it: the server has sent a QUIC PING by 5 s, and again by 10 s. Elsewhere it has sent one by 10 s (OT-SES-021, RFC 9000 section 10.1).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"peerIdleTimeoutMs": 15000},
+      "steps": [
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "server", "send": "keep-alive", "peerIdleTimeout": "exposed"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "server", "send": "keep-alive"}
+      ]
+    },
+    {
+      "id": "keep-alive-interval-cap-keeps-the-1-s-minimum",
+      "summary": "The client advertises a QUIC idle timeout of 2 s. One third of it is below the 1 s minimum of the interval, which wins: where the QUIC stack exposes the value, the server has sent a QUIC PING by 1 s, and again by 2 s. Elsewhere nothing is expected, since the connection may time out (OT-SES-021).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"peerIdleTimeoutMs": 2000},
+      "steps": [
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "send": "keep-alive", "peerIdleTimeout": "exposed"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "send": "keep-alive", "peerIdleTimeout": "exposed"}
+      ]
+    },
+    {
+      "id": "keep-alive-interval-is-not-capped-by-an-idle-timeout-of-0",
+      "summary": "The client advertises a QUIC idle timeout of 0, which is none (RFC 9000 section 18.2), so nothing lowers the interval and the server keeps its default: it has sent a QUIC PING by 10 s, and again by 20 s. The rule sets a latest moment, so an earlier PING does not fail the scenario (OT-SES-021).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"peerIdleTimeoutMs": 0},
+      "steps": [
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "server", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "server", "send": "keep-alive"}
+      ]
+    },
+    {
+      "id": "keep-alive-interval-in-use-without-the-timeout-of-the-client",
+      "summary": "The server is built with an idle timeout of 90 s and a keep-alive interval of 30 s, and the client advertises 90 s. Where the QUIC stack does not expose the value of the client, the interval in use is 10 s at most: the server has sent a QUIC PING by 10 s. Where it does, the server has sent one by 30 s (OT-SES-021).",
+      "rules": ["OT-SES-021"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "harness": {"idleTimeoutMs": 90000, "keepAliveIntervalMs": 30000, "peerIdleTimeoutMs": 90000},
+      "steps": [
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "server", "send": "keep-alive", "peerIdleTimeout": "hidden"},
+        {"actor": "clock", "advanceMs": 20000},
+        {"actor": "server", "send": "keep-alive"}
+      ]
+    },
+    {
+      "id": "anonymous-session-ends-at-the-maximum-lifetime",
+      "summary": "An anonymous session and the server stream that runs on it end when the maximum credential lifetime (one hour) after AUTHENTICATED plus the grace has passed: the handler is not cancelled at 3,604,999 ms, and at 3,605,000 ms the server closes the session auth-expired. An anonymous REST call ends at the same age (OT-SES-226, OT-SES-225).",
+      "rules": ["OT-SES-226", "OT-SES-225"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "anonymous"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "authenticated", "expiresIn": 3600000000}},
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/public/feed", "values": [{"count": 1}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/public/feed", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "clock", "advanceMs": 3604999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/public/feed"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "auth-expired"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/public/feed"}
       ]
     }
   ]

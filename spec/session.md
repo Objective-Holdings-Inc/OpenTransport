@@ -115,13 +115,21 @@ peer refuses every frame type and every field it does not know (OT-SES-104). The
   session-level liveness frame. On a session that has no other traffic, a server MUST send ack-eliciting traffic, a
   QUIC PING, at least every `keepAliveInterval`, so that a client that cannot send a PING itself (a browser) keeps its
   session and its path open. A QUIC PING carries no payload. `keepAliveInterval` is a server option: when it is unset
-  the interval is 10 s, 10 s is also the maximum, and the minimum is 1 s. A server MUST NOT send this traffic less
-  often than every 10 s. A configured interval below 1 s or above 10 s MUST be refused before serving: option
+  the interval is 10 s, the minimum is 1 s, and the maximum is one third of the `idleTimeout` the server is built with
+  (10 s at the default of 30 s, 20 minutes at the ceiling of one hour). A higher `idleTimeout` does not move the
+  default. A configured interval below 1 s or above that third MUST be refused before serving: option
   validation fails at construction with an error, and the server does not serve. A client whose QUIC stack it controls
   SHOULD send the same traffic. The WebTransport idle timeout is the server option `idleTimeout`: when it is unset the
   timeout is 30 s, the floor is 30 s, and the ceiling is one hour, the default maximum credential lifetime of section 12. The
-  floor leaves the headroom of three intervals at the 10 s keep-alive maximum; a shorter interval does not lower the
-  floor. A configured timeout below 30 s or above one hour MUST be refused before serving, in the same way. A client
+  floor leaves the headroom of three intervals at the 10 s keep-alive default; a shorter interval does not lower the
+  floor. The timeout in force on a connection is the lower of the values that the two peers advertise (RFC 9000 section
+  10.1), and it is deferred by ack-eliciting packets (RFC 9000 section 10.1.2). Where the QUIC stack of a
+  server exposes the idle timeout that the client advertises (the transport parameter `max_idle_timeout`), the interval in
+  use on a connection MUST therefore be no more than one third of it, when that third is lower than `keepAliveInterval`,
+  and no less than the minimum of 1 s. Where the stack does not expose it, the interval in use MUST be no more than 10 s,
+  whatever higher `keepAliveInterval` is configured, which keeps a client alive that advertises 30 s or more. The
+  minimum wins below 3 s, so a client that advertises about 1 s may still time out. A
+  client that advertises none, or 0, has no idle timeout and lowers nothing. A configured timeout below 30 s or above one hour MUST be refused before serving, in the same way. A client
   that controls its QUIC stack uses the same floor, default and ceiling for its own idle timeout and MUST refuse any
   other value before it opens a session. If the peer stops acknowledging, the QUIC idle timeout closes the connection.
   The connection ends with no session close code. That end is not a session close of OT-SES-240, and an implementation
@@ -282,7 +290,8 @@ positions are the order of D17 (no `Order`, so ascending by name).
   and letting the session close stand if it arrives first (OT-SES-241).
 - **OT-SES-202.** A fault on the control stream (any refusal of section 3 or 4) MUST close the session
   (`protocol-violation`); the control stream is never reset alone. A control-stream write that the transport does not
-  take within 30 s closes the session `overloaded` instead (OT-SES-945).
+  take within 30 s on WebTransport (OT-SES-945), or in the time of OT-SES-943 on the WebSocket, closes the session
+  `overloaded` instead.
 
 ### 4.2 Hello
 
@@ -566,7 +575,8 @@ server keeps for it (hub instances, group membership, client channels, record st
   `authenticationRefreshFailed` once (it may carry the local problem `connection-lost` of OT-SES-412) and then the
   closed session. The report of the closed session is the one signal that
   the host of the application has, as a lost connection has no other. A write that does not fail but is not taken by the
-  transport for 30 s is not this rule: it closes `overloaded` (OT-SES-945, and OT-SES-943 on the WebSocket). (Point P115.)
+  transport is not this rule: it closes `overloaded`, at 30 s on WebTransport (OT-SES-945) and in the time of OT-SES-943
+  on the WebSocket. (Point P115.)
 - **OT-SES-265 (a floor for the automatic refresh).** A client that refreshes by itself sends its first automatic
   `REFRESH` no sooner than 10 s after it read `AUTHENTICATED`, and each later one no sooner than 10 s after it sent the
   previous `REFRESH` when that was answered with `REFRESHED`: the moment of OT-SES-258 is the later of its schedule and
@@ -613,7 +623,7 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
 | 4 | `auth-expired` | 4004 | the credential expired without a refresh, or was revoked (OT-SES-225) |
 | 5 | `going-away` | 4005 | the server drains or stops (section 4.6) |
 | 6 | `handshake-timeout` | 4006 | `HELLO` or `AUTHENTICATE` did not arrive in time (OT-SES-222), or the client's handshake budget expired (OT-SES-228) |
-| 7 | `overloaded` | 4007 | the session exceeded a resource cap of section 12, sent too many `REFRESH` frames (OT-SES-256), or a frame write was not taken within 30 s (OT-SES-943, OT-SES-945) |
+| 7 | `overloaded` | 4007 | the session exceeded a resource cap of section 12, sent too many `REFRESH` frames (OT-SES-256), or a frame write was not taken in the time of OT-SES-943 or OT-SES-945 |
 | 8 | `internal-error` | 4008 | the side that closes cannot go on for a fault of its own: a client whose token provider failed during the handshake (OT-SES-228), or a server, including a throwing application callback after `REFRESHED` (OT-SES-260), a validation of `AUTHENTICATE` that misses its deadline or throws (OT-SES-227) and a refresh validation or policy hook that misses its deadline or throws (OT-SES-261) |
 | 9 | `subject-changed` | 4009 | a `REFRESH` named another subject (OT-SES-254) |
 
@@ -860,7 +870,8 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 - **OT-SES-325 (judging an upload).** A server judges the frames of a `file-upload` as it reads them and answers the
   first fault; the `status` is that of the `PROBLEM`, the `detail` the one below, and the problem code is the one of
   section 6.2. The limits are those of the operation's `file`; a server may lower `maxBytes`, `maxFileBytes`,
-  `maxTotalBytes` and `maxFiles` and never raises one. `minFiles` is fixed by the catalog.
+  `maxTotalBytes` and `maxFiles` with the option `fileLimits` of the operation, whose members have these names, and never
+  raises one: a value above the catalog's MUST be refused before serving. `minFiles` is fixed by the catalog.
 
   | Frame | Fault | Answer |
   | --- | --- | --- |
@@ -895,6 +906,47 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   operation's message limit is the only hard limit of a `chunk`, and a server MUST NOT set it below 98,304 bytes for a
   `file-download` or a `file-upload` (a chunk of 65,536 bytes is 87,411 bytes of JSON); a lower configured value is
   refused before serving.
+- **OT-SES-329 (a file transfer that makes no progress).** A server MUST end a `file-upload` or a `file-download`, on a
+  session and on REST, when it has made no progress for the no-progress timeout. The timeout is 60 s by default, and a
+  server may be built with another value for an operation, the option `fileNoProgressTimeout`, which replaces the default
+  for that operation alone. The value MUST be greater than zero, and a server MUST refuse any other before it serves:
+  there is no ceiling, and no value turns the timeout off. The time is counted on the session
+  clock (on REST, the same monotonic clock) and starts again at each progress.
+  - **Upload.** Progress is a whole `MESSAGE` of the client direction that the server has read. The time is counted from
+    the moment the server has read the `OPEN` (on REST, has accepted the request) until it has read the client's `END` or
+    has decided to answer, whichever comes first.
+  - **Download.** Progress is any part of a `MESSAGE`, the `head` or a `chunk`, that the transport has taken, a whole one
+    not being needed; on REST it is any bytes of the body. A client that goes on reading, however slowly, so makes
+    progress. A server MUST write in parts of at most 65,536 bytes, on REST too, so that it learns of a part taken before the
+    whole is (OT-SES-943). The time is counted from the moment the handler gives the descriptor of the file
+    until the server has decided to write the terminal frame and the transport has taken the last `MESSAGE` before it, from
+    when OT-SES-944 bounds the end; on REST, until the transport has taken
+    the whole body. The transport has taken a write when the write to it has completed, on HTTP/3 and WebTransport as
+    OT-SES-945 defines it; the narrower meaning of OT-SES-824 stays with the rules that name it.
+  - **What is not progress.** A frame of an upload partly read, a frame of another stream, a `REFRESH`, a QUIC PING, a
+    WebSocket ping and a pong are none. The timeout does not ask which side is the cause: a client that sends or reads
+    nothing and a handler that takes or writes nothing are ended alike. The one time that is not counted is, for
+    an upload, the time in which the server has paused the connection for another stream (OT-SES-931). A download is not
+    excepted: a server that has paused reading still writes.
+  - **The end on a session.** The server cancels the handler and resets the stream with `timeout` (OT-SES-500), sends no
+    `PROBLEM`, writes no further frame on the stream (OT-SES-501) and releases its operation slot (OT-SES-951) at the
+    reset, whether or not the handler has returned. The session goes on. On the WebSocket a frame whose write has started
+    is finished first; when it is a frame of this stream and the transport takes no part of it for 30 s after the
+    reset, the connection ends, whatever pings the peer sends (OT-SES-943).
+  - **The end on REST.** Before the status the answer is 503 `unavailable` with `Cache-Control: no-store`; it waits for
+    the cancelled handler, and is written and aborted, as OT-SES-824 says of its 401. After the status the server aborts
+    the response (OT-SES-822).
+  - **A paused client.** A client that has paused the connection for a `file-download` (OT-SES-931) applies the timeout
+    too, because the server may have written the whole file and then waits for nothing. The timeout is 60 s by default,
+    with another value for an operation, greater than zero; a client MUST refuse any other before it opens a session.
+    Progress is here that the application takes bytes of that file: the time is counted from the start of the pause and
+    starts again whenever it does, so its own timeout does not cut off an application that reads slowly but steadily. The client
+    reads on into the room that this makes (OT-SES-931), which is what the server sees. When the client's time passes,
+    the client gives up the call: it resets the stream with `cancel`, drops what it holds of it, which ends the pause,
+    and reports a timeout itself (OT-SES-510).
+
+  Progress moves no other deadline: a transfer that progresses still ends at its token's expiry, or at that of an anonymous session or call (OT-SES-225, OT-SES-823,
+  OT-SES-824), OT-SES-510 bounds one frame as before, and OT-SES-943 bounds a frame of which nothing is taken. (Point P143.)
 
 ### 5.4 Ending a direction
 
@@ -1100,7 +1152,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | `too-many-calls` | 429 | the server's rate limit for the principal or the session or, for a caller with neither (a REST call with no token to an anonymous operation), for the key the server limits by, such as the client address |
 | `internal-error` | 500 | the server failed; `detail` is null |
 | `client-too-slow` | 503 | a client channel the client did not read fast enough (section 8.3) |
-| `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request) |
+| `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request, or a file transfer on REST made no progress before its status, OT-SES-329) |
 
 - **OT-SES-410.** A server MAY answer any operation with a protocol problem. An application problem (one the handler
   raises) MUST have a status the operation lists in `problems` (OT-CAT-063); a handler that raises another status, or a
@@ -1139,7 +1191,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | 1 | `refused` | the server did not process the stream: before readiness (OT-SES-223), after `DRAIN` (OT-SES-230), over the stream cap (section 12) |
 | 2 | `frame-error` | a frame or value refusal (OT-SES-340, 342) |
 | 3 | `too-large` | a frame longer than the receiver's limit (OT-SES-101) |
-| 4 | `timeout` | a server read deadline (OT-SES-510) |
+| 4 | `timeout` | a server read deadline (OT-SES-510), a file transfer that made no progress (OT-SES-329), or a `MESSAGE` that was not taken by its deadline (OT-SES-946) |
 | 5 | `overloaded` | a buffer cap of the stream (section 11.4, section 12) |
 | 6 | `internal-error` | the sender cannot go on and cannot send a `PROBLEM`, including a re-judge whose deadline passed (OT-SES-259) or a terminal frame that the transport did not take by its deadline (OT-SES-944) |
 
@@ -1162,7 +1214,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 - **OT-SES-510.** No deadline travels on the wire. A client that gives up on a call resets it with `cancel` and reports a
   timeout itself. A server MUST reset a stream with `timeout` when `OPEN` has not arrived 10 s after the stream opened, or
   when a frame it started to read has not completed 30 s after its first byte. The time between two frames of a stream is
-  not limited.
+  not limited, except on a `file-upload` and a `file-download` (OT-SES-329).
 
 ## 8. Hubs
 
@@ -1370,15 +1422,19 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   status is other than 200, it is ended as OT-SES-824 ends a REST call. A download is authenticated when its request
   carried a token, whatever the operation's `security.roles`: a download of a `roles: null` operation that was called
   with a token is aborted in the same way. An anonymous download is one whose request had no `Authorization` header
-  (OT-SES-830). A server MAY set a deadline on an anonymous download that the client does not read, and abort the
-  download when it passes.
+  (OT-SES-830). It is aborted in the same way when the expiry that OT-SES-824 gives a call without a token plus the grace has
+  passed, and one that the client does not read ends by the no-progress timeout of OT-SES-329.
 - **OT-SES-824 (how long a REST call may run).** A REST request is authenticated when it carried a token, whatever the
   operation's `security.roles`. A server judges the token's expiry as OT-SES-224 gives it, from the moment it accepted
   the request, and refuses a token already expired (401 `unauthenticated`). A revocation that the server learns of at any
   moment from the arrival of the request, the validation of its token included (once the validator has returned the
   token's subject; a validation that yields no subject is OT-SES-835), refuses the request or ends the call. The
   server ends the call when that expiry plus the grace of OT-SES-225 has passed, or when it learns that the token was
-  revoked: it cancels the handler and uses no result that the handler gives from then on.
+  revoked: it cancels the handler and uses no result that the handler gives from then on. A request without a token, which only an
+  operation whose effective `security.roles` is `null` accepts, has an expiry too: `maximumCredentialLifetime` (one hour by
+  default) after the server accepted the request, as an anonymous session has it (OT-SES-226). When that expiry plus the same
+  grace has passed, the server ends the call exactly as it ends one whose token expired, whatever its shape: so an anonymous
+  call lives no longer on REST than on a WebTransport or a WebSocket session. It has no revocation.
   - If no status has been sent, the answer is 401 `unauthenticated` with `WWW-Authenticate: Bearer` and
     `Cache-Control: no-store`, even if the handler has a result.
   - After the 200 of a server stream, no further `MESSAGE` is sent and the body ends with a `PROBLEM` 401
@@ -1562,15 +1618,17 @@ the document is a JSON number and never a quoted text.
   was never opened). It MUST NOT hold more than 1,024 such ids at once, for a server and for a client alike; the number
   is fixed and is no option. A side that would send a `RESET` that makes the 1,025th closes the session
   (`overloaded`) instead and sends none. A conforming peer answers a `RESET` as it reads it, so the ids held are the
-  resets that were sent within the time the peer takes to answer, a round trip plus at most one frame being written
-  (OT-SES-943). A client that is refused, or that cancels, more than 1,024 streams within that time is closed
+  resets that were sent within the time the peer takes to answer, a round trip plus the wait of at most one frame
+  being written. That frame can wait long while the peer has paused (OT-SES-931, OT-SES-943); the number stays the same,
+  so a side that decides more than 1,024 such resets during one wait closes its session `overloaded`. A client that is refused, or that cancels, more than 1,024 streams within that time is closed
   `overloaded` as a peer that never answers is; on a link of 300 ms that is over 3,400 streams a second. 1,024 held
   numbers are a few kilobytes. (Point P129.)
 
 ### 11.4 Buffers
 
 - **OT-SES-930.** The WebSocket has no per-stream flow control. A side MUST cap what it holds in these four places, and
-  refuses at each as stated: per stream (the message limit of the operation): it resets the stream with `overloaded`; on
+  refuses at each as stated: per stream (the message limit of the operation): it resets the stream with `overloaded`,
+  except the stream of a `file-upload` or a `file-download`, for which it pauses reading (OT-SES-931); on
   the control stream (the payload of the frames it has read and not yet started to judge: 16 KiB, the payload limit of
   one control frame, so one frame being judged and one waiting fit): it closes the session (`overloaded`); per session
   (the per-session byte budget, the option `sessionBufferBytes`, 16 MiB by default, which a server may lower and never
@@ -1586,14 +1644,57 @@ the document is a JSON number and never a quoted text.
   a server holds for a `MESSAGE` or an `OPEN` is charged at the payload plus 64 bytes for each value in it, from the
   moment the frame has been read and in place of the frame's own charge (OT-SES-353). A side MAY hold back its own producers
   instead of queuing what they write. The term "session cap" is the number of sessions (`maxSessions`, OT-SES-005) and
-  never this budget. A transport that
-  sends from a queue of its own and reports only how many bytes are still queued (the `bufferedAmount` of a browser
-  `WebSocket`) has taken a write when the frame is handed to it, and a side on it MUST close the session `overloaded`
-  when, on handing it a frame, that count plus the frame being handed would exceed the per-session byte budget (the
-  frame is included); it does not poll the count. The frame that would pass the budget is not handed over. On such a
-  transport the 30 s abort of OT-SES-943, the 2 s close-frame bound of OT-SES-942, and the WebSocket control-frame
-  priority of OT-SES-945 do not apply: the side hands over nothing more after that close, reports `overloaded` at once,
-  and the queued bytes stay until the browser ends the connection. (Points P99, P104 and P142.)
+  never this budget. (Points P99 and P104.)
+- **OT-SES-931 (a full file stream pauses the connection).** RFC 6455 defines no flow control: a receiver slows its peer
+  only by not reading, which fills the TCP receive window. A receiver, a server for a `file-upload` and a client for a
+  `file-download`, that has read the stream id and the frame header of a `MESSAGE` whose payload would take what it holds
+  of that stream over the per-stream cap of OT-SES-930 MUST NOT reset the stream for it. It reads as much of
+  that payload as there is room for and then stops reading the connection. Each time the application takes some of what is
+  held, it MUST read on as far as the new room goes, and MUST NOT wait until the rest of the payload fits: a peer cannot
+  tell a side that reads nothing meanwhile from one that has stopped. The pause begins at the first stop and ends when
+  the whole payload has been read, or when the stream has ended or was reset. A frame over the message limit is still refused from
+  its header (OT-SES-101), so a frame that waits always fits an empty buffer.
+  - **What waits.** Every other stream of that WebSocket and the control stream wait with it: a `RESET`, a `REFRESH`, a
+    `DRAIN`, a ping and a close that arrive during the pause are read, answered and judged when it ends. The side goes on
+    writing.
+  - **The other caps stay.** The per-session byte budget, the cap of the control stream and the cap of accepted streams
+    close the session as OT-SES-930 says. A stream that carries no file is reset at the per-stream cap as before.
+  - **The silence timer.** The time of the pause in which there is no room counts neither toward the 30 s in which the paused side has received
+    nothing nor toward the 30 s of the message it has begun to read (OT-SES-940). So that the peer's own 30 s do not
+    pass, a paused server goes on sending its pings, and a paused client, which reads no ping and so answers none, MUST
+    send a ping or an unsolicited pong (RFC 6455 section 5.5.3) at least every 15 s of the pause.
+  - **The other deadlines run.** A credential's expiry plus the grace closes the session (OT-SES-225) even when a
+    `REFRESH` waits unread. A peer whose started frame is not taken waits as OT-SES-943 says while the
+    paused side goes on sending its pings or pongs. They do not help when the frame is of a file transfer that the
+    no-progress timeout of the server has ended and no part of it is taken for 30 s: the server then aborts the connection. The transfer that
+    caused the pause ends when the timeout of OT-SES-329 passes on either side; each side counts its own progress.
+  - **A close ends the pause.** When the side starts to close the session, for any reason, the pause ends: the side reads
+    on, and drops what it reads without judging it, except the peer's close frame, until the close has completed or the
+    2 s of OT-SES-942 have passed. Bytes left unread could turn the end of the TCP connection into a reset that destroys
+    the close frame on its way (RFC 6455 section 7.1.1 has an endpoint discard the trailing bytes it received).
+  - **A receiver that cannot pause.** The `WebSocket` interface of a browser delivers every message and has no means to
+    stop reading. A side on it cannot follow this rule, and resets the stream `overloaded` at the per-stream cap.
+
+  (Point P143.)
+- **OT-SES-932 (a sender that sees only a count).** A transport that sends from a queue of its own and reports only how
+  many bytes are still queued (the `bufferedAmount` of a browser `WebSocket`) has taken a write when the frame is handed
+  to it. On such a transport the count is part of the per-session byte budget (OT-SES-930): the budget is one total of
+  the count and the charges of the frames that the side holds, received or waiting to be handed over. A frame counts
+  here with the bytes of its whole WebSocket message, the stream id, the frame header and the payload, which is what it
+  adds to the count, and it no longer has its charge of payload plus 64 bytes once it is handed over.
+  - **Wait.** The lower mark is half of the budget (8 MiB at the default). While the count is not 0 and the count plus
+    the next frame is over the mark, the side MUST wait: it hands over neither that frame nor one behind it. The
+    interface reports no event for a count that falls, so the side reads it again, at an interval that is the
+    implementation's. The wait has no time limit of its own; OT-SES-329 ends a file transfer that makes no progress.
+  - **Source of a file.** While a frame of a file waits, of a `file-upload` or of a `file-download`, the side takes no
+    bytes from the source of the files of that stream.
+  - **Close.** A frame that waits is held and has not started: it is charged as OT-SES-930 says, and is discarded when its
+    stream is reset (OT-SES-920). The `OPEN` of a call waits so, and is not held back from the queue. When the total
+    passes the budget, the side MUST close the session `overloaded` as OT-SES-930 says, and that close does not wait.
+
+  On such a transport the 30 s abort of OT-SES-943, the 2 s close-frame bound of OT-SES-942, and the
+  WebSocket control-frame priority of OT-SES-945 do not apply: the side hands over nothing more after that close, reports
+  `overloaded` at once, and the queued bytes stay until the browser ends the connection. (Points P142 and P143.)
 
 ### 11.5 Ping and close
 
@@ -1603,12 +1704,22 @@ the document is a JSON number and never a quoted text.
   serving: option validation fails at construction with an error, and the server does not serve. Both sides answer
   pings with pongs (RFC 6455). A ping and a pong are RFC 6455 control frames, not session frames. A control-frame
   payload is at most 125 bytes (RFC 6455); a keep-alive ping carries no payload. That payload maximum is the frame
-  size limit of this section. This protocol adds no ping-storm limit. A ping, a pong and a whole message
+  size limit of this section. This protocol adds no ping-storm limit. A side MUST hold at most
+  one pong that it has not started to write, the answer to the latest ping, which RFC 6455 section 5.5.3 allows. A pong that
+  waits behind a frame on the wire MUST NOT stop the side from reading: a side that stopped would miss the next pings and
+  take a live peer for a silent one (OT-SES-943). A ping, a pong and a whole message
   count as something received for the timer in the next sentence; the bytes of a message that has not arrived whole do
   not, and a message that has not arrived whole 30 s after its first byte ends the connection by this rule, whatever pings
-  and pongs came meanwhile (the reset `timeout` of OT-SES-510 is the WebTransport's, for a frame started on a stream). It never counts as a `REFRESH` frame or as activity for any session deadline
+  and pongs came meanwhile, and while a frame of the side is outstanding at the moment that OT-SES-943 states (the reset `timeout` of OT-SES-510 is the WebTransport's, for a frame started on a stream). It never counts as a `REFRESH` frame or as activity for any session deadline
   (OT-SES-250 to OT-SES-256, and the deadlines of section 12). A side that has received no whole message, ping or pong for 30 s closes the
-  connection. The WebSocket close frame of that close carries no status code and no reason. The end is not a session
+  connection; the time in which the side itself has paused reading is not counted (OT-SES-931).
+  What the side itself writes is nothing received: no frame, ping or pong of its own starts this time again. One thing defers
+  the close: while a data frame of the side is outstanding whose write started, or of which the transport took a part, less than
+  30 s ago, the side does not close for silence, because the peer may be reading and may not have reached a ping behind the frame. When
+  the transport has taken such a frame whole, the 30 s start afresh at that moment. A frame counts here only when it made
+  the side wait: it was outstanding for at least 1 s of the session clock, from the start of its write (point
+  P143). A frame outstanding for less than 1 s when the limit passes does not defer the close. A frame taken sooner defers nothing and starts nothing afresh, whether its write completed at once or
+  asynchronously, so a peer that has vanished is found although small frames are still accepted for it. The WebSocket close frame of that close carries no status code and no reason. The end is not a session
   close of OT-SES-240: there is no code to send. Each side reports the session as `going-away` (OT-SES-242). An
   implementation MUST NOT invent a close code for it, and MUST NOT read the local indication that no status arrived
   (RFC 6455 code 1005, which is never on the wire) as a code the table of section 4.7 does not hold.
@@ -1620,17 +1731,66 @@ the document is a JSON number and never a quoted text.
   never followed by other bytes. If the close frame has not gone 2 s after the moment the side received the close or
   decided to close, the side closes the connection without one. Neither is a new session close: the code the side already
   has stands (OT-SES-240). The 2 s are counted on the session clock. (Point P105.)
-- **OT-SES-943 (a frame the peer does not take).** A side that has started to write a frame to the WebSocket and whose
-  transport has not taken the whole frame 30 s after the write started, a peer that does not read, MUST abort the
-  transport: it sends no close frame, because none can pass behind the frame, and it reports the session closed
-  `overloaded`; the peer may never see that code. The silence timer of OT-SES-940 keeps
-  counting while a write is outstanding: if it passes during the write, the side ends the connection when the write has
-  been taken (OT-SES-940, a close frame without a code), or at the 30 s of this rule (here the transport is aborted and
-  the session is reported `overloaded`), whichever comes first. A stream cancel never abandons a frame that is on the wire: the frame whose write has started is
+- **OT-SES-943 (a frame the peer does not take).** A side that has started to write a frame to the WebSocket, and whose
+  transport has taken no part of it for 30 s, counted from the start of the write and again from each part taken, MUST
+  abort the transport as soon as one of these holds as well: the side has received no ping and no pong for 30 s, or a limit of OT-SES-940 has passed (a message of
+  the peer that is not whole 30 s after its first byte, whatever pings came, or 30 s with nothing received). A peer that
+  goes on reading, however slowly, is so never aborted by this rule, except for the frames with a flat 30 s below. It sends no
+  close frame, because none can pass behind the frame, and it reports the session closed `overloaded`; the peer may never
+  see that code. A whole message is not a ping: a peer that sends messages, sends no ping or pong and takes nothing is
+  aborted at the 30 s. A peer that still sends pings, or unsolicited pongs, is alive and may have paused (OT-SES-931): the
+  frame then waits. The time in which the side itself has paused reading, and so reads no ping, does not count toward the
+  30 s without one.
+  - **How a part taken is seen.** A write tells its caller only that all of it was taken. A side MUST therefore give the
+    transport a frame in parts of at most 65,536 bytes, on every transport. On the WebSocket it MUST wait for each part before
+    it writes the next: as several writes of the bytes of one WebSocket frame to the stream below it, or as
+    fragments of the message (RFC 6455 section 5.4). On WebTransport and REST it observes the completion of each part, and
+    several parts may be outstanding at once, so that a link with a long round trip is not held to one part for each. What
+    bounds them is, on WebTransport, the stream and connection credit of QUIC (OT-SES-351); on REST, the flow-control credit
+    of HTTP/2 (RFC 9113 section 5.2) or of QUIC under HTTP/3 (RFC 9000 section 4), and on HTTP/1.1 the window of TCP, with what the
+    HTTP stack of the server buffers. The caps of OT-SES-930 are those of the WebSocket. A part is taken when its write completes. What the side sees is what
+    the operating system accepts, not what the peer's application reads. TCP lets a receiver keep the window shut until
+    much of its buffer is free (RFC 9293 section 3.8.6.2.2), so a peer that reads very slowly can look, for longer than
+    these limits, like one that reads nothing.
+  - **The limit of this.** A peer that reads too slowly to show a part taken within a limit is treated as one that reads
+    nothing, and loses the transfer, the stream or the connection as the rule in question says. Nothing in the protocol
+    tells the two apart. As a measurement, not a guarantee (Linux, loopback, segments of 1,460 bytes, a receive
+    buffer sized by the kernel): a peer that read 5,000 bytes a second showed no part taken in the 45 s of the
+    measurement, and one that read 50,000 bytes a second showed one at least every 5.5 s. A host that expects slow clients
+    raises `fileNoProgressTimeout` (OT-SES-329), and `messageWriteDeadline` (OT-SES-946) for its other operations. (Point P143.)
+  - **Frames with a flat 30 s.** A ping excuses nothing before the session is ready, because no credential bounds the
+    session then and no peer can have paused for a file, and nothing for a refusal that ends the session. A side MUST
+    abort the transport in the same way, whatever pings come, when one of these has not been taken 30 s after the side
+    decided to write it, the time it waits behind another frame included: every frame of the handshake (`HELLO`, that
+    before a `version-mismatch` close too, `AUTHENTICATE`, `AUTHENTICATED`, the `PROBLEM` 401 of OT-SES-221), any other
+    frame decided before `AUTHENTICATED` was taken, and the `PROBLEM` 403 `subject-changed` of OT-SES-254.
+  - **A transfer that the no-progress timeout has ended.** When the server resets a file transfer for OT-SES-329 while a
+    frame of that stream is on the wire and not taken, the write limit applies to that frame again: the server MUST abort
+    the transport in the same way, whatever pings come, when no part of the frame has been taken for 30 s, counted
+    from the moment the timeout passed (90 s without progress at the default) and again from each part taken after it. A
+    peer that reads on, however slowly, keeps the connection and reads the `RESET` after the frame. A frame of another stream or of the control
+    stream that is on the wire at that moment gets no such limit, and waits as this rule says.
+  - **A dead or silent peer** is aborted 30 s after its last ping or pong, and never before 30 s without a part taken. When
+    no frame waits, the silence timer of OT-SES-940 finds it, which no write of the side restarts. A
+    connection that TCP reports as ended or reset ends at once.
+  - **A close that the side decides** ends the session although the frame waits: the close frame cannot pass, so the
+    connection ends without one 2 s later (OT-SES-942). A server closes at the expiry of the credential plus the grace
+    (OT-SES-225), at a revocation and at a full budget (OT-SES-930), among others. For a peer that sends pings for ever
+    and takes nothing, that expiry is what ends the session when the frame has no flat limit above. An accepted `REFRESH` moves it, also while its `REFRESHED`
+    waits; an anonymous session has no `REFRESH` and ends at the maximum credential lifetime plus the grace.
+  - **A client has no bound of its own** here: OT-SES-225 binds the server. A client whose server sends pings and takes
+    nothing waits until the server closes, a transfer it has paused for ends (OT-SES-329), or its application closes the
+    session.
+
+  A paused peer takes the frame when its pause ends. The pause ends when there is room again, or when the peer's own
+  no-progress timeout ends the transfer that caused it (OT-SES-329), which an application that reads slowly but steadily
+  puts off; the timeout of the other side does not end it. The timers of OT-SES-940 keep counting while a write is outstanding. The limit of that rule on a
+  message that is not whole, when it passes while the frame is outstanding, ends the connection when the write has been taken (OT-SES-940, a close
+  frame without a code), or by this rule as soon as no part has been taken for 30 s, whichever comes first. Its limit on
+  silence is deferred while the frame is outstanding, as OT-SES-940 states, and starts afresh when the frame has been taken whole. A stream cancel never abandons a frame that is on the wire: the frame whose write has started is
   written whole, the frames of that stream that have not started are discarded, and the stream alone ends, with its
-  `RESET` after that frame (OT-SES-920), while the session goes on. The 30 s are counted for each frame on the session
-  clock, as OT-SES-510 counts a frame being read, and are the same 30 s of section 12; a peer must take a frame of 4 MiB at
-  about 140 KiB a second, so a host that serves slow links lowers its message limit. This rule is the WebSocket's: a
+  `RESET` after that frame (OT-SES-920), while the session goes on. The 30 s are counted on the session clock
+  and are the same 30 s of section 12. This rule is the WebSocket's: a
   WebTransport stream is reset alone (OT-SES-500), except the control stream, whose untaken write closes the session
   (OT-SES-945). (Point P105.)
 - **OT-SES-944 (a terminal frame the session writes itself).** A server MUST bound every terminal frame that it writes
@@ -1639,7 +1799,10 @@ the document is a JSON number and never a quoted text.
   the `END` or the `PROBLEM` of OT-SES-334, the `PROBLEM` 503 `client-too-slow` of OT-SES-613, counted from the moment the queue
   reached its limit), and the terminal frame that a handler writes, by one deadline, the
   server option `terminalWriteDeadline`, counted from the moment the server decides to write the frame (for a handler, from
-  its call to write it) and including the wait for the writer of the stream. When the option is unset the deadline MUST be
+  its call to write it), or from the moment the transport has taken the last `MESSAGE` before it on that stream, whichever is
+  later, and including the wait for the writer of the stream. Until that `MESSAGE` is taken, its own deadline runs alone
+  (OT-SES-946, for a `file-download` OT-SES-329), so that an answer whose `END` follows at once is not cut off after
+  five seconds. When the option is unset the deadline MUST be
   five seconds. An implementation MAY allow the option to be configured. A configured value MUST be greater than zero and at
   most 30 seconds, the ceiling of the other waits of the session (section 12), and a server MUST refuse any other value
   before it serves a session. When the deadline passes before the transport has taken the whole frame (on WebTransport, within the flow-control credit the peer gives the stream, as OT-SES-613 states for a
@@ -1649,8 +1812,8 @@ the document is a JSON number and never a quoted text.
   write has started is on the wire and is finished (OT-SES-943), and every frame of the stream that has not started is
   discarded, the `RESET` being the next frame of that stream: the deadline bounds the wait for the writer and the start of
   the write. A session that is already closing owes neither this reset nor the frame (OT-SES-241). This rule covers
-  operation streams only; a write on the control stream is bounded by OT-SES-945 (fixed 30 s, no option, close
-  `overloaded`). (Point P116.)
+  operation streams only; a write on the control stream is bounded by OT-SES-945 (no option, close
+  `overloaded`; on the WebSocket in the time of OT-SES-943). (Point P116.)
 - **OT-SES-945 (a control-stream write the peer does not take).** Both sides (server and client) MUST bound every frame
   written on the control stream (`HELLO`, `AUTHENTICATE`, `AUTHENTICATED`, `REFRESH`, `REFRESHED`, a control `PROBLEM`,
   and `DRAIN`) by 30 s, fixed with no option, counted for each frame on the session clock from when writing that frame to
@@ -1658,18 +1821,23 @@ the document is a JSON number and never a quoted text.
   its bytes have been sent within the flow-control credit the peer gives (as OT-SES-824 states for a REST response): on
   WebTransport, the stream and connection credit of OT-SES-351, except as send buffering changes it.
   - **Send buffering (QUIC).** An implementation whose QUIC stack lets send buffering be turned on or off MUST offer
-    it as both a default setting and a per-endpoint override, on by default. With send buffering on, the transport has
+    it as both a default setting and a per-endpoint override, on by default, except for a file stream (next bullet). With send buffering on, the transport has
     taken a write when the local QUIC stack has accepted all of its bytes into its send buffer: a bound, still counted
     from where its rule starts it, passes only when that buffer cannot accept the remaining bytes in time, and a peer
     that withholds credit is not noticed before then. With send buffering off, the transport has taken a write when the
     peer has acknowledged in QUIC all of its bytes. A QUIC stack that offers no such setting is as with send buffering
     on when it buffers. Wherever another rule of this specification says that a write over HTTP/3 or WebTransport is
-    taken, or sent within the peer's flow-control credit (OT-SES-613, OT-SES-944), this definition applies on a stack
+    taken, or sent within the peer's flow-control credit (OT-SES-329, OT-SES-613, OT-SES-944, OT-SES-946), this definition applies on a stack
     that buffers or has the setting. It does not apply to OT-SES-823, OT-SES-824 or OT-SES-835: those rules keep their
     own meaning of taken (bytes the server still holds in a buffer of its own are not taken, including bytes only in
     the local send buffer; P137 point 8), whatever this setting. It does not apply to the 2 s close-capsule bound of
     OT-SES-240: that bound is always peer acknowledgement of the capsule and the peer's end of its CONNECT direction,
     whatever this setting (a capsule only in the local send buffer has not satisfied it).
+  - **Send buffering of a file stream.** On WebTransport, send buffering is off by default for the operation stream of a
+    `file-upload` or a `file-download`, at the client and at the server, so that a file does not fill the send buffer.
+    Only the per-endpoint override of that operation turns it on; the default setting does not, and it goes on governing
+    every other stream. The meaning of taken above holds for each stream by itself, also on a QUIC stack whose own
+    setting covers a whole connection.
   - On WebTransport, the session close travels outside stream 0. When the 30 s pass before the transport has taken the
     whole frame, the side MUST close the session `overloaded` (code 7, ASCII reason `overloaded`, OT-SES-240), abandon
     the control-stream write only by the `WT_SESSION_GONE` reset that ends the session's streams (never with an
@@ -1677,8 +1845,13 @@ the document is a JSON number and never a quoted text.
     2 s bound of OT-SES-240 applies to sending the close capsule and ending the peer's CONNECT direction as that rule
     states.
   - On the WebSocket, a control-stream frame is the next frame written after the frame currently on the wire, ahead of
-    queued operation data. Once its write to the transport starts, it is governed by OT-SES-943 (at 30 s the side aborts
-    the transport with no close frame and reports the session closed `overloaded`).
+    queued operation data. Once its write to the transport starts, it is governed by
+    OT-SES-943 in place of the fixed 30 s above: the abort comes with no close frame and the session is reported closed
+    `overloaded`, and after the handshake it waits while the peer still sends pings.
+  - On the WebSocket, a `REFRESH`, a `REFRESHED`, a `DRAIN` or a control `PROBLEM` that waits behind the frame on the wire
+    has no time limit of its own: it waits as long as that frame does, and what ends the session for that frame
+    (OT-SES-943) ends the wait. The drain deadline of a server runs on and closes `going-away` (OT-SES-230). The
+    `PROBLEM` 403 `subject-changed` alone keeps its flat 30 s from the decision to write it (OT-SES-943).
 
   On a client `REFRESH`, the pending `refreshAuthentication()` or automatic refresh fails with the report of the closed
   session (`overloaded`): an automatic refresh reports `authenticationRefreshFailed` once with that closed session and
@@ -1690,15 +1863,55 @@ the document is a JSON number and never a quoted text.
   (`terminalWriteDeadline` bounds operation streams only, because the control stream is never reset alone, OT-SES-202),
   and from OT-SES-222 (`handshake-timeout` is for a `HELLO` or `AUTHENTICATE` that has not arrived at the transport;
   answering `HELLO` under OT-SES-211 is handing it to the transport for sending, as OT-SES-223 defines for
-  `AUTHENTICATED`, and an untaken server `HELLO`, `AUTHENTICATED` or refusing `PROBLEM` 401 is `overloaded` at 30 s).
+  `AUTHENTICATED`, and an untaken server `HELLO`, `AUTHENTICATED` or refusing `PROBLEM` 401 is `overloaded` at 30 s, on the
+  WebSocket whatever pings the peer sends).
   It does not change when a server becomes ready (OT-SES-223). When a refusing `PROBLEM` on the control stream
-  (OT-SES-221, OT-SES-254) cannot be taken within 30 s, this rule closes `overloaded` rather than waiting indefinitely.
+  (OT-SES-221, OT-SES-254) cannot be taken within 30 s, the session closes `overloaded` rather than waiting indefinitely: by this rule on
+  WebTransport, by the flat 30 s of OT-SES-943 on the WebSocket.
   The QUIC idle timeout (OT-SES-021), the WebSocket silence timer (OT-SES-940) and any other deadline or close rule keep
   running; a session that another rule has already begun closing owes no second close (OT-SES-241). In particular, if the
   application's refresh callback throws while the `REFRESHED` write is still not taken by the transport (OT-SES-260),
   the server MUST close the session `internal-error` at once (without waiting for `REFRESHED` to be taken, for
   `terminalWriteDeadline`, for `rejudgeDeadline`, or for the 30 s of this rule); the close cancels every call
   (OT-SES-241). (Point P142.)
+- **OT-SES-946 (a message the peer does not take).** A server MUST bound every `MESSAGE` that it
+  writes on an operation stream, and every write of a REST response, other than the file of a `file-download`
+  (OT-SES-329), by one deadline, so that a handler
+  or a hub that waits for a peer that does not read cannot hold its operation slot for the life of the session. The
+  deadline is 60 s by default, and a server may be built with another value for an operation, the option
+  `messageWriteDeadline`, which replaces the default for that operation alone. The value MUST be greater than zero, and a
+  server MUST refuse any other before it serves: no value turns the deadline off. It is counted on the session clock (on
+  REST, the same monotonic clock).
+  - **Start and stop.** The time of a `MESSAGE` starts when the handler or the hub hands it over for writing, or when the
+    transport has taken the `MESSAGE` before it on that stream, whichever is later. It starts again at each part of
+    the `MESSAGE` that the transport takes, and stops when the transport has taken the whole, as OT-SES-945 defines it. It
+    is so a limit on the time in which nothing is read and not on the whole `MESSAGE`: a peer that goes on reading it,
+    however slowly, keeps the stream, within the limit that OT-SES-943 states. A server MUST write in parts of at most
+    65,536 bytes, on REST too, so that it learns of a part taken before the whole is (OT-SES-943). A handler that writes nothing has no time running.
+  - **Waiting counts.** On the WebSocket the time runs while the `MESSAGE` waits behind a frame of another stream, a part
+    taken of that frame being no progress of this one, and
+    while the peer has paused (OT-SES-931), which the server cannot see. So the pause of a live peer can end another
+    stream: one of 60 s does it alone, a shorter one does it together with the wait before or after it, and a slow reader
+    can pause for longer than 60 s (OT-SES-329). A host that expects such pauses raises the deadline of the operation.
+  - **The end on a session.** The server cancels the handler and resets the stream with `timeout` (OT-SES-500), sends no
+    `PROBLEM`, writes no further frame on the stream (OT-SES-501) and releases its operation slot (OT-SES-951) at the
+    reset, whether or not the handler has returned. The session goes on. On the WebSocket a `MESSAGE` that has not
+    started is discarded, and one that is on the wire is finished before the `RESET`. This deadline does not end the
+    connection and does not change OT-SES-943: the frame on the wire waits as that rule says, and a silent peer is
+    aborted by it first.
+  - **REST.** The deadline bounds each write of every response: the whole response of a `unary`, a `client-stream` or a
+    `file-upload`, a response that is a problem, whatever the operation, and each `MESSAGE` and the final `END` or `PROBLEM`
+    of a `server-stream`. A response to a request that names no operation has the default. The time starts when the server
+    decides to write, or when the transport has taken the write before it, whichever is later, starts again
+    at each part of the write that the transport takes, and stops when it has taken the whole, as OT-SES-329 says for REST. When it passes, the server cancels a handler that still runs and
+    aborts the response (OT-SES-822) without waiting for the handler to return; the connection's other requests on HTTP/2
+    and HTTP/3 go on. A shorter bound that another rule sets, the `terminalWriteDeadline` of OT-SES-824 and OT-SES-835, ends the
+    response first. A client that takes a little within each deadline is ended by the expiry of its
+    session or call, with a token or without one (OT-SES-225, OT-SES-226, OT-SES-824). **Open with the owner (P145):** a
+    minimum rate that the HTTP stack of a host enforces by itself, which can abort a slow reader before this rule or
+    OT-SES-329 does.
+  - **What it does not bound.** A terminal frame on a session (OT-SES-944), the `PROBLEM` of a re-judge (OT-SES-259), a `PUSH`, whose
+    queue OT-SES-613 bounds, a control frame (OT-SES-945) and what a client writes. (Point P145.)
 
 ## 12. Limits
 
@@ -1721,7 +1934,8 @@ refusal is not a session close code.
 | sessions held at once (`maxSessions`) | none: a required option of at least 1 | | `503`, no body, at the CONNECT or the upgrade (OT-SES-005) |
 | held input and unstarted calls of a session that ended (`heldInputDeadline`) | 5 s | 30 s | dropped (OT-SES-266) |
 | a `WT_SESSION_GONE` reset with no end of the session (fixed, no option) | 5 s | | the call ends `internal-error` (OT-SES-266); on the control stream, the session closes `protocol-violation` (OT-SES-201) |
-| bytes buffered per session, received and queued to send (the per-session byte budget, `sessionBufferBytes`; a held frame counts its payload plus 64 bytes, a `MESSAGE` or an `OPEN` that has been read its payload plus 64 bytes for each value in it, OT-SES-353) | 16 MiB | 16 MiB | close `overloaded` (OT-SES-930, OT-SES-353) |
+| bytes buffered per session, received and queued to send (the per-session byte budget, `sessionBufferBytes`; a held frame counts its payload plus 64 bytes, a `MESSAGE` or an `OPEN` that has been read its payload plus 64 bytes for each value in it, OT-SES-353) | 16 MiB | 16 MiB | over the budget, not at it: when a frame or a message would take the total past the budget, close `overloaded` (OT-SES-930, OT-SES-353); a total equal to the budget is allowed; the count of queued bytes of a transport that reports only that is part of the total, and a frame waits from half of the budget on (OT-SES-932) |
+| payload of one operation stream read and not yet taken by the application, WebSocket | the operation's message limit | the operation's message limit | reset `overloaded` (OT-SES-930); on a `file-upload` or a `file-download`, the receiver pauses reading the connection (OT-SES-931) |
 | bytes held in the QUIC stack's send buffer after a write is taken under send buffering (OT-SES-945) | outside this table: the stack MUST bound them (OT-SES-351 applies with send buffering on or off; a stack with no bound of its own does not meet OT-SES-351) | none named here | not charged to `sessionBufferBytes` or to a client-channel queue (OT-SES-613) |
 | payload of the control stream read and not yet judged, WebSocket | 16 KiB | 16 KiB | close `overloaded` (OT-SES-930) |
 | streams accepted and not yet resolved or refused, WebSocket | the operation cap plus 2 (100 by default) | | close `overloaded` (OT-SES-930) |
@@ -1732,28 +1946,33 @@ refusal is not a session close code.
 | client handshake budget from session establishment (`handshakeTimeout`, OT-SES-228) | 10 s | 30 s | close `handshake-timeout` and fail immediately (keeping a refusing `PROBLEM` 401 if already read); zero or less, or above 30 s: refused before opening a session |
 | `OPEN` after a stream opened | 10 s | | reset `timeout` |
 | a started frame | 30 s | | reset `timeout` |
-| credential lifetime (from the moment the server accepted the token; for an anonymous session, from the send of `AUTHENTICATED`, OT-SES-226) | 1 h | 24 h | the expiry of OT-SES-224; below 30 s or above 24 h: refused before serving |
+| credential lifetime (from the moment the server accepted the token; for an anonymous session, from the send of `AUTHENTICATED`, OT-SES-226; for a REST call without a token, from the moment the server accepted the request, OT-SES-824) | 1 h | 24 h | the expiry of OT-SES-224; below 30 s or above 24 h: refused before serving |
 | grace after the credential's expiry | 5 s | 30 s | close `auth-expired` (OT-SES-225); on REST the call ends (OT-SES-823, OT-SES-824) |
 | re-judge of one live stream after an accepted `REFRESH` | 5 s | 30 s | reset `internal-error`; no `PROBLEM` (OT-SES-259) |
-| a terminal frame the server writes itself on an operation stream, from the decision to write it | 5 s | 30 s | reset `internal-error`; the operation slot is released (OT-SES-944) |
-| the end of a REST call whose token expired or was revoked, from the decision to end it (`terminalWriteDeadline`) | 5 s | 30 s | the handler is abandoned; before the status the 401, aborted when not taken within one further `terminalWriteDeadline`; after the status the response is aborted; zero or less, or above 30 s: refused before serving (OT-SES-824) |
+| a terminal frame the server writes itself on an operation stream, from the decision to write it, or from when the `MESSAGE` before it was taken if that is later | 5 s | 30 s | reset `internal-error`; the operation slot is released (OT-SES-944) |
+| the end of a REST call whose token expired or was revoked, or whose anonymous lifetime passed, from the decision to end it (`terminalWriteDeadline`) | 5 s | 30 s | the handler is abandoned; before the status the 401, aborted when not taken within one further `terminalWriteDeadline`; after the status the response is aborted; zero or less, or above 30 s: refused before serving (OT-SES-824) |
 | validation of one `REFRESH`, and the refresh policy hook | 10 s | 30 s | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-261) |
 | validation of a REST request's credential (`credentialValidationDeadline`, OT-SES-835) | 10 s | 30 s | no handler in any of these cases. Client abort: validator cancelled, late result discarded, no answer. The validator returns the subject inside the deadline and the token was revoked meanwhile: 401 `unauthenticated` (OT-SES-824). The deadline passes or the validation ends without a result: validator cancelled, late result discarded, 500 `internal-error` (`detail` null, `Cache-Control: no-store`). The 401 or the 500 is aborted if not taken within one `terminalWriteDeadline`; zero or less, or above 30 s: refused before serving |
 | optional per-call rate-limit check (`rateLimitTimeout`; 0 disables the timeout; `failureModeDeny` default `false`) | 20 ms | none | lets the call through when `failureModeDeny` is `false`, or `PROBLEM` 500 `internal-error` (`detail` null) when `failureModeDeny` is `true`; below 0: refused before serving (OT-SES-317, OT-SES-803) |
 | time since the last accepted `REFRESH` | 5 s | | `PROBLEM` 429 `too-many-calls` on the control stream |
 | `REFRESH` frames in sixty seconds | 10 | | close `overloaded` (OT-SES-256) |
 | WebTransport idle timeout (`idleTimeout`) | 30 s | 1 h | below 30 s or above 1 h: refused before serving (OT-SES-021). At the timeout, the connection closes with no session close code |
-| WebTransport keep-alive interval (`keepAliveInterval`) | 10 s | 10 s | below 1 s or above 10 s: refused before serving (OT-SES-021) |
+| WebTransport keep-alive interval (`keepAliveInterval`) | 10 s, and in use at most one third of the client's advertised idle timeout, or 10 s where the QUIC stack does not expose it | one third of `idleTimeout` | below 1 s or above one third of `idleTimeout`: refused before serving (OT-SES-021) |
 | WebSocket ping interval (`webSocketPingInterval`) | 15 s | 15 s | below 1 s or above 15 s: refused before serving (OT-SES-940) |
-| time since a whole message, a ping or a pong was received, and a message not whole 30 s after its first byte, WebSocket | 30 s | | the side closes the connection; the close frame carries no code (OT-SES-940) |
-| a frame being written to the WebSocket that the transport has not taken, from when the transport write starts | 30 s | | the side aborts the transport with no close frame and reports the session closed `overloaded` (OT-SES-943) |
-| a frame written on the control stream that the transport has not taken, from when the transport write starts (fixed, no option) | 30 s | | close `overloaded` (on WebTransport, code 7 with reason `overloaded`; on the WebSocket, written ahead of queued operation data and governed by OT-SES-943 once started) (OT-SES-945) |
+| time since a whole message, a ping or a pong was received, and a message not whole 30 s after its first byte, WebSocket; the side's own pause is not counted (OT-SES-931); silence is deferred while a data frame of the side is outstanding whose write started, or of which a part was taken, less than 30 s ago, and starts afresh when that frame is taken whole, in both cases only for a frame outstanding for at least 1 s | 30 s | | the side closes the connection; the close frame carries no code (OT-SES-940) |
+| time between two pings or unsolicited pongs of a client that has paused reading, WebSocket | 15 s | 15 s | none at the client; the server's silence timer runs on (OT-SES-931, OT-SES-940) |
+| time without a part taken of a frame being written to the WebSocket, from the start of the write, and at the same time the time since the peer's last ping or pong (the side's own pause is not counted) | 30 s each, both passed | | the side aborts the transport with no close frame and reports the session closed `overloaded`; the same once no part was taken for 30 s and a limit of OT-SES-940 has passed (OT-SES-943) |
+| a handshake frame, any other frame decided before `AUTHENTICATED` was taken, or the `PROBLEM` 403 `subject-changed`, that the WebSocket has not taken, from the decision to write it, whatever pings come | 30 s | | the same abort (OT-SES-943) |
+| time without a part taken of a frame of a file transfer, from the moment the no-progress timeout resets the transfer, WebSocket, whatever pings come | 30 s | | the same abort (OT-SES-943, OT-SES-329) |
+| time without a part taken of a `MESSAGE` that a server writes, or of a write of a REST response, the final `END` or `PROBLEM` included, the file of a `file-download` excepted (`messageWriteDeadline`, set per operation) | 60 s | none | session: reset `timeout`; REST: the response is aborted; zero or less: refused before serving (OT-SES-946) |
+| pongs that a side holds and has not started to write | 1 | 1 | the answer to the latest ping replaces it (OT-SES-940) |
+| a frame written on the control stream that the transport has not taken, from when the transport write starts (fixed, no option) | 30 s | | close `overloaded` (on WebTransport, code 7 with reason `overloaded`; on the WebSocket, written ahead of queued operation data and governed by OT-SES-943 in place of this row once started) (OT-SES-945) |
 | sending a WebSocket close frame, the one a side starts or the one that answers | 2 s | | the side closes the connection without a close frame (OT-SES-942) |
 | sending a WebTransport close capsule and ending the peer's CONNECT direction, on every session close the side starts (whatever send buffering) | 2 s | | reset the sending direction if needed, `STOP_SENDING` `WT_SESSION_GONE` if the peer's direction is open; the session slot of OT-SES-005 is free; if the connection holds no other session the server closes it; the side's report of the close does not wait (OT-SES-240) |
 | ending CONNECT after learning the peer closed the WebTransport session (capsule, FIN or reset) | 2 s | | reset the sending direction if needed, `STOP_SENDING` `WT_SESSION_GONE` if the peer's direction is open; the session slot of OT-SES-005 is free; if the connection holds no other session the server closes it; the side's report of the peer's close does not wait (OT-SES-240) |
 | operation message limit of a `file-download` or `file-upload` | 4 MiB | 4 MiB | a configured value below 98,304 bytes is refused before serving (OT-SES-328) |
-| the files of a `file-download` or `file-upload` | the operation's `file` | the operation's `file` | OT-SES-325 (upload), 500 `internal-error` (download, OT-SES-324) |
-| an anonymous `file-download` on REST that the client does not read | none | | the download is aborted when the server sets a deadline (OT-SES-823) |
+| the files of a `file-download` or `file-upload` | the operation's `file`, lowered by `fileLimits` | the operation's `file` | OT-SES-325 (upload), 500 `internal-error` (download, OT-SES-324); a `fileLimits` value above the catalog's: refused before serving |
+| a `file-upload` or a `file-download` without progress (the no-progress timeout `fileNoProgressTimeout`, set per operation) | 60 s | none | session: reset `timeout`; REST: 503 `unavailable` before the status, the response aborted after it; a client that has paused for a download: reset `cancel`; zero or less: refused before serving (for the client, before opening a session) (OT-SES-329) |
 | nesting of a value | 64 | 64 | `protocol.md` OT-WIRE-600 |
 
 - **OT-SES-950.** A server MUST enforce every limit of the table except the `handshakeTimeout` row at the stated point
@@ -1825,7 +2044,7 @@ refusal is not a session close code.
   and the server decides whether to serve it as anonymous (OT-SES-226); a validator that does not return, or that throws, closes it
   `internal-error` with the code name only and no `PROBLEM`, and its late result is discarded (OT-SES-227); it ends at
   its credential's expiry or revocation unless renewed (OT-SES-225), and an authenticated REST call ends at its token's
-  expiry or revocation too (OT-SES-823, OT-SES-824), except that a response already being written that OT-SES-824 lets
+  expiry or revocation too, and one without a token at the maximum credential lifetime (OT-SES-823, OT-SES-824), except that a response already being written that OT-SES-824 lets
   complete has `terminalWriteDeadline` to do so, and bytes already accepted by the transport, or a response already
   complete at the decision to end the call when the server cannot tell it was not taken or can no longer withdraw it,
   may still reach the client; REST credential validation is bounded by `credentialValidationDeadline` (OT-SES-835). A bearer token is replayable by whoever holds it:
@@ -1849,7 +2068,7 @@ refusal is not a session close code.
   throw from the application callback after `REFRESHED` does not
   undo the credential and does not put the exception on the wire: the re-judge still runs and the session closes
   `internal-error` (OT-SES-260). A control-stream write that the transport has not taken is bounded at 30 s on both
-  sides and closes `overloaded` (OT-SES-945, and OT-SES-943 on the WebSocket). With send buffering on (the default), a
+  sides and closes `overloaded` (OT-SES-945; on the WebSocket OT-SES-943, which waits longer for a peer that still sends pings). With send buffering on (the default), a
   control frame that fits the local send buffer is taken as soon as the stack accepts it, so that 30 s bound does not
   fire while the frame fits the send buffer; the remaining exposure is the stack's own send buffer (outside the
   session budget, section 12) and, for a close capsule the peer has not acknowledged and ended CONNECT for, the 2 s
@@ -1881,7 +2100,10 @@ refusal is not a session close code.
 - **Session slots.** `maxSessions` bounds what a server holds (OT-SES-005), and a peer that opens that many sessions and
   keeps them alive locks out every other client, an anonymous one where an operation is anonymous (OT-SES-226). A server
   SHOULD also limit the sessions of one client address and of one principal below `maxSessions`; the key is the server's
-  choice and no conformance run tests it.
+  choice and no conformance run tests it. On the WebSocket a client whose session is ready, anonymous or not, that
+  sends pings and takes nothing keeps its slot, and up to the per-session byte budget, until the credential in force
+  expires, and longer with each accepted `REFRESH`, unless the frame it does not take is of a file transfer that made no
+  progress (OT-SES-943); the same limits per address and per principal bound that.
 - **Fan-out.** A client that stops reading its client channel costs the server at most the channel's queue
   (OT-SES-613); it is cut off, never waited for: the `PROBLEM` that cuts it off is bounded by OT-SES-944.
 

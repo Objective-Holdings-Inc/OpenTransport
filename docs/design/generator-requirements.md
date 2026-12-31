@@ -135,14 +135,29 @@ language repository's. A server test makes the handler of a live call return whe
 stream so that the terminal `PROBLEM` waits behind other frames, refuses every read of the peer, demotes the principal, and
 asserts that at `rejudgeDeadline` (5 s on the test clock) the stream is reset `internal-error`, the `PROBLEM` is never
 written, the control loop answers the next `REFRESH`, and a server without a bound on the write fails the test. On the
-WebSocket a second test starts the write of the `PROBLEM` (the transport takes no byte) and asserts the frame is finished,
-not abandoned, and that the session ends at the 30 s of OT-SES-943.
+WebSocket a second test starts the write of the `PROBLEM` (the transport takes no byte, and the peer sends no ping) and asserts the frame
+is finished, not abandoned, and that the session ends at the 30 s of OT-SES-943.
 
 A server test for OT-SES-944 makes the peer read nothing, opens a record that does not exist (or a call whose handler
 fails), and asserts that at `terminalWriteDeadline` (5 s on the test clock) the stream is reset `internal-error`, no
 further frame is written to it, its operation slot is free (98 such streams are held at once, and after 5 s a 99th call is served, not refused for the cap) and the control loop answers a `REFRESH`; a second test makes a handler write
 its own terminal `PROBLEM` with the same peer and asserts the same; a server without the bound fails both. On the
 WebSocket the test asserts that a frame whose write started is finished (OT-SES-943) and the `RESET` follows it.
+
+A server test for OT-SES-946 holds 98 calls of a server stream at once, each waiting to write a `MESSAGE` that the peer does not
+take, with handlers that ignore their cancellation. It asserts that at the deadline of the operation (60 s on the test
+clock) each stream is reset `timeout`, that a 99th call is then served and not refused for the cap although no handler
+has returned, and that the control loop answers a `REFRESH`. A server that frees the slot only when the handler returns
+fails it. The test runs on WebTransport and on the WebSocket; on the WebSocket the transport takes bytes again after the
+deadline, before the 99th call.
+
+## One unsent pong (OT-SES-940)
+
+No step of the scenarios sees a pong, so the test is the language repository's. On the WebSocket the transport of the side
+takes no byte while a frame is on the wire, and the peer sends several pings with different payloads. The test asserts that
+the side goes on reading (it reads a frame that the peer sends after the pings), that it holds one pong at most, and
+that after the held frame is taken it writes one pong, with the payload of the latest ping. A side that queues a pong for
+each ping, or that stops reading until a pong is written, fails it.
 
 ## Client defaults (OT-CAT-110, OT-CAT-111)
 

@@ -1034,11 +1034,12 @@
     },
     {
       "id": "rest-unary-response-being-written-completes-at-expiry",
-      "summary": "A unary response whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "summary": "A unary response whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/items/get/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
@@ -1054,11 +1055,12 @@
     },
     {
       "id": "rest-unary-response-being-written-is-aborted-after-expiry",
-      "summary": "A unary response whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "summary": "A unary response whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824", "OT-SES-822"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/items/get/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}" },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
@@ -1114,11 +1116,12 @@
     },
     {
       "id": "rest-file-upload-response-being-written-completes-at-expiry",
-      "summary": "A file-upload response whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "summary": "A file-upload response whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/files/upload/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
         { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
@@ -1134,11 +1137,12 @@
     },
     {
       "id": "rest-file-upload-response-being-written-is-aborted-after-expiry",
-      "summary": "A file-upload response whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "summary": "A file-upload response whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824", "OT-SES-822"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/files/upload/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
         { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
@@ -1300,20 +1304,21 @@
     },
     {
       "id": "rest-server-stream-message-partly-written-is-aborted",
-      "summary": "A server stream with a MESSAGE that the transport has not taken when the call ends is aborted at once.",
+      "summary": "A server stream with a MESSAGE that the transport has not taken when the call ends is aborted at once. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824", "OT-SES-822"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/items/watch/{id}": 3600000}},
       "steps": [
-        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{ "count": 1 }] },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
-        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}" },
-        { "actor": "app", "side": "server", "do": "hold-writes" },
-        { "actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{ "count": 2 }] },
-        { "actor": "app", "side": "server", "do": "expect-write-held" },
-        { "actor": "clock", "advanceMs": 305000 },
-        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "aborted": true, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }] } } }
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{"count": 2}]},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 305000},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "aborted": true, "body": {"frames": [{"type": "message", "value": {"count": 1}}]}}}
       ]
     },
     {
@@ -1392,19 +1397,21 @@
       ]
     },
     {
-      "id": "rest-anonymous-call-does-not-expire",
-      "summary": "A request with no Authorization header has no token to expire: its stream runs on past the maximum credential lifetime.",
-      "rules": ["OT-SES-824", "OT-CAT-120"],
+      "id": "rest-anonymous-server-stream-ends-at-the-maximum-lifetime",
+      "summary": "A server stream without a token runs on until the maximum credential lifetime (one hour) plus the grace has passed: its handler is not cancelled at 3,604,999 ms, and at 3,605,000 ms the body ends with a PROBLEM 401, as an anonymous session ends at the same age.",
+      "rules": ["OT-SES-824", "OT-SES-226", "OT-CAT-120"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
       "steps": [
-        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/public/feed", "values": [{ "count": 1 }] },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/public/feed", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
-        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/public/feed" },
-        { "actor": "clock", "advanceMs": 3606000 },
-        { "actor": "app", "side": "server", "do": "return", "operation": "v1/public/feed" },
-        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/vnd.opentransport.json-frames" }, "body": { "frames": [{ "type": "message", "value": { "count": 1 } }, { "type": "end" }] } } }
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/public/feed", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/public/feed", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/public/feed"},
+        {"actor": "clock", "advanceMs": 3604999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/public/feed"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames", "cache-control": "no-store"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "problem", "problem": {"status": 401, "title": "unauthenticated"}}]}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/public/feed"}
       ]
     },
     {
@@ -1482,11 +1489,12 @@
     },
     {
       "id": "rest-server-stream-error-response-being-written-completes-at-expiry",
-      "summary": "An error response of a server stream whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "summary": "An error response of a server stream whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/items/watch/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
         { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
@@ -1502,11 +1510,12 @@
     },
     {
       "id": "rest-server-stream-error-response-being-written-is-aborted-after-expiry",
-      "summary": "An error response of a server stream whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "summary": "An error response of a server stream whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824", "OT-SES-822"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/items/watch/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}" },
         { "actor": "client", "http": { "method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/json", "accept": "application/vnd.opentransport.json-frames" }, "body": { "value": {} } } },
@@ -1522,11 +1531,12 @@
     },
     {
       "id": "rest-file-download-error-response-being-written-completes-at-expiry",
-      "summary": "An error response of a file-download whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline.",
+      "summary": "An error response of a file-download whose body the client has not taken when the token's expiry plus the grace passes completes when the client takes it 1 ms before the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-834"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/files/get/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}" },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
@@ -1542,11 +1552,12 @@
     },
     {
       "id": "rest-file-download-error-response-being-written-is-aborted-after-expiry",
-      "summary": "An error response of a file-download whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline.",
+      "summary": "An error response of a file-download whose body the client has not taken when the token's expiry plus the grace passes is aborted at the terminal write deadline. The message write deadline of OT-SES-946 is raised so that it does not end the response first.",
       "rules": ["OT-SES-824", "OT-SES-823", "OT-SES-822"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
+      "harness": {"messageWriteDeadlineMs": {"v1/files/get/{id}": 3600000}},
       "steps": [
         { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}" },
         { "actor": "client", "http": { "method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member" } },
@@ -1989,6 +2000,192 @@
         {"actor": "clock", "advanceMs": 20},
         {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 503, "title": "unavailable", "detail": null}}}},
         {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-without-progress-is-503",
+      "summary": "The client of a REST upload sends the head, does not end the body and sends nothing more. At 59,999 ms there is no answer; at 60,000 ms the server cancels the handler and answers 503 unavailable (OT-SES-329).",
+      "rules": ["OT-SES-329", "OT-SES-824", "OT-SES-833"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/import"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}]}, "unfinished": true}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/import"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/import"}
+      ]
+    },
+    {
+      "id": "rest-file-download-without-progress-is-aborted",
+      "summary": "The handler of a REST download writes a chunk and then nothing. The status 200 has been sent, so at 60,000 ms the server cancels the handler and aborts the response (OT-SES-329, OT-SES-822).",
+      "rules": ["OT-SES-329", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": {"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"]}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf"}, "aborted": true}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-download-the-client-does-not-read-is-aborted",
+      "summary": "The expiry of an anonymous REST download is an hour away. The client takes nothing of the body: the write is held, and 60,000 ms after the handler gave the descriptor the server aborts the response (OT-SES-329, OT-SES-823).",
+      "rules": ["OT-SES-329", "OT-SES-822", "OT-SES-823"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/shared/{token}", "file": {"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="]}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/shared/abc123"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf"}, "aborted": true}}
+      ]
+    },
+    {
+      "id": "rest-server-stream-message-not-taken-is-aborted",
+      "summary": "The client takes the first MESSAGE of a REST server stream and nothing of the second. 60 s after the handler handed it over the server cancels the handler and aborts the response (OT-SES-946, OT-SES-822).",
+      "rules": ["OT-SES-946", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{"count": 2}]},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "aborted": true, "body": {"frames": [{"type": "message", "value": {"count": 1}}]}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}"}
+      ]
+    },
+    {
+      "id": "rest-download-read-slowly-is-not-aborted",
+      "summary": "The transport takes a part of the body of a REST download at 45 s and another at 90 s, and then the rest. Each part is progress, so the server does not abort the response at 60 s nor at 120 s, and the client receives the whole file, as its Content-Length states (OT-SES-329). The payload is 300,000 bytes, more than three parts of the largest size.",
+      "rules": ["OT-SES-329"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/fetch", "file": {"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 300000, "chunks": [{"$repeat": "AAAA", "count": 100000}]}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/fetch", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 45000},
+        {"actor": "app", "side": "server", "do": "release-part"},
+        {"actor": "clock", "advanceMs": 45000},
+        {"actor": "app", "side": "server", "do": "release-part"},
+        {"actor": "clock", "advanceMs": 45000},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "300000", "content-disposition": "attachment; filename*=UTF-8''a.pdf", "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer"}}}
+      ]
+    },
+    {
+      "id": "rest-anonymous-unary-response-not-taken-is-aborted",
+      "summary": "A REST call without a token gets its answer and the client takes nothing of it. Its expiry is an hour away, so the message write deadline ends it: 60,000 ms after the server decided to write the response it aborts it (OT-SES-946, OT-SES-822).",
+      "rules": ["OT-SES-946", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "porch/hello", "value": "hello"},
+        {"actor": "client", "http": {"method": "GET", "target": "/porch/hello", "headers": {"accept": "application/json"}}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "aborted": true}}
+      ]
+    },
+    {
+      "id": "rest-server-stream-final-frame-not-taken-is-aborted",
+      "summary": "The client takes the one MESSAGE of a REST server stream and nothing of the END that follows when the handler returns. 60,000 ms after the server decided to write the END it aborts the response, so the body does not look complete (OT-SES-946, OT-SES-822).",
+      "rules": ["OT-SES-946", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "aborted": true, "body": {"frames": [{"type": "message", "value": {"count": 1}}]}}}
+      ]
+    },
+    {
+      "id": "rest-unary-response-read-slowly-is-not-aborted",
+      "summary": "The transport takes a part of a unary REST response at 45 s and another at 90 s, and the rest at 135 s. Each part starts the 60 s again, so the server does not abort the response and the client receives it whole (OT-SES-946). The payload is 300,000 bytes, more than three parts of the largest size.",
+      "rules": ["OT-SES-946"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 300000}}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 45000},
+        {"actor": "app", "side": "server", "do": "release-part"},
+        {"actor": "clock", "advanceMs": 45000},
+        {"actor": "app", "side": "server", "do": "release-part"},
+        {"actor": "clock", "advanceMs": 45000},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 300000}}}}}
+      ]
+    },
+    {
+      "id": "rest-anonymous-unary-ends-at-the-maximum-lifetime",
+      "summary": "A unary call without a token whose handler does not answer is cancelled and answered 401 when the maximum credential lifetime (one hour) plus the grace has passed, and not 1 ms before.",
+      "rules": ["OT-SES-824", "OT-CAT-120"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "porch/hello"},
+        {"actor": "client", "http": {"method": "GET", "target": "/porch/hello", "headers": {"accept": "application/json"}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "porch/hello"},
+        {"actor": "clock", "advanceMs": 3604999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "porch/hello"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "porch/hello"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-download-ends-at-the-maximum-lifetime",
+      "summary": "A download without a token is aborted when the maximum credential lifetime (one hour) plus the grace has passed, and not 1 ms before. The no-progress timeout of OT-SES-329 is raised so that it does not end the download first.",
+      "rules": ["OT-SES-823", "OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/shared/{token}": 7200000}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/shared/{token}", "file": {"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"]}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/shared/abc123"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/shared/{token}"},
+        {"actor": "clock", "advanceMs": 3604999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/shared/{token}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf"}, "aborted": true}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/shared/{token}"}
       ]
     }
   ]

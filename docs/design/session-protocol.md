@@ -511,10 +511,10 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 ### S20. Keep-alive
 
 - **Decision** (owner-adopted, P77). Liveness on WebTransport is the QUIC layer's. The server option `keepAliveInterval`
-  defaults to 10 s, which is also its maximum, and its minimum is 1 s. On a quiet session the server sends a QUIC PING
+  defaults to 10 s, its minimum is 1 s and its maximum is one third of `idleTimeout`; the interval in use is also at most one third of the idle timeout that the client advertises (P143). On a quiet session the server sends a QUIC PING
   (no payload) at least that often, because a browser exposes no QUIC PING; a client that controls its QUIC stack should
   send the same traffic. The server option `idleTimeout` defaults to 30 s, its floor is 30 s (three intervals of headroom
-  at the 10 s maximum) and its ceiling is one hour, the maximum credential lifetime of section 12. A client that controls
+  at the 10 s default) and its ceiling is one hour, the maximum credential lifetime of section 12. A client that controls
   its QUIC stack uses those same idle-timeout bounds. A value outside the bounds is refused before serving: construction
   fails with an error, and no close code is sent. If the peer stops acknowledging, the QUIC idle timeout closes the
   connection with no session close code, and each side reports `going-away` (OT-SES-242). There is no ping frame and no
