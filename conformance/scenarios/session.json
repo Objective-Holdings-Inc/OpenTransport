@@ -235,6 +235,42 @@
       ]
     },
     {
+      "id": "client-partial-hello-ends-handshake-timeout",
+      "summary": "The server sends the first two bytes of HELLO and then nothing. Handshake frames are not judged by the minimum rate of OT-SES-510: the session stays open at 6 s and at 9,999 ms, and at 10,000 ms the client closes handshake-timeout rather than protocol-violation (OT-SES-228, OT-SES-510).",
+      "rules": ["OT-SES-228", "OT-SES-510"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "frameHex": "0105" },
+        { "actor": "clock", "advanceMs": 6000 },
+        { "actor": "network", "do": "expect-open" },
+        { "actor": "clock", "advanceMs": 3999 },
+        { "actor": "network", "do": "expect-open" },
+        { "actor": "clock", "advanceMs": 1 },
+        { "actor": "app", "side": "client", "do": "expect-handshake-failed", "close": "handshake-timeout" },
+        { "actor": "client", "close": "handshake-timeout" }
+      ]
+    },
+    {
+      "id": "client-slow-hello-completes-handshake",
+      "summary": "With handshakeTimeout set to 25 s, the server sends HELLO at 1 byte in a second (7 B on MessagePack WebTransport / 8 B on WebSocket, taking 6 to 8 s; 19 B on JSON WebTransport / 20 B on WebSocket, taking 18 to 20 s), strictly past minimumResponseRateAfter (5 s) and well within handshakeTimeout, and then AUTHENTICATED. Handshake frames are exempt from the minimum rate of OT-SES-510, so the client does not close protocol-violation and the session stays open (OT-SES-228, OT-SES-510).",
+      "rules": ["OT-SES-228", "OT-SES-510"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "harness": { "handshakeTimeoutMs": 25000 },
+      "start": "connected",
+      "steps": [
+        { "actor": "client", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
+        { "actor": "server", "stream": 0, "bytesPerSecond": 1, "frame": { "type": "hello", "version": "2.1" } },
+        { "actor": "server", "stream": 0, "frame": { "type": "authenticated", "expiresIn": 3600000000 } },
+        { "actor": "network", "do": "expect-open" }
+      ]
+    },
+    {
       "id": "client-handshake-timeout-no-authenticated",
       "summary": "The server sends HELLO after 4 s and then never answers AUTHENTICATE: the single 10 s handshake budget counts from establishment (not HELLO), so the client fails the handshake and closes handshake-timeout after 5999 + 1 more milliseconds without waiting for the peer to answer the close (OT-SES-228).",
       "rules": ["OT-SES-228"],
@@ -554,8 +590,8 @@
       ]
     },
     {
-      "id": "handshake-validation-deadline-is-the-handshake-budget",
-      "summary": "AUTHENTICATE arrives 4000 ms after the session was established and its validator does not return. The deadline is 10 s after the session was established, not 10 s after the frame: the close is absent after 5999 more milliseconds and present once the remaining 1 ms has elapsed. Both language runtimes, both transports.",
+      "id": "handshake-validation-deadline-counts-from-the-validator",
+      "summary": "AUTHENTICATE arrives 4000 ms after the session was established and its validator does not return. The deadline is 10 s after the server called the validator, not 10 s after the session was established: the connection is open at 13,999 ms, and the close comes at 14,000 ms. Both language runtimes, both transports.",
       "rules": ["OT-SES-227", "OT-SES-222"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
@@ -566,9 +602,42 @@
         { "actor": "server", "stream": 0, "frame": { "type": "hello", "version": "2.1" } },
         { "actor": "clock", "advanceMs": 4000 },
         { "actor": "client", "stream": 0, "frame": { "type": "authenticate", "principal": "member" } },
-        { "actor": "clock", "advanceMs": 5999 },
+        { "actor": "clock", "advanceMs": 9999 },
+        { "actor": "network", "do": "expect-open" },
         { "actor": "clock", "advanceMs": 1 },
         { "actor": "server", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "handshake-validation-deadline-configured",
+      "summary": "The server is built with a credentialValidationDeadline of 12 s, and the validator of AUTHENTICATE does not return. The connection is open at 11,999 ms, and the close internal-error comes at 12,000 ms (OT-SES-227).",
+      "rules": ["OT-SES-227"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "harness": {"limits": {"credentialValidationDeadlineMs": 12000}},
+      "start": "connected",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "stall-validation"},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
+        {"actor": "server", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "clock", "advanceMs": 11999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "internal-error"}
+      ]
+    },
+    {
+      "id": "credential-validation-deadline-bounds",
+      "summary": "The option that bounds the validation of AUTHENTICATE and of a REFRESH refuses zero and more than 30 s before serving, and accepts 30 s (OT-SES-227, OT-SES-261).",
+      "rules": ["OT-SES-227", "OT-SES-261"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 0, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 30000, "expect": "accepted"},
+        {"actor": "app", "side": "server", "option": "credentialValidationDeadline", "valueMs": 30001, "expect": "refused"}
       ]
     },
     {
@@ -868,23 +937,21 @@
     },
     {
       "id": "server-keep-alive",
-      "summary": "With the harness defaults (WebTransport keep-alive every 10 s, WebSocket ping every 15 s) and no other traffic, the server has sent keep-alive by that interval: a QUIC PING with no payload on WebTransport, a WebSocket ping with no payload. The traffic is below the session layer. It is not a session frame, it is not a REFRESH, and it is not activity for a session deadline other than the QUIC idle timeout.",
+      "summary": "With the harness defaults, a keep-alive interval of 10 s on both transports, and no other traffic, the server has sent keep-alive by 10 s: a QUIC PING with no payload on WebTransport, a WebSocket ping with no payload. The traffic is below the session layer. It is not a session frame, it is not a REFRESH, and it is not activity for a session deadline other than the idle timeout.",
       "rules": ["OT-SES-021", "OT-SES-940"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
-        { "actor": "clock", "advanceMs": 10000 },
-        { "actor": "server", "transports": ["webtransport"], "send": "keep-alive" },
-        { "actor": "clock", "advanceMs": 5000 },
-        { "actor": "server", "transports": ["websocket"], "send": "keep-alive" }
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "server", "send": "keep-alive"}
       ]
     },
     {
       "id": "idle-timeout-below-floor-refused",
-      "summary": "A WebTransport idle timeout below the 30 s floor is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
-      "rules": ["OT-SES-021"],
-      "transports": ["webtransport"],
+      "summary": "An idle timeout below the 30 s floor is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
+      "rules": ["OT-SES-021", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "none",
       "steps": [
@@ -893,9 +960,9 @@
     },
     {
       "id": "keep-alive-interval-above-maximum-refused",
-      "summary": "A WebTransport keep-alive interval above one third of the idle timeout, 10 s at the default idle timeout of 30 s, is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
-      "rules": ["OT-SES-021"],
-      "transports": ["webtransport"],
+      "summary": "A keep-alive interval above one third of the idle timeout, 10 s at the default idle timeout of 30 s, is refused before serving. Option validation fails at construction with an error. No session is opened and no close code is sent.",
+      "rules": ["OT-SES-021", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "none",
       "steps": [
@@ -916,6 +983,21 @@
         {"actor": "client", "transports": ["websocket"], "session": 2, "connect": {"transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"]}},
         {"actor": "server", "transports": ["webtransport"], "session": 2, "connectResponse": {"status": 503}},
         {"actor": "server", "transports": ["websocket"], "session": 2, "connectResponse": {"status": 503}}
+      ]
+    },
+    {
+      "id": "session-cap-counts-both-transports",
+      "summary": "The server is built with maxSessions 1 and holds one session on the transport of the run. A connect on the other transport is answered 503: the cap is one count for all transports (OT-SES-005, OT-SES-952).",
+      "rules": ["OT-SES-005", "OT-SES-952"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "harness": {"maxSessions": 1},
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "transports": ["websocket"], "session": 2, "connect": {"transport": "webtransport", "target": "/desk/.well-known/desk", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "client", "transports": ["webtransport"], "session": 2, "connect": {"transport": "websocket", "target": "/desk/.well-known/desk-ws", "protocols": ["opentransport.1.msgpack"]}},
+        {"actor": "server", "transports": ["websocket"], "session": 2, "connectResponse": {"status": 503}},
+        {"actor": "server", "transports": ["webtransport"], "session": 2, "connectResponse": {"status": 503}}
       ]
     },
     {
@@ -1447,9 +1529,9 @@
     },
     {
       "id": "keep-alive-interval-at-a-third-of-the-idle-timeout-accepted",
-      "summary": "A server built with a WebTransport idle timeout of 90 s accepts a keep-alive interval of 30 s, one third of it (OT-SES-021).",
-      "rules": ["OT-SES-021"],
-      "transports": ["webtransport"],
+      "summary": "A server built with an idle timeout of 90 s accepts a keep-alive interval of 30 s, one third of it (OT-SES-021).",
+      "rules": ["OT-SES-021", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "none",
       "harness": {"idleTimeoutMs": 90000},
@@ -1459,9 +1541,9 @@
     },
     {
       "id": "keep-alive-interval-above-a-third-of-the-idle-timeout-refused",
-      "summary": "A server built with a WebTransport idle timeout of 90 s refuses a keep-alive interval of 30,001 ms, more than one third of it, before serving (OT-SES-021).",
-      "rules": ["OT-SES-021"],
-      "transports": ["webtransport"],
+      "summary": "A server built with an idle timeout of 90 s refuses a keep-alive interval of 30,001 ms, more than one third of it, before serving (OT-SES-021).",
+      "rules": ["OT-SES-021", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "none",
       "harness": {"idleTimeoutMs": 90000},

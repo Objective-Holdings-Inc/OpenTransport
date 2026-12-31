@@ -332,17 +332,95 @@
       ]
     },
     {
-      "id": "frame-read-timeout",
-      "summary": "A frame whose first byte arrived and whose rest has not arrived 30 s later is reset with timeout.",
-      "rules": ["OT-SES-510"],
+      "id": "frame-below-the-minimum-rate-resets-timeout",
+      "summary": "2 of the 5 payload bytes of a MESSAGE arrive and then nothing. The stream is open after 5 s, and by 6 s the frame is below 240 bytes in a second and the server resets the stream timeout (OT-SES-510).",
+      "rules": ["OT-SES-510", "OT-SES-336"],
       "transports": ["webtransport"],
       "subject": "server",
       "start": "ready",
       "steps": [
-        { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/items/upload", "parameters": {} } },
-        { "actor": "client", "stream": 1, "frameHex": "1105" },
-        { "actor": "clock", "advanceMs": 30000 },
-        { "actor": "server", "stream": 1, "reset": "timeout" }
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/upload", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frameHex": "1105"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "stream": 1, "reset": "timeout"}
+      ]
+    },
+    {
+      "id": "request-that-never-comes-resets-timeout",
+      "summary": "A client opens a unary call that has a request and then sends nothing. The stream is open after 5 s, and by 6 s the request is below the minimum rate: the server resets the stream timeout and the handler never runs. The session serves the next call (OT-SES-510, OT-SES-336).",
+      "rules": ["OT-SES-510", "OT-SES-336", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items", "parameters": {}}},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "client", "transports": ["websocket"], "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/remove/{id}", "value": {}},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/items/remove/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 2, "frame": {"type": "message", "value": {}}},
+        {"actor": "server", "stream": 2, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "request-without-its-end-resets-timeout",
+      "summary": "A client sends the OPEN and the MESSAGE of a server stream and never the END. The handler waits for the END, so the request is not whole: by 6 s the server resets the stream timeout and the handler never runs (OT-SES-510, OT-SES-321).",
+      "rules": ["OT-SES-510", "OT-SES-336", "OT-SES-321"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "client", "transports": ["websocket"], "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/watch/{id}"}
+      ]
+    },
+    {
+      "id": "duplex-that-sends-nothing-is-not-judged",
+      "summary": "A client opens a duplex and sends nothing for 25 s. Its client may have nothing to send, so no rate is judged: the handler is not cancelled, and the call ends as usual when the client sends its END (OT-SES-510).",
+      "rules": ["OT-SES-510"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/chat/{id}"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/chat/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/chat/{id}"},
+        {"actor": "clock", "advanceMs": 25000},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/chat/{id}"},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/chat/{id}", "values": [{"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}]},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "message-of-4-mb-at-50-kb-a-second-is-read",
+      "summary": "A MESSAGE of about 4,000,000 bytes arrives at 50,000 bytes in a second, for 80 s, far above the minimum rate. No limit holds on how long one frame takes, so the server reads it whole and answers. On the WebSocket it is one message without fragments: no pong of the client can pass for 80 s, and the bytes that arrive keep the connection open (OT-SES-510, OT-SES-940).",
+      "rules": ["OT-SES-510", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items", "parameters": {}}},
+        {"actor": "client", "stream": 1, "bytesPerSecond": 50000, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 4000000}}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
       ]
     },
     {
@@ -377,6 +455,137 @@
         {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
         {"actor": "client", "stream": 2, "frame": {"type": "data", "data": "YQ=="}},
         {"actor": "server", "stream": 2, "reset": "frame-error", "reason": "frame-order"}
+      ]
+    },
+    {
+      "id": "client-frame-below-the-minimum-rate-is-cancelled",
+      "summary": "2 of the 5 payload bytes of a MESSAGE of the server arrive and then nothing. The session is open and the call is pending at 59,999 ms, and at 60,000 ms no 14,400-byte part has completed for messageWriteDeadline: the client gives up the call, resets the stream cancel and reports it failed (OT-SES-510, OT-SES-947).",
+      "rules": ["OT-SES-510", "OT-SES-947"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}, "request": {}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frameHex": "11058101"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "app", "side": "client", "do": "expect-pending", "operation": "v1/items/watch/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "client", "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "reset": "cancel"},
+        {"actor": "network", "do": "expect-open"}
+      ]
+    },
+    {
+      "id": "client-trickled-bytes-do-not-restart-no-progress-deadline",
+      "summary": "2 of the 5 payload bytes of a MESSAGE arrive at 0 s and 1 more byte arrives at 30 s, still without completing a 14,400-byte part. Individual bytes do not restart messageWriteDeadline: the call is pending at 59,999 ms and the client resets cancel at 60,000 ms (OT-SES-510, OT-SES-947).",
+      "rules": ["OT-SES-510", "OT-SES-947"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}, "request": {}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/watch/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frameHex": "11058101"},
+        {"actor": "clock", "advanceMs": 30000},
+        {"actor": "server", "stream": 1, "frameHex": "02"},
+        {"actor": "clock", "advanceMs": 29999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "app", "side": "client", "do": "expect-pending", "operation": "v1/items/watch/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "client", "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/items/watch/{id}", "reset": "cancel"},
+        {"actor": "network", "do": "expect-open"}
+      ]
+    },
+    {
+      "id": "client-download-data-below-the-minimum-rate-is-cancelled",
+      "summary": "2 of the 10 payload bytes of a DATA of a file-download arrive and then nothing. The session is open and the call is pending at 59,999 ms, and at 60,000 ms no byte has arrived for fileNoProgressTimeout: the client gives up the call, resets the stream cancel and reports it failed (OT-SES-510, OT-SES-947, OT-SES-329).",
+      "rules": ["OT-SES-510", "OT-SES-947", "OT-SES-329"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/fetch", "parameters": {}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/files/fetch", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"contentLength": 10, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "server", "stream": 1, "frameHex": "0f0a6162"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "app", "side": "client", "do": "expect-pending", "operation": "v1/files/fetch"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "client", "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/fetch", "reset": "cancel"},
+        {"actor": "network", "do": "expect-open"}
+      ]
+    },
+    {
+      "id": "client-frame-with-lowered-minimum-response-rate-is-read",
+      "summary": "The client is built with minimumResponseRate lowered to 50 bytes in a second for one operation. A MESSAGE of about 1,540 bytes arrives at 100 bytes in a second, taking about 15 s (below the default 240 bytes in a second, where it would be due at about 6 s, and above 50 bytes in a second, where it is due at about 31 s). The client reads it whole and gives it to the application (OT-SES-510, OT-SES-947).",
+      "rules": ["OT-SES-510", "OT-SES-947"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "harness": {"minimumResponseRate": {"v1/items/get/{id}": {"bytesPerSecond": 50, "afterMs": 5000}}},
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "bytesPerSecond": 100, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 1500}}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "client", "do": "expect-result", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 1500}}}
+      ]
+    },
+    {
+      "id": "client-frame-of-4-mb-at-50-kb-a-second-is-read",
+      "summary": "A MESSAGE of about 4,000,000 bytes of the server arrives at 50,000 bytes in a second, for 80 s, far above the minimum rate, and the client reads it whole and gives it to the application (OT-SES-510, OT-SES-940).",
+      "rules": ["OT-SES-510", "OT-SES-940"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "bytesPerSecond": 50000, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 4000000}}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "client", "do": "expect-result", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 4000000}}}
+      ]
+    },
+    {
+      "id": "control-frame-below-the-minimum-rate-closes-the-session",
+      "summary": "The session is ready. 1 of the 16 payload bytes of a REFRESH arrives and then nothing. The session is open after 5 s, and by 6 s the frame is below the minimum rate: the control stream is never reset alone, so the server closes the session protocol-violation (OT-SES-510, OT-SES-202).",
+      "rules": ["OT-SES-510", "OT-SES-202"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 0, "frameHex": "051026"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "close": "protocol-violation"}
+      ]
+    },
+    {
+      "id": "client-control-frame-below-the-minimum-rate-closes-the-session",
+      "summary": "The session is ready. The type of a DRAIN arrives on the control stream and its length does not. The session is open at 59,999 ms, and at 60,000 ms no byte has arrived for messageWriteDeadline: the client closes the session protocol-violation (OT-SES-510, OT-SES-947, OT-SES-202).",
+      "rules": ["OT-SES-510", "OT-SES-947", "OT-SES-202"],
+      "transports": ["webtransport"],
+      "subject": "client",
+      "start": "ready",
+      "steps": [
+        {"actor": "server", "stream": 0, "frameHex": "04"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "client", "close": "protocol-violation"}
       ]
     }
   ]

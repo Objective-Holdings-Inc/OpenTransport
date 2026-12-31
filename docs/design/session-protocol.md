@@ -129,8 +129,8 @@ Each decision: what, the evidence, the alternatives rejected, and what a flip wo
   `Authorization: Bearer`, per request; REST credential validation is bounded by `credentialValidationDeadline` (default
   10 s, at most 30 s; no answer on a client abort; 401 `unauthenticated` for a token revoked meanwhile, once the
   validator has returned its subject; 500 `internal-error` when the deadline passes or the validation ends without a
-  result; a late result is discarded, OT-SES-835). A validator that does not return by the 10 s handshake budget of OT-SES-222
-  (counted from the session being established), or that throws, closes the session `internal-error` with the code name
+  result; a late result is discarded, OT-SES-835). A validator of `AUTHENTICATE` that does not return within the same
+  `credentialValidationDeadline`, counted from its call (P146), or that throws, closes the session `internal-error` with the code name
   only and no `PROBLEM`; its late result is dropped (OT-SES-227, P80). A refused token stays the `PROBLEM` and
   `unauthenticated`.
 - **Evidence.** Browsers cannot set headers on a WebTransport CONNECT or a WebSocket upgrade, and the WebTransport
@@ -234,8 +234,8 @@ later, and proxies must forward `/refresh`.
   stands, the re-judge still runs, and the session closes `internal-error` with the code name only: no exception text,
   and no second answer on the control stream (OT-SES-260, P73).
 - **Refresh validation deadline.** The credential validation of a `REFRESH` (step 2) and the refresh policy hook
-  (step 5) share one deadline, the server option `refreshValidationDeadline` (10 seconds when unset, greater than zero
-  and at most 30 seconds). A judged refusal is that step's `PROBLEM` and the session stays open (OT-SES-255). If the
+  (step 5) share one deadline, the server option `credentialValidationDeadline` (10 seconds when unset, greater than zero
+  and at most 30 seconds; the same option as for `AUTHENTICATE` and REST, P146). A judged refusal is that step's `PROBLEM` and the session stays open (OT-SES-255). If the
   deadline passes first, or the validator or the hook throws, the server discards the result, including a late
   completion, does not replace the principal, writes no control `PROBLEM`, and closes `internal-error` with the code
   name only. This is not the handshake timeout of OT-SES-222 (a `REFRESH` has arrived) and not the re-judge deadline of
@@ -295,7 +295,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 | requires protocol version 1 or later | refresh is part of protocol 1 (OT-SES-257); there is no earlier protocol | same |
 | (no counterpart) session state survives a refresh | the session's state (hub instances, group membership, client channels, record streams, caches) belongs to the session, not to its credential, so a refresh changes the principal and the expiry and nothing else (OT-SES-253) | added |
 | (no counterpart) no bound on work a refresh does to a live stream | the re-judge of one stream is bounded by `rejudgeDeadline` (default 5 s, at most 30 s, OT-SES-259); the `PROBLEM` follows the handler's return, and on expiry the stream is reset `internal-error` and no `PROBLEM` follows | added |
-| (no counterpart) no bound on validation of a refresh or the policy hook | the validation of one `REFRESH` and the refresh policy hook are bounded by `refreshValidationDeadline` (default 10 s, at most 30 s, OT-SES-261); on expiry or a throw the session closes `internal-error`, the result is discarded, the principal is unchanged, and no control `PROBLEM` is written; a judged refusal stays that step's `PROBLEM` (OT-SES-255) | added |
+| (no counterpart) no bound on validation of a refresh or the policy hook | the validation of one `REFRESH` and the refresh policy hook are bounded by `credentialValidationDeadline` (default 10 s, at most 30 s, OT-SES-261); on expiry or a throw the session closes `internal-error`, the result is discarded, the principal is unchanged, and no control `PROBLEM` is written; a judged refusal stays that step's `PROBLEM` (OT-SES-255) | added |
 
 ### S6. One frame layout on every transport
 
@@ -382,11 +382,17 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 - **If flipped.** To a cancel frame on WebTransport: one more frame type, and a client must still reset to stop the
   bytes in flight.
 
-### S11. Deadlines are the client's; the server has read deadlines only
+### S11. Deadlines are the client's; both sides bound the rate of received frames
 
 - **Decision.** No deadline travels on the wire. A client that gives up resets the stream with `cancel` and reports a
   timeout itself. A server resets a stream with `timeout` when `OPEN` has not arrived 10 s after the stream opened, or a
-  frame it started reading has not completed within 30 s; a session whose `HELLO` and `AUTHENTICATE` have not arrived
+  frame it started reading comes in below 240 bytes in a second (P146; it was a flat 30 s for a frame, which cut off a large
+  message on a slow link), or the request of a call with a single request does; on REST a quiet `client-stream` ends
+  after 60 s without progress. A client judges every frame it receives on a session (other than handshake frames) by
+  `minimumResponseRate` and `minimumResponseRateAfter` (14,400-byte parts, up to 273 s in hand, OT-SES-947) and 60 s
+  without progress (`fileNoProgressTimeout` for a download, `messageWriteDeadline` otherwise, client pause not counted),
+  resetting `cancel` on an operation stream or closing `protocol-violation` on the control stream (OT-SES-510). A
+  session whose `HELLO` and `AUTHENTICATE` have not arrived
   within 10 s is closed (`handshake-timeout`), and a client bounds its whole handshake from session establishment by
   one configurable budget (`handshakeTimeout`, default 10 s, at most 30 s, `handshake-timeout`, `OT-SES-228`). A
   token provider that fails during the handshake closes the session `internal-error`.
@@ -501,7 +507,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 
 - **Decision.** One socket per session; binary messages only; the stream id prefix; the control stream is id 0 and
   operation streams are 1, 2, 3 in the order the client opens them, each id exactly one more than the last; `RESET` and
-  its answer; ping every 15 s.
+  its answer; a ping every `keepAliveInterval`, 10 s (P146).
 - **Evidence.** EI multiplexes one socket by stream id with rising ids (EI WebSocket multiplexer, ADR 0028), EI-Dart assigns
   ids from 1 at the first frame (EI-Dart WebSocket session, lines 52,71-76), the server pings every 15 s
   (EI WebSocket server, lines 106).
@@ -518,8 +524,8 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   its QUIC stack uses those same idle-timeout bounds. A value outside the bounds is refused before serving: construction
   fails with an error, and no close code is sent. If the peer stops acknowledging, the QUIC idle timeout closes the
   connection with no session close code, and each side reports `going-away` (OT-SES-242). There is no ping frame and no
-  session-level liveness frame. On the WebSocket the server option `webSocketPingInterval` defaults to 15 s, at most 15 s
-  and at least 1 s, with the same construction refusal. A side that has received nothing for 30 s closes the transport.
+  session-level liveness frame. On the WebSocket the same two options apply, with the interval in use at most 10 s, because a side cannot see the idle
+  timeout of its peer there (P146). A side that has received nothing for its `idleTimeout` closes the transport.
   That WebSocket close frame carries no status code and no reason, and each side reports `going-away`. Keep-alive traffic
   is below the session layer. It never counts as a `REFRESH` or as activity for a session deadline other than the QUIC
   idle timeout. A QUIC PING relies on the QUIC implementation's flood protection. A WebSocket ping is an RFC 6455 control

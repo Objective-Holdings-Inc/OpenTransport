@@ -1,5 +1,5 @@
 ---
-lockVersion: 19
+lockVersion: 20
 date: 2026-12-31
 owner: the repository owner
 built: false
@@ -558,3 +558,14 @@ that name.
   - OT-SES-336 is added (the minimum rate of an anonymous upload), beside the no-progress timeout.
   - OT-SES-335 is added (the source of an upload). The limits, the no-progress timeout and the send-buffering default of point P143, and the end of a transfer at the token's expiry, do not change.
 - Evidence: `spec/session.md`, `spec/catalog.md` (7.1); `tools/VectorGen` and `vectors/session.json`; `conformance/scenarios/`; `docs/design/generator-requirements.md`; `docs/design/s0-open-points.md` (P144).
+
+### C37. One default and one setting for every limit
+
+- Date: 2026-12-31
+- Owner instruction, 2026-12-31 (relayed): "The defaults should be identiical for webtransport, websocket and rest across the board and settings should be for all 3 with overrides allowed on each but not necessary because it should just behave identically." The further owner decisions are in point P146.
+- Change: `lockVersion` 19 to 20, point P146. Session rules only: no decision of this lock, frame, value or vector changes. It replaces these statements of earlier records, which stay as history:
+  - C16 (P80): the validation of `AUTHENTICATE` is no longer bounded by the handshake budget with no option, but by `credentialValidationDeadline`, 10 s from the call of the validator (OT-SES-227). The scenario `handshake-validation-deadline-is-the-handshake-budget` is now `handshake-validation-deadline-counts-from-the-validator`.
+  - C22 (P105): a frame written to the WebSocket and not taken for 30 s no longer aborts the transport at 30 s; a server now waits 60 s (`fileNoProgressTimeout` or `messageWriteDeadline`), whatever pings come (OT-SES-943).
+  - C22 (P106): any byte received restarts the silence timer, not only a whole message, a ping or a pong (OT-SES-940). A message that is not whole is bounded by the minimum rate and then by one `idleTimeout`. `ws-partial-open-is-reset-and-then-ends-the-session` takes the place of `ws-partial-message-is-no-activity`.
+  - C36 (P144): the minimum upload rate holds for an upload with a token too, and for every started frame and REST request body (OT-SES-336, OT-SES-510).
+- Evidence: `spec/session.md` (OT-SES-510, 940, 943, 946, 947, 952, section 12); `conformance/scenarios/`; `docs/design/s0-open-points.md` (P146).

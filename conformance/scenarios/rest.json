@@ -1599,6 +1599,24 @@
       ]
     },
     {
+      "id": "rest-credential-validation-deadline-configured",
+      "summary": "The server is built with a credentialValidationDeadline of 12 s, the option that a session uses too: no answer at 11,999 ms, and 500 internal-error at 12,000 ms (OT-SES-835).",
+      "rules": ["OT-SES-835"],
+      "transports": ["rest"],
+      "subject": "server",
+      "harness": {"limits": {"credentialValidationDeadlineMs": 12000}},
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "stall-validation"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "clock", "advanceMs": 11999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 500, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "body": {"problem": {"status": 500, "title": "internal-error", "detail": null}}}},
+        {"actor": "app", "side": "server", "do": "expect-validation-cancelled"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
       "id": "rest-credential-validation-throw",
       "summary": "A REST request whose credential validator throws answers 500 internal-error with detail null and Cache-Control: no-store, with no exception text on the wire, and never invokes the handler (OT-SES-835, OT-SES-833, OT-SES-402).",
       "rules": ["OT-SES-835", "OT-SES-833", "OT-SES-402"],
@@ -2692,19 +2710,145 @@
       ]
     },
     {
-      "id": "rest-upload-with-a-token-has-no-minimum-rate",
-      "summary": "The same operation called with a token is not judged by the rate: 4 bytes and then nothing, and only the no-progress timeout ends it.",
-      "rules": ["OT-SES-336", "OT-SES-329"],
+      "id": "rest-upload-with-a-token-keeps-the-minimum-rate",
+      "summary": "The same operation called with a token is judged by the same rate: 4 bytes and then nothing, and the answer 503 comes after 5 s and by 6 s.",
+      "rules": ["OT-SES-336"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
       "steps": [
         {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
         {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/inbox"},
-        {"actor": "clock", "advanceMs": 59999},
-        {"actor": "clock", "advanceMs": 1},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "clock", "advanceMs": 1000},
         {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
         {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"}
+      ]
+    },
+    {
+      "id": "rest-body-below-the-minimum-rate-is-503",
+      "summary": "A signed-in client sends the first 6 bytes of the JSON body of a unary request and then nothing. The body is held to the minimum rate as a MESSAGE of a session is: no answer after 5 s, and 503 unavailable by 6 s. The handler never runs (OT-SES-510, OT-SES-336).",
+      "rules": ["OT-SES-510", "OT-SES-336"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/json"}, "body": {"hex": "7b226964223a"}, "unfinished": true, "unknownLength": true}},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items"}
+      ]
+    },
+    {
+      "id": "rest-body-of-4-mb-at-50-kb-a-second-is-read",
+      "summary": "A JSON body of about 4,000,000 bytes arrives at 50,000 bytes in a second, for 80 s. No limit holds on how long it takes, and the server answers it (OT-SES-510).",
+      "rules": ["OT-SES-510"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/json"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": {"$repeat": "a", "count": 4000000}}}, "bytesPerSecond": 50000}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}}}
+      ]
+    },
+    {
+      "id": "rest-response-below-the-minimum-rate-is-aborted",
+      "summary": "The MESSAGE of a REST server stream is taken 5,001 ms after it was handed to the transport, while the handler still runs. The client is below the minimum rate: the server cancels the handler and aborts the response (OT-SES-947, OT-SES-822).",
+      "rules": ["OT-SES-947", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 5001},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "aborted": true}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}"}
+      ]
+    },
+    {
+      "id": "rest-response-at-the-minimum-rate-goes-on",
+      "summary": "As the scenario before, and the MESSAGE is taken at 5,000 ms, the moment it is due: the client receives the whole response (OT-SES-947).",
+      "rules": ["OT-SES-947"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{"count": 2}, {"count": 3}]},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "message", "value": {"count": 2}}, {"type": "message", "value": {"count": 3}}, {"type": "end"}]}}}
+      ]
+    },
+    {
+      "id": "rest-client-stream-at-its-limit",
+      "summary": "The clientStreamLimit of a client stream is 28 bytes, and the body is 28: two JSON MESSAGE frames of 13 bytes and the END of 2. The limit is inclusive (OT-SES-355).",
+      "rules": ["OT-SES-355"],
+      "transports": ["rest"],
+      "subject": "server",
+      "harness": {"clientStreamLimit": {"v1/items/upload": 28}},
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "message", "value": {"count": 1}}, {"type": "end"}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 2}}}}
+      ]
+    },
+    {
+      "id": "rest-client-stream-over-its-limit",
+      "summary": "The same limit and a body of 41 bytes, which holds a third MESSAGE: 413 payload-too-large (OT-SES-355).",
+      "rules": ["OT-SES-355"],
+      "transports": ["rest"],
+      "subject": "server",
+      "harness": {"clientStreamLimit": {"v1/items/upload": 28}},
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "message", "value": {"count": 1}}, {"type": "message", "value": {"count": 1}}, {"type": "end"}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "body": {"problem": {"status": 413, "title": "payload-too-large"}}}}
+      ]
+    },
+    {
+      "id": "rest-client-stream-quiet-for-60-s-is-503",
+      "summary": "A REST client-stream sends one whole MESSAGE frame and then nothing for 60 s. No frame is started, so the 5 s frame rate does not fire; at 59,999 ms the request stays open, and at 60,000 ms without progress the server answers 503 unavailable (OT-SES-510).",
+      "rules": ["OT-SES-510"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}}
+      ]
+    },
+    {
+      "id": "rest-limit-override",
+      "summary": "The message write deadline is set once to 40 s for every transport and overridden to 20 s for REST. The MESSAGE that the client does not take ends the response at 20 s (OT-SES-952, OT-SES-946).",
+      "rules": ["OT-SES-952", "OT-SES-946"],
+      "transports": ["rest"],
+      "subject": "server",
+      "harness": {"limits": {"messageWriteDeadlineMs": 40000, "rest": {"messageWriteDeadlineMs": 20000}}},
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{"count": 2}, {"count": 3}]},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 19999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/watch/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "aborted": true, "body": {"frames": [{"type": "message", "value": {"count": 1}}]}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}"}
       ]
     },
     {

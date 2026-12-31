@@ -54,7 +54,7 @@ reset code `internal-error` and the close code `internal-error` are already in t
 `conformance/scenarios/refresh.json` (`refresh-demote-deadline-expires`, `refresh-hook-throw-closes`,
 `refresh-validation-deadline-expires`, `refresh-validation-refusal-keeps-session`) and
 `conformance/scenarios/session.json` (`handshake-validation-deadline-expires`,
-`handshake-validation-deadline-is-the-handshake-budget`, `handshake-validation-throw-closes`, with
+`handshake-validation-deadline-counts-from-the-validator`, `handshake-validation-throw-closes`, with
 `authenticate-refused` for the refusal, and `client-handshake-timeout-no-hello`,
 `client-handshake-timeout-no-authenticated`, `client-handshake-timeout-write-blocked-webtransport`,
 `client-handshake-timeout-write-blocked-websocket`, `client-handshake-timeout-no-close-after-problem`,

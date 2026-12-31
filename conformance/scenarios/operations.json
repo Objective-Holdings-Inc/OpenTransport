@@ -2272,12 +2272,13 @@
     },
     {
       "id": "file-upload-progress-restarts-the-timeout",
-      "summary": "Every frame of an upload starts the 60 s again: a chunk 59,999 ms after the head and another 59,999 ms later, 119,998 ms in all, and the upload completes (OT-SES-329).",
+      "summary": "The handler of an upload takes nothing yet, so its rate is not judged (OT-SES-336). Every frame starts the 60 s again: a chunk 59,999 ms after the head and another 59,999 ms later, 119,998 ms in all, and the upload completes (OT-SES-329).",
       "rules": ["OT-SES-329"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/import"},
         {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
         {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/files/import", "parameters": {}}},
         {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
@@ -2296,6 +2297,7 @@
         {"actor": "network", "do": "expect-open"},
         {"actor": "client", "stream": 1, "frame": {"type": "data", "data": "Ri0="}},
         {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "release-input", "operation": "v1/files/import"},
         {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
         {"actor": "server", "stream": 1, "frame": {"type": "end"}}
       ]
@@ -2827,6 +2829,26 @@
       ]
     },
     {
+      "id": "file-upload-with-a-token-below-the-minimum-rate-resets-timeout",
+      "summary": "A signed-in client sends the head of an upload and 3 bytes, and then nothing, while the handler waits for more. The rate holds for it as for an anonymous one: the stream is open after 5 s, and by 6 s the server cancels the handler and resets the stream timeout (OT-SES-336).",
+      "rules": ["OT-SES-336"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/files/import", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "data", "data": "JVBE"}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/import"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "client", "transports": ["websocket"], "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/import"}
+      ]
+    },
+    {
       "id": "file-upload-anonymous-bytes-of-an-unfinished-frame-count",
       "summary": "3,000 bytes of a DATA of 8,192 have come and the rest has not. They count although the frame is not whole: with the head they are above 240 bytes in a second at 12,000 ms, and below it by 13,000 ms.",
       "rules": ["OT-SES-336"],
@@ -2949,6 +2971,141 @@
       "steps": [
         {"actor": "app", "side": "server", "option": "minimumUploadRateAfter", "valueMs": 60000, "expect": "accepted"},
         {"actor": "app", "side": "server", "option": "minimumUploadRateAfter", "valueMs": 60001, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "response-below-the-minimum-rate-resets-timeout",
+      "summary": "The one MESSAGE that the handler of a server stream has given is taken 5,001 ms after it was handed to the transport. A part so small has 5 s, so the peer is below the minimum rate: the server cancels the handler, which still runs, and resets the stream timeout. The session serves the next call (OT-SES-947).",
+      "rules": ["OT-SES-947"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/history/{id}", "values": [{"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/history/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 1},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/history/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "transports": ["websocket"], "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/history/{id}"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/remove/{id}", "value": {}},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/items/remove/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 2, "frame": {"type": "message", "value": {}}},
+        {"actor": "server", "stream": 2, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "response-at-the-minimum-rate-goes-on",
+      "summary": "As the scenario before, and the MESSAGE is taken at 5,000 ms, the moment it is due. The stream goes on and ends as its handler ends it. Afterwards 20 s in which the handler gives nothing are not held against the client (OT-SES-947).",
+      "rules": ["OT-SES-947"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/history/{id}", "values": [{"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/history/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 1},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "clock", "advanceMs": 20000},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/history/{id}"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/history/{id}", "values": [{"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "second"}]},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "second"}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "file-download-below-the-minimum-rate-resets-timeout",
+      "summary": "The head of a download is taken 5,001 ms after it was handed to the transport, long before the no-progress timeout of 60 s. The client is below the minimum rate, and the server cancels the handler and resets the stream timeout (OT-SES-947, OT-SES-329).",
+      "rules": ["OT-SES-947", "OT-SES-329"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf", "chunks": ["JVBE"]}},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 1},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/get/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "transports": ["websocket"], "stream": 1, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}"}
+      ]
+    },
+    {
+      "id": "response-rate-of-one-operation",
+      "summary": "The server is built for one operation with a minimum response rate that gives a part at least 20 s. The MESSAGE of that operation is taken at 20,000 ms and its stream goes on (OT-SES-947).",
+      "rules": ["OT-SES-947"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "harness": {"minimumResponseRate": {"v1/items/history/{id}": {"bytesPerSecond": 240, "afterMs": 20000}}},
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/history/{id}", "values": [{"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}]},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/history/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held", "stream": 1},
+        {"actor": "clock", "advanceMs": 20000},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}}},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/history/{id}"},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "minimum-response-rate-bounds",
+      "summary": "A server built with a minimum response rate of zero or less, or with a least time for a part of zero or of more than 60 s, is refused before serving. 1 byte in a second and 60 s are accepted (OT-SES-947).",
+      "rules": ["OT-SES-947"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "minimumResponseRate", "value": 0, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "minimumResponseRate", "value": -1, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "minimumResponseRate", "value": 1, "expect": "accepted"},
+        {"actor": "app", "side": "server", "option": "minimumResponseRateAfter", "valueMs": 0, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "minimumResponseRateAfter", "valueMs": 60001, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "minimumResponseRateAfter", "valueMs": 60000, "expect": "accepted"}
+      ]
+    },
+    {
+      "id": "client-minimum-response-rate-bounds",
+      "summary": "A client built with minimumResponseRate, messageWriteDeadline or fileNoProgressTimeout of zero or less, or with minimumResponseRateAfter of zero, negative or more than 60 s, is refused before opening a session. In-bounds values are accepted (OT-SES-510, OT-SES-947, OT-SES-950).",
+      "rules": ["OT-SES-510", "OT-SES-947", "OT-SES-950"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "option": "minimumResponseRate", "value": 0, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "minimumResponseRate", "value": -1, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "minimumResponseRate", "value": 1, "expect": "accepted"},
+        {"actor": "app", "side": "client", "option": "minimumResponseRateAfter", "valueMs": 0, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "minimumResponseRateAfter", "valueMs": -1, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "minimumResponseRateAfter", "valueMs": 60001, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "minimumResponseRateAfter", "valueMs": 60000, "expect": "accepted"},
+        {"actor": "app", "side": "client", "option": "messageWriteDeadline", "valueMs": 0, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "messageWriteDeadline", "valueMs": -1, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "messageWriteDeadline", "valueMs": 1000, "expect": "accepted"},
+        {"actor": "app", "side": "client", "option": "fileNoProgressTimeout", "valueMs": 0, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "fileNoProgressTimeout", "valueMs": -1, "expect": "refused"},
+        {"actor": "app", "side": "client", "option": "fileNoProgressTimeout", "valueMs": 1000, "expect": "accepted"}
       ]
     },
     {

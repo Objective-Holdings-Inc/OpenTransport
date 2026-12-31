@@ -785,7 +785,7 @@
     },
     {
       "id": "refresh-validation-deadline-expires",
-      "summary": "A REFRESH whose validator does not return, and does not observe cancellation, does not finish within refreshValidationDeadline (10 seconds when unset). The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, no control PROBLEM. The principal stays the one from AUTHENTICATE: completing the validator after the close does not replace it and does not write REFRESHED. A policy hook that does not return is the same close. A runtime that cannot preempt code on the session's thread meets the scenario with a validator and a hook that yield and never complete (OT-SES-227, OT-SES-261). Both language runtimes, both transports.",
+      "summary": "A REFRESH whose validator does not return, and does not observe cancellation, does not finish within credentialValidationDeadline (10 seconds when unset). The close is absent after 9999 ms and present once the remaining 1 ms has elapsed: internal-error, no control PROBLEM. The principal stays the one from AUTHENTICATE: completing the validator after the close does not replace it and does not write REFRESHED. A policy hook that does not return is the same close. A runtime that cannot preempt code on the session's thread meets the scenario with a validator and a hook that yield and never complete (OT-SES-227, OT-SES-261). Both language runtimes, both transports.",
       "rules": ["OT-SES-261", "OT-SES-240", "OT-SES-255"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
@@ -797,6 +797,24 @@
         { "actor": "clock", "advanceMs": 9999 },
         { "actor": "clock", "advanceMs": 1 },
         { "actor": "server", "close": "internal-error" }
+      ]
+    },
+    {
+      "id": "refresh-validation-deadline-configured",
+      "summary": "The server is built with a credentialValidationDeadline of 12 s, the same option that bounds the validation of AUTHENTICATE. The validator of a REFRESH does not return: the connection is open at 11,999 ms after the frame, and the close internal-error comes at 12,000 ms (OT-SES-261).",
+      "rules": ["OT-SES-261"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "harness": {"limits": {"credentialValidationDeadlineMs": 12000}},
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "stall-validation"},
+        {"actor": "clock", "advanceMs": 150000},
+        {"actor": "client", "stream": 0, "frame": {"type": "refresh", "principal": "member-renewed"}},
+        {"actor": "clock", "advanceMs": 11999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "close": "internal-error"}
       ]
     },
     {
@@ -893,8 +911,9 @@
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
-      "harness": {"fileNoProgressTimeoutMs": {"v1/files/get/{id}": 7200000}},
+      "harness": {"fileNoProgressTimeoutMs": {"v1/files/get/{id}": 7200000, "v1/files/import": 7200000}},
       "steps": [
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/import"},
         { "actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": { "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBE"] } },
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/get/{id}", "parameters": { "id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b" } } },
         { "actor": "client", "stream": 1, "frame": { "type": "end" } },
@@ -907,6 +926,7 @@
         { "actor": "server", "stream": 0, "frame": { "type": "refreshed", "expiresIn": 300000000 } },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 403, "title": "forbidden" } } },
         { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": { "count": 1 } },
+        {"actor": "app", "side": "server", "do": "release-input", "operation": "v1/files/import"},
         { "actor": "client", "stream": 2, "frame": { "type": "data", "data": "YQ==" } },
         { "actor": "client", "stream": 2, "frame": { "type": "end" } },
         { "actor": "server", "stream": 2, "frame": { "type": "message", "value": { "count": 1 } } },

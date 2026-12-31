@@ -1146,7 +1146,8 @@ Status: **adopted default (spec follow-up, 2026-12-02, reversible)**.
 ## P77. Keep-alive bounds and a silent peer (work package P1)
 
 Status: **adopted (owner ruling, 2026-12-02, reversible)**; the 10 s maximum of `keepAliveInterval` is superseded by
-**P143** (owner decision, 2026-12-31): the maximum is one third of `idleTimeout`.
+**P143** (owner decision, 2026-12-31): the maximum is one third of `idleTimeout`. `webSocketPingInterval` and the fixed 30 s of
+silence on the WebSocket are superseded by **P146** (owner decision, 2026-12-31): `keepAliveInterval` and `idleTimeout` hold there too.
 
 - **State.** OT-SES-021 required ack-eliciting traffic at least every 10 s and an idle timeout of at least 30 s, and did
   not say what a peer that stops acknowledging means, when a mis-set option is refused, or whether keep-alive counts as
@@ -1183,7 +1184,8 @@ Status: **adopted (owner ruling, 2026-12-02, reversible inside the ruling)**. Ro
 
 ## P79. The refresh validation deadline (work package P1)
 
-Status: **adopted (owner ruling, 2026-12-04, reversible)**.
+Status: **adopted (owner ruling, 2026-12-04, reversible)**; the option is now `credentialValidationDeadline`, one for every
+validation (**P146**, owner decision, 2026-12-31).
 
 - **State.** OT-SES-252 steps 2 and 5 named no duration, and section 12 had no row. A `Validate` that ignores
   cancellation, and a blocking refresh policy hook, hold that session's control loop. One refresh is in flight
@@ -1210,7 +1212,8 @@ Status: **adopted (owner ruling, 2026-12-04, reversible)**.
 
 ## P80. A fault in the validation of `AUTHENTICATE` (work package P1)
 
-Status: **adopted (owner decision, 2026-12-06, reversible)**.
+Status: **adopted (owner decision, 2026-12-06, reversible)**; the length and the start of the deadline are superseded by
+**P146** (owner decision, 2026-12-31): `credentialValidationDeadline`, counted from the call of the validator.
 
 - **State.** OT-SES-221 covered a refused token only. OT-SES-222 closes `handshake-timeout` when `HELLO` or `AUTHENTICATE`
   has not arrived. OT-SES-261 bounds the validation of a `REFRESH`. Nothing said which close a validator of
@@ -1233,7 +1236,7 @@ Status: **adopted (owner decision, 2026-12-06, reversible)**.
   `session.json::handshake-validation-deadline-expires` change, and a client can no longer tell a silent peer from a
   slow validator. A `PROBLEM` 500 before the close: OT-SES-227 and the two fault scenarios gain that frame, and the
   rule of OT-SES-402 is the only barrier to leaking the exception. A deadline counted from the frame:
-  `session.json::handshake-validation-deadline-is-the-handshake-budget` changes, and a client that sends `AUTHENTICATE`
+  `session.json::handshake-validation-deadline-counts-from-the-validator` is that case (P146), and a client that sends `AUTHENTICATE`
   late holds the session open for 10 s more.
 
 ## P81. A C# `System.Decimal` in a `decimal128` slot (slot table)
@@ -2211,7 +2214,8 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     OpenTransport.Dart: gap — [OpenTransport.Dart#179](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/179)
     (the browser `bufferedAmount` close is part of that gap; OpenTransport.Dart#181 does not close it alone).
 - **P143, file transfers on a slow peer, and the keep-alive maximum (OT-SES-021, OT-SES-325, OT-SES-329, OT-SES-931, OT-SES-932, OT-SES-943;
-  owner decisions, 2026-12-31, relayed).** Status: **decided by the owner**.
+  owner decisions, 2026-12-31, relayed).** Status: **decided by the owner; changed in part by P146**: the parts of a write, a frame
+  that a peer which pings does not take (60 s and then the connection), and the least rate of a slow reader.
   - **L1, pause.** A WebSocket receiver whose buffer of a file stream is full stops reading the connection instead of
     resetting the stream `overloaded` (OT-SES-931). RFC 6455 has no flow control, so the TCP receive window is the only
     one, and every other stream of the socket waits. The unsolicited pong of a paused client is RFC 6455 section 5.5.3
@@ -2269,8 +2273,8 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
       The peer's credit moves in steps: MsQuic as a receiver raises it after a quarter of its window was read
       (`QUIC_RECV_BUFFER_DRAIN_RATIO`), 16 KiB of its default 64 KiB. A stream that times out there is reset alone.
     - *REST on Kestrel.* Its own `MinResponseDataRate` (240 bytes a second, 5 s of grace) aborts a slower reader first. It
-      can be changed for one request on HTTP/1.1 only (`IHttpMinResponseDataRateFeature`), else for the server. What to do
-      about it is open (P145).
+      can be changed for one request on HTTP/1.1 only (`IHttpMinResponseDataRateFeature`), else for the server. P146 corrects the first
+      sentence (the server banks credit, so it rarely comes first) and decides what to do about it.
   - **The limit: a very slow reader that TCP hides (owner, 2026-12-31: accepted).** A client too slow to show progress is
     dropped like one that reads nothing. A host that expects slow clients raises `fileNoProgressTimeout`. No wire change and
     no rule for a small receive buffer. The evidence: the kernel of the reader keeps the window at zero until a
@@ -2306,26 +2310,24 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   - **Scenarios.** `websocket.json` (`ws-file-upload-buffer-full-pauses-reading`,
     `ws-paused-upload-without-progress-is-reset`, `ws-file-download-buffer-full-pauses-reading`,
     `ws-paused-download-without-progress-is-cancelled`, `ws-pause-for-another-stream-is-not-counted`,
-    `ws-paused-download-read-slowly-is-not-cancelled`, `ws-frame-not-taken-by-a-peer-that-pings-keeps-the-session`,
+    `ws-paused-download-read-slowly-is-not-cancelled`, `ws-frame-not-taken-by-a-peer-that-pings-ends-at-60-s`,
     `ws-client-frame-not-taken-by-a-server-that-pings-keeps-the-session`,
-    `ws-frame-not-taken-by-a-peer-that-pings-ends-at-the-close`,
-    `ws-frame-not-taken-by-a-peer-that-pings-ends-at-the-expiry`, `ws-refresh-moves-the-end-of-a-frame-not-taken`,
+    `ws-frame-not-taken-by-a-peer-that-pings-ends-at-the-close`, `ws-refresh-does-not-move-the-end-of-a-frame-not-taken`,
     `ws-frame-not-taken-by-a-peer-that-sends-only-messages-ends-at-30-s`,
     `ws-partial-message-ends-a-session-whose-frame-is-not-taken`,
     `ws-stalled-hello-write-ends-at-30-s-although-the-client-pings`,
     `ws-stalled-refusing-problem-write-ends-at-30-s-although-the-client-pings`,
     `ws-stalled-subject-changed-problem-ends-at-30-s-although-the-client-pings`,
     `ws-subject-changed-problem-behind-a-held-frame-ends-at-30-s`,
-    `ws-held-download-is-reset-at-60-s-and-the-session-goes-on`,
-    `ws-held-download-not-taken-30-s-after-its-reset-ends-the-session`,
-    `ws-frame-of-another-stream-is-not-limited-by-a-timed-out-download`, `ws-browser-total-equal-to-the-budget-is-allowed`,
+    `ws-held-download-ends-the-session-at-60-s`,
+    `ws-refreshed-not-taken-ends-the-session-at-30-s-although-the-client-pings`, `ws-browser-total-equal-to-the-budget-is-allowed`,
     `ws-browser-total-one-byte-over-the-budget-closes-overloaded`, `ws-own-pause-is-not-counted-by-the-write-limit`,
     `ws-close-during-a-pause-reads-and-drops`,
     `ws-browser-buffered-amount-over-the-mark-waits`,
     `ws-browser-waiting-upload-takes-nothing-from-its-source`,
     `ws-browser-waiting-frames-over-the-budget-close-overloaded`,
     `ws-stalled-hello-before-version-mismatch-ends-at-30-s-although-the-client-pings`,
-    `ws-download-read-slowly-keeps-the-connection`, `ws-timed-out-download-read-slowly-keeps-the-connection`,
+    `ws-download-read-slowly-keeps-the-connection`,
     `ws-frame-read-slowly-by-a-silent-peer-keeps-the-session`, `ws-paused-client-reads-on-into-the-room-it-has`,
     `ws-frame-taken-whole-gives-a-silent-peer-a-fresh-30-s`, `ws-small-messages-taken-do-not-hide-a-silent-peer`,
     `ws-frames-taken-within-1-s-do-not-hide-a-silent-peer`, `ws-frame-taken-after-1-s-gives-a-silent-peer-a-fresh-30-s`,
@@ -2350,6 +2352,7 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     OpenTransport.Dart: gap — [OpenTransport.Dart#184](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/184).
 - **P144, the wire forms of a file (OT-SES-113, 114, 335, 336 and 814 to 816; owner decisions of 2026-12-31, relayed, quoted in
   C36 of `DESIGN-LOCK.md`).** Status: **decided by the owner; the points under "Left open" are not**.
+  The minimum upload rate holds for a call with a token too since P146.
   - **Session.** `DATA` has the code `15`, the first free one after the operation frames; no frame used it, and the
     refusal vector of an unknown type that held it moves to `16`. On a JSON session it saves the third that base64 adds,
     and on both codecs the decoding of a value for every chunk. A union's tags are the ranks of its case ids
@@ -2459,7 +2462,7 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     `rest-anonymous-upload-fast-start-is-no-credit`, `rest-anonymous-upload-window-stands-still-while-the-handler-waits`,
     `rest-anonymous-upload-rate-before-the-window-is-full`, `rest-anonymous-upload-rate-of-one-operation`,
     `rest-anonymous-upload-waiting-for-its-handler-is-not-judged`, `rest-anonymous-upload-judged-after-its-handler-reads-on`,
-    `rest-anonymous-upload-judged-after-its-handler-returned`, `rest-upload-with-a-token-has-no-minimum-rate`), `websocket.json`
+    `rest-anonymous-upload-judged-after-its-handler-returned`, `rest-upload-with-a-token-keeps-the-minimum-rate`), `websocket.json`
     (`ws-anonymous-upload-bytes-of-an-unfinished-message-count`, `ws-anonymous-upload-pause-for-another-stream-is-not-judged`,
     `ws-anonymous-upload-window-stands-still-in-a-pause`), and every file scenario that held a `chunk`.
     `session.catalog.json` gains `Depot`, `Drop`, `Inbox` and `Stamp`.
@@ -2468,7 +2471,8 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
 - **P145, a deadline for a message that the peer does not take (OT-SES-946).** Status: **decided by the owner
   (2026-12-31, relayed)**: 60 s by default with another value for an operation, the name `messageWriteDeadline`, and the
   end of that stream alone. It is a limit on the time without progress and not on a whole `MESSAGE`: any part taken starts
-  it again, with the meaning of OT-SES-329 and OT-SES-943 (P143).
+  it again, with the meaning of OT-SES-329 and OT-SES-943 (P143). **P146** adds a minimum rate, and ends the connection
+  when the frame on the wire of a WebSocket is not taken.
   - **Why.** OT-SES-943 no longer ends a session whose peer sends pings (P143), and OT-SES-944 bounds only terminal
     frames, so a handler that waits to write a `MESSAGE` had no bound short of the session's end.
   - **The standards name the risk and give no number.** RFC 9000 section 21.6: a peer can open flow-control windows
@@ -2493,10 +2497,10 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   - **Every write of a REST response (owner, 2026-12-31).** The same 60 s, and the same value per operation, bound a unary, a
     `client-stream` and a `file-upload` response, a problem, and the final `END` or `PROBLEM` of a `server-stream`. Before,
     an untaken response to a call without a token had no end. The file of a download keeps OT-SES-329 and its own option.
-  - **Accepted (owner, 2026-12-31): a peer just inside each deadline.** A peer that takes one `MESSAGE`, or a part of one,
+  - **Accepted, then replaced by P146 (owner, 2026-12-31): a peer just inside each deadline.** A peer that takes one `MESSAGE`, or a part of one,
     shortly before each deadline passes keeps its stream and its slot for as long as there are messages, on a session until the credential
     ends. No total limit is added.
-  - **OPEN, with the owner: a minimum rate of the HTTP stack.** Kestrel aborts a REST response that is read at less than 240 bytes
+  - **Decided in P146: a minimum rate of the HTTP stack.** Kestrel aborts a REST response that is read at less than 240 bytes
     a second after 5 s of grace (`MinResponseDataRate`), so there a slow reader is not spared as OT-SES-329 and this rule
     say. Off, only our deadlines end it. It can be off for one request on HTTP/1.1 and only for the whole server on
     HTTP/2 and HTTP/3. The choice: a server MUST turn such a rate off; or the host decides, and the rule says that slow
@@ -2513,17 +2517,146 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     ahead of it (OT-SES-930), those must be taken in 60 s, about 280 KiB a second. A host that serves slower links raises
     the deadline of the operation.
   - **Why the stream and not the connection.** The slot and the handler are what is held, and OT-SES-329 ends a file in
-    the same way. Not taken: to drop the connection too when the frame is still on the wire 30 s after the
-    reset, as P143 does for a file.
+    the same way. P146 ends the connection too when the frame on the wire of a
+    WebSocket is the one not taken, because it holds up every other stream.
   - **Name.** `messageWriteDeadline`, after `terminalWriteDeadline`. Not taken: `messageSendTimeout`,
     `messageNoProgressTimeout`.
   - **Vectors.** None: no frame or value changes.
   - **Scenarios.** `operations.json` (`stream-message-not-taken-resets-timeout`,
     `stream-message-not-taken-resets-although-the-handler-goes-on`, `unary-answer-not-taken-resets-timeout-at-60-s`, `message-write-deadline-of-one-operation`,
-    `message-write-deadline-of-zero-or-less-refused`), `websocket.json` (`ws-stream-message-not-taken-resets-the-stream-only`,
+    `message-write-deadline-of-zero-or-less-refused`), `websocket.json` (`ws-stream-message-not-taken-ends-the-session`,
     `ws-stream-message-behind-a-held-frame-resets-timeout`, `ws-stream-that-moves-slowly-is-not-reset`) and `rest.json`
     (`rest-server-stream-message-not-taken-is-aborted`, `rest-anonymous-unary-response-not-taken-is-aborted`,
     `rest-server-stream-final-frame-not-taken-is-aborted`, `rest-unary-response-read-slowly-is-not-aborted`), and for the parts
     `ws-stream-message-read-slowly-is-not-reset` and `stream-message-a-part-taken-starts-the-deadline-again`.
   - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#356](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/356).
     OpenTransport.Dart: gap — [OpenTransport.Dart#184](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/184).
+- **P146, one default and one setting for every limit (OT-SES-005, 021, 227, 261, 329, 336, 355, 510, 835, 931, 940, 943, 945, 946, 947
+  and 952; owner decisions, 2026-12-31, relayed).** Status: **decided by the owner**.
+  - **The rule, in the owner's words.** "The defaults should be identiical for webtransport, websocket and rest across
+    the board and settings should be for all 3 with overrides allowed on each but not necessary because it should just
+    behave identically." So OT-SES-952: one object `openTransportLimits` with the optional members `webTransport`,
+    `webSocket` and `rest`; the value of an operation goes first, then the override of the transport, the shared value and
+    the default. The names `minimumResponseRate`, `minimumResponseRateAfter`, `credentialValidationDeadline`,
+    `messageLimit` and `clientStreamLimit` are approved too.
+  - **What the peer takes: 240 bytes in a second, 5 s (OT-SES-947).** The formula is the one of a widely used HTTP
+    server (Kestrel 11.0.0, `TimeoutControl.cs`, lines 284 to 310), with two changes. It banks credit without an end, so a
+    client that took 100 MiB quickly may then stall for about 5 days; here at most 273 s are in hand, which is 65,536 bytes at
+    240 bytes in a second. And our own meter runs on all three transports, so that they end the same peer at the same time.
+    Parts are 14,400 bytes, 60 s at the rate, in place of 65,536: a peer at exactly the rate would need 273 s for a larger one and
+    would be ended at 60 s as one that takes nothing.
+  - **The floor goes before "any part taken is progress".** The owner had accepted a peer that takes a little just inside
+    each deadline (P145); that is withdrawn. A part still starts the 60 s of OT-SES-329, 943 and 946 again.
+  - **A WebSocket peer that pings and does not read loses the connection after 60 s (OT-SES-943),** as REST does. It replaces the
+    exemption for a peer that pings (P143), the 30 s after a no-progress reset, and the end at the expiry that a `REFRESH`
+    moved. A client in a pause has 60 s in which its application must take something. A client keeps no such limit against
+    a server that pings, as it has none on WebTransport.
+  - **What a client sends (OT-SES-336, OT-SES-510).** The minimum upload rate holds for a call with a token too. The 30 s
+    for one started frame cut off a message of 4 MiB below about 140 KB in a second; the same rate takes its place, for a REST body too. A second limit of
+    60 s without any byte is not needed: the rate is judged at 60 s at the latest and a frame of which nothing arrives is
+    below any rate. The time between two frames stays unlimited.
+  - **Silence on the WebSocket (OT-SES-940).** `keepAliveInterval` (10 s, was 15 s) and `idleTimeout` replace
+    `webSocketPingInterval` and the fixed 30 s. Any byte received now counts, as any QUIC packet does. Else the new rule for a
+    slow message would be worth nothing: no pong can pass inside a message without fragments, so 4 MiB at 50 KB in a second, 84 s, would
+    end as silence. A started message that never ends is bounded by the rate and then by one `idleTimeout`, also on a
+    stream that was reset before for another reason: else such a message would block the connection until the expiry.
+  - **What a client receives (OT-SES-510, OT-SES-940, OT-SES-947).** A client judges every started frame that it
+    receives on a session (other than handshake frames, which keep OT-SES-222 and OT-SES-228) as OT-SES-947 does, using
+    `minimumResponseRate` and `minimumResponseRateAfter` in its own limits (14,400-byte parts of frame header + payload
+    excluding the WebSocket stream id, `due` formula counted within the frame with up to 273 s in hand; `now` is the
+    frame's first byte for part 1 — on the WebSocket, the first byte of the WebSocket message, as for started frames at
+    the server — and the previous part's last byte for each subsequent part, excluding client pause
+    time), plus 60 s without a completed 14,400-byte part (`fileNoProgressTimeout` for a download,
+    `messageWriteDeadline` otherwise, counted from the frame's first byte — on the WebSocket, the first byte of the
+    WebSocket message — and restarted only when a 14,400-byte part
+    completes, never on individual bytes; client pause not counted). This supersedes audit D3's literal upload-rate
+    wording on the client: applying the 20 s upload window with no credit would cancel calls that the server deliberately
+    spares (owner decision, 2026-12-31, relayed).
+  - **A slower client than the defaults.** Both sides must adjust: the server lowers `minimumResponseRate` and raises
+    `minimumResponseRateAfter` along with `messageWriteDeadline` or `fileNoProgressTimeout`, and the client lowers its
+    own `minimumResponseRate` and raises its own `minimumResponseRateAfter` (and its no-progress deadline) too, because
+    whichever side's limit is reached first ends the call.
+  - **One `credentialValidationDeadline` (OT-SES-227, 261, 835),** 10 s from the call of the validator at all three moments. It
+    replaces `refreshValidationDeadline` and, for `AUTHENTICATE`, the rest of the 10 s of OT-SES-222.
+  - **`clientStreamLimit`, 64 MiB on all three (OT-SES-355).** It was an option of one REST host only.
+  - **The QUIC stack's own limit for unacknowledged data (OT-SES-021).** MsQuic 2.6.5 ends a connection after
+    `DisconnectTimeoutMs`, 16 s by default, so before the 30 s of `idleTimeout`. It admits at most 600,000 ms (`quicdef.h`, lines 315 to 321;
+    `settings.c`, lines 496 to 503), hence "or the highest value the stack admits".
+  - **The minimum rates of an HTTP stack.** Kestrel has one for requests and one for responses, 240 bytes in a second
+    with 5 s, from source, not run. The one for a request body can be turned off for each request on every HTTP version
+    (`IHttpMinRequestBodyDataRateFeature.MinDataRate = null`); the one for a response only on HTTP/1.1 (`IHttpMinResponseDataRateFeature`), and
+    for the whole server on HTTP/2 and HTTP/3. The owner decided that setup does not turn off the server-wide one: it would leave the other
+    endpoints of the host without it. It rarely comes first, because it banks credit and waits only once about 64 KiB
+    are buffered. The documentation of Kestrel says that upgraded connections are exempt, and P145 repeats it. In the source the
+    upgraded stream writes through the same timed path, so an implementation turns the rate off before the
+    upgrade and tests it.
+  - **Exceptions, approved.** Send buffering off for files is WebTransport's alone; the close at 16 MiB of a browser is
+    the WebSocket's alone; the wait for the header fields of a REST request is the host's. The table of section 12.1 holds these and
+    the differences that the transports make themselves.
+  - **Decided on the draft (owner, 2026-12-31, relayed).**
+    - *A write that is not taken at all ends at 60 s and not at 5 s.* The least time of a small part is 5 s, and the decision says that a
+      client taking nothing is dropped at 60 s. So a part is judged when it is taken, and one never taken is left to the 60 s. The other reading
+      ends every small message after 5 s.
+    - *A frame of the control stream has 30 s on the WebSocket too, whatever pings come*, as on WebTransport (OT-SES-945). The other reading
+      gives it the 60 s of other frames there.
+    - *`minimumResponseRateAfter` is at most 60 s*, as the owner decided for the upload (P144).
+    - *A request that never comes.* A session call with a single request that opens and does not send it is cut off by
+      the minimum rate, as a REST body is (OT-SES-510). The time runs to the `END` and not only to the `MESSAGE`,
+      because the handler waits for the `END` (OT-SES-321) and a call without a request message has nothing else to send.
+    - *The 10 minutes of MsQuic are accepted and documented.* With an `idleTimeout` above 600 s, a connection whose data is not
+      acknowledged ends at 600 s (OT-SES-021).
+    - *Client judgement of received frames uses OT-SES-947, not the 20 s upload window.* This supersedes audit D3's
+      literal upload-rate wording on the client; the client uses `minimumResponseRate`, `minimumResponseRateAfter` and
+      60 s without progress (`fileNoProgressTimeout` / `messageWriteDeadline`), with its own pause not counted
+      (OT-SES-510).
+    - *WebSocket: receiving another stream's message does not count against a waiting call.* On the WebSocket, time in
+      which a message of another open stream is arriving (never a reset or over stream) is tentatively not counted
+      toward a `file-upload` (OT-SES-336) or a waiting single request (OT-SES-510), capped at `n / minimumUploadRate`
+      per message; the tentative exclusion ends and settles when the message finishes or when its stream is reset before
+      the message finishes, whichever comes first, charging `max(0, elapsed - n / minimumUploadRate)` computed from the
+      `elapsed` time and `n` bytes accumulated while the stream was open.
+    - *Quiet REST `client-stream`: 60 s without progress.* Because REST has no keep-alive pings, a REST `client-stream`
+      whose request body yields no bytes for 60 s (while the server waits for the client) ends 503 `unavailable`
+      (OT-SES-510).
+  - **Vectors.** None: no frame or value changes.
+  - **Scenarios.** Rates: `frame-below-the-minimum-rate-resets-timeout`, `message-of-4-mb-at-50-kb-a-second-is-read`,
+    `ws-frame-below-the-minimum-rate-is-reset-and-then-ends-the-session`, `rest-body-below-the-minimum-rate-is-503`,
+    `request-that-never-comes-resets-timeout`, `request-without-its-end-resets-timeout`, `duplex-that-sends-nothing-is-not-judged`,
+    `rest-body-of-4-mb-at-50-kb-a-second-is-read`, `file-upload-with-a-token-below-the-minimum-rate-resets-timeout`,
+    `rest-upload-with-a-token-keeps-the-minimum-rate`, `response-below-the-minimum-rate-resets-timeout`,
+    `response-at-the-minimum-rate-goes-on`, `file-download-below-the-minimum-rate-resets-timeout`, `response-rate-of-one-operation`,
+    `rest-response-below-the-minimum-rate-is-aborted`, `rest-response-at-the-minimum-rate-goes-on`,
+    `ws-response-rate-credit-is-capped`, `ws-frame-below-the-minimum-rate-ends-the-session`, `minimum-response-rate-bounds`. Silence:
+    `server-keep-alive`, `ws-silence-timer-is-the-idle-timeout`, `ws-keep-alive-interval-in-use-is-10-s-at-most`,
+    `ws-partial-open-is-reset-and-then-ends-the-session`. Not taken: `ws-frame-not-taken-by-a-peer-that-pings-ends-at-60-s`,
+    `ws-held-download-ends-the-session-at-60-s`, `ws-stream-message-not-taken-ends-the-session`,
+    `ws-refresh-does-not-move-the-end-of-a-frame-not-taken`,
+    `ws-refreshed-not-taken-ends-the-session-at-30-s-although-the-client-pings`. Validation:
+    `handshake-validation-deadline-counts-from-the-validator`, `handshake-validation-deadline-configured`,
+    `refresh-validation-deadline-configured`, `rest-credential-validation-deadline-configured`,
+    `credential-validation-deadline-bounds`. Sizes and sessions: `client-stream-at-its-limit`, `client-stream-over-its-limit`,
+    `rest-client-stream-at-its-limit`, `rest-client-stream-over-its-limit`, `message-and-client-stream-limit-bounds`,
+    `session-cap-counts-both-transports`. Overrides: `limit-override-on-the-websocket`,
+    `limit-override-of-another-transport-changes-nothing`, `rest-limit-override`, `limit-override-out-of-bounds-refused`.
+    Added at the review: `ws-partial-message-on-a-reset-stream-ends-the-session`,
+    `ws-message-on-a-reset-stream-above-the-minimum-rate-is-read`,
+    `ws-control-frame-below-the-minimum-rate-closes-the-session`,
+    `ws-message-write-deadline-of-one-operation-ends-the-session`,
+    `ws-file-no-progress-timeout-of-one-operation-ends-the-session`,
+    `ws-frame-that-recovers-after-the-rate-reset-keeps-the-session`,
+    `ws-client-frame-below-the-minimum-rate-is-cancelled-and-then-ends-the-session`,
+    `client-frame-below-the-minimum-rate-is-cancelled`, `client-frame-of-4-mb-at-50-kb-a-second-is-read`,
+    `client-trickled-bytes-do-not-restart-no-progress-deadline`,
+    `client-download-data-below-the-minimum-rate-is-cancelled`,
+    `client-frame-with-lowered-minimum-response-rate-is-read`,
+    `client-partial-hello-ends-handshake-timeout`, `client-slow-hello-completes-handshake`,
+    `client-minimum-response-rate-bounds`, `ws-other-stream-message-does-not-count-against-waiting-call`,
+    `ws-trickled-short-messages-on-another-stream-do-not-pause-waiting-call`,
+    `rest-client-stream-quiet-for-60-s-is-503`,
+    `control-frame-below-the-minimum-rate-closes-the-session`,
+    `client-control-frame-below-the-minimum-rate-closes-the-session`, `limit-override-judged-on-the-values-in-force`.
+    No scenario shows the unacknowledged-data limit of a QUIC stack: it is a setting below this protocol, and a test of the
+    language repository proves it.
+  - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#359](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/359).
+    OpenTransport.Dart: gap — [OpenTransport.Dart#186](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/186).
+    The transport library below OpenTransport.NET: gap — [OpenTransport.Quic#80](https://github.com/Objective-Holdings-Inc/OpenTransport.Quic/issues/80).

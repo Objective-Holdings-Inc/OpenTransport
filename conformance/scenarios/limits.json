@@ -57,6 +57,57 @@
       ]
     },
     {
+      "id": "client-stream-at-its-limit",
+      "summary": "The clientStreamLimit of a client stream is 10 bytes. Two MESSAGE frames of 4 bytes and the END of 2, the headers counted and the stream id of the WebSocket not, are 10: the limit is inclusive, and the stream is answered (OT-SES-355).",
+      "rules": ["OT-SES-355"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "harness": {"clientStreamLimit": {"v1/items/upload": 10}},
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/upload", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "end"}},
+        {"actor": "server", "stream": 1, "frame": {"type": "message", "value": {"count": 2}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "end"}}
+      ]
+    },
+    {
+      "id": "client-stream-over-its-limit",
+      "summary": "The same limit, and a third MESSAGE takes the total to 12 bytes: the server refuses it with PROBLEM 413 and STOP_SENDING too-large (OT-SES-355).",
+      "rules": ["OT-SES-355"],
+      "transports": ["webtransport", "websocket"],
+      "codecs": ["msgpack"],
+      "subject": "server",
+      "harness": {"clientStreamLimit": {"v1/items/upload": 10}},
+      "start": "ready",
+      "steps": [
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/items/upload", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"count": 1}}},
+        {"actor": "server", "stream": 1, "frame": {"type": "problem", "problem": {"status": 413, "title": "payload-too-large"}}},
+        {"actor": "server", "stream": 1, "stopSending": "too-large"}
+      ]
+    },
+    {
+      "id": "message-and-client-stream-limit-bounds",
+      "summary": "A server built with a messageLimit of zero or above 4 MiB, or with a clientStreamLimit of zero, is refused before serving. 4 MiB, and a client stream of 1 GiB, are accepted (OT-SES-355, OT-SES-950, OT-SES-952).",
+      "rules": ["OT-SES-355", "OT-SES-950", "OT-SES-952"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "messageLimit", "value": 0, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "messageLimit", "value": 4194304, "expect": "accepted"},
+        {"actor": "app", "side": "server", "option": "messageLimit", "value": 4194305, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "clientStreamLimit", "value": 0, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "clientStreamLimit", "value": 1073741824, "expect": "accepted"}
+      ]
+    },
+    {
       "id": "open-frame-too-large",
       "summary": "An OPEN longer than 16 KiB is refused from its header: reset too-large.",
       "rules": ["OT-SES-101", "OT-SES-340", "OT-SES-950"],
@@ -176,6 +227,98 @@
       "start": "none",
       "steps": [
         { "actor": "app", "side": "server", "option": "fileMessageLimitBytes", "value": 98304, "expect": "accepted" }
+      ]
+    },
+    {
+      "id": "limit-override-on-the-websocket",
+      "summary": "The no-progress timeout is set once to 40 s for every transport, overridden to 20 s for the WebSocket and to 10 s for one operation. On the WebSocket the operation with its own value is reset at 10 s, and another at 20 s: the operation goes before the transport, and the transport before the shared value (OT-SES-952).",
+      "rules": ["OT-SES-952", "OT-SES-329"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "harness": {"limits": {"fileNoProgressTimeoutMs": 40000, "webSocket": {"fileNoProgressTimeoutMs": 20000}}, "fileNoProgressTimeoutMs": {"v1/files/import": 10000}},
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/import"},
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/archive"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/files/import", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/files/archive", "parameters": {}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/import"},
+        {"actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/archive"},
+        {"actor": "clock", "advanceMs": 9999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/import"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "client", "stream": 1, "reset": "cancel"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/import"},
+        {"actor": "clock", "advanceMs": 9999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/archive"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "stream": 2, "reset": "timeout"},
+        {"actor": "client", "stream": 2, "reset": "cancel"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/archive"}
+      ]
+    },
+    {
+      "id": "limit-override-of-another-transport-changes-nothing",
+      "summary": "The same server on WebTransport: the operation with its own value is reset at 10 s, and another at the shared 40 s. The override for the WebSocket does not touch it (OT-SES-952).",
+      "rules": ["OT-SES-952", "OT-SES-329"],
+      "transports": ["webtransport"],
+      "subject": "server",
+      "harness": {"limits": {"fileNoProgressTimeoutMs": 40000, "webSocket": {"fileNoProgressTimeoutMs": 20000}}, "fileNoProgressTimeoutMs": {"v1/files/import": 10000}},
+      "start": "ready",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/import"},
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/archive"},
+        {"actor": "client", "stream": 1, "frame": {"type": "open", "operation": "v1/files/import", "parameters": {}}},
+        {"actor": "client", "stream": 1, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "open", "operation": "v1/files/archive", "parameters": {}}},
+        {"actor": "client", "stream": 2, "frame": {"type": "message", "value": {"contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}},
+        {"actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/import"},
+        {"actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/archive"},
+        {"actor": "clock", "advanceMs": 9999},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/import"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "stream": 1, "reset": "timeout"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/import"},
+        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "client", "send": "keep-alive"},
+        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/archive"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "stream": 2, "reset": "timeout"},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/archive"}
+      ]
+    },
+    {
+      "id": "limit-override-out-of-bounds-refused",
+      "summary": "An override for one transport is held to the bounds of the limit: a keepAliveInterval above one third of the idleTimeout in force, an idleTimeout below 30 s and a minimumUploadRate of zero are refused before serving, and an override inside the bounds is accepted (OT-SES-952).",
+      "rules": ["OT-SES-952"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "keepAliveInterval", "transport": "webSocket", "valueMs": 10001, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "idleTimeout", "transport": "webTransport", "valueMs": 29999, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "minimumUploadRate", "transport": "rest", "value": 0, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "idleTimeout", "transport": "webSocket", "valueMs": 60000, "expect": "accepted"}
+      ]
+    },
+    {
+      "id": "limit-override-judged-on-the-values-in-force",
+      "summary": "The shared values are an idleTimeout of 90 s and a keepAliveInterval of 30 s, one third of it. An idleTimeout of 30 s for one transport is inside its own bounds and leaves that transport the shared interval of 30 s, more than one third of 30 s, so it is refused before serving. An override of 90 s is accepted (OT-SES-952, OT-SES-021).",
+      "rules": ["OT-SES-952", "OT-SES-021"],
+      "transports": ["webtransport", "websocket"],
+      "subject": "server",
+      "harness": {"idleTimeoutMs": 90000, "keepAliveIntervalMs": 30000},
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "idleTimeout", "transport": "webTransport", "valueMs": 30000, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "idleTimeout", "transport": "webSocket", "valueMs": 30000, "expect": "refused"},
+        {"actor": "app", "side": "server", "option": "idleTimeout", "transport": "webTransport", "valueMs": 90000, "expect": "accepted"}
       ]
     }
   ]
