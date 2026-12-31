@@ -740,10 +740,12 @@ MessagePack form is `90`.
 
 ### 7.1 File transfer (format 1.1)
 
-A file is transferred by an operation of shape `file-download` or `file-upload` (design lock D22). On a session and in
-a REST upload the file is a sequence of `FilePart` values (`session.md` OT-SES-113); a REST download is the raw bytes.
-`FilePart` is a protocol type and no catalog names it. There is no `multipart/form-data`, no query parameter and no
-option that selects another form.
+A file is transferred by an operation of shape `file-download` or `file-upload` (design lock D22). On a session a
+file is a `head` and its raw bytes (`session.md` OT-SES-113 and 114); a REST download is the raw bytes. The `head` is a
+protocol type and no catalog names it. A REST upload has the one form that the operation's definition fixes
+(`session.md` OT-SES-814): the raw bytes of the file when the operation has no `request` and takes one file, and
+`multipart/form-data`, the `request` first, when it has a `request` or takes more than one. There is no query parameter
+and no key or option that selects a form.
 
 ```json
 { "name": "UploadAttachments", "pattern": "{id}/attachments", "shape": "file-upload", "method": "POST",
@@ -769,7 +771,8 @@ option that selects another form.
   has no `method` and may have a `request` or none. Its `file` holds `mediaTypes`, `maxBytes` and optionally
   `disposition`, and no other key.
 - **OT-CAT-066 (`file-upload`).** A `file-upload` takes one or more files. It has a `file` and a `response`
-  (`schema`) and may have a `request`, the typed value that is sent before the files. Listed on `rest` its method is
+  (`schema`) and may have a `request`, the typed value that holds the other properties of the call and is sent before the files. It takes
+  one file when `maxFiles` is 1 and a collection when it is more. Listed on `rest` its method is
   `POST` (`invalid-method`). Its `file` holds `mediaTypes`, `maxFileBytes`, `maxTotalBytes` and optionally `minFiles`
   and `maxFiles`, and no other key.
 - **OT-CAT-067 (media types).** `mediaTypes` is a non-empty array of unique media types, each `type/subtype` in lower

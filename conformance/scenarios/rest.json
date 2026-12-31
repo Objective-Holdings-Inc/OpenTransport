@@ -833,37 +833,47 @@
     },
     {
       "id": "rest-file-upload",
-      "summary": "A file-upload on REST: the body is the frames of the client direction, the answer one value.",
-      "rules": ["OT-SES-113", "OT-SES-810", "OT-SES-812", "OT-SES-323", "OT-SES-326"],
+      "summary": "An upload with a request and several files on REST: multipart/form-data, the request part first and then each file under the one name files, the answer one value. A part states no length.",
+      "rules": ["OT-SES-323", "OT-SES-326", "OT-SES-814", "OT-SES-816"],
       "transports": ["rest"],
       "start": "none",
       "steps": [
-        { "actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/upload/{id}", "request": { "count": 2 }, "files": [{ "contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "data": "JVBERi0=" }, { "contentType": "text/plain", "fileName": "b.txt", "contentLength": 2, "data": "aGk=" }] },
-        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 2, "contentType": "text/plain", "fileName": "b.txt" } }, { "type": "message", "value": { "$type": "chunk", "data": "aGk=" } }, { "type": "end" }] } } },
-        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "count": 7 } } } }
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/upload/{id}", "request": {"count": 2}, "files": [{"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": null, "data": "JVBERi0="}, {"contentType": "text/plain", "fileName": "b.txt", "contentLength": null, "data": "aGk="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": {"count": 7}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "text/plain", "fileName": "b.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 7}}}}
       ]
     },
     {
       "id": "rest-file-upload-refusals",
-      "summary": "The judging of an upload answers the same problems on REST; a body without END is missing-end, and a media type that is not the frames form is 400.",
-      "rules": ["OT-SES-325", "OT-SES-803", "OT-SES-812"],
+      "summary": "The judging of an upload answers the same problems on REST. A part under another name is unknown-part, a body without its close delimiter missing-close-delimiter, filename* extended-file-name, and a body in another form than the operation's is 400 unsupported-media-type.",
+      "rules": ["OT-SES-325", "OT-SES-803", "OT-SES-814", "OT-SES-816"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
       "steps": [
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "chunk", "data": "YQ==" } }, { "type": "end" }] } } },
-        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "file-order" } } } },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "image/png", "fileName": null } }, { "type": "end" }] } } },
-        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "head", "contentLength": 9, "contentType": "text/plain", "fileName": null } }, { "type": "end" }] } } },
-        { "actor": "server", "httpResponse": { "status": 413, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 413, "title": "payload-too-large" } } } },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "end" }] } } },
-        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "file-count" } } } },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "$type": "head", "contentLength": 0, "contentType": "text/plain", "fileName": null } }] } } },
-        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "invalid-data", "detail": "missing-end" } } } },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/import", "principal": "member", "headers": { "content-type": "application/json" }, "body": { "value": {} } } },
-        { "actor": "server", "httpResponse": { "status": 400, "headers": { "content-type": "application/problem+json" }, "body": { "problem": { "status": 400, "title": "unsupported-media-type" } } } }
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "other", "contentType": "text/plain", "data": "YQ=="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "unknown-part"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "files", "contentType": "image/png", "data": ""}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "files", "contentType": "text/plain", "data": "MTIzNDU2Nzg5"}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "file-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": []}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "too-few-files"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "files", "contentType": "text/plain", "data": "YQ=="}, {"name": "files", "contentType": "text/plain", "data": "YQ=="}, {"name": "files", "contentType": "text/plain", "data": "YQ=="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "too-many-files"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "files", "contentType": "text/plain", "fileName": "a/b", "data": "YQ=="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "file-name-character"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "missing-close-delimiter"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b2066696c656e616d653d22612e747874223b2066696c656e616d652a3d5554462d382727612e7478740d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "extended-file-name"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"hex": "2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "end"}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}}
       ]
     },
     {
@@ -1123,16 +1133,16 @@
       "start": "none",
       "harness": {"messageWriteDeadlineMs": {"v1/files/upload/{id}": 3600000}},
       "steps": [
-        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
-        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}" },
-        { "actor": "app", "side": "server", "do": "hold-writes" },
-        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
-        { "actor": "app", "side": "server", "do": "expect-write-held" },
-        { "actor": "clock", "advanceMs": 305000 },
-        { "actor": "clock", "advanceMs": 4999 },
-        { "actor": "app", "side": "server", "do": "release-writes" },
-        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "value": { "count": 7 } } } }
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "application/pdf", "fileName": "b.pdf", "data": "JVBERi0="}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": {"count": 7}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 305000},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "app", "side": "server", "do": "release-writes"},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 7}}}}
       ]
     },
     {
@@ -1144,16 +1154,16 @@
       "start": "none",
       "harness": {"messageWriteDeadlineMs": {"v1/files/upload/{id}": 3600000}},
       "steps": [
-        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
-        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}" },
-        { "actor": "app", "side": "server", "do": "hold-writes" },
-        { "actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": { "count": 7 } },
-        { "actor": "app", "side": "server", "do": "expect-write-held" },
-        { "actor": "clock", "advanceMs": 305000 },
-        { "actor": "clock", "advanceMs": 4999 },
-        { "actor": "clock", "advanceMs": 1 },
-        { "actor": "server", "httpResponse": { "status": 200, "headers": { "content-type": "application/json" }, "aborted": true } }
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "application/pdf", "fileName": "b.pdf", "data": "JVBERi0="}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": {"count": 7}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 305000},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "aborted": true}}
       ]
     },
     {
@@ -1180,12 +1190,12 @@
       "subject": "server",
       "start": "none",
       "steps": [
-        { "actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}" },
-        { "actor": "client", "http": { "method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": { "content-type": "application/vnd.opentransport.json-frames", "accept": "application/json" }, "body": { "frames": [{ "type": "message", "value": { "count": 2 } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "message", "value": { "$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "b.pdf" } }, { "type": "message", "value": { "$type": "chunk", "data": "JVBERi0=" } }, { "type": "end" }] } } },
-        { "actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}" },
-        { "actor": "clock", "advanceMs": 306000 },
-        { "actor": "server", "httpResponse": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store" }, "body": { "problem": { "status": 401, "title": "unauthenticated" } } } },
-        { "actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/upload/{id}" }
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "application/pdf", "fileName": "b.pdf", "data": "JVBERi0="}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}"},
+        {"actor": "clock", "advanceMs": 306000},
+        {"actor": "server", "httpResponse": {"status": 401, "headers": {"content-type": "application/problem+json", "www-authenticate": "Bearer", "cache-control": "no-store"}, "body": {"problem": {"status": 401, "title": "unauthenticated"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/upload/{id}"}
       ]
     },
     {
@@ -2004,14 +2014,14 @@
     },
     {
       "id": "rest-file-upload-without-progress-is-503",
-      "summary": "The client of a REST upload sends the head, does not end the body and sends nothing more. At 59,999 ms there is no answer; at 60,000 ms the server cancels the handler and answers 503 unavailable (OT-SES-329).",
+      "summary": "The client of a REST upload sends the first bytes of a file, does not end the body and sends nothing more. At 59,999 ms there is no answer; at 60,000 ms the server cancels the handler and answers 503 unavailable (OT-SES-329).",
       "rules": ["OT-SES-329", "OT-SES-824", "OT-SES-833"],
       "transports": ["rest"],
       "subject": "server",
       "start": "none",
       "steps": [
         {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/import"},
-        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"$type": "head", "contentLength": 5, "contentType": "application/pdf", "fileName": "a.pdf"}}]}, "unfinished": true}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBE"}]}, "unfinished": true}},
         {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/import"},
         {"actor": "clock", "advanceMs": 59999},
         {"actor": "clock", "advanceMs": 1},
@@ -2186,6 +2196,606 @@
         {"actor": "clock", "advanceMs": 1},
         {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf"}, "aborted": true}},
         {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/shared/{token}"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-request-part-refusals",
+      "summary": "The request part comes first and is judged before any file: a file before it is request-not-first, a body without it is missing-request, a second request part is repeated-request, a value that does not decode has its reason, and another media type is 400. The handler is not called.",
+      "rules": ["OT-SES-325", "OT-SES-816", "OT-SES-341"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "text/plain", "fileName": "b.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "request-not-first"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": []}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "missing-request"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "request", "contentType": "application/json", "value": {"count": 2}}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-request"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": "one"}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "text/plain", "fileName": "b.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "wrong-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "data": "eyJjb3VudCI6Mn0="}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "text/plain", "fileName": "b.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/upload/{id}"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-one-file-with-a-request",
+      "summary": "An upload of one file and other properties: the file part is named file, and the request part may be MessagePack.",
+      "rules": ["OT-SES-814", "OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/stamp", "request": {"count": 2}, "files": [{"contentType": "text/plain", "fileName": "a.txt", "contentLength": null, "data": "aGk="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/stamp", "value": {"count": 7}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/stamp", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/msgpack", "value": {"count": 2}}, {"name": "file", "contentType": "text/plain", "fileName": "a.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 7}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/stamp", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "text/plain", "fileName": "a.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "unknown-part"}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-part-headers",
+      "summary": "A name is read as UTF-8 with %22 for a quotation mark, a part without a Content-Type is text/plain, one without a filename has no name, an empty part is an empty file, and a header field that RFC 7578 does not name is ignored.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": "é \"a\".txt", "contentLength": null, "data": "aGk="}, {"contentType": "text/plain", "fileName": null, "contentLength": null, "data": ""}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 2}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b2066696c656e616d653d22c3a920253232612532322e747874220d0a436f6e74656e742d4c656e6774683a20390d0a0d0a68690d0a2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a0d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 2}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-raw",
+      "summary": "An upload of one file and no request is the raw body: its media type, its length and its name are header fields.",
+      "rules": ["OT-SES-814", "OT-SES-815"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/drop", "files": [{"contentType": "text/plain", "fileName": "é.txt", "contentLength": 2, "data": "aGk="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/drop", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": "attachment; filename*=UTF-8''%C3%A9.txt"}, "body": {"hex": "6869"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-raw-without-name-or-length",
+      "summary": "A raw upload without Content-Disposition has no name and one without Content-Length no length. A body of no bytes is an empty file.",
+      "rules": ["OT-SES-815"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/drop", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "aGk="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/drop", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"hex": "6869"}, "unknownLength": true}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/drop", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": 0, "data": ""}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/drop", "value": {"count": 0}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"hex": ""}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 0}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-raw-refusals",
+      "summary": "A raw upload whose media type is not listed or has a parameter, one in the multipart form, one over maxFileBytes with and without a stated length, and names that are refused or in another form.",
+      "rules": ["OT-SES-325", "OT-SES-814", "OT-SES-815"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "image/png", "accept": "application/json"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain; charset=utf-8", "accept": "application/json"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "file", "contentType": "text/plain", "data": "YQ=="}]}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"hex": "313233343536373839"}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "file-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"hex": "313233343536373839"}, "unknownLength": true}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "file-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": "attachment; filename*=UTF-8''a%2Fb"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "file-name-character"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": "attachment; filename=\"a.txt\""}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "malformed-content-disposition"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": ["attachment; filename*=UTF-8''a.txt", "attachment; filename*=UTF-8''b.txt"]}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-content-disposition"}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-raw-cors",
+      "summary": "A preflight of a raw upload allows Content-Disposition, which carries the name; one of a multipart upload does not name it.",
+      "rules": ["OT-SES-815", "OT-SES-832"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "OPTIONS", "target": "/v1/files/drop", "headers": {"origin": "https://app.example", "access-control-request-method": "POST", "access-control-request-headers": "authorization, content-disposition, content-type"}}},
+        {"actor": "server", "httpResponse": {"status": 204, "headers": {"access-control-allow-origin": "https://app.example", "access-control-allow-methods": "POST", "access-control-allow-headers": "Authorization, Content-Type, Accept, Content-Disposition", "vary": "Origin"}}},
+        {"actor": "client", "http": {"method": "OPTIONS", "target": "/v1/files/import", "headers": {"origin": "https://app.example", "access-control-request-method": "POST", "access-control-request-headers": "authorization, content-type"}}},
+        {"actor": "server", "httpResponse": {"status": 204, "headers": {"access-control-allow-origin": "https://app.example", "access-control-allow-methods": "POST", "access-control-allow-headers": "Authorization, Content-Type, Accept", "vary": "Origin"}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-multipart-at-the-limits",
+      "summary": "A preamble and an epilogue of 16,384 bytes each, delimiter lines with 100 bytes after the boundary, and parts of 16 header fields and of 16,384 bytes of them are accepted, and what is around the parts is ignored.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "78", "count": 16382}, {"hex": "0d0a2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a", "count": 1}, {"hex": "78", "count": 16384}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d62", "count": 1}, {"hex": "20", "count": 99}, {"hex": "090d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d", "count": 1}, {"hex": "20", "count": 98}, {"hex": "0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a", "count": 1}, {"hex": "583a20790d0a", "count": 15}, {"hex": "0d0a610d0a2d2d622d2d0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a582d5061643a20", "count": 1}, {"hex": "78", "count": 16333}, {"hex": "0d0a0d0a610d0a2d2d622d2d0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-multipart-over-the-limits",
+      "summary": "One more byte of preamble (preamble-too-large), of epilogue (epilogue-too-large), after the boundary of a delimiter line (delimiter-too-long) or of a part's header fields, and a 17th header field (part-headers-too-large), are 413 payload-too-large; another byte on a delimiter line is malformed-delimiter.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "78", "count": 16383}, {"hex": "0d0a2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "preamble-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a", "count": 1}, {"hex": "78", "count": 16385}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "epilogue-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d62", "count": 1}, {"hex": "20", "count": 101}, {"hex": "0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "delimiter-too-long"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d", "count": 1}, {"hex": "20", "count": 99}, {"hex": "0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "delimiter-too-long"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a", "count": 1}, {"hex": "583a20790d0a", "count": 16}, {"hex": "0d0a610d0a2d2d622d2d0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "part-headers-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"runs": [{"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a582d5061643a20", "count": 1}, {"hex": "78", "count": 16334}, {"hex": "0d0a0d0a610d0a2d2d622d2d0d0a", "count": 1}]}}},
+        {"actor": "server", "httpResponse": {"status": 413, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 413, "title": "payload-too-large", "detail": "part-headers-too-large"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d6220780d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "malformed-delimiter"}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-boundary-refusals",
+      "summary": "A boundary of 70 characters in a quoted string is accepted. An empty one, one of 71 characters, one with a character outside the grammar of RFC 2046, one that ends with a space and a second parameter are 400 unsupported-media-type.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=\"'()+_,-./:=?aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", "accept": "application/json"}, "body": {"hex": "2d2d2728292b5f2c2d2e2f3a3d3f616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161610d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d2728292b5f2c2d2e2f3a3d3f616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161612d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=\"\"", "accept": "application/json"}, "body": {"hex": "2d2d0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d2d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "accept": "application/json"}, "body": {"hex": "2d2d61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161610d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161612d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=\"a*b\"", "accept": "application/json"}, "body": {"hex": "2d2d612a620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d612a622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=\"a \"", "accept": "application/json"}, "body": {"hex": "2d2d61200d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d61202d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b; charset=utf-8", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-encodings",
+      "summary": "A Content-Encoding is refused on a raw and on a multipart upload, identity too. In a part a Content-Transfer-Encoding of 7bit, 8bit or binary is ignored, and any other is refused and never decoded.",
+      "rules": ["OT-SES-814", "OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-encoding": "gzip"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-encoding": "identity"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json", "content-encoding": "gzip"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d5472616e736665722d456e636f64696e673a206261736536340d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d5472616e736665722d456e636f64696e673a2071756f7465642d7072696e7461626c650d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "unsupported-media-type"}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d5472616e736665722d456e636f64696e673a20376269740d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d5472616e736665722d456e636f64696e673a20386269740d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d5472616e736665722d456e636f64696e673a2042696e6172790d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-ambiguous-part-headers",
+      "summary": "A part without a Content-Disposition is missing-content-disposition, without a name is missing-part-name, with a second Content-Disposition, Content-Type or Content-Transfer-Encoding (also of an equal value and on a request part) is repeated-part-header, with a second name or filename is repeated-part-parameter, and with a non-form-data disposition or trailing text after a closing quote (a backslash does not escape one) is malformed-part-header.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "missing-content-disposition"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174610d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "missing-part-name"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a206174746163686d656e743b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "malformed-part-header"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-header"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b206e616d653d2266696c6573220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-parameter"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b204e616d653d2272657175657374220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-parameter"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b2066696c656e616d653d22612e747874223b2066696c656e616d653d22622e747874220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-parameter"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b2066696c656e616d653d22615c22622e747874220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "malformed-part-header"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-header"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a436f6e74656e742d547970653a206170706c69636174696f6e2f7064660d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-header"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a436f6e74656e742d5472616e736665722d456e636f64696e673a2062696e6172790d0a436f6e74656e742d5472616e736665722d456e636f64696e673a2062696e6172790d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-header"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2272657175657374220d0a436f6e74656e742d547970653a206170706c69636174696f6e2f6a736f6e0d0a436f6e74656e742d547970653a206170706c69636174696f6e2f6a736f6e0d0a0d0a7b22636f756e74223a327d0d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "repeated-part-header"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/import"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/upload/{id}"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-folded-part-header",
+      "summary": "A header field of a part that is folded over two lines is malformed-part-header, on a field that is otherwise ignored too.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a582d5061643a20610d0a20620d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "malformed-part-header"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/import"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-space-before-the-colon",
+      "summary": "Whitespace between the name of a part's header field and its colon is malformed-part-header, on a field that is otherwise ignored too.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a582d506164203a20610d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "malformed-part-header"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/import"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-unknown-disposition-parameter",
+      "summary": "A parameter of Content-Disposition that the rule does not name is ignored.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/import", "files": [{"contentType": "text/plain", "fileName": null, "contentLength": null, "data": "YQ=="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/import", "value": {"count": 1}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b20782d73697a653d2231220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-unquoted-parameters",
+      "summary": "A filename or a name of a part that is no quoted string is unquoted-part-parameter.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b2066696c656e616d653d612e7478740d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "unquoted-part-parameter"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d66696c65730d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "unquoted-part-parameter"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/import"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-name-that-is-not-utf-8",
+      "summary": "A name whose bytes are not UTF-8 is invalid-utf8, in a part and on a raw upload; a raw upload's name with a lowercase hex digit or an encoded unreserved byte is non-canonical-text.",
+      "rules": ["OT-SES-815", "OT-SES-816", "OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "principal": "member", "headers": {"content-type": "multipart/form-data; boundary=b", "accept": "application/json"}, "body": {"hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573223b2066696c656e616d653d22ff2e747874220d0a0d0a610d0a2d2d622d2d0d0a"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "invalid-utf8"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": "attachment; filename*=UTF-8''%FF.txt"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "invalid-utf8"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": "attachment; filename*=UTF-8''%c3%a9.txt"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "non-canonical-text"}}}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json", "content-disposition": "attachment; filename*=UTF-8''%61.txt"}, "body": {"hex": "61"}}},
+        {"actor": "server", "httpResponse": {"status": 400, "headers": {"content-type": "application/problem+json"}, "body": {"problem": {"status": 400, "title": "invalid-data", "detail": "non-canonical-text"}}}},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/import"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/files/drop"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-client-writes-a-name-outside-ascii",
+      "summary": "The client writes a name outside ASCII into a part as its UTF-8 bytes in filename, with %22 for a quotation mark, and no filename*.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/import", "parameters": {}, "files": [{"contentType": "text/plain", "fileName": "日本 \"é\".txt", "contentLength": 2, "data": "aGk="}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/import", "headers": {"content-type": "multipart/form-data"}, "body": {"parts": [{"name": "files", "contentType": "text/plain", "fileName": "日本 \"é\".txt", "data": "aGk=", "fileNameHex": "e697a5e69cac20253232c3a92532322e747874"}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "client", "do": "expect-result", "operation": "v1/files/import", "value": {"count": 1}}
+      ]
+    },
+    {
+      "id": "rest-file-upload-raw-client-writes-a-name-outside-ascii",
+      "summary": "The client writes a name outside ASCII on a raw upload as the percent-encoded UTF-8 bytes of the form of a download.",
+      "rules": ["OT-SES-815", "OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/drop", "parameters": {}, "files": [{"contentType": "text/plain", "fileName": "日本é.txt", "contentLength": 2, "data": "aGk="}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/drop", "headers": {"content-type": "text/plain", "content-length": "2", "content-disposition": "attachment; filename*=UTF-8''%E6%97%A5%E6%9C%AC%C3%A9.txt"}, "body": {"hex": "6869"}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}},
+        {"actor": "app", "side": "client", "do": "expect-result", "operation": "v1/files/drop", "value": {"count": 1}}
+      ]
+    },
+    {
+      "id": "rest-file-download-name-outside-ascii",
+      "summary": "The server writes a name outside ASCII as percent-encoded UTF-8 bytes.",
+      "rules": ["OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": {"contentType": "application/pdf", "fileName": "日本é.pdf", "contentLength": 5, "chunks": ["JVBERi0="]}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''%E6%97%A5%E6%9C%AC%C3%A9.pdf", "x-content-type-options": "nosniff"}, "body": {"hex": "255044462d"}}}
+      ]
+    },
+    {
+      "id": "rest-file-download-client-reads-a-name-outside-ascii",
+      "summary": "The client undoes the percent-encoding of the name and reads its bytes as UTF-8.",
+      "rules": ["OT-SES-327", "OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''%E6%97%A5%E6%9C%AC%C3%A9.pdf"}, "body": {"hex": "255044462d"}}},
+        {"actor": "app", "side": "client", "do": "expect-file", "operation": "v1/files/get/{id}", "file": {"contentType": "application/pdf", "fileName": "日本é.pdf", "contentLength": 5, "data": "JVBERi0="}}
+      ]
+    },
+    {
+      "id": "rest-file-download-client-refuses-a-malformed-name",
+      "summary": "A client refuses a download whose name is not UTF-8, has a lowercase hex digit or an encoded unreserved byte, or is a plain filename.",
+      "rules": ["OT-SES-327", "OT-SES-821"],
+      "transports": ["rest"],
+      "subject": "client",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''%FF.pdf"}, "body": {"hex": "255044462d"}}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}"},
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''%c3%a9.pdf"}, "body": {"hex": "255044462d"}}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}"},
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''%61.pdf"}, "body": {"hex": "255044462d"}}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}"},
+        {"actor": "app", "side": "client", "do": "call", "operation": "v1/files/get/{id}", "parameters": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b"}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename=\"a.pdf\""}, "body": {"hex": "255044462d"}}},
+        {"actor": "app", "side": "client", "do": "expect-error", "operation": "v1/files/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-below-the-minimum-rate-is-503",
+      "summary": "An anonymous upload of 4 bytes that then waits is not judged at 5,000 ms, and by 6,000 ms it is below 240 bytes in a second: 503, long before the no-progress timeout.",
+      "rules": ["OT-SES-336", "OT-SES-329"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-rate-before-the-window-is-full",
+      "summary": "Until 20 s have been counted the window is all the time counted: 1,440 bytes at once are 240 in a second at 6,000 ms, which is not below the minimum, and by 7,000 ms they are below it.",
+      "rules": ["OT-SES-336"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 1440}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 6000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-rate-of-one-operation",
+      "summary": "The server is built with a minimum of 1,000 bytes in a second after 10 s for one operation. 3,000 bytes come at once. At 10,000 ms they are not judged yet, and by 11,000 ms the answer is 503. The default would judge them above 240 bytes in a second at both moments. Another operation of the same server keeps the default: 4 bytes are not judged at 5,000 ms, and by 6,000 ms the answer is 503.",
+      "rules": ["OT-SES-336"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"minimumUploadRate": {"v1/files/inbox": {"bytesPerSecond": 1000, "afterMs": 10000}}},
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 3000}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 10000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/depot", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/depot"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/depot"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-waiting-for-its-handler-is-not-judged",
+      "summary": "The handler takes nothing of an anonymous upload, so the server does not wait for the client and no time counts for the rate. The no-progress timeout ends the upload at 60,000 ms.",
+      "rules": ["OT-SES-336", "OT-SES-329"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/inbox"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"}
+      ]
+    },
+    {
+      "id": "rest-upload-with-a-token-has-no-minimum-rate",
+      "summary": "The same operation called with a token is not judged by the rate: 4 bytes and then nothing, and only the no-progress timeout ends it.",
+      "rules": ["OT-SES-336", "OT-SES-329"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "principal": "member", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 59999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-judged-after-its-handler-reads-on",
+      "summary": "The handler takes nothing for 20 s and then reads on. The 20 s do not count: 5,000 ms later the upload is open, and by 6,000 ms of counted time it is 503.",
+      "rules": ["OT-SES-336"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/inbox"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 20000},
+        {"actor": "app", "side": "server", "do": "release-input", "operation": "v1/files/inbox"},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/inbox"},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/inbox"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-judged-after-its-handler-returned",
+      "summary": "The handler returns its response without reading the file. The server takes the rest itself and waits for the client, so the time counts: 503 by 6,000 ms, and the response is not sent.",
+      "rules": ["OT-SES-336", "OT-SES-326"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/inbox"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/inbox", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 4}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/inbox"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/inbox", "value": {"count": 1}},
+        {"actor": "clock", "advanceMs": 5000},
+        {"actor": "clock", "advanceMs": 1000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-fast-start-is-no-credit",
+      "summary": "1 MiB comes at once and then nothing. The upload is open at 19,000 ms, while the bytes are in the window of 20 s. By 22,000 ms they have left it (20 s, a step of 1 s and a judgement each second): 503. An average from the start would keep it open.",
+      "rules": ["OT-SES-336"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/depot", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 1048576}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/depot"},
+        {"actor": "clock", "advanceMs": 19000},
+        {"actor": "clock", "advanceMs": 3000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/depot"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-upload-window-stands-still-while-the-handler-waits",
+      "summary": "65,536 bytes come at once and the handler takes nothing for 30 s. That time is no part of the window, so the bytes are still in it after 19,000 ms of counted time, and by 22,000 ms they have left it: 503.",
+      "rules": ["OT-SES-336"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-input", "operation": "v1/files/depot"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/depot", "headers": {"content-type": "text/plain", "accept": "application/json"}, "body": {"runs": [{"hex": "61", "count": 65536}]}, "unfinished": true, "unknownLength": true}},
+        {"actor": "app", "side": "server", "do": "expect-input-held", "operation": "v1/files/depot"},
+        {"actor": "clock", "advanceMs": 30000},
+        {"actor": "app", "side": "server", "do": "release-input", "operation": "v1/files/depot"},
+        {"actor": "app", "side": "server", "do": "expect-awaiting-file", "operation": "v1/files/depot"},
+        {"actor": "clock", "advanceMs": 19000},
+        {"actor": "clock", "advanceMs": 3000},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/depot"}
+      ]
+    },
+    {
+      "id": "rest-file-upload-request-part-with-a-filename",
+      "summary": "A browser writes filename=\"blob\" on a request part that a page gives as a Blob. The server ignores the parameter and calls the handler. It does not judge it as a file name either: a/b, which a file part may not have, is ignored too.",
+      "rules": ["OT-SES-816"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/stamp", "request": {"count": 2}, "files": [{"contentType": "text/plain", "fileName": "a.txt", "contentLength": null, "data": "aGk="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/stamp", "value": {"count": 7}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/stamp", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}, "fileName": "blob"}, {"name": "file", "contentType": "text/plain", "fileName": "a.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 7}}}},
+        {"actor": "app", "side": "server", "do": "expect-files", "operation": "v1/files/stamp", "request": {"count": 2}, "files": [{"contentType": "text/plain", "fileName": "a.txt", "contentLength": null, "data": "aGk="}]},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/stamp", "value": {"count": 7}},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/stamp", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}, "fileName": "a/b"}, {"name": "file", "contentType": "text/plain", "fileName": "a.txt", "data": "aGk="}]}}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 7}}}}
       ]
     }
   ]

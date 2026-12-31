@@ -1,6 +1,6 @@
 ---
-lockVersion: 18
-date: 2026-12-29
+lockVersion: 19
+date: 2026-12-31
 owner: the repository owner
 built: false
 ---
@@ -207,7 +207,7 @@ that name.
 
 ### D22. Files are streamed on every transport
 
-- Decision: A catalog declares a file transfer with the shapes `file-download` and `file-upload`. Both are served on WebTransport, WebSocket and REST. On a session, and in a REST upload, a file is a sequence of `FilePart` values in `MESSAGE` frames; no frame type is added. A REST download is the raw bytes of the file. There is no `multipart/form-data`, no query parameter and no option that selects another form.
+- Decision: A catalog declares a file transfer with the shapes `file-download` and `file-upload`. Both are served on WebTransport, WebSocket and REST. On a session a file is a `head` in a `MESSAGE` and its raw bytes in `DATA` frames, in both codecs. A REST download is the raw bytes of the file. A REST upload is the raw bytes of the file when the operation takes one file and no `request`, and `multipart/form-data`, the `request` first, otherwise; the operation's definition fixes the one form, and there is no query parameter and no option that selects another. (Amended 2026-12-31, C36; the earlier text carried a file as `FilePart` values on a session and in a REST upload, and had no `multipart/form-data`.)
 - Owner words: "yes, and not only REST has to support this. OpenTransport has to support file uploading and downloading." (2026-12-26, relayed)
 - Date: 2026-12-26
 - Ports: `OpenTransport.NET`, `OpenTransport.Dart`, and `OpenEndpoints.Merge.OpenTransport`
@@ -545,3 +545,16 @@ that name.
   - An operation that a minor adds where it would inherit `null` from an already released hub or service states its own roles: the drift guard reports `roles-missing` (OT-CAT-100; owner decision 2026-12-29, relayed, Q6 of P141).
   - The closed catalog code list moves from 96 to 97 (`roles-missing`); the rule count (48) does not change. `anonymous-on-push` and `anonymous-on-record` are also reported at the hub.
 - Evidence: `spec/catalog.md` (8, 8.2, OT-CAT-100, 120, 121, section 13); `spec/session.md` (OT-SES-226, 316, 612, section 14); the two copies of `catalog.schema.json`; `src/OpenTransport.Validation/Catalog/ServiceRules.cs`; `conformance/catalog/anonymous-hub.catalog.json`, `refusals.json` (572 cases) and `pairs.json` (94 cases); `conformance/scenarios/session.catalog.json` (hub `lounge`), `session.json` (`anonymous-hub`, `anonymous-hub-streams`), `operations.json` (`zero-role-principal-calls-anonymous-hub`), `refresh.json` (`refresh-demotes-keeps-inherited-null-roles-stream`) and `rest.json` (`rest-anonymous-service`, `rest-anonymous-hub`, `rest-anonymous-hub-server-stream`, `rest-anonymous-hub-refused-token`); `tools/CatalogCheck.Tests`; `docs/design/s0-open-points.md` (P141).
+
+### C36. Raw file bytes on a session, one REST upload form per operation
+
+- Date: 2026-12-31
+- Owner instructions, 2026-12-31 (relayed): "the stream should be a stream in .net that is transpart whatever the backend is doing no matter the protocol"; "You don’t need contentlength. If available the steam will have a length. And you should allow many files as a collection like rest and allow other properties too."; "They should be able to do a body with properties and a file or a collection of files."; "Accept multipart but always optimize client and server definitions based on how it's setup so that it always is fastest path possible."; "all of the chunking etc. should be hidden, but we should be optimizing in every case automaticallyl." Relayed without a sentence to quote: raw bytes on sessions instead of base64, the client library does not close the caller's upload stream, a bounded window may be in flight when send buffering is off, the names `file` and `files` stay refused as path parameters of an upload, and no implementer ever meets multipart. Owner answers to the draft, 2026-12-31 (relayed): `filename*` in a part is refused (strict RFC 7578) and an unquoted `filename` stays refused; `maxFiles` 1 is one file, else a collection; the part names `request`, `file` and `files` are approved; an anonymous upload keeps a minimum rate, by default 240 bytes in a second after 5 s, that an operation can override (`MinimumUploadRate`, `MinimumUploadRateAfter`) and nothing turns off (the time of `MinimumUploadRateAfter` is at most 60 s, and a larger value is refused before serving), measured over a fixed window of the last 20 s and first judged at 5 s, so that a fast start is no credit; the in-flight window starts at 131,072 bytes and may grow as the connection allows; the limits and refusals added at the review stay; `filename*` stays in the HTTP header fields of a raw upload and a download (RFC 6266) and is refused only in a part; a literal `%22` in the name of a part is read back as a quotation mark; and any byte of a file in a REST upload is progress.
+- Change: `lockVersion` 18 to 19; amends D22, point P144. Catalog `format` stays `"1.1"`, and no key, code or rule count of the catalog changes.
+  - The frame type `15` `DATA` is added (OT-SES-114). It carries the bytes of a file on every session, in place of the case `chunk` of `FilePart`. One case is no union, so the `head` is the object `FileHead` (OT-SES-113) and has no tag.
+  - A REST upload is no frames body any more: it is the raw file or `multipart/form-data` (OT-SES-814 to 816).
+  - Added at the review of the draft and accepted by the owner (point P144): the fixed limits of a multipart body, the refusal of encodings and of repeated part headers (OT-SES-814, 816), and the window that starts at 131,072 bytes (OT-SES-335).
+  - Decided by the owner on 2026-12-31 (relayed): a `filename` parameter on the `request` part of a multipart upload is ignored (OT-SES-816); and file-transfer refusals carry specific `detail` codes for 400 `invalid-data` and 413 `payload-too-large` (OT-SES-113, 114, 325, 343, 815, 816; HTTP status alignment is tracked in issue #157 and moving reason codes out of RFC 9457 `detail` in issue #158).
+  - OT-SES-336 is added (the minimum rate of an anonymous upload), beside the no-progress timeout.
+  - OT-SES-335 is added (the source of an upload). The limits, the no-progress timeout and the send-buffering default of point P143, and the end of a transfer at the token's expiry, do not change.
+- Evidence: `spec/session.md`, `spec/catalog.md` (7.1); `tools/VectorGen` and `vectors/session.json`; `conformance/scenarios/`; `docs/design/generator-requirements.md`; `docs/design/s0-open-points.md` (P144).

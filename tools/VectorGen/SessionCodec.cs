@@ -22,6 +22,7 @@ internal static class FrameType
     public const byte END = 0x12;
     public const byte PROBLEM = 0x13;
     public const byte PUSH = 0x14;
+    public const byte DATA = 0x15;
     public const byte RESET = 0x20;
 
     private static readonly Dictionary<byte, string> Names = new()
@@ -37,6 +38,7 @@ internal static class FrameType
         [END] = "end",
         [PROBLEM] = "problem",
         [PUSH] = "push",
+        [DATA] = "data",
         [RESET] = "reset",
     };
 
@@ -224,9 +226,6 @@ internal sealed record SDate(string Text) : SV;
 /// <summary>An integer kind or a <c>duration</c>.</summary>
 internal sealed record SInt(long Value) : SV;
 
-/// <summary>A <c>bytes</c> value.</summary>
-internal sealed record SBytes(byte[] Data) : SV;
-
 /// <summary>Null.</summary>
 internal sealed record SNull : SV;
 
@@ -281,9 +280,6 @@ internal static class SessionValues
             case SInt i:
                 w.Int(i.Value);
                 break;
-            case SBytes bytes:
-                w.Bin(bytes.Data);
-                break;
             case SNull:
                 w.Nil();
                 break;
@@ -336,9 +332,6 @@ internal static class SessionValues
             case SInt i:
                 b.Append(i.Value.ToString(CultureInfo.InvariantCulture));
                 break;
-            case SBytes bytes:
-                b.Append('"').Append(Convert.ToBase64String(bytes.Data)).Append('"');
-                break;
             case SNull:
                 b.Append("null");
                 break;
@@ -387,12 +380,11 @@ internal static class SessionValues
     }
 }
 
-/// <summary>The reader of the protocol union <c>FilePart</c> (spec/session.md OT-SES-113).</summary>
-internal static class FilePartCodec
+/// <summary>The reader of the protocol object <c>FileHead</c> (spec/session.md OT-SES-113).</summary>
+internal static class FileHeadCodec
 {
     private static readonly Codec Reader = new(
         new Catalog([
-            new ObjectDef("FileChunk", null, [], [new Member("data", "bytes", null)]),
             new ObjectDef(
                 "FileHead",
                 null,
@@ -403,42 +395,44 @@ internal static class FilePartCodec
                     new Member("fileName", "nullable<string>", null),
                 ]
             ),
-            new UnionDef("FilePart", [new UnionCase("chunk", "FileChunk"), new UnionCase("head", "FileHead")]),
         ])
     );
 
     /// <summary>Reads one <c>MESSAGE</c> payload; throws <see cref="Refusal"/> for a value OT-SES-113 refuses.</summary>
     public static void Check(bool msgpack, byte[] payload)
     {
-        var type = TypeRef.Parse("FilePart");
+        var type = TypeRef.Parse("FileHead");
         var value = msgpack ? Reader.ReadMsgPack(type, payload) : Reader.ReadJson(type, payload);
         var members = ((VMembers)value).Members.ToDictionary(m => m.Key, m => m.Value, StringComparer.Ordinal);
-        if (members.TryGetValue("data", out var data))
-        {
-            if (((VBytes)data).Bytes.Length == 0)
-            {
-                throw new Refusal("file-chunk");
-            }
-
-            return;
-        }
-
         if (members["contentLength"] is VInt length && length.Value < 0)
         {
-            throw new Refusal("file-length");
+            throw new Refusal("negative-length");
         }
 
-        if (members["fileName"] is VText name && !IsFileName(name.Text))
+        if (members["fileName"] is VText name)
         {
-            throw new Refusal("file-name");
+            CheckFileName(name.Text);
         }
     }
 
     /// <summary>1 to 255 bytes of UTF-8, no separator, no control or bidirectional control character, not a dot name.</summary>
-    private static bool IsFileName(string name) =>
-        Encoding.UTF8.GetByteCount(name) is >= 1 and <= 255
-        && name is not ("." or "..")
-        && !name.Any(c => c is '/' or '\\' || char.IsControl(c) || IsBidiControl(c));
+    private static void CheckFileName(string name)
+    {
+        if (Encoding.UTF8.GetByteCount(name) is < 1 or > 255)
+        {
+            throw new Refusal("file-name-length");
+        }
+
+        if (name.Any(c => c is '/' or '\\' || char.IsControl(c) || IsBidiControl(c)))
+        {
+            throw new Refusal("file-name-character");
+        }
+
+        if (name is "." or "..")
+        {
+            throw new Refusal("file-name-reserved");
+        }
+    }
 
     private static bool IsBidiControl(char c) =>
         c is '\u061c' or '\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069');

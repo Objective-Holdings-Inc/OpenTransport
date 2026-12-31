@@ -48,7 +48,7 @@
         },
         "principal": { "description": "The principal of a ready start; absent means member.", "$ref": "#/$defs/principal" },
         "harness": {
-          "description": "Limits and rate-limit options the side under test is built with for this scenario, each as OT-SES-005, OT-SES-317 and section 12 allow. maxSessions is the session cap of OT-SES-005. sessionBufferBytes is the per-session byte budget of OT-SES-930. handshakeTimeoutMs is the client's handshakeTimeout in milliseconds (OT-SES-228). rateLimitTimeoutMs is rateLimitTimeout in milliseconds (0 disables the timeout, OT-SES-317). failureModeDeny sets OT-SES-317 fail-closed mode when true. idleTimeoutMs is the server's idleTimeout in milliseconds (OT-SES-021). fileNoProgressTimeoutMs is the no-progress timeout of OT-SES-329 in milliseconds for each operation key it holds. fileLimits is the option of OT-SES-325 for each operation key it holds. keepAliveIntervalMs is the server's keepAliveInterval in milliseconds (OT-SES-021). messageWriteDeadlineMs is the messageWriteDeadline of OT-SES-946 in milliseconds for each operation key it holds. peerIdleTimeoutMs is the QUIC max_idle_timeout that the peer the runner plays advertises, in milliseconds (OT-SES-021). fileSendBuffering lists the keys of the file operations whose per-endpoint override turns QUIC send buffering on (OT-SES-945). sendBuffering true keeps the QUIC send-buffering setting on for stop-reading and withhold-connect-credit (default of stop-reading is off, OT-SES-945).",
+          "description": "Limits and rate-limit options the side under test is built with for this scenario, each as OT-SES-005, OT-SES-317 and section 12 allow. maxSessions is the session cap of OT-SES-005. sessionBufferBytes is the per-session byte budget of OT-SES-930. handshakeTimeoutMs is the client's handshakeTimeout in milliseconds (OT-SES-228). rateLimitTimeoutMs is rateLimitTimeout in milliseconds (0 disables the timeout, OT-SES-317). failureModeDeny sets OT-SES-317 fail-closed mode when true. idleTimeoutMs is the server's idleTimeout in milliseconds (OT-SES-021). fileNoProgressTimeoutMs is the no-progress timeout of OT-SES-329 in milliseconds for each operation key it holds. fileLimits is the option of OT-SES-325 for each operation key it holds. keepAliveIntervalMs is the server's keepAliveInterval in milliseconds (OT-SES-021). messageWriteDeadlineMs is the messageWriteDeadline of OT-SES-946 in milliseconds for each operation key it holds. peerIdleTimeoutMs is the QUIC max_idle_timeout that the peer the runner plays advertises, in milliseconds (OT-SES-021). minimumUploadRate is the minimum rate of OT-SES-336 and the time after which it is judged, for each operation key it holds. fileSendBuffering lists the keys of the file operations whose per-endpoint override turns QUIC send buffering on (OT-SES-945). sendBuffering true keeps the QUIC send-buffering setting on for stop-reading and withhold-connect-credit (default of stop-reading is off, OT-SES-945).",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -63,6 +63,16 @@
             "messageWriteDeadlineMs": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "integer", "minimum": 1 } },
             "peerIdleTimeoutMs": { "type": "integer", "minimum": 0 },
             "fileLimits": { "$ref": "#/$defs/fileLimits" },
+            "minimumUploadRate": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["bytesPerSecond", "afterMs"],
+                "properties": { "bytesPerSecond": { "type": "integer", "minimum": 1 }, "afterMs": { "type": "integer", "minimum": 1 } }
+              }
+            },
             "sendBuffering": { "type": "boolean" },
             "fileSendBuffering": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }
           }
@@ -135,7 +145,7 @@
         "transports": { "$ref": "#/$defs/transportFilter" },
         "stream": { "type": "integer", "minimum": 0 },
         "frameHex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
-        "repeatPayload": { "description": "The runner sends this many more payload bytes (zeros) after frameHex, for frames too long to write out.", "type": "integer", "minimum": 1 },
+        "repeatPayload": { "description": "The runner sends this many more payload bytes (zeros) after frameHex or fragmentHex, for frames too long to write out.", "type": "integer", "minimum": 1 },
         "messageHex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
         "fragmentHex": { "description": "The first fragment of a WebSocket binary message (FIN clear) that is never finished: the stream id and the start of a frame. It is a message that has begun and has not arrived whole (OT-SES-940).", "type": "string", "pattern": "^([0-9a-f]{2})+$" },
         "text": { "type": "string" }
@@ -281,7 +291,8 @@
               }
             },
             "body": { "$ref": "#/$defs/body" },
-            "unfinished": { "description": "The client sends the frames of body, does not end the request body and sends nothing more (OT-SES-329).", "const": true }
+            "unfinished": { "description": "The client sends the parts, the frames or the bytes of body, does not end the request body and sends nothing more (OT-SES-329).", "const": true },
+            "unknownLength": { "description": "The request states no Content-Length (OT-SES-815).", "const": true }
           }
         }
       }
@@ -334,14 +345,29 @@
       }
     },
     "body": {
-      "description": "A REST body: one value in the JSON form (written in the codec of the content type), a problem, or a sequence of frames.",
+      "description": "A REST body: one value in the JSON form (written in the codec of the content type), a problem, a sequence of frames, raw bytes (hex, or runs for a body too long to write out), or the parts of a multipart/form-data body in order (OT-SES-816).",
       "type": "object",
       "additionalProperties": false,
-      "oneOf": [{ "required": ["value"] }, { "required": ["problem"] }, { "required": ["frames"] }, { "required": ["hex"] }],
+      "oneOf": [{ "required": ["value"] }, { "required": ["problem"] }, { "required": ["frames"] }, { "required": ["hex"] }, { "required": ["runs"] }, { "required": ["parts"] }],
       "properties": {
         "value": {},
         "problem": { "$ref": "#/$defs/problem" },
         "frames": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/frame" } },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/part" } },
+        "runs": {
+          "description": "The bytes of each hex, count times, one run after another.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hex", "count"],
+            "properties": {
+              "hex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+              "count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
         "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" }
       }
     },
@@ -361,23 +387,38 @@
         }
       }
     },
+    "part": {
+      "description": "One part of a multipart/form-data body: value in the codec of its contentType, or data, base64. An absent contentType or fileName writes no such header field or parameter.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "oneOf": [{ "required": ["value"] }, { "required": ["data"] }],
+      "properties": {
+        "name": { "type": "string" },
+        "contentType": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileNameHex": { "description": "The bytes between the quotation marks of filename, which the client under test must have written.", "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+        "value": {},
+        "data": { "type": "string" }
+      }
+    },
     "optionStep": {
-      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for fileNoProgressTimeout (OT-SES-329, for every file operation), messageWriteDeadline (OT-SES-946, for every other operation), idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), credentialValidationDeadline (OT-SES-835, a server option, greater than zero and at most 30 seconds), handshakeTimeout (OT-SES-228, a client option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds), rateLimitTimeout (OT-SES-317, a server option, 0 or greater, 0 disables the timeout, no upper bound) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes), for maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-228, OT-SES-317, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies to idleTimeout (for a client that controls its QUIC stack) and handshakeTimeout (OT-SES-228).",
+      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for fileNoProgressTimeout (OT-SES-329, for every file operation), messageWriteDeadline (OT-SES-946, for every other operation), minimumUploadRateAfter (OT-SES-336, the time after which the rate is judged), idleTimeout, keepAliveInterval, webSocketPingInterval, terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), credentialValidationDeadline (OT-SES-835, a server option, greater than zero and at most 30 seconds), handshakeTimeout (OT-SES-228, a client option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds), rateLimitTimeout (OT-SES-317, a server option, 0 or greater, 0 disables the timeout, no upper bound) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes, bytes in a second for minimumUploadRate, OT-SES-336), for minimumUploadRate, maxSessions, sessionBufferBytes and fileMessageLimitBytes. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-228, OT-SES-317, OT-SES-940). idleTimeout and keepAliveInterval are the WebTransport options. webSocketPingInterval is the WebSocket option. A client side applies to idleTimeout (for a client that controls its QUIC stack) and handshakeTimeout (OT-SES-228).",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "option", "expect"],
       "oneOf": [
-        { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes", "fileMessageLimitBytes"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
-        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline"] } }, "required": ["valueMs"], "not": { "required": ["value"] } },
+        { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "minimumUploadRate"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
+        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "minimumUploadRateAfter"] } }, "required": ["valueMs"], "not": { "required": ["value"] } },
         { "properties": { "option": { "const": "fileLimits" } }, "required": ["fileLimits"], "not": { "anyOf": [{ "required": ["value"] }, { "required": ["valueMs"] }] } }
       ],
       "properties": {
         "actor": { "const": "app" },
         "side": { "$ref": "#/$defs/peer" },
-        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "fileLimits"] },
+        "option": { "enum": ["idleTimeout", "keepAliveInterval", "webSocketPingInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "fileLimits", "minimumUploadRate", "minimumUploadRateAfter"] },
         "fileLimits": { "$ref": "#/$defs/fileLimits" },
         "valueMs": { "description": "A duration in milliseconds, for the options that are durations.", "type": "integer" },
-        "value": { "description": "A count, for maxSessions, and a number of bytes, for sessionBufferBytes and fileMessageLimitBytes (the message limit of the file-download and file-upload operations, OT-SES-328). null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
+        "value": { "description": "A count, for maxSessions, a number of bytes in a second, for minimumUploadRate, and a number of bytes, for sessionBufferBytes and fileMessageLimitBytes (the message limit of the file-download and file-upload operations, OT-SES-328). null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
         "expect": { "description": "refused: construction fails; accepted: construction succeeds and the harness goes on with that side built with the option.", "enum": ["refused", "accepted"] }
       }
     },
@@ -395,7 +436,7 @@
             "return", "fail", "throw", "fail-validation", "hold", "stall", "push", "change-record", "delete-record", "refuse-patch-in-band",
             "drain", "revoke", "hold-authentication", "refuse-refresh", "deny-rate-limit", "throw-rate-limit", "hold-rate-limit", "expect-rate-limit-held", "expect-rate-limit-cancelled", "expect-rate-limit-not-cancelled", "release-rate-limit", "stall-validation", "throw-validation", "expect-validation-cancelled", "throw-on-refreshed", "stop-reading", "resume-reading", "hold-results", "take-chunk", "release-results", "hold-input", "expect-input-held", "release-input", "expect-input", "expect-input-completed", "expect-write-fails", "expect-session-gone-read", "expect-pending", "expect-cancelled", "expect-not-cancelled", "expect-held", "expect-returned", "expect-not-called",
             "hold-writes", "release-writes", "buffer-writes", "delay-write-completion", "release-write-completion", "stop-accepting", "resume-accepting", "delay-validation", "hold-open", "release-open", "expect-open-held", "expect-write-held", "expect-failure-text", "open-session", "drain-host", "return-without-ending", "throw-token-provider", "throw-initial-token-provider", "null-initial-token-provider", "empty-initial-token-provider", "hold-token-provider", "expect-session-closed", "release-one-frame", "release-part", "expect-payload-read", "hold-connect-writes", "withhold-connect-credit", "leave-connect-open", "set-buffered-amount", "expect-write-queued",
-            "return-file", "hold-file", "write-chunk", "expect-reading-paused", "expect-source-not-read", "expect-files", "expect-file",
+            "return-file", "hold-file", "write-chunk", "expect-reading-paused", "expect-source-not-read", "expect-source-open", "expect-awaiting-file", "expect-files", "expect-file",
             "call", "cancel", "refresh", "expect-result", "expect-error", "expect-messages", "expect-pushes",
             "expect-refreshed", "expect-refresh-failed", "expect-handshake-failed"
           ]
@@ -421,7 +462,7 @@
         "count": { "description": "throw-token-provider: the number of automatic refreshes. call: the application starts this many calls one after another without waiting for any to end, each on the next stream. expect-error: that many failed calls, in the order the calls started.", "type": "integer", "minimum": 1 },
         "contains": { "description": "expect-failure-text: strings the text the client composes about the failed call holds.", "type": "array", "items": { "type": "string" } },
         "excludes": { "description": "expect-failure-text: strings that text holds none of (OT-SES-404).", "type": "array", "items": { "type": "string" } },
-        "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 or a file refusal of OT-SES-343 (unsupported-media-type, file-name, file-chunk, file-length). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264). expect-handshake-failed: token-provider-failed (OT-SES-228).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "reason": { "description": "expect-error: the reason of a failure the client reports itself, a write refusal of protocol.md section 4 or a file refusal of OT-SES-343 (unsupported-media-type, invalid-utf8, file-name-length, file-name-character, file-name-reserved, empty-data, negative-length, file-too-short, file-too-long). expect-refresh-failed: token-provider-failed (OT-SES-263; the code of the local problem of OT-SES-412 that a client reporting through one carries; for connection-lost the close form with going-away, OT-SES-264). expect-handshake-failed: token-provider-failed (OT-SES-228).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
         "delayMs": { "description": "delay-validation: the validator answers this many milliseconds of the harness clock after it is called.", "type": "integer", "minimum": 1 },
         "result": { "description": "delay-validation: what the validator answers when it does.", "enum": ["accept", "refuse"] },
         "outcome": { "description": "release-rate-limit: what the held per-call rate-limit check returns (OT-SES-317).", "enum": ["allow", "deny", "throw"] },
@@ -460,6 +501,7 @@
         { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "enum": ["drain", "end"] } } },
         { "type": "object", "additionalProperties": false, "required": ["type", "operation", "parameters"], "properties": { "type": { "const": "open" }, "operation": { "type": "string" }, "parameters": { "type": "object" } } },
         { "type": "object", "additionalProperties": false, "required": ["type", "value"], "properties": { "type": { "const": "message" }, "value": {} } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "data"], "properties": { "type": { "const": "data" }, "split": { "description": "The side under test must write these bytes as two or more DATA (OT-SES-335, README).", "const": true }, "data": { "description": "The payload, the raw bytes of a file, base64, or a repeated string ($repeat) that is base64 (OT-SES-114).", "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/repeated" }] } } },
         { "type": "object", "additionalProperties": false, "required": ["type", "problem"], "properties": { "type": { "const": "problem" }, "problem": { "$ref": "#/$defs/problem" } } },
         { "type": "object", "additionalProperties": false, "required": ["type", "operation", "value"], "properties": { "type": { "const": "push" }, "operation": { "type": "string" }, "value": {} } },
         { "type": "object", "additionalProperties": false, "required": ["type", "code"], "properties": { "type": { "const": "reset" }, "code": { "$ref": "#/$defs/resetCode" } } }

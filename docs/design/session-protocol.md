@@ -300,11 +300,11 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
 ### S6. One frame layout on every transport
 
 - **Decision.** A frame is `type` (one byte), `length` (a QUIC variable-length integer, RFC 9000 section 16, in its
-  shortest form) and `length` bytes of payload. A payload is one value in the session codec, or empty for `END` and
+  shortest form) and `length` bytes of payload. A payload is one value in the session codec, the raw bytes of a file for `DATA`, or empty for `END` and
   `DRAIN`. On WebTransport the frames of a stream follow each other on that stream; on the WebSocket each binary message
   is a stream id (the same varint) followed by exactly one frame. The frame types are fixed (`HELLO` 0x01,
   `AUTHENTICATE` 0x02, `AUTHENTICATED` 0x03, `DRAIN` 0x04, `REFRESH` 0x05, `REFRESHED` 0x06, `OPEN` 0x10, `MESSAGE` 0x11, `END` 0x12, `PROBLEM` 0x13,
-  `PUSH` 0x14, `RESET` 0x20 on the WebSocket only); any other type is refused. The payload ceiling is 16 MiB.
+  `PUSH` 0x14, `DATA` 0x15, `RESET` 0x20 on the WebSocket only); any other type is refused. The payload ceiling is 16 MiB.
 - **Evidence.** EI's frame carries a magic, a version, two codec bytes, a 64-bit correlation, a 32-bit stream id and the
   pattern on every frame of a call (EI frame I/O, lines 84-99): on WebTransport the stream already is the correlation and the
   stream id, and the session already fixed version and codec. ADR 0028 put the stream id in the frame so the WebSocket
@@ -489,7 +489,7 @@ unnoticed. `spec/session.md` Appendix A carries the same table.
   text, percent-encoded with uppercase hex where RFC 3986 requires it. A unary request body is the request value
   (`application/json` or `application/msgpack`, chosen by `Content-Type`, and the response by `Accept`); a stream body is
   the frame sequence of that direction (`MESSAGE`... `END`, or a `PROBLEM`) in the media type
-  `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` naming the payload codec. Every success is 200. Errors are
+  `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` naming the payload codec. A `file-upload` body is the raw file or `multipart/form-data`, as the operation's definition fixes (OT-SES-814, P144). Every success is 200. Errors are
   the `Problem` object. Duplex, `push` and the client channel are 405. (Amended 2026-12-07, design lock D1, C17: so is an operation that does not list `rest`, a session-only operation of a hub included, OT-SES-800.) Each request gets its own hub instance. In the OpenAPI projection (`spec/session.md` 10.7), effective `security.roles: null` maps to `security: []` (no `x-roles`), non-empty `roles` maps to `security: [{"bearer": []}]` with `x-roles`, and deny-all `roles: []` maps to `security: [{"bearer": []}]` with `x-roles: []`.
 - **Evidence.** D1; OT-CAT-060 to 063; plan 3.7 (200 for every method at the cut, 405, own hub instance); EI REST
   (EI REST pipeline, lines 207-294), whose NDJSON and MessagePack item streams have no way to report an error or a cut after

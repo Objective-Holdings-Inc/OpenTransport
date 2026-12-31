@@ -143,15 +143,15 @@
     },
     {
       "id": "file-upload-message-over-the-operation-limit",
-      "summary": "The operation message limit applies to every chunk of a file: a MESSAGE of 4 MiB + 1 is refused from its header.",
-      "rules": ["OT-SES-101", "OT-SES-328", "OT-SES-950"],
+      "summary": "The operation message limit applies to every chunk of a file: a DATA of 4 MiB + 1 is refused from its header.",
+      "rules": ["OT-SES-101", "OT-SES-114", "OT-SES-328", "OT-SES-950"],
       "transports": ["webtransport", "websocket"],
       "subject": "server",
       "start": "ready",
       "steps": [
         { "actor": "client", "stream": 1, "frame": { "type": "open", "operation": "v1/files/import", "parameters": {} } },
-        { "actor": "client", "transports": ["webtransport"], "stream": 1, "frameHex": "1180400001" },
-        { "actor": "client", "transports": ["websocket"], "stream": 1, "frameHex": "1180400001", "repeatPayload": 4194305 },
+        { "actor": "client", "transports": ["webtransport"], "stream": 1, "frameHex": "1580400001" },
+        { "actor": "client", "transports": ["websocket"], "stream": 1, "frameHex": "1580400001", "repeatPayload": 4194305 },
         { "actor": "server", "stream": 1, "frame": { "type": "problem", "problem": { "status": 413, "title": "payload-too-large" } } },
         { "actor": "server", "stream": 1, "stopSending": "too-large" }
       ]

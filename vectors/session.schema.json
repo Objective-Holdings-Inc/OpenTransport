@@ -31,15 +31,16 @@
           "additionalProperties": false,
           "required": ["type"],
           "properties": {
-            "type": { "enum": ["hello", "authenticate", "authenticated", "drain", "refresh", "refreshed", "open", "message", "end", "problem", "push", "reset"] },
+            "type": { "enum": ["hello", "authenticate", "authenticated", "drain", "refresh", "refreshed", "open", "message", "end", "problem", "push", "data", "reset"] },
+            "data": { "description": "The payload of a DATA frame, base64 (OT-SES-114).", "type": "string" },
             "value": {},
             "code": { "type": "string" },
             "payloadLength": { "type": "integer", "minimum": 0 }
           }
         },
-        "payload": { "description": "The protocol type the reader also judges the payload as (spec/session.md OT-SES-113); absent for a case judged as a frame only.", "enum": ["filePart"] },
+        "payload": { "description": "The protocol type the reader also judges the payload as (spec/session.md OT-SES-113), or fileData for the bytes of a file (OT-SES-114); absent for a case judged as a frame only.", "enum": ["fileHead", "fileData"] },
         "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
-        "reason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order", "union-tag", "missing-member", "file-chunk", "file-length", "file-name"] }
+        "reason": { "enum": ["non-shortest", "under-read", "frame-too-large", "frame-length", "unknown-frame", "frame-order", "missing-member", "unknown-member", "empty-data", "negative-length", "file-name-length", "file-name-character", "file-name-reserved"] }
       },
       "if": { "properties": { "expect": { "const": "refuse" } } },
       "then": { "required": ["reason"], "not": { "required": ["frame"] } },

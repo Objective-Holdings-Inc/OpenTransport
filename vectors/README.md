@@ -72,8 +72,9 @@ reset code `internal-error` and the close code `internal-error` are already in t
 `client-handshake-timeout-above-max-refused` and `client-handshake-timeout-at-max-accepted` for OT-SES-228). The re-judge deadline
 scenario also orders the `PROBLEM`: it follows the handler's return, and it is absent when the deadline abandons the
 handler.
-It also holds `MESSAGE` frames of the protocol union `FilePart` (OT-SES-113): a case with `"payload": "filePart"` is
-judged as a frame and then its payload as a `FilePart`.
+It also holds the frames of a file: a case with `"payload": "fileHead"` is a `MESSAGE` that is
+judged as a frame and then its payload as a `FileHead` (OT-SES-113), and one with `"payload": "fileData"` is a `DATA`,
+whose bytes are in no codec (OT-SES-114).
 
 `agui-wire-vectors.json` is an informative vector file for carrying AG-UI 1.0 messages as OpenTransport `json`
 values (see `docs/agui-mapping.md`). It is outside `manifest.json` and `vectors.schema.json`; it holds 141

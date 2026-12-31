@@ -276,13 +276,23 @@ generator that reads a catalog reports `media-types-order`, `active-media-type`,
 
 A generated client of these shapes:
 
-- A `file-download` method yields the file (its `contentType`, `fileName`, `contentLength` and bytes) and has no
-  response type. It applies OT-SES-327 to what it reads.
+- A `file-download` method yields the file (its `contentType`, its `fileName` and its bytes as the byte
+  stream type of the language, whose length is the `contentLength` when it is known) and has no response type. It applies OT-SES-327 to what it reads.
 - A `file-upload` method takes its files in the parameter `file` or `files`, so no path parameter of a `file-upload`
   has one of those names (OT-CAT-095). It sends them in the order of OT-SES-323.
-- A file crosses as `FilePart` values (OT-SES-113), a protocol type: it is never a catalog type and no DTO is generated
-  from the catalog for it. Whoever splits a file into chunks SHOULD write 65,536 bytes in every `chunk` but the last,
-  and a runtime forwards the chunks that a handler writes as they are written, without coalescing them (OT-SES-328).
+  `file` is one file (`maxFiles` 1) and `files` a collection. A file is given as a stream, with its `contentType` and
+  its `fileName` beside it; no length is asked for, and the client does not close the stream (OT-SES-335).
+- The handler of a `file-upload` gets the `request` and the file or the collection, each file with the same members as a
+  downloaded one. The stream is the same type and behaves the same on every transport. A file of a multipart upload has no
+  known length: its `contentLength` is null, whatever the client knew (OT-SES-816). The documentation of a generated
+  handler says so, and a handler MUST NOT rely on a length: it reads to the end of the stream.
+- Frames, chunks, parts, boundaries and the form of a REST body never show in a generated or a runtime API that an
+  application or an implementer of a service uses, and no setting names them. A generator writes, for each operation, the
+  code of the one form that its definition fixes (OT-SES-814), so nothing is chosen at run time.
+- The `head` of a file (OT-SES-113) is a protocol type: it is never a catalog type and no DTO is generated
+  from the catalog for it. Whoever splits a file into chunks SHOULD write 65,536 bytes in every `DATA` but the last,
+  and a runtime forwards the chunks that a handler writes as they are written, without coalescing them (OT-SES-328),
+  and splits one only where it would not fit the budget (OT-SES-335).
 
 The fixture is `conformance/catalog/files.catalog.json`, and the transport cases are the `file-download` and
 `file-upload` scenarios of `conformance/scenarios`.

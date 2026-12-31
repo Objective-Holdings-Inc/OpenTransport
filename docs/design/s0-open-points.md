@@ -2348,6 +2348,123 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     two file operations large enough to fill the per-stream cap.
   - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#356](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/356).
     OpenTransport.Dart: gap — [OpenTransport.Dart#184](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/184).
+- **P144, the wire forms of a file (OT-SES-113, 114, 335, 336 and 814 to 816; owner decisions of 2026-12-31, relayed, quoted in
+  C36 of `DESIGN-LOCK.md`).** Status: **decided by the owner; the points under "Left open" are not**.
+  - **Session.** `DATA` has the code `15`, the first free one after the operation frames; no frame used it, and the
+    refusal vector of an unknown type that held it moves to `16`. On a JSON session it saves the third that base64 adds,
+    and on both codecs the decoding of a value for every chunk. A union's tags are the ranks of its case ids
+    (OT-WIRE-530), so `head` alone could not keep its tag 1: it is a plain object, like the other protocol objects.
+  - **REST.** RFC 9110 gives a raw body its `Content-Type` and `Content-Length`, RFC 7578 gives properties and files one
+    body. RFC 6266 defines `Content-Disposition` for responses, and nothing defines it for a request, so OT-SES-815
+    gives it the form of OT-SES-821. RFC 7578 section 4.8 allows a part no length, so a file of a `multipart/form-data`
+    body has no known length at the handler, while the same file on a session has one.
+  - **Fastest path.** The form follows from `request` and `maxFiles`, which OT-CAT-100 freezes within a major, so a
+    generator writes one path for each operation and a route never changes its form in a minor.
+  - **Cross-origin.** `Content-Disposition` is no safelisted request header of a browser, so a preflight of a raw upload
+    allows it (OT-SES-832).
+  - **Added at review, accepted by the owner on 2026-12-31 (relayed).** Each closes a gap that the review of the draft named.
+    - The limits of a multipart body. 16 header fields and 16,384 bytes for one part are the defaults of `MultipartReader`
+      of ASP.NET Core (`DefaultHeadersCountLimit`, `DefaultHeadersLengthLimit`), and that reader holds the preamble, the
+      epilogue and a delimiter line to the same 16,384 bytes and to 100 bytes (from-third-party-text). RFC 2046 has a
+      receiver ignore a preamble and an epilogue and accept padding, so they are capped and not refused.
+    - A `Content-Encoding` on an upload is refused, and so is a `Content-Transfer-Encoding` that would change the bytes.
+    - A repeated `Content-Disposition`, `Content-Type`, `Content-Transfer-Encoding`, `name` or `filename` is refused, and
+      the first `"` ends a quoted string. A folded header field and whitespace before the colon are refused, and an unknown
+      parameter of `Content-Disposition` is ignored.
+    - The window of OT-SES-335 starts at 131,072 bytes and may grow as the connection allows. The start is the default
+      ideal send buffer of MsQuic (`QUIC_DEFAULT_IDEAL_SEND_BUFFER_SIZE`, `0x20000`, from-third-party-text), the amount
+      that stack asks an application to keep in flight with send buffering off, and MsQuic reports a larger one as the path
+      allows. A window that stays there holds a file to about 2.6 MB/s at a round trip of 50 ms. The wire does
+      not show the window of one stream, so that has no scenario.
+    - All `DATA` in flight on a session stays within half of its byte budget, the mark that OT-SES-932 already sets for
+      a browser. Without it a full window left no room, and the next ordinary frame closed the session `overloaded`.
+      `file-download-window-leaves-room-for-an-ordinary-call` tests it on two streams.
+    - A chunk that does not fit the half is split. An exception for one larger `DATA` would not do: a `DATA` larger than
+      the whole budget could still never be sent. `file-download-chunk-larger-than-the-budget-is-split` tests it.
+  - **The minimum rate of an anonymous upload (OT-SES-336, accepted by the owner on 2026-12-31, relayed).** Any byte of a
+    file is progress (OT-SES-329), so without it an anonymous upload of a few bytes a minute lasts until its expiry, an hour by
+    default (OT-SES-226, OT-SES-824). 240 bytes in
+    a second after 5 s is Kestrel's default for a request body (`KestrelServerLimits.MinRequestBodyDataRate`, 10.0.0,
+    from-third-party-text). Confirmed by the owner on 2026-12-31 (relayed): the names `MinimumUploadRate` and
+    `MinimumUploadRateAfter`, written `minimumUploadRate` and `minimumUploadRateAfter` here; that nothing turns the rule off
+    for an anonymous upload; and its scope. Choices of this text: the rule holds on
+    an anonymous session too; the answer is the one of OT-SES-329, where Kestrel ends the connection; each upload is judged
+    by itself, where Kestrel adds up the bodies of an HTTP/2 connection; a server judges at least once in every second, the
+    interval of Kestrel's timer; and there is no value that turns the rule off, where Kestrel has one.
+  - **The window of 20 s (approved by the owner on 2026-12-31, relayed: fixed, first judged at 5 s).** The owner refused the average from the start on 2026-12-31 (relayed),
+    because a fast start could be banked: 1 MiB at once stayed above the rate for about 73 minutes. The rate has to be
+    measured over a recent time window. What other servers do (from-third-party-text):
+    - Kestrel 10.0.0 has no window. [`TimeoutControl.CheckForReadDataRateTimeout`](https://github.com/dotnet/aspnetcore/blob/v10.0.0/src/Servers/Kestrel/Core/src/Internal/Infrastructure/TimeoutControl.cs#L75-L141)
+      divides all bytes read by all time spent waiting, from the start of the body, on a timer of 1 s, so it banks a fast
+      start. Kestrel's own limit is therefore no implementation of this rule.
+    - Apache httpd 2.4.66 has no window either. [`mod_reqtimeout`](https://httpd.apache.org/docs/2.4/mod/mod_reqtimeout.html)
+      gives a body 20 s and 1 s more for every 500 bytes (`body=20,MinRate=500`) with no upper limit, so it banks too.
+    - nginx has no rate: [`client_body_timeout`](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_body_timeout),
+      60 s, limits the time between two reads, as OT-SES-329 does.
+
+    20 s is what Apache lets a body wait before any byte must have come. It also outlasts a short loss of the network: the
+    retransmission timer of TCP starts at 1 s and doubles (RFC 6298 sections 2 and 5.5), so a sender tries again about 1,
+    3, 7 and 15 s after the loss. A window of 5 s would end an upload that comes back at the 7 s try, and one of 30 s or more
+    would add little, as the next try is at 31 s. The window is not an option, so it needs no public name. An upload
+    that never was fast still ends after 5 s, because the window is then all the time counted.
+  - **Decided by the owner on 2026-12-31 (relayed).** A part with `filename*` is refused, the strict reading of RFC 7578,
+    and a `filename` that is no quoted string stays refused. `maxFiles` 1 is one file, and more is a collection. The parts
+    are named `request`, `file` and `files`. The stock multipart writer of .NET (`MultipartFormDataContent`) sends
+    `filename*` and an unquoted `filename`, as the review reports, so a client on it writes the header field itself.
+  - **File names outside ASCII.** A part holds the UTF-8 bytes of the name in `filename`. A raw upload and a download are no
+    `multipart/form-data`, so RFC 7578 does not reach them: their `Content-Disposition` is a field of HTTP, whose one
+    standard form for such a name is the `filename*` of RFC 6266 and RFC 8187. The owner confirmed on 2026-12-31 (relayed) that it
+    stays there and is refused only in a part.
+  - **Accepted as drafted by the owner on 2026-12-31 (relayed).** A name in a part that holds the three characters `%22` is
+    read back with a `"`, as browsers write it. Any byte of a file in a REST upload is progress (OT-SES-329).
+  - **`minimumUploadRateAfter` is at most 60 s, and a larger value is refused before serving (decided by the owner on
+    2026-12-31, relayed).** Without a ceiling a very large value turns the
+    rule off, which the owner excluded. 60 s is also
+    the default of the no-progress timeout (OT-SES-329). `minimumUploadRate` has no ceiling, because a high value only makes the rule stricter.
+  - **A `filename` on the `request` part is ignored (decided by the owner on 2026-12-31, relayed).** A page sets the `Content-Type` of
+    a part only with a `Blob`, and the browser then writes `filename="blob"` (WHATWG HTML, "create an entry": a `Blob` that is no
+    `File` becomes one named `blob`, from-third-party-text). The `request` is a value and has no name, so the
+    parameter means nothing there. A client of ours writes none, and `filename*` stays refused in every part.
+  - **Clear detail codes from day one (decided by the owner on 2026-12-31, relayed).** Where no standard code exists,
+    each refusal condition carries its own `detail` code instead of reusing `file-order`, `missing-end`, `syntax`,
+    `file-name`, `file-count`, `file-length` or `file-chunk`: 400 `invalid-data` uses `data-before-head`, `unknown-part`,
+    `request-not-first`, `missing-request`, `repeated-request`, `missing-close-delimiter`, `missing-content-disposition`,
+    `missing-part-name`, `repeated-part-header`, `repeated-part-parameter`, `unquoted-part-parameter`,
+    `extended-file-name`, `malformed-part-header`, `malformed-delimiter`, `invalid-utf8`, `non-canonical-text`,
+    `file-name-length`, `file-name-character`, `file-name-reserved`, `malformed-content-disposition`,
+    `repeated-content-disposition`, `too-many-files`, `too-few-files`, `file-too-short`, `file-too-long`,
+    `negative-length` and `empty-data`; 413 `payload-too-large` uses `file-too-large`, `files-too-large`,
+    `part-headers-too-large`, `preamble-too-large`, `epilogue-too-large` and `delimiter-too-long`. Protocol-wide HTTP
+    status alignment (415, 406, 408) is deferred to [issue #157](https://github.com/Objective-Holdings-Inc/OpenTransport/issues/157),
+    and moving machine-readable reason codes out of RFC 9457 `detail` to
+    [issue #158](https://github.com/Objective-Holdings-Inc/OpenTransport/issues/158).
+  - **Vectors.** `session.json`: goldens and refusals of `DATA` and of the untagged `head`; the cases of `chunk` are gone.
+  - **Scenarios.** `framing.json` (`data-outside-a-file-direction`), `operations.json`
+    (`file-upload-anonymous-below-the-minimum-rate-resets-timeout`,
+    `file-upload-anonymous-fast-start-then-trickle-ends`, `file-upload-anonymous-short-stalls-inside-the-window`,
+    `file-upload-anonymous-bytes-of-an-unfinished-frame-count`, `anonymous-upload-rate-of-zero-or-less-refused`,
+    `anonymous-upload-rate-judged-later-than-60-s-refused`, `file-upload-anonymous-judged-after-its-handler-returned`,
+    `file-download-window-leaves-room-for-an-ordinary-call`, `file-download-chunk-larger-than-the-budget-is-split`,
+    `file-upload-data-before-the-request`, `file-upload-one-file-with-a-request`, `file-upload-source-stays-open`), `rest.json` (`rest-file-upload`,
+    `rest-file-upload-refusals`, `rest-file-upload-request-part-refusals`, `rest-file-upload-one-file-with-a-request`,
+    `rest-file-upload-part-headers`, `rest-file-upload-raw`, `rest-file-upload-raw-without-name-or-length`,
+    `rest-file-upload-raw-refusals`, `rest-file-upload-raw-cors`, `rest-file-upload-multipart-at-the-limits`,
+    `rest-file-upload-multipart-over-the-limits`, `rest-file-upload-boundary-refusals`, `rest-file-upload-encodings`,
+    `rest-file-upload-ambiguous-part-headers`, `rest-file-upload-folded-part-header`,
+    `rest-file-upload-space-before-the-colon`, `rest-file-upload-unknown-disposition-parameter`,
+    `rest-file-upload-request-part-with-a-filename`, `rest-file-upload-unquoted-parameters`, `rest-file-upload-name-that-is-not-utf-8`,
+    `rest-file-upload-client-writes-a-name-outside-ascii`, `rest-file-upload-raw-client-writes-a-name-outside-ascii`,
+    `rest-file-download-name-outside-ascii`, `rest-file-download-client-reads-a-name-outside-ascii`,
+    `rest-file-download-client-refuses-a-malformed-name`, `rest-anonymous-upload-below-the-minimum-rate-is-503`,
+    `rest-anonymous-upload-fast-start-is-no-credit`, `rest-anonymous-upload-window-stands-still-while-the-handler-waits`,
+    `rest-anonymous-upload-rate-before-the-window-is-full`, `rest-anonymous-upload-rate-of-one-operation`,
+    `rest-anonymous-upload-waiting-for-its-handler-is-not-judged`, `rest-anonymous-upload-judged-after-its-handler-reads-on`,
+    `rest-anonymous-upload-judged-after-its-handler-returned`, `rest-upload-with-a-token-has-no-minimum-rate`), `websocket.json`
+    (`ws-anonymous-upload-bytes-of-an-unfinished-message-count`, `ws-anonymous-upload-pause-for-another-stream-is-not-judged`,
+    `ws-anonymous-upload-window-stands-still-in-a-pause`), and every file scenario that held a `chunk`.
+    `session.catalog.json` gains `Depot`, `Drop`, `Inbox` and `Stamp`.
+  - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#357](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/357).
+    OpenTransport.Dart: gap — [OpenTransport.Dart#185](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/185).
 - **P145, a deadline for a message that the peer does not take (OT-SES-946).** Status: **decided by the owner
   (2026-12-31, relayed)**: 60 s by default with another value for an operation, the name `messageWriteDeadline`, and the
   end of that stream alone. It is a limit on the time without progress and not on a whole `MESSAGE`: any part taken starts

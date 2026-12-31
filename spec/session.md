@@ -189,15 +189,15 @@ payload = length bytes
   (`under-read`).
 - **OT-SES-103.** A payload MUST be exactly what its type names: one value in the session codec for the types that carry
   one, read under every rule of `protocol.md` section 4 (bytes after the value are `trailing-bytes` on MessagePack and
-  `syntax` on JSON), and no bytes at all for `END` and `DRAIN`, which have `length` 0, and one byte for `RESET`. A reader
+  `syntax` on JSON), the raw bytes of a file for `DATA` (OT-SES-114), no bytes at all for `END` and `DRAIN`, which have `length` 0, and one byte for `RESET`. A reader
   MUST refuse another length of `END`, `DRAIN` and `RESET` (`frame-length`).
 - **OT-SES-104.** A reader MUST refuse a `type` that section 3.2 does not define (`unknown-frame`). There is no
   extension type and no frame a reader skips.
 - **OT-SES-106.** A reader MUST judge a frame in this order and report the first fault: the `type` (`unknown-frame`, then
   `frame-order` for a type this transport does not carry), the `length` (`under-read`, `non-shortest`), the fixed length of
   `END`, `DRAIN` and `RESET` (`frame-length`), the limit (`frame-too-large`), the payload bytes (`under-read`), and last
-  the payload's value (`protocol.md` section 4). So `12 40 00` is `non-shortest` and `12 3f` is `frame-length`, although
-  neither has its payload. `vectors/session.json` holds a golden and a refusal for each. The charge of a `MESSAGE`
+  the payload's value (`protocol.md` section 4; a `DATA` has none). So `12 40 00` is `non-shortest` and `12 3f` is `frame-length`, although
+  neither has its payload. `vectors/session.json` holds a golden and a refusal for each. The charge of a `MESSAGE` or a `DATA`
   (OT-SES-353) is taken between the payload bytes and the value, so it comes before the refusal of the value.
 
 ### 3.2 Frame types
@@ -215,17 +215,21 @@ payload = length bytes
 | `12` | `END` | both | operation, terminal | none |
 | `13` | `PROBLEM` | server | operation, terminal; control, the answer that refuses an `AUTHENTICATE` or a `REFRESH` | `Problem` |
 | `14` | `PUSH` | server | client channel | `Push` |
+| `15` | `DATA` | client on a `file-upload`, server on a `file-download` | operation, after the `head` of its file | bytes of the file (OT-SES-114) |
 | `20` | `RESET` | both | WebSocket only (section 11) | one byte, a stream reset code |
 
 - **OT-SES-105.** A reader MUST refuse a frame on a stream or in a direction the table does not give it (`frame-order`):
   `OPEN` that is not the first frame of the client direction of an operation stream, a second `OPEN`, `HELLO` on an
-  operation stream, `MESSAGE` on the control stream, `PUSH` on a stream that is not a client channel, `PROBLEM` or `PUSH`
+  operation stream, `MESSAGE` on the control stream, `PUSH` on a stream that is not a client channel, `DATA` on a stream
+  of another shape than the two file shapes or in the direction that carries no file, `PROBLEM` or `PUSH`
   from the client, `AUTHENTICATE` or `REFRESH` from the server, `AUTHENTICATED` or `REFRESHED` from the client, a
   `REFRESH` before readiness, a `REFRESHED` that answers no `REFRESH`, an `AUTHENTICATED` or a `PROBLEM` that refuses an
   `AUTHENTICATE` when the client reads it before it has started to write its `AUTHENTICATE`, a control `PROBLEM` that
   answers neither a `REFRESH` (OT-SES-262) nor an `AUTHENTICATE` as OT-SES-221 writes it, any frame on the control
   stream after the `PROBLEM` that refuses an `AUTHENTICATE`, any frame other than a `RESET` (OT-SES-920) after the
-  terminal frame of its direction, and `RESET` on WebTransport.
+  terminal frame of its direction, and `RESET` on WebTransport. One frame is judged by OT-SES-325 instead: a `DATA` in the
+  client direction of a `file-upload` before any `head`, also before a `request` that the operation needs, is 400
+  `invalid-data`, `data-before-head`, never `frame-order`.
 
 ### 3.3 Protocol objects
 
@@ -260,19 +264,24 @@ positions are the order of D17 (no `Order`, so ascending by name).
 - **OT-SES-112 (depth).** The protocol object around a value (`Open`, `Push`) adds no level to the depth limit of
   OT-WIRE-600: the 64 levels count from the value (the parameters object, `Push.value`, a `MESSAGE` payload), so every
   value that is legal in a `MESSAGE` is legal in a `PUSH`.
-- **OT-SES-113 (`FilePart`).** A file crosses a session, and a REST upload, as `MESSAGE` frames that each hold one
-  `FilePart`: a union (`protocol.md` OT-WIRE-530) of two cases. It is a protocol type, never a catalog type name.
+- **OT-SES-113 (`FileHead`).** A file crosses a session as one `MESSAGE` that holds its `FileHead`, the `head`, and then
+  its bytes in `DATA` frames (OT-SES-114). `FileHead` is an object of a fixed type like those above. It is a protocol
+  type, never a catalog type name.
 
-  | Tag | Case | Members (position, name, kind) |
-  | --- | --- | --- |
-  | 0 | `chunk` | 0 `data` `bytes` |
-  | 1 | `head` | 0 `contentLength` `nullable<int64>`, 1 `contentType` `string`, 2 `fileName` `nullable<string>` |
+  | Object | Members (position, name, kind) |
+  | --- | --- |
+  | `FileHead` | 0 `contentLength` `nullable<int64>`, 1 `contentType` `string`, 2 `fileName` `nullable<string>` |
 
-  `data` is never empty. `contentLength` is null or at least 0 and is the number of bytes of the file. `contentType` is
-  one of the media types of the operation's `file` (`catalog.md` OT-CAT-067), compared byte for byte. `fileName` is
-  null or 1 to 255 bytes of UTF-8 that holds no `/`, no `\`, no character of general category `Cc` and no
+  `contentLength` is null or at least 0 (a negative value is `negative-length`) and is the number of bytes of the file.
+  `contentType` is one of the media types of the operation's `file` (`catalog.md` OT-CAT-067), compared byte for byte.
+  `fileName` is null or a valid UTF-8 string (invalid UTF-8 is `invalid-utf8`) that is checked in this order: 1 to 255
+  bytes of UTF-8 (`file-name-length`), holding no `/`, no `\`, no character of general category `Cc` and no
   bidirectional control character (the Unicode property `Bidi_Control`: U+061C, U+200E, U+200F, U+202A to U+202E and
-  U+2066 to U+2069), and is not `.` or `..`.
+  U+2066 to U+2069) (`file-name-character`), and not `.` or `..` (`file-name-reserved`).
+- **OT-SES-114 (`DATA`).** The payload of a `DATA` is the next bytes of the file whose `head` came before it, as they are:
+  no value of the session codec, no base64 and no header, the same on a MessagePack and on a JSON session. It is never
+  empty (`empty-data`). In this text a chunk is the payload of one `DATA`. The frame has the layout, the limits and the judging of a
+  `MESSAGE`; only its payload is not decoded.
 
 ## 4. The control stream
 
@@ -659,9 +668,9 @@ can use to re-check group membership (`OnAuthenticationRefreshed`, `onCredential
   sides:
   - a client delivers every result and every item of an operation stream: the response of a `unary`, a `client-stream`
     or a `file-upload` that is complete, the `MESSAGE` frames of a `server-stream`, a `duplex` or a record hub, the
-    `PUSH` frames of a client channel, and the `head` and `chunk` frames of a `file-download`;
+    `PUSH` frames of a client channel, and the `head` and the `DATA` frames of a `file-download`;
   - a server gives the handler of a `client-stream`, a `duplex`, a record hub or a `file-upload` the client's `MESSAGE`
-    frames that had arrived.
+    and `DATA` frames that had arrived.
 
   What "had arrived" and "deliver" mean:
 
@@ -839,8 +848,8 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 | `client-stream` | `OPEN`, any number of `MESSAGE`, `END` | one `MESSAGE`, `END`; or `PROBLEM` |
 | `duplex` | `OPEN`, any number of `MESSAGE`, `END` | any number of `MESSAGE`, then `END` or `PROBLEM` |
 | client channel | `OPEN`, `END` | any number of `PUSH`, then `END` or `PROBLEM` |
-| `file-download` | `OPEN`, one `request` `MESSAGE` when the operation has a `request`, `END` | `PROBLEM`; or one `head` `MESSAGE`, any number of `chunk` `MESSAGE`, then `END` or `PROBLEM` |
-| `file-upload` | `OPEN`, one `request` `MESSAGE` when the operation has a `request`, then for each file one `head` `MESSAGE` and any number of `chunk` `MESSAGE`, `END` | one `response` `MESSAGE`, `END`; or `PROBLEM` |
+| `file-download` | `OPEN`, one `request` `MESSAGE` when the operation has a `request`, `END` | `PROBLEM`; or one `head` `MESSAGE`, any number of `DATA`, then `END` or `PROBLEM` |
+| `file-upload` | `OPEN`, one `request` `MESSAGE` when the operation has a `request`, then for each file one `head` `MESSAGE` and any number of `DATA`, `END` | one `response` `MESSAGE`, `END`; or `PROBLEM` |
 
 - **OT-SES-320.** Each side MUST send exactly the frames of its row, in that order. A reader MUST refuse another count or
   order (`frame-order`): a second `MESSAGE` of a unary request, a `MESSAGE` before `OPEN` or in a request without
@@ -853,15 +862,15 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   server), as the catalog's type expression names it. A response is never null: an operation that returns nothing
   answers an object without members (`catalog.md` 7).
 - **OT-SES-323 (upload order).** The client of a `file-upload` sends `OPEN`, then the `request` `MESSAGE` when the
-  operation has a `request`, then the files one after another, each a `head` and zero or more `chunk`, then `END`. A
-  `head` with no `chunk` after it is an empty file. The server answers one `response` `MESSAGE` and `END`, or a
+  operation has a `request`, then the files one after another, each a `head` and zero or more `DATA`, then `END`. A
+  `head` with no `DATA` after it is an empty file. The server answers one `response` `MESSAGE` and `END`, or a
   `PROBLEM`. When the operation has a `request`, an `END` before the `request` `MESSAGE` is `frame-order` (OT-SES-320);
   the first `MESSAGE` is always read as the `request`, so a `head` sent first is decoded as the `request` and refused
   400 `invalid-data` (OT-SES-341).
 - **OT-SES-324 (download order).** The client of a `file-download` sends `OPEN`, then the `request` `MESSAGE` when the
-  operation has a `request`, then `END`. The server answers a `PROBLEM`, or one `head` and zero or more `chunk` and then
+  operation has a `request`, then `END`. The server answers a `PROBLEM`, or one `head` and zero or more `DATA` and then
   `END` or a `PROBLEM`. A server never writes a file that breaks its descriptor (a media type that is not declared, a
-  `fileName` that OT-SES-113 refuses, an empty `chunk`, more bytes than `maxBytes`, or other bytes than
+  `fileName` that OT-SES-113 refuses, an empty `DATA`, more bytes than `maxBytes`, or other bytes than
   `contentLength` states). A fault that is known before the `head` (a media type that is not declared, a refused
   `fileName`, or a declared `contentLength` that is negative or over `maxBytes`) is answered 500 `internal-error` there:
   the server sends no `head`, and on REST no status 200. A fault that is found after the `head` is answered with a
@@ -871,23 +880,26 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   first fault; the `status` is that of the `PROBLEM`, the `detail` the one below, and the problem code is the one of
   section 6.2. The limits are those of the operation's `file`; a server may lower `maxBytes`, `maxFileBytes`,
   `maxTotalBytes` and `maxFiles` with the option `fileLimits` of the operation, whose members have these names, and never
-  raises one: a value above the catalog's MUST be refused before serving. `minFiles` is fixed by the catalog.
+  raises one: a value above the catalog's MUST be refused before serving. `minFiles` is fixed by the catalog. On REST the same rows
+  judge what OT-SES-815 and OT-SES-816 say stands for each frame.
 
   | Frame | Fault | Answer |
   | --- | --- | --- |
   | `request` `MESSAGE` | does not decode or validate | the 400 of OT-SES-341 or the 422 of OT-SES-315, before any file byte is handed to the handler |
-  | `chunk` | before any `head` | 400 `invalid-data`, `file-order` |
-  | `head` | the previous file has fewer bytes than its `contentLength` | 400 `invalid-data`, `file-length` |
-  | `head` | more than `maxFiles` | 400 `invalid-data`, `file-count` |
+  | `DATA` | before any `head`, also before the `request` `MESSAGE` that the operation needs (it wins over `frame-order`, OT-SES-105) | 400 `invalid-data`, `data-before-head` |
+  | `head` | the previous file has fewer bytes than its `contentLength` | 400 `invalid-data`, `file-too-short` |
+  | `head` | more than `maxFiles` | 400 `invalid-data`, `too-many-files` |
   | `head` | `contentType` not one of `mediaTypes` | 400 `unsupported-media-type` |
-  | `head` | `fileName` refused by OT-SES-113 | 400 `invalid-data`, `file-name` |
-  | `head` | negative `contentLength` | 400 `invalid-data`, `file-length` |
-  | `head` | `contentLength` over `maxFileBytes`, or the bytes read of the files before it plus its `contentLength` is over `maxTotalBytes` (computed without overflow, as `contentLength > maxTotalBytes - bytesRead`) | 413 `payload-too-large` |
-  | `chunk` | empty `data` | 400 `invalid-data`, `file-chunk` |
-  | `chunk` | past the declared `contentLength` | 400 `invalid-data`, `file-length` |
-  | `chunk` | the file over `maxFileBytes`, or all files over `maxTotalBytes` | 413 `payload-too-large` |
-  | `END` | the last file has fewer bytes than its `contentLength` | 400 `invalid-data`, `file-length` |
-  | `END` | fewer files than `minFiles` | 400 `invalid-data`, `file-count` |
+  | `head` | `fileName` refused by OT-SES-113 | 400 `invalid-data`, the code of OT-SES-113 (`invalid-utf8`, `file-name-length`, `file-name-character` or `file-name-reserved`) |
+  | `head` | negative `contentLength` | 400 `invalid-data`, `negative-length` |
+  | `head` | `contentLength` over `maxFileBytes` | 413 `payload-too-large`, `file-too-large` |
+  | `head` | the bytes read of the files before it plus its `contentLength` is over `maxTotalBytes` (computed without overflow, as `contentLength > maxTotalBytes - bytesRead`) | 413 `payload-too-large`, `files-too-large` |
+  | `DATA` | empty | 400 `invalid-data`, `empty-data` |
+  | `DATA` | past the declared `contentLength` | 400 `invalid-data`, `file-too-long` |
+  | `DATA` | the file over `maxFileBytes` | 413 `payload-too-large`, `file-too-large` |
+  | `DATA` | all files over `maxTotalBytes` | 413 `payload-too-large`, `files-too-large` |
+  | `END` | the last file has fewer bytes than its `contentLength` | 400 `invalid-data`, `file-too-short` |
+  | `END` | fewer files than `minFiles` | 400 `invalid-data`, `too-few-files` |
 
   Within one frame the checks are made in the order of the rows.
 - **OT-SES-326 (atomic upload).** A server sends no `response` `MESSAGE` before it has read the client's `END` and every
@@ -896,15 +908,16 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   (OT-SES-410), before it has read every file, the server sends that `PROBLEM` at once, reads no further frame and stops
   the client's sending with `cancel` (OT-SES-332).
 - **OT-SES-327 (a client judges a download).** A client applies OT-SES-113, the operation's `mediaTypes` and `maxBytes`
-  and the declared `contentLength` to a download it reads; a `chunk` before the `head`, a second `head`, an empty
-  `chunk`, a length that does not match at `END` and each other breach is a fault of the frame that OT-SES-342 names. On
+  and the declared `contentLength` to a download it reads; a `DATA` before the `head`, a second `head`, an empty
+  `DATA`, a length that does not match at `END` and each other breach is a fault of the frame that OT-SES-342 names. On
   REST, when the response has a `Content-Type` that the operation does not list, a body over `maxBytes` or one that does
-  not match its `Content-Length`, or a decoded `fileName` that OT-SES-113 refuses, the client aborts the response and
+  not match its `Content-Length`, or a file name that OT-SES-821 or OT-SES-113 refuses, the client aborts the response and
   reports the call failed.
-- **OT-SES-328 (chunk size).** Whoever splits a file into chunks SHOULD write 65,536 bytes in every `chunk` but the
-  last. A runtime forwards the chunks that a handler writes as they are written, without coalescing them. The
-  operation's message limit is the only hard limit of a `chunk`, and a server MUST NOT set it below 98,304 bytes for a
-  `file-download` or a `file-upload` (a chunk of 65,536 bytes is 87,411 bytes of JSON); a lower configured value is
+- **OT-SES-328 (chunk size).** Whoever splits a file into chunks SHOULD write 65,536 bytes in every `DATA` but the
+  last. A runtime forwards the chunks that a handler writes as they are written, without coalescing them, and splits one only
+  where it would not fit the budget (OT-SES-335). The
+  operation's message limit is the only hard limit of a `DATA`, and a server MUST NOT set it below 98,304 bytes for a
+  `file-download` or a `file-upload`; a lower configured value is
   refused before serving.
 - **OT-SES-329 (a file transfer that makes no progress).** A server MUST end a `file-upload` or a `file-download`, on a
   session and on REST, when it has made no progress for the no-progress timeout. The timeout is 60 s by default, and a
@@ -912,14 +925,15 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   for that operation alone. The value MUST be greater than zero, and a server MUST refuse any other before it serves:
   there is no ceiling, and no value turns the timeout off. The time is counted on the session
   clock (on REST, the same monotonic clock) and starts again at each progress.
-  - **Upload.** Progress is a whole `MESSAGE` of the client direction that the server has read. The time is counted from
-    the moment the server has read the `OPEN` (on REST, has accepted the request) until it has read the client's `END` or
+  - **Upload.** Progress is a whole `MESSAGE` or `DATA` of the client direction that the server has read; on REST it is
+    bytes of a file, or the whole `request` part, that the server has read from the body. The time is counted from
+    the moment the server has read the `OPEN` (on REST, has accepted the request) until it has read the client's `END` (on REST, the end of the body) or
     has decided to answer, whichever comes first.
-  - **Download.** Progress is any part of a `MESSAGE`, the `head` or a `chunk`, that the transport has taken, a whole one
+  - **Download.** Progress is any part of a frame, the `head` or a `DATA`, that the transport has taken, a whole one
     not being needed; on REST it is any bytes of the body. A client that goes on reading, however slowly, so makes
     progress. A server MUST write in parts of at most 65,536 bytes, on REST too, so that it learns of a part taken before the
     whole is (OT-SES-943). The time is counted from the moment the handler gives the descriptor of the file
-    until the server has decided to write the terminal frame and the transport has taken the last `MESSAGE` before it, from
+    until the server has decided to write the terminal frame and the transport has taken the last `MESSAGE` or `DATA` before it, from
     when OT-SES-944 bounds the end; on REST, until the transport has taken
     the whole body. The transport has taken a write when the write to it has completed, on HTTP/3 and WebTransport as
     OT-SES-945 defines it; the narrower meaning of OT-SES-824 stays with the rules that name it.
@@ -947,6 +961,50 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 
   Progress moves no other deadline: a transfer that progresses still ends at its token's expiry, or at that of an anonymous session or call (OT-SES-225, OT-SES-823,
   OT-SES-824), OT-SES-510 bounds one frame as before, and OT-SES-943 bounds a frame of which nothing is taken. (Point P143.)
+- **OT-SES-335 (the source of an uploaded file).** A client reads each file of a `file-upload` from a byte stream that its
+  application gives it. The client MUST NOT close that stream, however the call ends: it stays the application's. The
+  application states no length: `contentLength` is the number of bytes the stream has left when the stream knows it, and
+  null when it does not. A side that writes a file on WebTransport with send buffering off (OT-SES-945) MAY write further
+  `DATA` frames before the transport has taken the earlier ones. The window starts at 131,072 bytes, two `DATA`
+  of the size of OT-SES-328, and a side MAY let it grow as the connection allows, for example to the amount that its QUIC
+  stack reports as enough to keep the connection busy. A `DATA` waits while its payload and the payloads written on that
+  stream and not yet taken are together more than the window, except that one larger `DATA` is written when none is in
+  flight. Within the window the parts of several `DATA` MAY be outstanding at the same time: a side need not wait
+  for one part before it writes the next (on the WebSocket it does, OT-SES-943). What is in flight counts toward the bytes buffered per session (section 12), at the charge of OT-SES-930. So that
+  an ordinary frame still finds room, the `DATA` in flight on all streams of the session together MUST NOT be charged more
+  than half of that budget, the lower mark of OT-SES-932 (8 MiB at the default): a `DATA` that would pass the half waits,
+  on whichever stream. A chunk whose `DATA` alone would be charged more than the half could never be written, so on every
+  transport the side splits it into several `DATA`, in order and none of them empty, that are each charged no more than the
+  half. That happens only with a lowered budget, because the half is 8 MiB at the default and a `DATA` at most 4 MiB. Every `DATA`
+  also waits while writing it would take the total of the session past the budget. A side MUST NOT close a session because
+  its own window has grown. (Point P144.)
+- **OT-SES-336 (the minimum rate of an anonymous upload).** A server MUST end an anonymous `file-upload` whose bytes come
+  in slower than a minimum rate, measured over the most recent 20 s of the time counted. The rate is the option
+  `minimumUploadRate`, 240 bytes in a second by default, and it is judged once more than `minimumUploadRateAfter` has been
+  counted, 5 s by default (point P144 names the source of the numbers). A server may be built with another value of each
+  for an operation, which replaces the default for that operation alone. Both MUST be greater than zero, and a server MUST
+  refuse any other value before it serves. `minimumUploadRateAfter` MUST also be at most 60 s,
+  because a longer time would in effect turn the rule off. The 20 s are fixed, and no value turns the rule off.
+  - **Which uploads.** On REST, one whose request had no `Authorization` header (OT-SES-830); on a session, one on an
+    anonymous session (OT-SES-226). An upload that was called with a token is not judged by this rule, whatever the
+    operation's `security.roles`: its credential bounds it (OT-SES-225, OT-SES-824).
+  - **What is judged.** The bytes the server has read of the upload within the window, divided by the length of the window.
+    The window is the last 20 s of the time counted, or all of it while less than 20 s have been counted. Bytes that came
+    before the window are no credit: an upload that starts fast and then almost stops ends when its fast bytes have left
+    the window. A server MAY keep the window in steps of at most 1 s, so that bytes leave it up to 1 s late.
+  - **The bytes.** On REST they are those of the content, without the transfer coding; on a session, those of the client
+    direction after the `OPEN`, frame headers included and the stream id of the WebSocket not. They count as they arrive,
+    also those of a frame or a part that is not whole yet.
+  - **The time.** It is counted on the clock of OT-SES-329, between the same start and end, and only while the server
+    waits for the client. The time in which the handler has not taken what it could take is not counted, and neither is the
+    time in which the server has paused the connection (OT-SES-931). Once the handler has returned, the server takes the
+    bytes itself (OT-SES-326), and all time in which it waits for the client counts. Time that is not counted is no part
+    of the window: the window stands still in it, and bytes read in it belong to the moment at which the count stopped.
+  - **The end.** A server judges at least once in every second, and ends an upload that is below the rate as OT-SES-329
+    ends one without progress: on a session, the reset `timeout`; on REST, 503 `unavailable`.
+
+  Each upload is judged by itself, also when several share a connection. The no-progress timeout of OT-SES-329 applies
+  beside this rule. (Point P144.)
 
 ### 5.4 Ending a direction
 
@@ -981,7 +1039,7 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
 - **OT-SES-340.** A server that refuses a frame of an operation stream under section 3 (`non-shortest`, `under-read`,
   `frame-length`, `unknown-frame`, `frame-order`, `missing-end`) MUST reset the stream with `frame-error`, and one with
   `frame-too-large` with `too-large`, per OT-SES-500. A frame-level refusal never becomes a `PROBLEM`: the frame
-  boundaries are lost. The one exception is a client `MESSAGE` refused from its length header for the operation's
+  boundaries are lost. The one exception is a client `MESSAGE` or `DATA` refused from its length header for the operation's
   message limit (OT-SES-314): the server direction is intact, so the server answers on it with a `PROBLEM` 413
   `payload-too-large` and sends `STOP_SENDING` with `too-large` per OT-SES-500 (on the WebSocket, a `RESET` with
   `too-large` after the `PROBLEM`). Every other `frame-too-large` (an `OPEN`, a control frame) is the reset or close of
@@ -1039,15 +1097,16 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   cannot be encoded is refused to the application, nothing is written and the stream goes on (OT-SES-702). (Point P110.)
   A client of a `file-upload` opens no stream, writes no `OPEN` and reports the call failed with the reason when its
   `request`, or the `head` of its first file, cannot be written (including a `contentType` the operation does not list,
-  a `fileName` that OT-SES-113 refuses, or a negative `contentLength`). Any later failure of a `FilePart` (an empty
-  `chunk`, a `contentType` the operation does not list, a refused `fileName`, a negative `contentLength`, or an
+  a `fileName` that OT-SES-113 refuses, or a negative `contentLength`). Any later failure of a file (an empty
+  `DATA`, a `contentType` the operation does not list, a refused `fileName`, a negative `contentLength`, or an
   application source that ends short of or runs past its `contentLength` or fails while reading a file) writes nothing
-  of the offending part (the chunk that would pass `contentLength` is not written), resets the stream with `cancel` and
-  never sends `END` for that call; on REST the client aborts the HTTP request body so that the server never sees `END`.
+  of the offending frame (the chunk that would pass `contentLength` is not written), resets the stream with `cancel` and
+  never sends `END` for that call; on REST the client aborts the HTTP request so that its body never looks complete.
   In both cases the client reports the call failed with the reason of the write refusal (`protocol.md` section 4,
   OT-WIRE-006), `unsupported-media-type` for a `contentType` the operation does not list, a closed file detail code of
-  OT-SES-325 (`file-name` for a refused `fileName`, `file-chunk` for an empty `chunk`, `file-length` for a negative
-  `contentLength` or a source that ends short of or runs past its `contentLength`), or the source's own failure when
+  OT-SES-325 (`invalid-utf8`, `file-name-length`, `file-name-character` or `file-name-reserved` for a refused `fileName`,
+  `empty-data` for an empty `DATA`, `negative-length` for a negative `contentLength`, `file-too-short` for a source that
+  ends short of its `contentLength`, or `file-too-long` for a source that runs past its `contentLength`), or the source's own failure when
   the application source itself fails. When more than one of these faults applies, a path parameter that cannot be
   encoded is reported before the `request` and the first `head`, and when both the `request` and the first `head`
   cannot be written or a `head` has more than one of these faults, the client reports the first in the order of the
@@ -1065,7 +1124,8 @@ A server MUST judge an `OPEN` in this order and answer the first refusal with a 
   a duplex, a record hub or the client channel), never by repeating a call on a timer.
 - **OT-SES-353 (what a server holds for a message).** A server charges every `MESSAGE` that a client sends, and the
   payload of every `OPEN`, to the per-session byte budget (section 12) at its payload plus 64 bytes for each value in
-  it, counted by the walk of OT-SES-354, on every session transport. The charge is taken when the frame has been read,
+  it, counted by the walk of OT-SES-354, on every session transport. A `DATA` holds no value and is not walked: its
+  charge is its payload plus 64 bytes, and everything else this rule says of a message holds for it. The charge is taken when the frame has been read,
   from its bytes, before the value is decoded and before it is judged (OT-SES-106, OT-SES-341), and it replaces the
   charge of the frame in the receive queue (OT-SES-930) and is not added to it. It lasts until the message is refused,
   or handed to the handler, or, when the server keeps the messages of a call for its application (the collection of a
@@ -1136,7 +1196,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | Code | Status | When |
 | --- | --- | --- |
 | `invalid-data` | 400 | a value refused under `protocol.md` section 4 (`detail` is the reason code); a REST body or parameter in another form |
-| `unsupported-media-type` | 400 | a REST `Content-Type` or `Accept` that section 10 does not allow; a file `head` whose `contentType` the operation does not list (OT-SES-325) |
+| `unsupported-media-type` | 400 | a REST `Content-Type`, `Accept`, `Content-Encoding` or `Content-Transfer-Encoding` that section 10 does not allow; a file `head` whose `contentType` the operation does not list (OT-SES-325) |
 | `query-not-allowed` | 400 | a REST request with a query string |
 | `token-in-url` | 400 | a REST request whose query names `access_token` |
 | `unauthenticated` | 401 | no token, or a refused token (REST; the control stream before a close; a refused `REFRESH`) |
@@ -1147,12 +1207,12 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | `not-allowed` | 405 | an `OPEN` of a `push`; a REST request for an operation that does not list `rest` (a duplex, a push, a session-only operation of a hub) or for a client channel, or with another method |
 | `client-already-open` | 409 | a second client channel of a hub on one session |
 | `stale-credential` | 409 | a `REFRESH` whose expiry is not later than the session's (OT-SES-252) |
-| `payload-too-large` | 413 | a message above the operation's limit; a file, or all files of an upload, above the limits of the operation's `file` (OT-SES-325) |
+| `payload-too-large` | 413 | a message above the operation's limit; a file (`file-too-large`), or all files of an upload (`files-too-large`), above the limits of the operation's `file` (OT-SES-325); the header fields (`part-headers-too-large`), the preamble (`preamble-too-large`), the epilogue (`epilogue-too-large`) or a delimiter line (`delimiter-too-long`) of a `multipart/form-data` body above the limits of OT-SES-816 |
 | `validation` | 422 | the request failed validation; `errors` names each member |
 | `too-many-calls` | 429 | the server's rate limit for the principal or the session or, for a caller with neither (a REST call with no token to an anonymous operation), for the key the server limits by, such as the client address |
 | `internal-error` | 500 | the server failed; `detail` is null |
 | `client-too-slow` | 503 | a client channel the client did not read fast enough (section 8.3) |
-| `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request, or a file transfer on REST made no progress before its status, OT-SES-329) |
+| `unavailable` | 503 | the server cannot take the call now (a dependency is down, it is draining a REST request, or a file transfer on REST made no progress before its status, OT-SES-329, or was an anonymous upload below its minimum rate, OT-SES-336) |
 
 - **OT-SES-410.** A server MAY answer any operation with a protocol problem. An application problem (one the handler
   raises) MUST have a status the operation lists in `problems` (OT-CAT-063); a handler that raises another status, or a
@@ -1191,7 +1251,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 | 1 | `refused` | the server did not process the stream: before readiness (OT-SES-223), after `DRAIN` (OT-SES-230), over the stream cap (section 12) |
 | 2 | `frame-error` | a frame or value refusal (OT-SES-340, 342) |
 | 3 | `too-large` | a frame longer than the receiver's limit (OT-SES-101) |
-| 4 | `timeout` | a server read deadline (OT-SES-510), a file transfer that made no progress (OT-SES-329), or a `MESSAGE` that was not taken by its deadline (OT-SES-946) |
+| 4 | `timeout` | a server read deadline (OT-SES-510), a file transfer that made no progress (OT-SES-329), an anonymous upload below its minimum rate (OT-SES-336), or a `MESSAGE` that was not taken by its deadline (OT-SES-946) |
 | 5 | `overloaded` | a buffer cap of the stream (section 11.4, section 12) |
 | 6 | `internal-error` | the sender cannot go on and cannot send a `PROBLEM`, including a re-judge whose deadline passed (OT-SES-259) or a terminal frame that the transport did not take by its deadline (OT-SES-944) |
 
@@ -1214,7 +1274,7 @@ The protocol's own problems have `type` `https://opentransport.dev/problems/<cod
 - **OT-SES-510.** No deadline travels on the wire. A client that gives up on a call resets it with `cancel` and reports a
   timeout itself. A server MUST reset a stream with `timeout` when `OPEN` has not arrived 10 s after the stream opened, or
   when a frame it started to read has not completed 30 s after its first byte. The time between two frames of a stream is
-  not limited, except on a `file-upload` and a `file-download` (OT-SES-329).
+  not limited, except on a `file-upload` and a `file-download` (OT-SES-329, OT-SES-336).
 
 ## 8. Hubs
 
@@ -1339,7 +1399,7 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   3. the origin of a cross-origin browser request (OT-SES-832): 403 `forbidden`;
   4. the credentials (OT-SES-830): 401 `unauthenticated` (including for effective `security.roles` equal to `[]` when no
      token is supplied, before step 7 runs OT-SES-312);
-  5. the media types (OT-SES-810, 811, and for a `file-download` 813): 400 `unsupported-media-type`;
+  5. the media types (OT-SES-810, 811, for a `file-download` 813, and for a `file-upload` 814 to 816): 400 `unsupported-media-type`;
   6. the path parameters (OT-SES-801): 400 `invalid-data`;
   7. the roles (OT-SES-312): 403 `forbidden`;
   8. drain: if the host is draining (OT-SES-005), 503 `unavailable` (`detail` null);
@@ -1350,7 +1410,7 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
      `true`; if the host starts draining while the check runs and the call is let through, it checks drain again before
      step 10 and answers 503 `unavailable`; if OT-SES-824 ends the call while the check runs, it is answered 401 at
      once, without waiting for the check, whose later result is discarded;
-  10. the body (OT-SES-810, 812, the message limit, and for a `file-upload` the judging of OT-SES-325): 400
+  10. the body (OT-SES-810, 812, the message limit, and for a `file-upload` OT-SES-815, 816 and the judging of OT-SES-325): 400
       `invalid-data`, 400 `unsupported-media-type`, 413 `payload-too-large`;
   11. validation: 422 `validation`; then the handler.
 
@@ -1377,14 +1437,15 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 
 | Body | Media type |
 | --- | --- |
-| one value (a unary request or response, the request of a server stream or of a `file-download`, the response of a `file-upload`) | `application/msgpack` or `application/json` |
-| a direction of frames (a client-stream or `file-upload` request, a server-stream response) | `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` |
-| a file (the response of a `file-download`) | the `contentType` of the file (OT-SES-821) |
+| one value (a unary request or response, the request of a server stream or of a `file-download`, the `request` part and the response of a `file-upload`) | `application/msgpack` or `application/json` |
+| a direction of frames (a client-stream request, a server-stream response) | `application/vnd.opentransport.msgpack-frames` or `application/vnd.opentransport.json-frames` |
+| a file (the response of a `file-download`, the request of a `file-upload` of one file and no `request`) | the `contentType` of the file (OT-SES-821, OT-SES-815) |
+| the parts of any other `file-upload` request | `multipart/form-data` (OT-SES-816) |
 | a problem | `application/problem+msgpack` or `application/problem+json` |
 
 - **OT-SES-810.** A `GET` or `DELETE` request MUST NOT have a body (400 `invalid-data`). A `POST` or `PATCH` request MUST
   have a body whose `Content-Type` is exactly one of the two media types of its row, with no parameter (400
-  `unsupported-media-type`); its codec reads the body.
+  `unsupported-media-type`); its codec reads the body. A `file-upload` has the form of OT-SES-814 instead.
 - **OT-SES-811.** The response media type is chosen by `Accept`: absent or `*/*` means the JSON media type of the
   response's row; exactly one media type of that row means it; anything else is 400 `unsupported-media-type`, answered in
   `application/problem+json`. A problem is answered in the problem media type of the chosen codec. The `Accept` of a
@@ -1395,6 +1456,89 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   specific range that matches a type decides for it, `q=0` excludes it, and no other weight is read. A request by which
   none is acceptable, or a malformed header, is 400 `unsupported-media-type`. The server may then send any media type
   of the operation. A problem of a `file-download` is `application/problem+json`.
+- **OT-SES-814 (the form of a REST upload).** The body of a `file-upload` has exactly one form, and the operation's
+  definition in the catalog fixes it: the raw file (OT-SES-815) when the operation has no `request` and its `maxFiles` is
+  1 (an absent one is 1, OT-CAT-068), and `multipart/form-data` (OT-SES-816) in every other case. A server that lowers
+  `maxFiles` (OT-SES-325) does not change the form. A request in another form is 400 `unsupported-media-type`; no
+  header, option or setting selects one. A request with a `Content-Encoding`, whatever its value, is 400
+  `unsupported-media-type` (RFC 9110 section 8.4 leaves a coding for the server to refuse), so the bytes that the limits
+  count are the bytes of the body. In both forms the server hands the bytes of a file to the handler as they arrive
+  and never holds a whole file, in memory or on disk, before it does. (Point P144.)
+- **OT-SES-815 (a raw file).** The body is the bytes of the file and nothing else. The header fields of the request stand
+  for the `head`, and the end of the body for the `END`:
+  - `Content-Type` (RFC 9110 section 8.3) is the `contentType`, exactly one media type of the operation with no parameter;
+  - `Content-Length` (RFC 9110 section 8.6) is the `contentLength`, which is null when the request has none (a chunked
+    HTTP/1.1 body, or an HTTP/2 or HTTP/3 request without the field). One over `maxFileBytes` is 413 `payload-too-large`,
+    `file-too-large` before any byte of the body is read;
+  - `Content-Disposition` is absent when the file has no `fileName`; else it is `attachment; filename*=UTF-8''` and the
+    name encoded as OT-SES-821 encodes it. RFC 6266 defines the field for a response, and HTTP defines no meaning for it
+    in a request: this rule gives it one, in the one form that a download has. A server reads the name as OT-SES-821 says
+    and judges `Content-Disposition` in this order (all 400 `invalid-data`): a second field
+    (`repeated-content-disposition`), a value in another form (`malformed-content-disposition`), a percent-encoding in a
+    non-canonical form such as a lowercase hex digit or an encoded unreserved byte (`non-canonical-text`), bytes that are
+    not UTF-8 (`invalid-utf8`), and a name that OT-SES-113 refuses in the order of OT-SES-113 (`file-name-length`, then
+    `file-name-character`, then `file-name-reserved`).
+
+  A body of no bytes is an empty file. A body that ends before it is complete (short of its `Content-Length`, or without
+  the last chunk, RFC 9112 section 8; a reset stream on HTTP/2 and HTTP/3) is an incomplete request that HTTP itself
+  reports: the file fails at the handler and never looks complete.
+- **OT-SES-816 (`multipart/form-data`).** The body follows RFC 7578 and the multipart syntax of RFC 2046 section 5.1. Its
+  `Content-Type` is `multipart/form-data` with the one parameter `boundary`, whose value is 1 to 70 characters of the
+  grammar of RFC 2046 section 5.1.1 (the last one no space), as a token or a quoted string; anything else is 400
+  `unsupported-media-type`.
+  - **Parts.** When the operation has a `request`, the first part is named `request` and holds that one value, its
+    `Content-Type` one of the two media types of a value. A client writes no `filename` on it, and a server ignores one and does not
+    judge it as a file name, because browsers write one for a `Blob`; the rules below for the syntax of a header field, and
+    the refusal of `filename*`, hold for this part too. Then each file is one part, in order: named `file` when
+    `maxFiles` is 1 and `files` when it is more, every file under that same name (RFC 7578 section 4.3). The order is part
+    of the form (RFC 7578 section 5.2 forbids an intermediary to change it), so the server reads and validates the
+    `request` before the first byte of a file, and holds no file to wait for it. A part with another name is 400
+    `invalid-data`, `unknown-part`; a file part before the `request` part is 400 `invalid-data`, `request-not-first`; a
+    body without the `request` it needs is 400 `invalid-data`, `missing-request`; and a second `request` part is 400
+    `invalid-data`, `repeated-request`.
+  - **Header fields of a file part.** They stand for the `head`. `Content-Disposition` is `form-data` with `name` and,
+    when the file has a `fileName`, `filename`. Both values are quoted strings, and one without its quotation marks is
+    400 `invalid-data`, `unquoted-part-parameter`. The string of `filename` holds the UTF-8 bytes of the name as they are, also those outside ASCII, with `"`
+    written as `%22`: the form that browsers write (WHATWG HTML, multipart form data, from-third-party-text), and one that
+    RFC 7578 section 4.2 describes. A server reads the bytes between the quotation marks as UTF-8 and `%22` as `"`; bytes
+    that are not UTF-8 are 400 `invalid-data`, `invalid-utf8`, and a name that OT-SES-113 refuses is 400 `invalid-data`
+    with the code of OT-SES-113 (`file-name-length`, `file-name-character` or `file-name-reserved`). No other escape is written
+    or undone, so the first `"` after the opening one ends the string and a `\` stands for itself. `filename*` MUST NOT be
+    used (RFC 7578 section 4.2), and a part that has it is refused (400 `invalid-data`, `extended-file-name`). `Content-Type` is the
+    `contentType`, and an absent one is `text/plain` (RFC 7578 section 4.4). The `contentLength` is null: RFC 7578 section
+    4.8 allows a part no length field, and has a receiver ignore every header field that it does not name.
+  - **Header fields of every part.** A part has exactly one `Content-Disposition`, with one `name` and at most one
+    `filename`, and at most one `Content-Type` and one `Content-Transfer-Encoding`. A missing `Content-Disposition` is
+    `missing-content-disposition`, a missing `name` is `missing-part-name`, a second `Content-Disposition`, `Content-Type`
+    or `Content-Transfer-Encoding` (also with an equal value) is `repeated-part-header`, and a second `name` or `filename`
+    (also with an equal value) is `repeated-part-parameter`; a server never takes the first or the
+    last of two. The names of parameters are compared
+    without regard to case (RFC 2045 section 5.1), and a parameter of `Content-Disposition` other than `name`, `filename`
+    and `filename*` is ignored (RFC 6266 section 4.4). A `Content-Disposition` whose disposition type is not `form-data`,
+    whitespace between a field name and its colon, a field folded over more than one line (as RFC 9112 sections 5.1 and
+    5.2 let a server refuse them in a message), or a header field that breaks the syntax in another way, is
+    `malformed-part-header`. All of these are 400 `invalid-data`. A client
+    writes no `Content-Transfer-Encoding` (RFC 7578 section 4.7). A server ignores one of `7bit`, `8bit` or `binary`, in any
+    letter case, which leave the bytes as they are (RFC 2045 section 6.2), and refuses any other value 400
+    `unsupported-media-type`; it never decodes a part.
+  - **Bytes and end.** The body of a file part is the raw bytes of the file and stands for its `DATA` frames; a part with
+    an empty body is an empty file. The end of the body after the close delimiter stands for the `END`. A body whose first
+    delimiter is the close delimiter has no part, so it is an upload of zero files: RFC 2046 section 5.1.1 asks for at
+    least one part, and this rule makes that one exception. A body that ends without the close delimiter is 400
+    `invalid-data`, `missing-close-delimiter`, and one that breaks the syntax of a part in another way is 400
+    `invalid-data`, `malformed-part-header`.
+  - **Around the parts.** RFC 2046 section 5.1.1 has a receiver ignore what is before the first delimiter (the preamble)
+    and after the close delimiter (the epilogue), and accept spaces and tabs at the end of a delimiter line. A server does
+    so within the limits below, and a client writes none of the three. Another byte on a delimiter line is 400
+    `invalid-data`, `malformed-delimiter`.
+  - **Limits.** The body of the `request` part is held to the operation's message limit, as the `MESSAGE` it stands for, and
+    the files to the limits of OT-SES-325. The header fields of one part are at most 16, and at most 16,384 bytes without
+    their line ends (`part-headers-too-large`); the preamble with its last line end (`preamble-too-large`), and the
+    epilogue, counted from after the line end of the close delimiter (`epilogue-too-large`), are at most 16,384 bytes
+    each; and what follows the boundary on a delimiter line (the `--` of the close delimiter, spaces and tabs) is at most
+    100 bytes without the line end (`delimiter-too-long`). More is 413 `payload-too-large` with that `detail`, and the
+    server reads no further to judge it. None of these bytes is progress (OT-SES-329).
+    (Point P144.)
 - **OT-SES-812.** A frames body is the frames of one direction of section 5.3 without `OPEN`: `MESSAGE` frames, then `END`,
   or a `PROBLEM` in a server's body. Its payloads are in the codec the media type names. A reader refuses it as section 3
   refuses a stream (400 `invalid-data` with the frame reason, for a request); a body that ends without its terminal frame is
@@ -1410,7 +1554,10 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   `Content-Length`, when `contentLength` is known; and `Content-Disposition`, always: `attachment` or `inline`, as the
   operation's `disposition` says (`attachment` when absent), followed, when the file has a `fileName`, by
   `; filename*=UTF-8''` and the name's UTF-8 bytes with every byte outside the unreserved set of OT-SES-801 as `%` and
-  two uppercase hex digits. A server ignores `Range`, never answers 206 and adds no `Content-Encoding`.
+  two uppercase hex digits (the form of RFC 8187 section 3.2, which replaces the RFC 5987 that RFC 6266 section 4.3 names). A
+  reader turns each `%` and its two digits into the byte and reads the bytes as UTF-8. A name in another form, one with
+  another byte encoded or with a lowercase digit, and bytes that are not UTF-8 are refused. A server ignores `Range`,
+  never answers 206 and adds no `Content-Encoding`.
 - **OT-SES-822 (a download that fails after it started).** A server that cannot complete a file body after the status was
   sent MUST abort the response: HTTP/1.1 closes the connection without the last chunk (or short of `Content-Length`),
   and HTTP/2 and HTTP/3 reset the stream. The body MUST NOT look complete.
@@ -1493,7 +1640,8 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
   an operation, from an origin of its allow list (OT-SES-012), with 204, `Access-Control-Allow-Origin` naming that origin (never `*`),
   `Access-Control-Allow-Methods` naming that one method, `Access-Control-Allow-Headers` naming `Authorization`,
   `Content-Type` and `Accept`, `Access-Control-Expose-Headers` naming `Allow` and `WWW-Authenticate` (and, for a route
-  of a `file-download`, `Content-Disposition`), and `Vary: Origin`; and MUST answer it with 403 and no CORS header when
+  of a `file-download`, `Content-Disposition`), and `Vary: Origin`; for a route whose upload is a raw file (OT-SES-815)
+  `Access-Control-Allow-Headers` names `Content-Disposition` too; and MUST answer it with 403 and no CORS header when
   the origin is not in the allow list or is absent.
   A preflight that selects no operation (an empty, repeated or unknown method, a method in the wrong letter case, or an
   operation hidden by a path that is not REST) is the 404 or 405 of OT-SES-800, whatever its origin, with no
@@ -1545,8 +1693,7 @@ in that parameter's place, nullable; the catalog change of point P61 removes the
 
 The emitter (another package) writes, for each operation that lists `rest`: the path with its parameters (`in: path`,
 the schema of the kind, `required: true`), the method, the request and response bodies under the media types of 10.3
-(a `file-download` answers under each media type of its `file` with a raw binary body; a `file-upload` takes the frames
-media types, with the operation's `file` in an `x-opentransport-file-upload` extension),
+(a `file-download` answers under each media type of its `file` with a raw binary body; a `file-upload` is below),
 the frames media types of a stream with the item schema in an `x-opentransport-frames` extension, every status of
 `problems` plus 400, 401, 403, 404, 413, 429, 500 and 503 with the `Problem` schema, the bearer security scheme projected
 from the operation's effective `security.roles` (`catalog.md` section 8.2) — `roles: null` emits `security: []` with no
@@ -1558,6 +1705,27 @@ the document sees every operation of those two shapes. An operation of a hub tha
 `client-stream`, a `file-download` or a `file-upload` and lists the session pair only (`catalog.md` OT-CAT-061) is not
 written to the document at all: it is not exposed as REST, and the document describes the REST surface; a duplex or a
 push keeps its `x-opentransport` entry (above).
+
+A `file-upload` has the one request body of its form (OT-SES-814), `required: true`, with the operation's `file` in an
+`x-opentransport-file-upload` extension of the operation:
+
+- A raw file: `content` has one entry for each media type of the `file`, each an empty Media Type Object (OpenAPI 3.2,
+  Considerations for File Uploads: binary content may omit the `schema`), and an optional header parameter
+  `Content-Disposition` of type `string` carries the name.
+- Parts: `content` has the one entry `multipart/form-data`. Its `schema` is an object with the property `request`, when
+  the operation has one, and then `file` with the empty schema or `files`, an array of the empty schema with `minItems`
+  and `maxItems`; all of them are `required`. Its `encoding` gives `request` the `contentType`
+  `application/json, application/msgpack` and the file property the media types of the `file`, joined by `", "`. The
+  description of the body says that `request` is the first part, because named properties state no order.
+
+```json
+{ "required": true, "description": "The part request comes first.", "content": { "multipart/form-data": {
+  "schema": { "type": "object", "required": ["request", "files"], "properties": {
+    "request": { "$ref": "#/components/schemas/Contracts.Files.AttachmentNote" },
+    "files": { "type": "array", "minItems": 1, "maxItems": 4, "items": {} } } },
+  "encoding": { "request": { "contentType": "application/json, application/msgpack" },
+    "files": { "contentType": "application/pdf, image/png" } } } } }
+```
 
 The schema of a kind in that document admits a superset of the text of the kind: it carries the pattern and the
 bounds that a schema can state, and `x-opentransport-kind` names the kind whose text rules are `number-text.md` and
@@ -1647,7 +1815,7 @@ the document is a JSON number and never a quoted text.
   never this budget. (Points P99 and P104.)
 - **OT-SES-931 (a full file stream pauses the connection).** RFC 6455 defines no flow control: a receiver slows its peer
   only by not reading, which fills the TCP receive window. A receiver, a server for a `file-upload` and a client for a
-  `file-download`, that has read the stream id and the frame header of a `MESSAGE` whose payload would take what it holds
+  `file-download`, that has read the stream id and the frame header of a `MESSAGE` or a `DATA` whose payload would take what it holds
   of that stream over the per-stream cap of OT-SES-930 MUST NOT reset the stream for it. It reads as much of
   that payload as there is room for and then stops reading the connection. Each time the application takes some of what is
   held, it MUST read on as far as the new room goes, and MUST NOT wait until the rest of the payload fits: a peer cannot
@@ -1748,7 +1916,9 @@ the document is a JSON number and never a quoted text.
     several parts may be outstanding at once, so that a link with a long round trip is not held to one part for each. What
     bounds them is, on WebTransport, the stream and connection credit of QUIC (OT-SES-351); on REST, the flow-control credit
     of HTTP/2 (RFC 9113 section 5.2) or of QUIC under HTTP/3 (RFC 9000 section 4), and on HTTP/1.1 the window of TCP, with what the
-    HTTP stack of the server buffers. The caps of OT-SES-930 are those of the WebSocket. A part is taken when its write completes. What the side sees is what
+    HTTP stack of the server buffers. The caps of OT-SES-930 are those of the
+    WebSocket, except that the `DATA` of a file on WebTransport with send buffering off (OT-SES-945) also stay within the window and within the half of the
+    per-session byte budget that OT-SES-335 sets. A part is taken when its write completes. What the side sees is what
     the operating system accepts, not what the peer's application reads. TCP lets a receiver keep the window shut until
     much of its buffer is free (RFC 9293 section 3.8.6.2.2), so a peer that reads very slowly can look, for longer than
     these limits, like one that reads nothing.
@@ -1799,8 +1969,8 @@ the document is a JSON number and never a quoted text.
   the `END` or the `PROBLEM` of OT-SES-334, the `PROBLEM` 503 `client-too-slow` of OT-SES-613, counted from the moment the queue
   reached its limit), and the terminal frame that a handler writes, by one deadline, the
   server option `terminalWriteDeadline`, counted from the moment the server decides to write the frame (for a handler, from
-  its call to write it), or from the moment the transport has taken the last `MESSAGE` before it on that stream, whichever is
-  later, and including the wait for the writer of the stream. Until that `MESSAGE` is taken, its own deadline runs alone
+  its call to write it), or from the moment the transport has taken the last `MESSAGE` or `DATA` before it on that stream, whichever is
+  later, and including the wait for the writer of the stream. Until that frame is taken, its own deadline runs alone
   (OT-SES-946, for a `file-download` OT-SES-329), so that an answer whose `END` follows at once is not cut off after
   five seconds. When the option is unset the deadline MUST be
   five seconds. An implementation MAY allow the option to be configured. A configured value MUST be greater than zero and at
@@ -1925,7 +2095,7 @@ refusal is not a session close code.
 
 | Limit | Default | Ceiling | At the limit |
 | --- | --- | --- | --- |
-| payload of a `MESSAGE` (the operation's message limit) | 4 MiB | 4 MiB | `PROBLEM` 413 `payload-too-large` and `STOP_SENDING` `too-large` (client to server); reset `too-large` (server to client) |
+| payload of a `MESSAGE` or a `DATA` (the operation's message limit) | 4 MiB | 4 MiB | `PROBLEM` 413 `payload-too-large` and `STOP_SENDING` `too-large` (client to server); reset `too-large` (server to client) |
 | payload of `HELLO`, `AUTHENTICATE`, `AUTHENTICATED`, `REFRESH`, `REFRESHED`, `OPEN` | 16 KiB | 16 KiB | session close `protocol-violation` (control); reset `too-large` (`OPEN`) |
 | payload of `PUSH` | the message limit (4 MiB) | 4 MiB | refused to the hub that sends it, never queued (OT-SES-613) |
 | payload of `PROBLEM` | 64 KiB | 64 KiB | the sender truncates nothing: it sends 500 `internal-error` instead |
@@ -1949,7 +2119,7 @@ refusal is not a session close code.
 | credential lifetime (from the moment the server accepted the token; for an anonymous session, from the send of `AUTHENTICATED`, OT-SES-226; for a REST call without a token, from the moment the server accepted the request, OT-SES-824) | 1 h | 24 h | the expiry of OT-SES-224; below 30 s or above 24 h: refused before serving |
 | grace after the credential's expiry | 5 s | 30 s | close `auth-expired` (OT-SES-225); on REST the call ends (OT-SES-823, OT-SES-824) |
 | re-judge of one live stream after an accepted `REFRESH` | 5 s | 30 s | reset `internal-error`; no `PROBLEM` (OT-SES-259) |
-| a terminal frame the server writes itself on an operation stream, from the decision to write it, or from when the `MESSAGE` before it was taken if that is later | 5 s | 30 s | reset `internal-error`; the operation slot is released (OT-SES-944) |
+| a terminal frame the server writes itself on an operation stream, from the decision to write it, or from when the `MESSAGE` or `DATA` before it was taken if that is later | 5 s | 30 s | reset `internal-error`; the operation slot is released (OT-SES-944) |
 | the end of a REST call whose token expired or was revoked, or whose anonymous lifetime passed, from the decision to end it (`terminalWriteDeadline`) | 5 s | 30 s | the handler is abandoned; before the status the 401, aborted when not taken within one further `terminalWriteDeadline`; after the status the response is aborted; zero or less, or above 30 s: refused before serving (OT-SES-824) |
 | validation of one `REFRESH`, and the refresh policy hook | 10 s | 30 s | close `internal-error`; the result is discarded; no control `PROBLEM` (OT-SES-261) |
 | validation of a REST request's credential (`credentialValidationDeadline`, OT-SES-835) | 10 s | 30 s | no handler in any of these cases. Client abort: validator cancelled, late result discarded, no answer. The validator returns the subject inside the deadline and the token was revoked meanwhile: 401 `unauthenticated` (OT-SES-824). The deadline passes or the validation ends without a result: validator cancelled, late result discarded, 500 `internal-error` (`detail` null, `Cache-Control: no-store`). The 401 or the 500 is aborted if not taken within one `terminalWriteDeadline`; zero or less, or above 30 s: refused before serving |
@@ -1972,6 +2142,11 @@ refusal is not a session close code.
 | ending CONNECT after learning the peer closed the WebTransport session (capsule, FIN or reset) | 2 s | | reset the sending direction if needed, `STOP_SENDING` `WT_SESSION_GONE` if the peer's direction is open; the session slot of OT-SES-005 is free; if the connection holds no other session the server closes it; the side's report of the peer's close does not wait (OT-SES-240) |
 | operation message limit of a `file-download` or `file-upload` | 4 MiB | 4 MiB | a configured value below 98,304 bytes is refused before serving (OT-SES-328) |
 | the files of a `file-download` or `file-upload` | the operation's `file`, lowered by `fileLimits` | the operation's `file` | OT-SES-325 (upload), 500 `internal-error` (download, OT-SES-324); a `fileLimits` value above the catalog's: refused before serving |
+| payload of the `DATA` of one file stream written and not yet taken, WebTransport with send buffering off | 131,072 bytes at the start, growing as the connection allows, or one larger `DATA` | half of the bytes buffered per session, for all file streams of the session together, and never more than the budget has free | the next `DATA` waits, never a close; a chunk that alone would pass the half is split (OT-SES-335) |
+| rate of an anonymous `file-upload` over the last 20 s counted (`minimumUploadRate`, judged after `minimumUploadRateAfter`; both set per operation, the 20 s fixed) | at least 240 bytes in a second, judged after 5 s | the rate: none; the time: 60 s | session: reset `timeout`; REST: 503 `unavailable`; zero or less, for the rate or the time, or a time above its ceiling: refused before serving (OT-SES-336) |
+| `multipart/form-data`: header fields of one part (fixed, no option) | 16 fields and 16,384 bytes | | 413 `payload-too-large`, `part-headers-too-large` (OT-SES-816) |
+| `multipart/form-data`: the preamble, and the epilogue (fixed, no option) | 16,384 bytes each | | 413 `payload-too-large`, `preamble-too-large` or `epilogue-too-large` (OT-SES-816) |
+| `multipart/form-data`: a delimiter line after its boundary (fixed, no option) | 100 bytes | | 413 `payload-too-large`, `delimiter-too-long` (OT-SES-816) |
 | a `file-upload` or a `file-download` without progress (the no-progress timeout `fileNoProgressTimeout`, set per operation) | 60 s | none | session: reset `timeout`; REST: 503 `unavailable` before the status, the response aborted after it; a client that has paused for a download: reset `cancel`; zero or less: refused before serving (for the client, before opening a session) (OT-SES-329) |
 | nesting of a value | 64 | 64 | `protocol.md` OT-WIRE-600 |
 
@@ -2006,7 +2181,8 @@ refusal is not a session close code.
   OT-CAT-120 and 121) is reachable by anyone who can reach the server, with no credential to revoke or to rate by.
   Every limit
   of section 12 applies to it unchanged (OT-SES-226): the sizes, the deadlines, the message and stream caps and the rate
-  limit. A server that serves anonymous operations SHOULD limit them by something other than a principal (the session
+  limit. An anonymous upload also keeps a minimum rate (OT-SES-336), because its expiry (OT-SES-226, OT-SES-824) alone
+  would let a client that sends a few bytes at a time hold a call for an hour by default. A server that serves anonymous operations SHOULD limit them by something other than a principal (the session
   for an anonymous session, the client address or another key of its choosing for a REST call), and SHOULD NOT let a
   limit keyed by principal be skipped because there is none; the key is the server's choice and no conformance run tests
   it. Disabling anonymous sessions (`allowAnonymous = false`) gates only null-token `AUTHENTICATE` (OT-SES-226) and
@@ -2120,6 +2296,7 @@ Every row is a case of `vectors/session.json`, which also holds the JSON forms.
 | `OPEN` `v1/items/get/{id}` | `10 26 92 b1 76 31 2f 69 74 65 6d 73 2f 67 65 74 2f 7b 69 64 7d 91 d8 11 0b 9e 3f 2a 4c 1d 4e 8f 9a 7b 1c 2d 3e 4f 5a 6b` |
 | `PROBLEM` 404 `unknown-operation` | `13 40 4e 95 c0 90 cd 01 94 b1` `unknown-operation` `d9 34` `https://opentransport.dev/problems/unknown-operation` |
 | `RESET` `cancel` (WebSocket, stream 3) | `03 20 01 00` |
+| `DATA` with the five bytes `%PDF-`, the same in both codecs | `15 05 25 50 44 46 2d` |
 
 A unary `GET` on WebTransport, as the frames of one stream (`>` client, `<` server):
 
@@ -2139,8 +2316,15 @@ A unary `GET` on WebTransport, as the frames of one stream (`>` client, `<` serv
   `overloaded` 5, `internal-error` 6.
 - **Session close codes** (section 4.7): `done` 0, `protocol-violation` 1, `version-mismatch` 2, `unauthenticated` 3,
   `auth-expired` 4, `going-away` 5, `handshake-timeout` 6, `overloaded` 7, `internal-error` 8, `subject-changed` 9.
-- **File details** (the `detail` of an upload refusal, OT-SES-325): `file-order`, `file-length`, `file-count`,
-  `file-name`, `file-chunk`.
+- **File details** (the `detail` of a file-transfer refusal, OT-SES-113, 114, 325, 343, 815, 816):
+  - for 400 `invalid-data`: `data-before-head`, `unknown-part`, `request-not-first`, `missing-request`,
+    `repeated-request`, `missing-close-delimiter`, `missing-content-disposition`, `missing-part-name`,
+    `repeated-part-header`, `repeated-part-parameter`, `unquoted-part-parameter`, `extended-file-name`,
+    `malformed-part-header`, `malformed-delimiter`, `invalid-utf8`, `non-canonical-text`, `file-name-length`,
+    `file-name-character`, `file-name-reserved`, `malformed-content-disposition`, `repeated-content-disposition`,
+    `too-many-files`, `too-few-files`, `file-too-short`, `file-too-long`, `negative-length`, `empty-data`;
+  - for 413 `payload-too-large`: `file-too-large`, `files-too-large`, `part-headers-too-large`, `preamble-too-large`,
+    `epilogue-too-large`, `delimiter-too-long`.
 - **Problem codes** (section 6.2): `invalid-data`, `unsupported-media-type`, `query-not-allowed`, `token-in-url`,
   `unauthenticated`, `forbidden`, `unknown-operation`, `not-allowed`, `client-already-open`, `payload-too-large`,
   `validation`, `too-many-calls`, `internal-error`, `client-too-slow`, `unavailable`, `subject-changed`,

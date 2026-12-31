@@ -29,7 +29,8 @@ internal static class SessionCases
     private const string PROBLEMS = "https://opentransport.dev/problems/";
     private const string WT = "webtransport";
     private const string WS = "websocket";
-    private const string FILE_PART = "filePart";
+    private const string FILE_HEAD = "fileHead";
+    private const string FILE_DATA = "fileData";
 
     /// <summary>Builds every case.</summary>
     public static List<SessionCase> Build()
@@ -102,7 +103,7 @@ internal static class SessionCases
         );
 
         // A frame the reader refuses: one frame on a WebTransport stream that ends after the bytes.
-        foreach (var type in new byte[] { 0x00, 0x07, 0x15, 0x21, 0xff })
+        foreach (var type in new byte[] { 0x00, 0x07, 0x16, 0x21, 0xff })
         {
             cases.Add(
                 Refuse($"frame.refuse.unknown-type-{type:x2}", ["OT-SES-104"], WT, null, [type, 0x00], "unknown-frame")
@@ -316,12 +317,13 @@ internal static class SessionCases
                 "frame-length"
             )
         );
-        cases.AddRange(FileParts());
+        cases.AddRange(FileHeads());
+        cases.AddRange(FileData());
         return cases;
     }
 
-    /// <summary>The <c>MESSAGE</c> frames of a file (OT-SES-113).</summary>
-    private static IEnumerable<SessionCase> FileParts()
+    /// <summary>The <c>MESSAGE</c> frames that hold the head of a file (OT-SES-113).</summary>
+    private static IEnumerable<SessionCase> FileHeads()
     {
         var pdf = new SStr("application/pdf");
         foreach (var codec in new[] { "msgpack", "json" })
@@ -331,7 +333,6 @@ internal static class SessionCases
                 {
                     ("file-head", Head(new SInt(5), pdf, new SStr("a.pdf"))),
                     ("file-head-unnamed", Head(new SNull(), pdf, new SNull())),
-                    ("file-chunk", Chunk("%PDF-"u8.ToArray())),
                 }
             )
             {
@@ -345,41 +346,46 @@ internal static class SessionCases
                     value
                 ) with
                 {
-                    Payload = FILE_PART,
+                    Payload = FILE_HEAD,
                 };
             }
 
-            var unknownCase = SessionValues.Case(2, "tail", ("data", new SBytes([])));
-            var chunkWithoutData = SessionValues.Case(0, "chunk");
-            yield return RefusePart("file-chunk-empty", codec, Chunk([]), "file-chunk");
-            yield return RefusePart("file-part-unknown-case", codec, unknownCase, "union-tag");
-            yield return RefusePart("file-part-missing-member", codec, chunkWithoutData, "missing-member");
-            yield return RefusePart(
+            var tagged = SessionValues.Case(
+                1,
+                "head",
+                ("contentLength", new SInt(5)),
+                ("contentType", pdf),
+                ("fileName", new SStr("a.pdf"))
+            );
+            var withoutName = SessionValues.Obj(("contentLength", new SInt(5)), ("contentType", pdf));
+            yield return RefuseHead("file-head-tagged", codec, tagged, "unknown-member");
+            yield return RefuseHead("file-head-missing-member", codec, withoutName, "missing-member");
+            yield return RefuseHead(
                 "file-head-negative-length",
                 codec,
                 Head(new SInt(-1), pdf, new SNull()),
-                "file-length"
+                "negative-length"
             );
         }
 
         foreach (
-            var (name, fileName) in new[]
+            var (name, fileName, reason) in new[]
             {
-                ("empty", ""),
-                ("256-bytes", new string('a', 256)),
-                ("258-utf8-bytes", new string('\u20ac', 86)),
-                ("c1-control", "a\u0085b"),
-                ("slash", "a/b"),
-                ("backslash", "a\\b"),
-                ("control", "a\u0001b"),
-                ("bidi", "a\u202eb"),
-                ("dot", "."),
-                ("dot-dot", ".."),
+                ("empty", "", "file-name-length"),
+                ("256-bytes", new string('a', 256), "file-name-length"),
+                ("258-utf8-bytes", new string('\u20ac', 86), "file-name-length"),
+                ("c1-control", "a\u0085b", "file-name-character"),
+                ("slash", "a/b", "file-name-character"),
+                ("backslash", "a\\b", "file-name-character"),
+                ("control", "a\u0001b", "file-name-character"),
+                ("bidi", "a\u202eb", "file-name-character"),
+                ("dot", ".", "file-name-reserved"),
+                ("dot-dot", "..", "file-name-reserved"),
             }
         )
         {
             var head = Head(new SNull(), pdf, new SStr(fileName));
-            yield return RefusePart($"file-name-{name}", "msgpack", head, "file-name");
+            yield return RefuseHead($"file-name-{name}", "msgpack", head, reason);
         }
 
         yield return Golden(
@@ -392,22 +398,67 @@ internal static class SessionCases
             Head(new SNull(), pdf, new SStr(new string('a', 255)))
         ) with
         {
-            Payload = FILE_PART,
+            Payload = FILE_HEAD,
         };
     }
 
-    private static SUnion Chunk(byte[] data) => SessionValues.Case(0, "chunk", ("data", new SBytes(data)));
-
-    private static SUnion Head(SV contentLength, SV contentType, SV fileName) =>
-        SessionValues.Case(
-            1,
-            "head",
-            ("contentLength", contentLength),
-            ("contentType", contentType),
-            ("fileName", fileName)
+    /// <summary>The <c>DATA</c> frames of a file (OT-SES-114): raw bytes, so no codec.</summary>
+    private static IEnumerable<SessionCase> FileData()
+    {
+        var bytes = "%PDF-"u8.ToArray();
+        var description = $"{{\"type\":\"data\",\"data\":\"{Convert.ToBase64String(bytes)}\"}}";
+        var frame = SessionFrames.Write(FrameType.DATA, bytes);
+        yield return new SessionCase(
+            "frame.golden.file-data",
+            "golden",
+            ["OT-SES-114"],
+            WT,
+            null,
+            null,
+            null,
+            description,
+            Hex.Encode(frame),
+            null,
+            FILE_DATA
         );
+        yield return new SessionCase(
+            "websocket.golden.file-data",
+            "golden",
+            ["OT-SES-114", "OT-SES-900"],
+            WS,
+            null,
+            1,
+            null,
+            description,
+            Hex.Encode(SessionFrames.WebSocketMessage(1, frame)),
+            null,
+            FILE_DATA
+        );
+        yield return Refuse(
+            "frame.refuse.file-data-empty",
+            ["OT-SES-114"],
+            WT,
+            null,
+            SessionFrames.Write(FrameType.DATA, []),
+            "empty-data"
+        ) with
+        {
+            Payload = FILE_DATA,
+        };
+        yield return Refuse(
+            "frame.refuse.file-data-over-limit",
+            ["OT-SES-101", "OT-SES-114"],
+            WT,
+            4,
+            frame,
+            "frame-too-large"
+        );
+    }
 
-    private static SessionCase RefusePart(string name, string codec, SV value, string reason)
+    private static SObj Head(SV contentLength, SV contentType, SV fileName) =>
+        SessionValues.Obj(("contentLength", contentLength), ("contentType", contentType), ("fileName", fileName));
+
+    private static SessionCase RefuseHead(string name, string codec, SV value, string reason)
     {
         var payload =
             codec == "json" ? Encoding.UTF8.GetBytes(SessionValues.Json(value)) : SessionValues.MsgPack(value);
@@ -423,7 +474,7 @@ internal static class SessionCases
             null,
             Hex.Encode(bytes),
             reason,
-            FILE_PART
+            FILE_HEAD
         );
     }
 
@@ -459,9 +510,14 @@ internal static class SessionCases
                     frame = frames[0];
                 }
 
-                if (c.Payload == FILE_PART)
+                if (c.Payload == FILE_HEAD)
                 {
-                    FilePartCodec.Check(c.Codec == "msgpack", frame.Payload);
+                    FileHeadCodec.Check(c.Codec == "msgpack", frame.Payload);
+                }
+
+                if (c.Payload == FILE_DATA && frame.Payload.Length == 0)
+                {
+                    throw new Refusal("empty-data");
                 }
 
                 if (c.Expect != "golden")
@@ -475,6 +531,14 @@ internal static class SessionCases
                 if (name != FrameType.Name(frame.Type))
                 {
                     findings.Add($"session {c.Id}: type {FrameType.Name(frame.Type)}, expected {name}");
+                }
+
+                if (
+                    c.Payload == FILE_DATA
+                    && !description.RootElement.GetProperty("data").GetBytesFromBase64().SequenceEqual(frame.Payload)
+                )
+                {
+                    findings.Add($"session {c.Id}: the payload is not the data of the frame");
                 }
 
                 if (c.Codec == "json" && frame.Payload.Length > 0)
