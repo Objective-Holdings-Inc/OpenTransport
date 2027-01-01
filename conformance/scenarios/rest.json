@@ -2941,6 +2941,399 @@
         {"actor": "client", "http": {"method": "POST", "target": "/v1/files/stamp", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}, "fileName": "a/b"}, {"name": "file", "contentType": "text/plain", "fileName": "a.txt", "data": "aGk="}]}}},
         {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 7}}}}
       ]
+    },
+    {
+      "id": "rest-request-timeout-zero-refused",
+      "summary": "A server that serves REST with a request timeout of zero is refused before serving.",
+      "rules": ["OT-SES-825"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "requestTimeout", "valueMs": 0, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-negative-refused",
+      "summary": "A server that serves REST with a request timeout of -2 ms is refused before serving.",
+      "rules": ["OT-SES-825"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "requestTimeout", "valueMs": -2, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-above-the-ceiling-refused",
+      "summary": "A server that serves REST with a request timeout of 4,294,967,295 ms is refused before serving.",
+      "rules": ["OT-SES-825"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "requestTimeout", "valueMs": 4294967295, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-at-the-ceiling-accepted",
+      "summary": "A server that serves REST with a request timeout of exactly 4,294,967,294 ms is accepted.",
+      "rules": ["OT-SES-825"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "requestTimeout", "valueMs": 4294967294, "expect": "accepted"}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-infinite-accepted",
+      "summary": "A server that serves REST with a request timeout of the infinite value (valueMs -1) is accepted; that value disables the timeout.",
+      "rules": ["OT-SES-825"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "requestTimeout", "valueMs": -1, "expect": "accepted"}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-per-operation-zero-refused",
+      "summary": "A server that serves REST with a per-operation request timeout of zero is refused before serving.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "steps": [
+        {"actor": "app", "side": "server", "option": "requestTimeout", "operation": "v1/items/get/{id}", "valueMs": 0, "expect": "refused"}
+      ]
+    },
+    {
+      "id": "rest-unary-request-timeout-is-503",
+      "summary": "A unary call with a token whose configured request timeout has passed is answered 503 unavailable and its handler is cancelled, with no grace.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}"},
+        {"actor": "clock", "advanceMs": 99},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/get/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-anonymous-unary-request-timeout-is-503",
+      "summary": "A unary call without a token whose configured request timeout has passed is answered 503 unavailable and its handler is cancelled.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "porch/hello"},
+        {"actor": "client", "http": {"method": "GET", "target": "/porch/hello", "headers": {"accept": "application/json"}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "porch/hello"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "porch/hello"}
+      ]
+    },
+    {
+      "id": "rest-unary-request-timeout-503-not-taken-is-aborted",
+      "summary": "A client that does not take the 503 of a request that passed its request timeout: the response is aborted at the terminal write deadline.",
+      "rules": ["OT-SES-825", "OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "aborted": true}}
+      ]
+    },
+    {
+      "id": "rest-service-wide-request-timeout-skips-server-stream",
+      "summary": "A service-wide request timeout does not end a held server-stream call; the handler can still answer after the timeout has passed.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/watch/{id}"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "end"}]}}}
+      ]
+    },
+    {
+      "id": "rest-service-wide-request-timeout-skips-file-download",
+      "summary": "A service-wide request timeout does not end a held file-download call; the handler can still answer after the timeout has passed.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/get/{id}"},
+        {"actor": "app", "side": "server", "do": "return-file", "operation": "v1/files/get/{id}", "file": {"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="]}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf", "content-length": "5", "content-disposition": "attachment; filename*=UTF-8''a.pdf", "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer"}, "body": {"hex": "255044462d"}}}
+      ]
+    },
+    {
+      "id": "rest-service-wide-request-timeout-skips-client-stream",
+      "summary": "A service-wide request timeout does not end a held client-stream call; the handler can still answer after the timeout has passed.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/upload"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "end"}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/upload"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/upload"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/upload", "value": {"count": 1}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 1}}}}
+      ]
+    },
+    {
+      "id": "rest-service-wide-request-timeout-skips-file-upload",
+      "summary": "A service-wide request timeout does not end a held file-upload call; the handler can still answer after the timeout has passed.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "application/pdf", "fileName": "b.pdf", "data": "JVBERi0="}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/files/upload/{id}"},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/files/upload/{id}", "value": {"count": 2}},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/json"}, "body": {"value": {"count": 2}}}}
+      ]
+    },
+    {
+      "id": "rest-operation-request-timeout-ends-server-stream",
+      "summary": "A server-stream call whose operation request timeout has passed before its status is answered 503 unavailable.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"requestTimeoutMs": {"v1/items/watch/{id}": 100}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}"}
+      ]
+    },
+    {
+      "id": "rest-operation-request-timeout-ends-file-download",
+      "summary": "A file-download call whose operation request timeout has passed before its status is answered 503 unavailable.",
+      "rules": ["OT-SES-825", "OT-SES-826", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"requestTimeoutMs": {"v1/files/get/{id}": 100}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store", "referrer-policy": "no-referrer"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-operation-request-timeout-ends-client-stream",
+      "summary": "A client-stream call whose operation request timeout has passed before its status is answered 503 unavailable.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"requestTimeoutMs": {"v1/items/upload": 100}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/upload"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/upload", "principal": "member", "headers": {"content-type": "application/vnd.opentransport.json-frames", "accept": "application/json"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "end"}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/upload"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/upload"}
+      ]
+    },
+    {
+      "id": "rest-operation-request-timeout-ends-file-upload",
+      "summary": "A file-upload call whose operation request timeout has passed before its status is answered 503 unavailable.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"requestTimeoutMs": {"v1/files/upload/{id}": 100}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/files/upload/{id}"},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/files/upload/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "multipart/form-data", "accept": "application/json"}, "body": {"parts": [{"name": "request", "contentType": "application/json", "value": {"count": 2}}, {"name": "files", "contentType": "application/pdf", "fileName": "a.pdf", "data": "JVBERi0="}, {"name": "files", "contentType": "application/pdf", "fileName": "b.pdf", "data": "JVBERi0="}]}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/upload/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/upload/{id}"}
+      ]
+    },
+    {
+      "id": "rest-operation-request-timeout-replaces-service-wide",
+      "summary": "An operation request timeout longer than the service-wide value replaces it for a unary call: at the service-wide instant the call is not ended, and at the operation timeout it is answered 503 unavailable (not the minimum of the two).",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}, "requestTimeoutMs": {"v1/items/get/{id}": 500}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/get/{id}"},
+        {"actor": "clock", "advanceMs": 399},
+        {"actor": "app", "side": "server", "do": "expect-not-cancelled", "operation": "v1/items/get/{id}"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-server-stream-request-timeout-after-200-is-problem-503",
+      "summary": "A server-stream whose 200 and a MESSAGE have already been sent ends with a PROBLEM 503 unavailable (detail null) in its body when its operation request timeout passes, and its handler is cancelled.",
+      "rules": ["OT-SES-825", "OT-SES-826", "OT-SES-812"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"requestTimeoutMs": {"v1/items/watch/{id}": 100}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold", "operation": "v1/items/watch/{id}", "values": [{"count": 1}]},
+        {"actor": "client", "http": {"method": "POST", "target": "/v1/items/watch/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member", "headers": {"content-type": "application/json", "accept": "application/vnd.opentransport.json-frames"}, "body": {"value": {}}}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/watch/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/vnd.opentransport.json-frames", "cache-control": "no-store"}, "body": {"frames": [{"type": "message", "value": {"count": 1}}, {"type": "problem", "problem": {"status": 503, "title": "unavailable"}}]}}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/items/watch/{id}"}
+      ]
+    },
+    {
+      "id": "rest-file-download-request-timeout-after-200-is-aborted",
+      "summary": "A file-download whose 200 body sits in the host send buffer while the client takes nothing is aborted when its operation request timeout passes (OT-SES-825, OT-SES-824, OT-SES-822).",
+      "rules": ["OT-SES-825", "OT-SES-826", "OT-SES-824", "OT-SES-822", "OT-SES-834"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"requestTimeoutMs": {"v1/files/get/{id}": 100}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-file", "operation": "v1/files/get/{id}", "file": {"contentType": "application/pdf", "fileName": "a.pdf", "contentLength": 5, "chunks": ["JVBERi0="]}},
+        {"actor": "app", "side": "server", "do": "buffer-writes"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/files/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/files/get/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 200, "headers": {"content-type": "application/pdf"}, "aborted": true}},
+        {"actor": "app", "side": "server", "do": "expect-cancelled", "operation": "v1/files/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-unary-late-result-after-request-timeout-is-503",
+      "summary": "A unary handler that returns a result after the request timeout has passed is still answered 503 unavailable; the late result is discarded.",
+      "rules": ["OT-SES-825", "OT-SES-826"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "stall", "operation": "v1/items/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "app", "side": "server", "do": "return", "operation": "v1/items/get/{id}", "value": {"id": "0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "text": "first"}},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}}
+      ]
+    },
+    {
+      "id": "rest-unary-stalled-handler-request-timeout-503-not-taken-is-aborted",
+      "summary": "A stalled unary handler abandoned at the request timeout has one further terminal write deadline for the 503; a client that does not take it gets an aborted response.",
+      "rules": ["OT-SES-825", "OT-SES-824", "OT-SES-822"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "stall", "operation": "v1/items/get/{id}"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-held", "operation": "v1/items/get/{id}"},
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "clock", "advanceMs": 4999},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "aborted": true}}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-during-credential-validation-is-503",
+      "summary": "When the request timeout passes while credential validation is running, the timeout wins: the server cancels the validator, answers 503 unavailable under terminalWriteDeadline, discards any later result, and never invokes the handler (not the 500 of OT-SES-835).",
+      "rules": ["OT-SES-825", "OT-SES-835"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"limits": {"rest": {"requestTimeoutMs": 100}, "credentialValidationDeadlineMs": 10000}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "stall-validation"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-validation-cancelled"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
+    },
+    {
+      "id": "rest-request-timeout-during-rate-limit-check-is-503",
+      "summary": "When the request timeout passes while the per-call rate-limit check is held, the server answers 503 unavailable at once, cancels the check, discards any later result, and never lets the call through.",
+      "rules": ["OT-SES-825", "OT-SES-803", "OT-SES-317"],
+      "transports": ["rest"],
+      "subject": "server",
+      "start": "none",
+      "harness": {"rateLimitTimeoutMs": 0, "limits": {"rest": {"requestTimeoutMs": 100}}},
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-rate-limit"},
+        {"actor": "client", "http": {"method": "GET", "target": "/v1/items/get/0b9e3f2a-4c1d-4e8f-9a7b-1c2d3e4f5a6b", "principal": "member"}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-held"},
+        {"actor": "clock", "advanceMs": 100},
+        {"actor": "server", "httpResponse": {"status": 503, "headers": {"content-type": "application/problem+json", "cache-control": "no-store"}, "absentHeaders": ["www-authenticate"], "body": {"problem": {"status": 503, "title": "unavailable"}}}},
+        {"actor": "app", "side": "server", "do": "expect-rate-limit-cancelled"},
+        {"actor": "app", "side": "server", "do": "release-rate-limit", "outcome": "throw"},
+        {"actor": "app", "side": "server", "do": "expect-not-called", "operation": "v1/items/get/{id}"}
+      ]
     }
   ]
 }

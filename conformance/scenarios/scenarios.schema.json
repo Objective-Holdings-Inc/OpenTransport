@@ -48,7 +48,7 @@
         },
         "principal": { "description": "The principal of a ready start; absent means member.", "$ref": "#/$defs/principal" },
         "harness": {
-          "description": "Limits and rate-limit options the side under test is built with for this scenario, each as OT-SES-005, OT-SES-317 and section 12 allow. maxSessions is the session cap of OT-SES-005. sessionBufferBytes is the per-session byte budget of OT-SES-930. handshakeTimeoutMs is the client's handshakeTimeout in milliseconds (OT-SES-228). rateLimitTimeoutMs is rateLimitTimeout in milliseconds (0 disables the timeout, OT-SES-317). failureModeDeny sets OT-SES-317 fail-closed mode when true. idleTimeoutMs is the server's idleTimeout in milliseconds (OT-SES-021). fileNoProgressTimeoutMs is the no-progress timeout of OT-SES-329 in milliseconds for each operation key it holds. fileLimits is the option of OT-SES-325 for each operation key it holds. keepAliveIntervalMs is the server's keepAliveInterval in milliseconds (OT-SES-021). messageWriteDeadlineMs is the messageWriteDeadline of OT-SES-946 in milliseconds for each operation key it holds. peerIdleTimeoutMs is the QUIC max_idle_timeout that the peer the runner plays advertises, in milliseconds (OT-SES-021). minimumUploadRate is the minimum rate of OT-SES-336 and the time after which it is judged, for each operation key it holds. minimumResponseRate is the minimum rate of OT-SES-947 and the least time of a part, for each operation key it holds. clientStreamLimit is the option of OT-SES-355 in bytes for each operation key it holds. limits holds the shared values of openTransportLimits (OT-SES-952) and, in webTransport, webSocket and rest, the overrides of one transport. fileSendBuffering lists the keys of the file operations whose per-endpoint override turns QUIC send buffering on (OT-SES-945). sendBuffering true keeps the QUIC send-buffering setting on for stop-reading and withhold-connect-credit (default of stop-reading is off, OT-SES-945).",
+          "description": "Limits and rate-limit options the side under test is built with for this scenario, each as OT-SES-005, OT-SES-317 and section 12 allow. maxSessions is the session cap of OT-SES-005. sessionBufferBytes is the per-session byte budget of OT-SES-930. handshakeTimeoutMs is the client's handshakeTimeout in milliseconds (OT-SES-228). rateLimitTimeoutMs is rateLimitTimeout in milliseconds (0 disables the timeout, OT-SES-317). failureModeDeny sets OT-SES-317 fail-closed mode when true. idleTimeoutMs is the server's idleTimeout in milliseconds (OT-SES-021). fileNoProgressTimeoutMs is the no-progress timeout of OT-SES-329 in milliseconds for each operation key it holds. fileLimits is the option of OT-SES-325 for each operation key it holds. keepAliveIntervalMs is the server's keepAliveInterval in milliseconds (OT-SES-021). messageWriteDeadlineMs is the messageWriteDeadline of OT-SES-946 in milliseconds for each operation key it holds. peerIdleTimeoutMs is the QUIC max_idle_timeout that the peer the runner plays advertises, in milliseconds (OT-SES-021). minimumUploadRate is the minimum rate of OT-SES-336 and the time after which it is judged, for each operation key it holds. minimumResponseRate is the minimum rate of OT-SES-947 and the least time of a part, for each operation key it holds. clientStreamLimit is the option of OT-SES-355 in bytes for each operation key it holds. limits holds the shared values of openTransportLimits (OT-SES-952) and, in webTransport, webSocket and rest, the overrides of one transport. fileSendBuffering lists the keys of the file operations whose per-endpoint override turns QUIC send buffering on (OT-SES-945). sendBuffering true keeps the QUIC send-buffering setting on for stop-reading and withhold-connect-credit (default of stop-reading is off, OT-SES-945). requestTimeoutMs holds the requestTimeout of OT-SES-825 in milliseconds for each operation key it holds (-1 is the infinite value that disables the timeout); limits.rest.requestTimeoutMs is the service-wide REST value (OT-SES-826).",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -84,6 +84,7 @@
               }
             },
             "clientStreamLimit": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "integer", "minimum": 1 } },
+            "requestTimeoutMs": { "type": "object", "minProperties": 1, "additionalProperties": { "anyOf": [ { "const": -1 }, { "type": "integer", "minimum": 1, "maximum": 4294967294 } ] } },
             "limits": {
               "type": "object",
               "additionalProperties": false,
@@ -94,7 +95,7 @@
                 "messageWriteDeadlineMs": { "type": "integer", "minimum": 1 },
                 "webTransport": { "$ref": "#/$defs/limitOverride" },
                 "webSocket": { "$ref": "#/$defs/limitOverride" },
-                "rest": { "$ref": "#/$defs/limitOverride" }
+                "rest": { "$ref": "#/$defs/restLimitOverride" }
               }
             },
             "sendBuffering": { "type": "boolean" },
@@ -113,6 +114,18 @@
         "credentialValidationDeadlineMs": { "type": "integer", "minimum": 1, "maximum": 30000 },
         "fileNoProgressTimeoutMs": { "type": "integer", "minimum": 1 },
         "messageWriteDeadlineMs": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "restLimitOverride": {
+      "description": "The REST override of openTransportLimits, including the REST-only requestTimeout of OT-SES-825 and OT-SES-826.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "credentialValidationDeadlineMs": { "type": "integer", "minimum": 1, "maximum": 30000 },
+        "fileNoProgressTimeoutMs": { "type": "integer", "minimum": 1 },
+        "messageWriteDeadlineMs": { "type": "integer", "minimum": 1 },
+        "requestTimeoutMs": { "anyOf": [ { "const": -1 }, { "type": "integer", "minimum": 1, "maximum": 4294967294 } ] }
       }
     },
     "principal": {
@@ -440,25 +453,33 @@
       }
     },
     "optionStep": {
-      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for fileNoProgressTimeout (OT-SES-329, for every file operation), messageWriteDeadline (OT-SES-946, for every other operation), minimumUploadRateAfter (OT-SES-336, the time after which the rate is judged), idleTimeout, keepAliveInterval, minimumResponseRateAfter (OT-SES-947, the least time of a part), terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), credentialValidationDeadline (OT-SES-227, OT-SES-261 and OT-SES-835, a server option, greater than zero and at most 30 seconds), handshakeTimeout (OT-SES-228, a client option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds), rateLimitTimeout (OT-SES-317, a server option, 0 or greater, 0 disables the timeout, no upper bound) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes, bytes in a second for minimumUploadRate, OT-SES-336), for minimumUploadRate, minimumResponseRate (OT-SES-947), maxSessions, sessionBufferBytes, messageLimit (bytes, OT-SES-950), clientStreamLimit (bytes, OT-SES-355) and fileMessageLimitBytes. transport sets the option as the override of that one transport (OT-SES-952); absent, it is the value for every transport. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-228, OT-SES-317, OT-SES-940). idleTimeout and keepAliveInterval hold for WebTransport and the WebSocket. A client side applies to idleTimeout (for a client that controls its QUIC stack), handshakeTimeout (OT-SES-228), minimumResponseRate, minimumResponseRateAfter, messageWriteDeadline and fileNoProgressTimeout (OT-SES-510, OT-SES-947, OT-SES-950).",
+      "description": "The harness builds the implementation with one option set: valueMs, a duration in milliseconds, for fileNoProgressTimeout (OT-SES-329, for every file operation), messageWriteDeadline (OT-SES-946, for every other operation), minimumUploadRateAfter (OT-SES-336, the time after which the rate is judged), idleTimeout, keepAliveInterval, minimumResponseRateAfter (OT-SES-947, the least time of a part), terminalWriteDeadline (OT-SES-944 and OT-SES-824, a server option, greater than zero and at most 30 seconds), credentialValidationDeadline (OT-SES-227, OT-SES-261 and OT-SES-835, a server option, greater than zero and at most 30 seconds), handshakeTimeout (OT-SES-228, a client option, greater than zero and at most 30 seconds), heldInputDeadline (OT-SES-266, a server option, greater than zero and at most 30 seconds), rateLimitTimeout (OT-SES-317, a server option, 0 or greater, 0 disables the timeout, no upper bound), requestTimeout (OT-SES-825, a server option on REST, greater than zero and at most 4,294,967,294 ms, valueMs -1 for the infinite value that disables it; with operation, that operation only) and maximumCredentialLifetime, or value, a count (bytes for sessionBufferBytes and fileMessageLimitBytes, bytes in a second for minimumUploadRate, OT-SES-336), for minimumUploadRate, minimumResponseRate (OT-SES-947), maxSessions, sessionBufferBytes, messageLimit (bytes, OT-SES-950), clientStreamLimit (bytes, OT-SES-355) and fileMessageLimitBytes. transport sets the option as the override of that one transport (OT-SES-952); absent, it is the value for every transport. maximumCredentialLifetime is the server option of OT-SES-224, a duration of 30 seconds to 24 hours (OT-SES-224). expect refused means option validation fails at construction: the implementation does not serve or open a session, and the failure is an error, not a session close code (OT-SES-005, OT-SES-021, OT-SES-228, OT-SES-317, OT-SES-940). idleTimeout and keepAliveInterval hold for WebTransport and the WebSocket. A client side applies to idleTimeout (for a client that controls its QUIC stack), handshakeTimeout (OT-SES-228), minimumResponseRate, minimumResponseRateAfter, messageWriteDeadline and fileNoProgressTimeout (OT-SES-510, OT-SES-947, OT-SES-950).",
       "type": "object",
       "additionalProperties": false,
       "required": ["actor", "side", "option", "expect"],
       "oneOf": [
         { "properties": { "option": { "enum": ["maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "minimumUploadRate", "minimumResponseRate", "messageLimit", "clientStreamLimit"] } }, "required": ["value"], "not": { "required": ["valueMs"] } },
-        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "minimumUploadRateAfter", "minimumResponseRateAfter"] } }, "required": ["valueMs"], "not": { "required": ["value"] } },
+        { "properties": { "option": { "enum": ["idleTimeout", "keepAliveInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "minimumUploadRateAfter", "minimumResponseRateAfter", "requestTimeout"] } }, "required": ["valueMs"], "not": { "required": ["value"] } },
         { "properties": { "option": { "const": "fileLimits" } }, "required": ["fileLimits"], "not": { "anyOf": [{ "required": ["value"] }, { "required": ["valueMs"] }] } }
       ],
       "properties": {
         "actor": { "const": "app" },
         "side": { "$ref": "#/$defs/peer" },
-        "option": { "enum": ["idleTimeout", "keepAliveInterval", "terminalWriteDeadline", "credentialValidationDeadline", "handshakeTimeout", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "fileLimits", "minimumUploadRate", "minimumUploadRateAfter", "minimumResponseRate", "minimumResponseRateAfter", "messageLimit", "clientStreamLimit"] },
+        "option": { "enum": ["idleTimeout", "keepAliveInterval", "terminalWriteDeadline", "requestTimeout", "credentialValidationDeadline", "handshakeTimeout", "maxSessions", "sessionBufferBytes", "fileMessageLimitBytes", "maximumCredentialLifetime", "heldInputDeadline", "rateLimitTimeout", "fileNoProgressTimeout", "messageWriteDeadline", "fileLimits", "minimumUploadRate", "minimumUploadRateAfter", "minimumResponseRate", "minimumResponseRateAfter", "messageLimit", "clientStreamLimit"] },
         "fileLimits": { "$ref": "#/$defs/fileLimits" },
         "transport": { "description": "The one transport that the value overrides the shared one for (OT-SES-952).", "enum": ["webTransport", "webSocket", "rest"] },
-        "valueMs": { "description": "A duration in milliseconds, for the options that are durations.", "type": "integer" },
+        "operation": { "description": "When option is requestTimeout, the key of one operation whose request timeout is set (OT-SES-826). Absent, the value is service-wide. Allowed only with requestTimeout.", "type": "string", "minLength": 1 },
+        "valueMs": { "description": "A duration in milliseconds, for the options that are durations. For requestTimeout, -1 is the infinite value that disables the timeout (OT-SES-825).", "type": "integer" },
         "value": { "description": "A count, for maxSessions, a number of bytes in a second, for minimumUploadRate and minimumResponseRate, and a number of bytes, for sessionBufferBytes, messageLimit, clientStreamLimit and fileMessageLimitBytes (the message limit of the file-download and file-upload operations, OT-SES-328). null leaves the option unset (OT-SES-005: maxSessions has no default).", "type": ["integer", "null"] },
         "expect": { "description": "refused: construction fails; accepted: construction succeeds and the harness goes on with that side built with the option.", "enum": ["refused", "accepted"] }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "option": { "const": "requestTimeout" } }, "required": ["option"] },
+          "then": {},
+          "else": { "not": { "required": ["operation"] } }
+        }
+      ]
     },
     "appStep": {
       "description": "What the application of the implementation under test does, or must observe (README: the harness API). expect-returned is a barrier on that live call: the runner accepts no frame of its stream after the cancel until the handler has returned, and a re-judge PROBLEM written earlier fails the scenario (OT-SES-259). A call already reset is abandoned, not returned. stall-validation is a credential validator that does not return for the next validation, an AUTHENTICATE, a REFRESH or a REST request, and does not observe cancellation (OT-SES-227, OT-SES-261, OT-SES-835). throw-validation is a credential validator that throws for the next validation of an AUTHENTICATE, a REFRESH or a REST request (OT-SES-227, OT-SES-261, OT-SES-835).",

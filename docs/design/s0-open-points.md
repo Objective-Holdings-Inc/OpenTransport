@@ -2660,3 +2660,33 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#359](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/359).
     OpenTransport.Dart: gap — [OpenTransport.Dart#186](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/186).
     The transport library below OpenTransport.NET: gap — [OpenTransport.Quic#80](https://github.com/Objective-Holdings-Inc/OpenTransport.Quic/issues/80).
+
+- **P147, a REST request timeout (OT-SES-825, OT-SES-826; owner ruling Q1 = A, Q2 = A, L3 = Y).** Status: **decided by the
+  owner**. A REST call may end at a configured `requestTimeout` counted from request acceptance with no grace of
+  OT-SES-225: before the status the answer is 503 `unavailable` with `detail` null, `Cache-Control: no-store` and no
+  `WWW-Authenticate` (plus `Referrer-Policy: no-referrer` on a `file-download`, OT-SES-834); after a 200 a
+  `server-stream` ends with a `PROBLEM` 503 (`detail` null) and a `file-download` is aborted as OT-SES-824 ends one.
+  The second window is `terminalWriteDeadline`. A service-wide value covers `unary` only; other shapes take an
+  operation value only and never fall back to the service-wide or transport override (OT-SES-826, OT-SES-952). When the
+  timeout passes during OT-SES-835 credential validation it wins over that rule's 500; during OT-SES-317 it cancels the
+  check and answers 503 at once. Whichever of the request timeout, expiry plus grace, or revocation triggers first
+  decides and starts `terminalWriteDeadline`; a later trigger neither changes the answer nor restarts that deadline.
+  - **Vectors.** None: no frame or value changes.
+  - **Scenarios.** Construction: `rest-request-timeout-zero-refused`, `rest-request-timeout-negative-refused`,
+    `rest-request-timeout-above-the-ceiling-refused`, `rest-request-timeout-at-the-ceiling-accepted`,
+    `rest-request-timeout-infinite-accepted`, `rest-request-timeout-per-operation-zero-refused`. Behaviour:
+    `rest-unary-request-timeout-is-503`, `rest-anonymous-unary-request-timeout-is-503`,
+    `rest-unary-request-timeout-503-not-taken-is-aborted`, `rest-service-wide-request-timeout-skips-server-stream`,
+    `rest-service-wide-request-timeout-skips-file-download`, `rest-service-wide-request-timeout-skips-client-stream`,
+    `rest-service-wide-request-timeout-skips-file-upload`, `rest-operation-request-timeout-ends-server-stream`,
+    `rest-operation-request-timeout-ends-file-download`, `rest-operation-request-timeout-ends-client-stream`,
+    `rest-operation-request-timeout-ends-file-upload`, `rest-operation-request-timeout-replaces-service-wide`,
+    `rest-server-stream-request-timeout-after-200-is-problem-503`,
+    `rest-file-download-request-timeout-after-200-is-aborted`,
+    `rest-unary-late-result-after-request-timeout-is-503`,
+    `rest-unary-stalled-handler-request-timeout-503-not-taken-is-aborted`,
+    `rest-request-timeout-during-credential-validation-is-503`,
+    `rest-request-timeout-during-rate-limit-check-is-503`.
+  - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#261](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/261)
+    / [PR #317](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/pull/317). OpenTransport.Dart: N/A — no REST
+    server.
