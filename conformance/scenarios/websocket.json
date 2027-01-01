@@ -2352,9 +2352,9 @@
       ]
     },
     {
-      "id": "ws-stalled-hello-write-ends-at-30-s-although-the-client-pings",
-      "summary": "The transport of the server takes no byte of HELLO. HELLO and AUTHENTICATE of the client have arrived, so handshake-timeout does not apply, and the client sends a ping at 15 s. No credential is in force yet, so the ping excuses nothing: at 29,999 ms the connection is open; at 30,000 ms the server aborts the transport and reports overloaded (OT-SES-943, OT-SES-945).",
-      "rules": ["OT-SES-943", "OT-SES-945"],
+      "id": "ws-stalled-hello-write-ends-at-handshake-timeout",
+      "summary": "The transport of the server takes no byte of HELLO. HELLO and AUTHENTICATE of the client have arrived. The pre-auth HELLO write is bounded by the 10 s handshake deadline, not by the 30 s of OT-SES-945: at 9,999 ms the connection is open; at 10,000 ms the server decides handshake-timeout; because HELLO is still on the wire the close frame cannot pass, so at 12,000 ms the server closes the connection without a close frame and reports handshake-timeout (OT-SES-222, OT-SES-211, OT-SES-942).",
+      "rules": ["OT-SES-222", "OT-SES-211", "OT-SES-942"],
       "transports": ["websocket"],
       "subject": "server",
       "start": "connected",
@@ -2363,19 +2363,38 @@
         {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
         {"actor": "app", "side": "server", "do": "expect-write-held"},
         {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
-        {"actor": "clock", "advanceMs": 15000},
-        {"actor": "client", "send": "keep-alive"},
-        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "clock", "advanceMs": 9999},
         {"actor": "network", "do": "expect-open"},
         {"actor": "clock", "advanceMs": 1},
+        {"actor": "clock", "advanceMs": 2000},
         {"actor": "network", "do": "expect-ended"},
-        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "handshake-timeout"}
       ]
     },
     {
-      "id": "ws-stalled-refusing-problem-write-ends-at-30-s-although-the-client-pings",
-      "summary": "The server refuses the token and its transport takes no byte of the PROBLEM 401. The unauthenticated close would follow only after it, and the client sends a ping at 15 s: at 30,000 ms the server aborts the transport and reports overloaded (OT-SES-943, OT-SES-221).",
-      "rules": ["OT-SES-943", "OT-SES-221"],
+      "id": "ws-stalled-hello-write-with-refused-authenticate-ends-at-handshake-timeout",
+      "summary": "The peer sends HELLO and an invalid AUTHENTICATE while the transport of the server takes no byte of HELLO. The refused AUTHENTICATE waits for that HELLO write: at 9,999 ms the connection is open (no PROBLEM 401); at 10,000 ms the server decides handshake-timeout; at 12,000 ms it closes the connection without a close frame and reports handshake-timeout rather than holding the pre-auth slot for 30 s (OT-SES-222, OT-SES-211, OT-SES-221, OT-SES-942).",
+      "rules": ["OT-SES-222", "OT-SES-211", "OT-SES-221", "OT-SES-942"],
+      "transports": ["websocket"],
+      "subject": "server",
+      "start": "connected",
+      "steps": [
+        {"actor": "app", "side": "server", "do": "hold-writes"},
+        {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "2.1"}},
+        {"actor": "app", "side": "server", "do": "expect-write-held"},
+        {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "refused"}},
+        {"actor": "clock", "advanceMs": 9999},
+        {"actor": "network", "do": "expect-open"},
+        {"actor": "clock", "advanceMs": 1},
+        {"actor": "clock", "advanceMs": 2000},
+        {"actor": "network", "do": "expect-ended"},
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "handshake-timeout"}
+      ]
+    },
+    {
+      "id": "ws-stalled-refusing-problem-write-ends-at-5-s-although-the-client-pings",
+      "summary": "After HELLO both ways, the server refuses the token and its transport takes no byte of the PROBLEM 401. The answering HELLO was taken, so OT-SES-221's fixed 5 s bound applies (not OT-SES-945): the client sends a ping before 5 s, which excuses nothing; at 4,999 ms the connection is open; at 5,000 ms the server aborts the transport and reports overloaded (OT-SES-221, OT-SES-943).",
+      "rules": ["OT-SES-221", "OT-SES-943"],
       "transports": ["websocket"],
       "subject": "server",
       "start": "connected",
@@ -2385,9 +2404,9 @@
         {"actor": "app", "side": "server", "do": "hold-writes"},
         {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "refused"}},
         {"actor": "app", "side": "server", "do": "expect-write-held"},
-        {"actor": "clock", "advanceMs": 15000},
+        {"actor": "clock", "advanceMs": 2000},
         {"actor": "client", "send": "keep-alive"},
-        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "clock", "advanceMs": 2999},
         {"actor": "network", "do": "expect-open"},
         {"actor": "clock", "advanceMs": 1},
         {"actor": "network", "do": "expect-ended"},
@@ -2824,9 +2843,9 @@
       ]
     },
     {
-      "id": "ws-stalled-hello-before-version-mismatch-ends-at-30-s-although-the-client-pings",
-      "summary": "The client has another catalog major, and the transport of the server takes no byte of the HELLO that must go before the version-mismatch close. The client sends a ping at 15 s, which excuses nothing: at 29,999 ms the connection is open; at 30,000 ms the server aborts the transport and reports overloaded (OT-SES-943, OT-SES-210).",
-      "rules": ["OT-SES-943", "OT-SES-210"],
+      "id": "ws-stalled-hello-before-version-mismatch-ends-at-handshake-timeout",
+      "summary": "The client has another catalog major, and the transport of the server takes no byte of the HELLO that must go before the version-mismatch close. That answering HELLO is bounded by the 10 s handshake deadline: at 9,999 ms the connection is open; at 10,000 ms the server decides handshake-timeout; at 12,000 ms it closes the connection without a close frame and reports handshake-timeout (OT-SES-222, OT-SES-210, OT-SES-211, OT-SES-942).",
+      "rules": ["OT-SES-222", "OT-SES-210", "OT-SES-211", "OT-SES-942"],
       "transports": ["websocket"],
       "subject": "server",
       "start": "connected",
@@ -2835,13 +2854,12 @@
         {"actor": "client", "stream": 0, "frame": {"type": "hello", "version": "3.0"}},
         {"actor": "app", "side": "server", "do": "expect-write-held"},
         {"actor": "client", "stream": 0, "frame": {"type": "authenticate", "principal": "member"}},
-        {"actor": "clock", "advanceMs": 15000},
-        {"actor": "client", "send": "keep-alive"},
-        {"actor": "clock", "advanceMs": 14999},
+        {"actor": "clock", "advanceMs": 9999},
         {"actor": "network", "do": "expect-open"},
         {"actor": "clock", "advanceMs": 1},
+        {"actor": "clock", "advanceMs": 2000},
         {"actor": "network", "do": "expect-ended"},
-        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "overloaded"}
+        {"actor": "app", "side": "server", "do": "expect-session-closed", "close": "handshake-timeout"}
       ]
     },
     {

@@ -2143,8 +2143,11 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     is not re-judged at the `REFRESH` itself and is instead judged against the new principal by OT-SES-317 when the call
     is let through.
 - **P142, a control-stream write that the transport does not take (OT-SES-945; owner decisions N11 = A and N16–N20).**
-  Status: **decided by the owner (N11 = A, N16–N20 and the two follow-ups of the second review, relayed)**. A write on the control stream gets 30 s, like
-  OT-SES-943, then the session closes `overloaded`. The 30 s has no option.
+  Status: **decided by the owner (N11 = A, N16–N20 and the two follow-ups of the second review, relayed)**; **P148**
+  (owner ruling, 2027-01-01; Round-2 B2 = A) narrows OT-SES-945 to post-authentication only: the answering `HELLO` is
+  OT-SES-222's 10 s handshake deadline, a pre-auth refusing `PROBLEM` 401 after a taken answering `HELLO` is
+  OT-SES-221's fixed 5 s, and a client's `HELLO` and `AUTHENTICATE` are OT-SES-228. A post-authentication control-stream
+  write gets 30 s, like OT-SES-943, then the session closes `overloaded`. The 30 s has no option.
   - **Send buffering (owner).** The owner's words: "Buffering should be an option both default and per endpoint. It
     should be on by default." (File streams: off by default, **P143**.) With it on, a write counts as taken when the local stack has buffered it, so a bound of
     OT-SES-945, OT-SES-613 or OT-SES-944 fires only once the send buffer is full; with it off, when the peer has
@@ -2168,9 +2171,12 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     is not handed over (OT-SES-930). **P143** (owner decision, 2026-12-31) puts a wait before that close (OT-SES-932). On that transport OT-SES-942, OT-SES-943 and the WebSocket control-frame ordering
     of OT-SES-945 (**N16**) do not apply: nothing more is handed over, `overloaded` is reported at once, and the queued
     bytes stay until the browser ends the connection.
-  - **Both peers, both transports.** Every control-stream frame on both sides (`HELLO`, `AUTHENTICATE`, `AUTHENTICATED`,
-    `REFRESH`, `REFRESHED`, control `PROBLEM`, `DRAIN`) is bounded by 30 s counted from when writing that frame to the
-    transport starts (until the transport has taken the whole frame, as OT-SES-945 defines it). On WebTransport, the
+  - **Both peers, both transports.** Every post-authentication control-stream frame on both sides (`AUTHENTICATED`,
+    `REFRESH`, `REFRESHED`, a control `PROBLEM` after readiness including `PROBLEM` 403 `subject-changed`, `DRAIN`) is
+    bounded by 30 s counted from when writing that frame to the transport starts (until the transport has taken the whole
+    frame, as OT-SES-945 defines it). The server's answering `HELLO` is **P148** / OT-SES-222. A client's `HELLO` and
+    `AUTHENTICATE` are OT-SES-228. A refusing `PROBLEM` 401 after a taken answering `HELLO` is the fixed 5 s of
+    OT-SES-221 (**P148**, owner ruling B2 = A, 2027-01-01). On WebTransport, the
     session close travels on the CONNECT stream rather than behind stream 0, so the side closes `overloaded` (code 7,
     reason `overloaded`, OT-SES-240), abandoning the control-stream write only by the `WT_SESSION_GONE` reset. Sending
     the close capsule on the CONNECT stream is bounded to 2 s by peer acknowledgement and the peer's end of CONNECT (as
@@ -2204,9 +2210,8 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     - OpenTransport.NET#343 and OpenTransport.Dart#179 track the language gaps for OT-SES-945 (including WebSocket
       priority under **N16**, WebTransport close-capsule peer-ACK-and-CONNECT-end bound under **N19**, stream-0
       `WT_SESSION_GONE` under **N20**, and closing `internal-error` at once under **N18**).
-    - OT-SES-228 (client handshake budget, default 10 s, ceiling 30 s, close `handshake-timeout`, on `main` via
-      OpenTransport#145) fires before OT-SES-945 whenever configured below 30 s; at 30 s whichever fires first keeps
-      its code (OT-SES-241).
+    - Under **P148**, a client's `HELLO` and `AUTHENTICATE` belong solely to OT-SES-228 (default 10 s, ceiling 30 s,
+      close `handshake-timeout`); they are not under OT-SES-945 and do not race that rule.
     - `OT-SES-021` (QUIC idle timeout) and `OT-SES-940` (WebSocket silence timer) keep counting; whichever fires first
       keeps its code (OT-SES-241).
     - `OT-SES-266`: closing `overloaded` is a close by the side itself, so it delivers nothing further.
@@ -2242,9 +2247,13 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   - **Unchanged by decision.** L5: a token's expiry always ends a transfer. L8: the two ceilings stay.
   - **The write limit during a pause.** While the peer still sends pings or pongs, the 30 s of OT-SES-943 do not end the
     session, so that the no-progress timeout ends the one transfer and not every call. This changes P105 and the
-    WebSocket part of P142. The exemption starts when the session is ready: a handshake frame and the 403
-    `subject-changed` keep a flat 30 s from the decision to write, since before a credential nothing else ends the
-    session. A message that is not whole after 30 s also ends it. A silent peer is aborted 30 s after its last ping or pong; a peer that sends pings and takes
+    WebSocket part of P142. The exemption starts when the session is ready: only `AUTHENTICATED` and the 403
+    `subject-changed` keep a flat 30 s from the decision to write (queue wait included). `REFRESH`, `REFRESHED`,
+    `DRAIN`, and other post-readiness control `PROBLEM` frames keep OT-SES-945's fixed 30 s from when writing to the
+    transport starts. The answering `HELLO` is the handshake deadline of OT-SES-222 (**P148**); a client's `HELLO` and
+    `AUTHENTICATE` are OT-SES-228; a refusing `PROBLEM` 401 after a taken answering `HELLO` is the fixed 5 s of
+    OT-SES-221 (**P148**, B2 = A).
+    A message that is not whole after 30 s also ends it. A silent peer is aborted 30 s after its last ping or pong; a peer that sends pings and takes
     nothing keeps its session until the side closes it, except below, at the latest at the expiry of the credential in force plus the grace, which an accepted `REFRESH` moves.
     Five existing scenarios of `websocket.json` follow the new moment.
   - **After the no-progress timeout (owner, 2026-12-31).** When that timeout has reset a transfer whose frame is still on
@@ -2258,7 +2267,9 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     never be found. The time decides and not whether the write completed at once, which differs from one runtime to
     another. The 1 s is approved (owner, 2026-12-31). A paused receiver reads on
     into whatever room there is (OT-SES-931); it used to read nothing until the whole payload fitted, up to 4 MiB. The
-    flat 30 s of the handshake frames and of the 403 `subject-changed` stay.
+    flat 30 s from the decision to write stays only for `AUTHENTICATED` and the 403 `subject-changed`; other
+    post-authentication control frames of OT-SES-945 keep 30 s from write start (answering `HELLO`: **P148** /
+    OT-SES-222; refusing `PROBLEM` 401: **P148** / OT-SES-221's 5 s).
   - **How a server sees that something is read** (from third-party source, read 2026-12-31).
     - *WebSocket on Kestrel 10.0.0.* `ManagedWebSocket.SendAsync` copies the whole frame and gives it to its stream in one
       `WriteAsync` (`ManagedWebSocket.cs`, line 603), so its completion says nothing of a part. The rule sets parts of at most 65,536 bytes, on
@@ -2315,8 +2326,9 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     `ws-frame-not-taken-by-a-peer-that-pings-ends-at-the-close`, `ws-refresh-does-not-move-the-end-of-a-frame-not-taken`,
     `ws-frame-not-taken-by-a-peer-that-sends-only-messages-ends-at-30-s`,
     `ws-partial-message-ends-a-session-whose-frame-is-not-taken`,
-    `ws-stalled-hello-write-ends-at-30-s-although-the-client-pings`,
-    `ws-stalled-refusing-problem-write-ends-at-30-s-although-the-client-pings`,
+    `ws-stalled-hello-write-ends-at-handshake-timeout`,
+    `ws-stalled-hello-write-with-refused-authenticate-ends-at-handshake-timeout`,
+    `ws-stalled-refusing-problem-write-ends-at-5-s-although-the-client-pings`,
     `ws-stalled-subject-changed-problem-ends-at-30-s-although-the-client-pings`,
     `ws-subject-changed-problem-behind-a-held-frame-ends-at-30-s`,
     `ws-held-download-ends-the-session-at-60-s`,
@@ -2326,7 +2338,7 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
     `ws-browser-buffered-amount-over-the-mark-waits`,
     `ws-browser-waiting-upload-takes-nothing-from-its-source`,
     `ws-browser-waiting-frames-over-the-budget-close-overloaded`,
-    `ws-stalled-hello-before-version-mismatch-ends-at-30-s-although-the-client-pings`,
+    `ws-stalled-hello-before-version-mismatch-ends-at-handshake-timeout`,
     `ws-download-read-slowly-keeps-the-connection`,
     `ws-frame-read-slowly-by-a-silent-peer-keeps-the-session`, `ws-paused-client-reads-on-into-the-room-it-has`,
     `ws-frame-taken-whole-gives-a-silent-peer-a-fresh-30-s`, `ws-small-messages-taken-do-not-hide-a-silent-peer`,
@@ -2690,3 +2702,25 @@ Status: **adopted** under the maintainer's rule that every open issue of this ve
   - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#261](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/261)
     / [PR #317](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/pull/317). OpenTransport.Dart: N/A — no REST
     server.
+
+- **P148, pre-auth `HELLO` write bounded by the handshake deadline (OT-SES-211, OT-SES-221, OT-SES-222, OT-SES-945;
+  owner ruling, 2027-01-01, issue 159; Round-2 owner ruling B2 = A, 2027-01-01 10:01 ET).** Status: **decided by the
+  owner**. A stalled pre-authentication answering `HELLO` (including when a refused `AUTHENTICATE` waits for that write
+  under OT-SES-211) is bounded by the 10 s handshake deadline of OT-SES-222 and closes `handshake-timeout`, tearing down
+  the transport when withheld credit keeps the close from going. `OT-SES-945`'s 30 s control-stream write bound is
+  strictly post-authentication only: `AUTHENTICATED`, `REFRESH`, `REFRESHED`, a control `PROBLEM` after readiness
+  (including `PROBLEM` 403 `subject-changed`), and `DRAIN`. A client's `HELLO` and `AUTHENTICATE` are OT-SES-228, not
+  OT-SES-945. A refusing `PROBLEM` 401 after a taken answering `HELLO` is a fixed 5 s from write start (OT-SES-221; no
+  option; close `overloaded`). Narrows P142 for the answering `HELLO` and for that refusing `PROBLEM` 401.
+  - **Vectors.** None: no frame or value changes.
+  - **Scenarios.** `session.json`: `server-stalled-hello-write-closes-handshake-timeout`,
+    `server-stalled-hello-write-with-refused-authenticate-closes-handshake-timeout`,
+    `server-stalled-hello-write-handshake-timeout-teardown-with-withheld-connect-credit`,
+    `server-stalled-refusing-problem-write-closes-overloaded` (5 s of OT-SES-221), and the post-auth
+    `server-stalled-authenticated-write-closes-overloaded` and `server-stalled-drain-write-closes-overloaded` on the 30 s
+    of OT-SES-945. `websocket.json`: `ws-stalled-hello-write-ends-at-handshake-timeout`,
+    `ws-stalled-hello-write-with-refused-authenticate-ends-at-handshake-timeout`,
+    `ws-stalled-hello-before-version-mismatch-ends-at-handshake-timeout`,
+    `ws-stalled-refusing-problem-write-ends-at-5-s-although-the-client-pings`.
+  - **Language columns.** OpenTransport.NET: gap — [OpenTransport.NET#368](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/issues/368).
+    OpenTransport.Dart: gap — [OpenTransport.Dart#189](https://github.com/Objective-Holdings-Inc/OpenTransport.Dart/issues/189).

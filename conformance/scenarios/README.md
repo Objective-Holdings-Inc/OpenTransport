@@ -93,8 +93,8 @@ handlers that do what the `app` steps say, a maximum credential lifetime of one 
 re-judge deadline of five seconds (the unset default of OT-SES-259), a credential-validation deadline of 10 seconds from the call of the validator, for
 `AUTHENTICATE`, a `REFRESH` and a REST request (the unset default of OT-SES-227, OT-SES-261 and OT-SES-835), a terminal write deadline of five seconds (the unset default of OT-SES-944, which
 OT-SES-824 uses on REST), no request timeout unless the scenario's `harness` sets `limits.rest.requestTimeoutMs` or `requestTimeoutMs` (OT-SES-825, OT-SES-826; `-1` is infinite and disables it), a handshake budget of 10 seconds for the arrival of `HELLO` and
-`AUTHENTICATE` (OT-SES-222), a held-input deadline of 5 s (the unset default of `heldInputDeadline`, OT-SES-266), a drain deadline of
-60 s from the `drain` call (OT-SES-230; longer than the 30 s control-stream write bound of OT-SES-945, so a stalled
+`AUTHENTICATE` and for the transport taking the server's answering `HELLO` (OT-SES-222), a held-input deadline of 5 s (the unset default of `heldInputDeadline`, OT-SES-266), a drain deadline of
+60 s from the `drain` call (OT-SES-230; longer than the 30 s post-authentication control-stream write bound of OT-SES-945, so a stalled
 `DRAIN` write closes `overloaded` before the drain ends the session `going-away`), an idle timeout of 30 s and
 a keep-alive interval of 10 s on WebTransport and the WebSocket (the unset defaults of OT-SES-021 and OT-SES-940), a no-progress timeout of 60 s for every file operation (the default of OT-SES-329, on the client side too), a minimum rate of 240 bytes in a second, over the last 20 s and judged after 5 s, for every upload, every started frame and every REST body (the defaults of OT-SES-336 and OT-SES-510), a
 minimum rate of 240 bytes in a second, with at least 5 s for a part, for what a client takes (the defaults of OT-SES-947), a message write deadline of 60 s (OT-SES-946), a client stream limit of 64 MiB (OT-SES-355), and
